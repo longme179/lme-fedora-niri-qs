@@ -64,6 +64,24 @@ QtObject {
     function frame(name) { frames++; out("F " + ms().toFixed(2) + " " + name); }
     function key(site, info) { keyEvents++; mark("key " + site, info); }
     function setStage(name) { stage = "" + name; mark("stage " + stage); }
+
+    // ---- deferred calls, with a name (N19 stall attribution) --------------------------------
+    // defer(tag, fn) is Qt.callLater(fn) with marks around the callback. The tag names the
+    // file and the site index ("SlideLoader#2"), so a stall inside the callback names its
+    // site without a stack unwinder. Both marks also go through Heartbeat.mark(): the
+    // heartbeat's marks array is what a stall line reports, Probe.mark alone only writes
+    // the sink. The "out" mark carries the callback's own duration, so a drain of queued
+    // callbacks reads as a series of in/out pairs at the end of the stall window.
+    function defer(tag, fn) {
+        Qt.callLater(() => {
+            const t = now();
+            try {
+                mark("defer." + tag + " in"); Heartbeat.mark("defer." + tag);
+                fn();
+                mark("defer." + tag + " out " + (now() - t).toFixed(2) + "ms");
+            } catch (error) { mark("defer." + tag + " error " + error); }
+        });
+    }
     function watchWindow(name, win) { windows[name] = win; }
     function hostName(name) {
         if (!hosts[name]) return name;

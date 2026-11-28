@@ -27,7 +27,7 @@ fix with numbers. Nothing here changes what the shell does; the probe only watch
 | `idlegate.py` | the quiet gate: 3 s without input from anyone; a foreign input aborts the session |
 | `prepare.py` | export a probe tree: `git archive <ref>` + the probe patch, into `~/.cache/lme-perf/rv2/` |
 | `probe_patch.py` | the probe patch itself (exact anchors; a drifted anchor stops the run) |
-| `probe/Probe.qml` | the probe singleton copied into a scratch tree: marks, frames, state sampler |
+| `probe/Probe.qml` | the probe singleton copied into a scratch tree: marks, frames, state sampler, `defer()` wrapping every `Qt.callLater` so a stall names its site |
 | `inject.py` + `uinput_inject.c` | real input through one uinput device pair (keyboard + absolute pointer) |
 | `probe.py` | talk to the probe (IPC to observe and open a top-level panel; never to switch tabs) |
 | `sampler.py` | external RSS/CPU sampler of the shell and Settings processes |

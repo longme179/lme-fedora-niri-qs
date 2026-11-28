@@ -18,6 +18,7 @@ and adds one IPC target ("probe": state, rect, ping, stage, watch, quit).
 import argparse
 import hashlib
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -125,7 +126,9 @@ line("qml/services/ShellState.qml", "function togglePanel(name, screen) {", afte
 line("qml/services/ShellState.qml", "function openSettingsPage(page) {", after=[
     '    Probe.mark("openSettingsPage " + page);'])
 line("qml/services/ShellState.qml", "function accept(data) {", after=[
-    "    const probeT0 = Probe.now();"])
+    '    Probe.mark("accept.in bytes=" + data.length); Heartbeat.mark("accept.in");',
+    "    const probeT0 = Probe.now();"],
+    note="mark at the head of the parse: a stall inside it names the snapshot size")
 edit("qml/services/ShellState.qml",
      '        } catch (error) { console.warn("Invalid desktop backend message:", error); }\n    }\n',
      '            Probe.mark("accept", (Probe.now() - probeT0).toFixed(2) + "ms bytes=" + data.length);\n'
@@ -294,7 +297,7 @@ edit_any("shell.qml", [
      "                        Probe.mark(\"shell.panelOpen\" + \" state=\" + ShellState.panelOpen + \" activity=\" + ShellState.activityOpen + \" kind=\" + ShellState.panelKind + \" stage=\" + (panelLoader.item ? \"retained\" : \"none\"));\n"
      "                        if (ShellState.panelOpen) {\n"
      "                            if (panelLoader.item) (panelLoader.item as Item).forceActiveFocus();\n"
-     "                            Qt.callLater(() => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
+     "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
      "baseline (pre-fix) panel-open focus"),
     ("                    function onPanelOpenChanged() {\n"
      "                        if (ShellState.panelOpen) {\n"
@@ -311,8 +314,29 @@ edit_any("shell.qml", [
      "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
      "                            // handler sees Escape any more and the island stops closing.\n"
      "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
-     "                            Qt.callLater(() => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
+     "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
      "branch (post-fix) panel-open focus"),
+    ("                    function onPanelOpenChanged() {\n"
+     "                        if (ShellState.panelOpen) {\n"
+     "                            // The panel stage is hidden while the activity island is the\n"
+     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
+     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
+     "                            // handler sees Escape any more and the island stops closing.\n"
+     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
+     "                            if (panelLoader.warmupActive) panelLoader.finishControlWarmup();\n"
+     "                            if (activityIsland.warmupActive) activityIsland.finishControlWarmup();\n",
+     "                    function onPanelOpenChanged() {\n"
+     "                        Probe.mark(\"shell.panelOpen\" + \" state=\" + ShellState.panelOpen + \" activity=\" + ShellState.activityOpen + \" kind=\" + ShellState.panelKind + \" stage=\" + (panelLoader.item ? \"retained\" : \"none\"));\n"
+     "                        if (ShellState.panelOpen) {\n"
+     "                            // The panel stage is hidden while the activity island is the\n"
+     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
+     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
+     "                            // handler sees Escape any more and the island stops closing.\n"
+     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
+     "                            if (panelLoader.warmupActive) panelLoader.finishControlWarmup();\n"
+     "                            if (activityIsland.warmupActive) activityIsland.finishControlWarmup();\n"
+     "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
+     "main after PR #203 (warmup lines) panel-open focus"),
 ], note="panel-open focus + marks")
 
 # ---- Settings --------------------------------------------------------------------
@@ -402,6 +426,59 @@ line("qml/panels/Launcher.qml", "if (event.key === Qt.Key_Escape) { ShellState.c
      old_sub="{ ShellState.closePanels();", new_sub='{ Probe.key("esc.launcher"); ShellState.closePanels();',
      note="launcher Escape")
 
+# ---- deferred-call wrap (N19 stall attribution) -----------------------------------
+# Every live Qt.callLater( of the shell becomes Probe.defer("<stem>#<n>", ...): a stall
+# inside a deferred callback then names its site in the heartbeat stall line (the marks
+# array of Heartbeat), and the probe log carries in/out pairs with the callback duration.
+# The site table recorded at patch time is the anchor for --check: each recorded site must
+# still be wrapped and no bare Qt.callLater( may remain. Probe.qml itself is skipped
+# (defer() is the wrapper). This pass runs after the anchored edits and the marker write,
+# so the callLater the probe patch itself adds (shell.focusAfterOpen) is wrapped too and
+# the defer_sites table it appends to the marker survives.
+CALL = re.compile(r"Qt\.callLater\(")
+
+
+def wrap_deferred(tree: Path, check: bool) -> None:
+    marker = json.loads((tree / MARKER).read_text())
+    table = marker.get("defer_sites")
+    if check:
+        if not table:
+            sys.exit("PROBE PATCH CHECK FAILED: no defer_sites table in the marker")
+        for rel, want in table.items():
+            src = (tree / rel).read_text()
+            wrapped = len(re.findall(r'Probe\.defer\("[^"]+#\d+", ', src))
+            if wrapped != want:
+                sys.exit(f"PROBE PATCH CHECK FAILED: {rel}: {wrapped} wrapped sites, table says {want}")
+            if CALL.search(src):
+                sys.exit(f"PROBE PATCH CHECK FAILED: {rel}: a bare Qt.callLater remains")
+        return
+    table = {}
+    for path in sorted([* (tree / "qml").rglob("*.qml"), tree / "shell.qml"]):
+        if path.name == "Probe.qml":
+            continue
+        rel = str(path.relative_to(tree))
+        lines = path.read_text().split("\n")
+        counter = 0
+        for index, text in enumerate(lines):
+            if "Qt.callLater(" not in text:
+                continue
+            counter_before = counter
+            line = text
+            while "Qt.callLater(" in line:
+                at = line.index("Qt.callLater(")
+                if "//" in line[:at]:
+                    break  # the rest of the line is a comment
+                counter += 1
+                line = line.replace("Qt.callLater(", f'Probe.defer("{Path(rel).stem}#{counter}", ', 1)
+            if counter != counter_before:
+                lines[index] = line
+        if counter:
+            table[rel] = counter
+            path.write_text("\n".join(lines))
+    marker["defer_sites"] = table
+    (tree / MARKER).write_text(json.dumps(marker, indent=1) + "\n")
+
+
 ALL = EDITS + LINE_EDITS
 
 
@@ -469,12 +546,16 @@ def apply(tree: Path, check_only: bool) -> list:
         # A checked tree must carry the results, not the anchors.
         if not (tree / PROBE_FILE).is_file() or (tree / PROBE_FILE).read_text() != PROBE_SRC.read_text():
             sys.exit(f"PROBE PATCH CHECK FAILED: {PROBE_FILE} is missing or stale")
+        wrap_deferred(tree, True)
         return []
     for target, text in files.items():
         (tree / target).write_text(text)
     (tree / PROBE_FILE).write_text(PROBE_SRC.read_text())
     (tree / MARKER).write_text(json.dumps({"edits": len(ALL),
         "sha": hashlib.sha256(Path(__file__).read_bytes() + PROBE_SRC.read_bytes()).hexdigest()}, indent=1) + "\n")
+    # after the marker write: the wrap appends defer_sites to it, and its file writes
+    # cannot be clobbered by anything above
+    wrap_deferred(tree, False)
     return [e.note or e.path for e in ALL]
 
 

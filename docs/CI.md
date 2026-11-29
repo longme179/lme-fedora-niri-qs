@@ -137,11 +137,18 @@ what only runs on GitHub Actions:
   category table above), the `.qmllint.ini` semantics (values are
   `disable|info|warning|error`; info does not trip `--max-warnings 0`), and
   Quickshell module discovery (`/usr/lib64/qt6/qml/Quickshell`).
-- Executed on GitHub Actions (first runs of this PR): all ubuntu jobs green;
-  `fedora-contract` green in the `fedora:44` container (niri validate, dnf
-  resolver, dry-run); `qmllint` initially failed on a wrong option name and
-  on the Qt6 binary being off PATH — both fixed, see the qmllint job's
-  provision step.
+- Executed on GitHub Actions (six runs of this PR, each failure diagnosed
+  from its job log): all ubuntu jobs and `fedora-contract` green from run 1
+  (niri validate, dnf resolver, dry-run in the real container). `qmllint`
+  went green on run 6 after four evidence-driven fixes — the wrong option
+  name (`--fail-on-warnings` does not exist on Qt 6.10/6.11), the Qt6
+  binary being off PATH in a minimal container, the Quickshell module
+  discovery (the official quickshell 0.2.1 package owns no directory
+  entries), and a missing module: nothing in the repository declared
+  `qt6-qt5compat` even though LockMediaWidget.qml imports
+  `Qt5Compat.GraphicalEffects`. Final green run evidence: 207 QML files
+  lint clean, 0 failures, 204 info lines (the visible-but-ungated debt
+  trail), Quickshell 0.3.2 from the documented COPR.
 
 Bugs this pipeline found on its first runs, fixed in this PR:
 - `scripts/perf/run.py` caught `ProbeError` without importing it (ruff F821)

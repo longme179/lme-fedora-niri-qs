@@ -37,8 +37,18 @@ jobs:
             dnf -y copr enable errornointernet/quickshell
           fi
           dnf -y install quickshell
-          command -v qmllint >/dev/null || { echo 'FATAL: qmllint missing'; exit 3; }
-          qmllint --version
+          # Fedora keeps qmllint and the other Qt6 tools under /usr/lib64/qt6/bin,
+          # which is NOT on PATH in a minimal container (verified on a real
+          # Fedora 44 host, where /usr/bin/qmllint exists only because extra
+          # tooling packages are installed). Locate the real binary and expose
+          # its directory to every following step via GITHUB_PATH.
+          if QMLLINT_BIN="$(rpm -ql qt6-qtdeclarative-devel | grep -m1 'bin/qmllint$')"; then
+            [ -x "$QMLLINT_BIN" ] || { echo "FATAL: $QMLLINT_BIN is not executable"; exit 3; }
+          else
+            echo 'FATAL: qmllint not found in qt6-qtdeclarative-devel'; exit 3
+          fi
+          echo "$(dirname "$QMLLINT_BIN")" >> "$GITHUB_PATH"
+          "$QMLLINT_BIN" --version
       - uses: actions/checkout@v4
       - run: ./ci/fedora_qmllint.sh
   fedora-contract:

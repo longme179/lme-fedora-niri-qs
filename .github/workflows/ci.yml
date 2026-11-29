@@ -1,0 +1,60 @@
+# Static, hygiene and read-only contract checks for every PR and main push.
+#
+# WHY THIS SHAPE: the repository's own check scripts (scripts/check.sh,
+# scripts/run-gates.sh) are intentionally NOT invoked here. check.sh runs the
+# local-only tests/ working set when present and reports a skip otherwise
+# (see CHANGELOG "The repository no longer ships the test suite"), and
+# run-gates.sh needs a private Wayland/D-Bus session. Calling them in CI
+# would produce a green check that proves nothing - exactly the fake-green
+# pattern this pipeline is built to avoid. Every check below is rebuilt from
+# the repository's real contracts instead.
+#
+# Ubuntu runner = tools that exist on stock Ubuntu (bash/shellcheck/python).
+# Fedora-dependent checks live in fedora.yml.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provision shellcheck (fail loud if absent)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y shellcheck
+          command -v shellcheck >/dev/null || { echo 'FATAL: shellcheck missing'; exit 3; }
+          shellcheck --version | head -3
+      - run: ./ci/check_bash.sh
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./ci/check_python.sh
+  repo-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provision pyyaml for workflow validation
+        run: python3 -m pip install --user -q pyyaml
+      - run: ./ci/check_repo.sh
+  qml-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./ci/check_qml_assets.sh
+  deploy-read-only:
+    # deploy.sh is the owner-facing entry point and its no-argument mode is
+    # documented as a read-only dry-run ("dry-run; no writes"). That promise
+    # is load-bearing, so CI proves it in a throwaway HOME on every change.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./ci/test_deploy_dryrun.sh

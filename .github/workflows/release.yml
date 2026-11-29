@@ -1,0 +1,40 @@
+# Release automation for a desktop-shell/dotfiles repository: no server
+# deploys, no invented deployment targets. On vX.Y.Z tags it (1) enforces the
+# repository's own release conventions, (2) scans the tagged tree for secret
+# signatures, (3) builds the source archive with SHA256 checksums, and (4)
+# creates a DRAFT GitHub release with notes generated from the CHANGELOG
+# "## Unreleased" section - the owner reviews and publishes, matching the
+# current manual draft-release workflow.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write   # only this workflow needs write, and only for this job
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # release_gates.sh reads the tagged tree via git; actions/checkout
+          # of a tag gives a detached HEAD at the tag, which is enough.
+          fetch-depth: 1
+      - name: "Gates: tag format, CHANGELOG convention, secret scan"
+        run: ./ci/release_gates.sh "$GITHUB_REF_NAME"
+      - name: Build archive + checksums
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          git archive --format=tar.gz --prefix="lme-shell-${v}/" \
+            -o "lme-shell-${v}.tar.gz" "$GITHUB_REF_NAME"
+          sha256sum "lme-shell-${v}.tar.gz" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Draft release with notes from CHANGELOG Unreleased
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          ./ci/release_notes.sh "$GITHUB_REF_NAME" > RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" --draft \
+            --title "LME Shell ${v}" --notes-file RELEASE_NOTES.md \
+            "lme-shell-${v}.tar.gz" SHA256SUMS.txt

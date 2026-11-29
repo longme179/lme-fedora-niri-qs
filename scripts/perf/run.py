@@ -45,7 +45,7 @@ import inject  # noqa: E402
 import scenarios  # noqa: E402
 import eyes  # noqa: E402  (screenshot eyes, active only with --eyes)
 import standin  # noqa: E402
-from probe import QS, Probe  # noqa: E402
+from probe import QS, Probe, ProbeError  # noqa: E402
 
 RUNS = Path.home() / ".cache/lme-perf/rv2/runs"
 BIN = Path.home() / ".cache/lme-perf/rv2/bin"

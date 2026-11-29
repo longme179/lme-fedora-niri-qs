@@ -1,0 +1,73 @@
+# Checks that need the real Fedora 44 stack (Qt6 qmllint + Quickshell module,
+# niri validator, dnf resolver) run inside a stock fedora:44 container so they
+# are reproducible from zero on GitHub Actions.
+#
+# Quickshell is not in Fedora's official repositories (verified against
+# packages.fedoraproject.org; requirements-fedora.txt documents the same),
+# so the Quickshell QML module is installed through the COPR that
+# scripts/install-fedora.sh itself documents as the fallback. The provision
+# step mirrors that script's own logic: query first, enable the COPR only
+# when the package is absent.
+#
+# NOT COVERED here (impossible to verify honestly in a container): GPU/
+# Wayland rendering, niri blur behaviour, PipeWire/Serpantinum audio,
+# BlueZ devices, charging sysfs, fcitx5, swaylock - see docs/CI.md.
+name: Fedora
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: fedora-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qmllint:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    steps:
+      - name: "Provision (git is installed first so checkout works in-container)"
+        run: |
+          dnf -y --setopt=install_weak_deps=False install \
+            git qt6-qtdeclarative-devel qt6-qtbase-devel qt6-qtsvg-devel \
+            qt6-qt5compat dnf-plugins-core dnf5-plugins
+          # The official Fedora 44 updates repository now carries quickshell
+          # 0.2.1 (a git snapshot) while this shell targets Quickshell 0.3.2+,
+          # so the documented COPR is enabled deliberately and dnf resolves
+          # to the higher EVR from it. install-fedora.sh's own fallback logic
+          # (probe first, COPR only when absent) is exercised by the
+          # fedora-contract job instead - here the goal is the right module
+          # version for type resolution, not installer behavior.
+          dnf -y copr enable errornointernet/quickshell
+          dnf -y install quickshell
+          # Fedora keeps qmllint and the other Qt6 tools under /usr/lib64/qt6/bin,
+          # which is NOT on PATH in a minimal container (verified on a real
+          # Fedora 44 host, where /usr/bin/qmllint exists only because extra
+          # tooling packages are installed). Locate the real binary and expose
+          # its directory to every following step via GITHUB_PATH.
+          if QMLLINT_BIN="$(rpm -ql qt6-qtdeclarative-devel | grep -m1 'bin/qmllint$')"; then
+            [ -x "$QMLLINT_BIN" ] || { echo "FATAL: $QMLLINT_BIN is not executable"; exit 3; }
+          else
+            echo 'FATAL: qmllint not found in qt6-qtdeclarative-devel'; exit 3
+          fi
+          echo "$(dirname "$QMLLINT_BIN")" >> "$GITHUB_PATH"
+          "$QMLLINT_BIN" --version
+      - uses: actions/checkout@v4
+      - run: ./ci/fedora_qmllint.sh
+  fedora-contract:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    steps:
+      - name: Provision
+        run: |
+          dnf -y --setopt=install_weak_deps=False install git python3 niri \
+            dnf-plugins-core dnf5-plugins
+          if ! dnf -q repoquery --available quickshell >/dev/null 2>&1; then
+            dnf -y copr enable errornointernet/quickshell
+          fi
+          niri --version
+      - uses: actions/checkout@v4
+      - run: ./ci/fedora_contract.sh

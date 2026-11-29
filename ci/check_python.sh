@@ -9,7 +9,8 @@
 # the ones where a hit is a defect: a name that does not exist, code that
 # cannot parse. Widening is a deliberate future step, documented in docs/CI.md.
 #
-# No baseline, no per-file exceptions, no `|| true`: a failure is a failure.
+# No baseline, no per-file exceptions, no failure-swallowing shortcuts: a
+# failure is a failure.
 set -euo pipefail
 command -v python3 >/dev/null || { echo 'FATAL: python3 missing'; exit 3; }
 

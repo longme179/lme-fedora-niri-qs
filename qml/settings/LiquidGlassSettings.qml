@@ -131,17 +131,17 @@ SettingsCard {
                 Layout.fillWidth: true; spacing: 8
                 LabelText {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold
-                    text: (comp.control.title || comp.modelData) + " · " + (comp.modelData === "passes" ? Math.round(slider.value) : slider.value.toFixed(2))
+                    text: (comp.control.title || comp.modelData) + " · " + (comp.modelData === "passes" ? Math.round(compSlider.value) : compSlider.value.toFixed(2))
                 }
                 LiquidSlider {
-                    id: slider; objectName: "glass-" + comp.modelData
+                    id: compSlider; objectName: "glass-" + comp.modelData
                     Layout.fillWidth: true; from: comp.control.min ?? 0; to: comp.control.max ?? 1; stepSize: comp.control.step ?? 1
                     enabled: ShellState.backendReady; Accessible.name: comp.control.title || comp.modelData
                     function save() { const scale = 100; root.save(comp.modelData, Math.round(value * scale) / scale); }
                     onMoved: if (!pressed) save()
                     onPressedChanged: if (!pressed) save()
                 }
-                Binding { target: slider; property: "value"; value: Theme.glass[comp.modelData] ?? comp.control.default; when: !slider.pressed; restoreMode: Binding.RestoreNone }
+                Binding { target: compSlider; property: "value"; value: Theme.glass[comp.modelData] ?? comp.control.default; when: !compSlider.pressed; restoreMode: Binding.RestoreNone }
             }
         }
     }

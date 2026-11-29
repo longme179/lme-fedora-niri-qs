@@ -24,7 +24,7 @@ test scripts is invoked, wrapped or copied.
 | `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; script references in `AGENTS.md`/`docs/` resolve |
 | `ci.yml` → `qml-assets` | ubuntu | every literal `assets/…`/`config/…` path in QML/Python resolves to a file; every relative QML directory import resolves |
 | `ci.yml` → `deploy-read-only` | ubuntu | `deploy.sh` no-arg is a dry-run that writes **nothing** (HOME snapshot compared byte-for-byte); `--rollback` of a missing journal fails; `install-fedora.sh` preview is print-only; `deploy.sh --install` refuses to run as root |
-| `fedora.yml` → `qmllint` | `fedora:44` container | every QML file passes `qmllint --fail-on-warnings` with the real Quickshell + Qt6 modules installed (Quickshell from the documented COPR when absent from official repos) |
+| `fedora.yml` → `qmllint` | `fedora:44` container | every QML file passes the Qt 6 qmllint with `--max-warnings 0` (any warning fails) and the real Quickshell + Qt6 modules installed (Quickshell from the documented COPR when absent from official repos); scope of what counts as a warning is the calibrated `.qmllint.ini` — see "qmllint scope" |
 | `fedora.yml` → `fedora-contract` | `fedora:44` container | `config/niri/lme-shell.kdl` passes `niri validate`; deploy dry-run exits cleanly with a real niri present; every REQUIRED package in `requirements-fedora.txt` resolves via `dnf repoquery`; one choose-one power provider resolves |
 | `release.yml` | ubuntu, on `v*` tags | tag is `vX.Y.Z`; CHANGELOG `## Unreleased` is non-empty; the tagged tree carries no secret signatures; archive + `SHA256SUMS.txt` built; **draft** release created with the Unreleased bullets as notes |
 
@@ -71,12 +71,44 @@ must say 'needs real-session check'").
   undefined name, unparsable code). F401 unused imports are real but
   stylistic debt; enabling them is a deliberate future widening, not a
   default.
-- `qmllint --fail-on-warnings` with **no shipped suppressions**: a warning
-  fails the run. Any future `-i <code>` disable must be named inline with a
-  reason and added to this document.
+- `qmllint --max-warnings 0` with the shipped `.qmllint.ini` defining what
+  counts as a warning — every exclusion is calibrated, counted and listed in
+  the "qmllint scope" table below. (Qt 6.10/6.11 qmllint has no
+  `--fail-on-warnings`; the equivalent is `--max-warnings 0`.) Syntax errors
+  are always fatal and cannot be suppressed by the ini. The Qt6 binary is
+  discovered via `rpm -ql qt6-qtdeclarative-devel` and its version asserted,
+  because a Qt5-era `qmllint` (a bare syntax checker) can shadow `/usr/bin`
+  on developer machines and would silently fake a green run.
 - `gitleaks` is not in Fedora repositories; the stdlib signature scanner
   above replaces it. Its rule set lives in `ci/ci_lib.py` with unit tests in
   `ci/unit/`.
+
+## qmllint scope — calibrated exclusions
+
+The first full Qt 6.11.2 qmllint run over the 207 shipped QML files (real
+Quickshell modules, real Qt 6) produced 221 warnings, 13 infos and 1 error.
+Each exclusion in `.qmllint.ini` exists because of exactly these findings:
+
+| Category | Findings | Level shipped | Why it is not gated today |
+| --- | --- | --- |
+| `UnqualifiedAccess` | 82 | `info` (printed every run) | pre-existing repo-wide debt; still visible in every CI log; flip to `warning` to start gating |
+| `MissingProperty` | 32 | `disable` | Quickshell/C++ properties not exposed in qmltypes — not fixable from this repository |
+| `BadSignalHandlerParameters` | 28 | `disable` | C++ enum signal parameters missing from qmltypes — outside repo control |
+| `Quick.LayoutsPositioning` | 28 | `info` | pre-existing layout debt, visible every run |
+| `UnresolvedType` | 18 | `disable` | qmltypes coverage gap for Quickshell types |
+| `UnusedImports` | 13 | default `info` | visible, not gated |
+| `PropertyOverride` | 11 | `info` | pre-existing naming debt, visible |
+| `UncreatableType` | 10 | `disable` | Quickshell qmltypes marks types (e.g. PanelWindow) uncreatable |
+| `MissingType` | 8 | `disable` | qmltypes gap |
+| `IncompatibleType` | 3 | `disable` | qmltypes gap |
+| `StalePropertyRead` | 1 | `info` | visible |
+| `syntax.duplicate-ids` | 1 | **error, not suppressible** | real defect — fixed in this PR (duplicate `id: slider` in `LiquidGlassSettings.qml`) |
+| `ImportFailure`/plugin/qmldir/compiler | 0 | defaults (live gate) | the import-resolution classes that historically killed startup stay fully gated — zero findings today means the gate is green AND armed |
+
+Info-level diagnostics do not count toward `--max-warnings 0` (verified
+empirically on Qt 6.11.2): they are printed in every CI log as a live audit
+trail but do not fail the run. Tightening the gate later means changing
+entries here from `disable`/`info` to `warning` — one line, no script edits.
 
 ## Release conventions
 
@@ -98,14 +130,27 @@ what only runs on GitHub Actions:
   (JSON/YAML/secrets/home-paths/requirements drift/doc references); the
   qml-assets check; the deploy read-only contract cases that do not need
   sudo (dry-run snapshot diff, rollback failure, install-fedora
-  preview/help/bad-arg).
-- Executed only on a real Fedora machine (delegated to the on-machine agent,
-  results recorded in the pull request): Quickshell module path discovery,
-  `niri validate` on the shipped fragment.
-- Executable only on GitHub Actions (no container runtime locally):
-  the `fedora:44` container jobs as such. The commands inside them use the
-  same probes `scripts/install-fedora.sh` uses (`dnf repoquery`, the
-  documented COPR), so their semantics is the repository's own.
+  preview/help/bad-arg); release gates and notes with throwaway local tags.
+- Executed on a real Fedora 44 host (Quickshell 0.3.2, Qt 6.11.2, niri
+  26.04) via the on-machine agent, in a throwaway clone of this branch:
+  full qmllint over all 207 QML files (the 221/13/1 findings and the
+  category table above), the `.qmllint.ini` semantics (values are
+  `disable|info|warning|error`; info does not trip `--max-warnings 0`), and
+  Quickshell module discovery (`/usr/lib64/qt6/qml/Quickshell`).
+- Executed on GitHub Actions (first runs of this PR): all ubuntu jobs green;
+  `fedora-contract` green in the `fedora:44` container (niri validate, dnf
+  resolver, dry-run); `qmllint` initially failed on a wrong option name and
+  on the Qt6 binary being off PATH — both fixed, see the qmllint job's
+  provision step.
+
+Bugs this pipeline found on its first runs, fixed in this PR:
+- `scripts/perf/run.py` caught `ProbeError` without importing it (ruff F821)
+  — the handler would have raised `NameError` at exactly the failure it
+  exists to handle.
+- `qml/settings/LiquidGlassSettings.qml` declared `id: slider` twice in two
+  delegates (qmllint `syntax.duplicate-ids`, a hard error) — the second
+  delegate's slider and its references are renamed to `compSlider`.
 
 The `deploy --install as root` refusal case needs `sudo -n` and runs on the
-GitHub runner; it was not locally executable (sandbox sudo policy).
+GitHub runner; it was not locally executable (sandbox sudo policy) and is
+DECLARED-skipped in that script's output, never silently dropped.

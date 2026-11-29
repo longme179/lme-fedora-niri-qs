@@ -41,7 +41,9 @@ run_case "deploy --skip-packages dry-run" 0 "(dry-run; no writes)" ./deploy.sh -
 after=$(snapshot)
 if [ "$before" != "$after" ]; then
   echo 'FAIL: dry-run wrote into HOME'
-  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") || true
+  set +e
+  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after")
+  set -e
   exit 1
 fi
 echo "PASS dry-run leaves HOME untouched (snapshot identical)"

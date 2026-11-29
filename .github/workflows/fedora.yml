@@ -32,7 +32,7 @@ jobs:
         run: |
           dnf -y --setopt=install_weak_deps=False install \
             git qt6-qtdeclarative-devel qt6-qtbase-devel qt6-qtsvg-devel \
-            dnf-plugins-core dnf5-plugins
+            qt6-qt5compat dnf-plugins-core dnf5-plugins
           # The official Fedora 44 updates repository now carries quickshell
           # 0.2.1 (a git snapshot) while this shell targets Quickshell 0.3.2+,
           # so the documented COPR is enabled deliberately and dnf resolves

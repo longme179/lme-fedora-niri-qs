@@ -150,6 +150,16 @@ Bugs this pipeline found on its first runs, fixed in this PR:
 - `qml/settings/LiquidGlassSettings.qml` declared `id: slider` twice in two
   delegates (qmllint `syntax.duplicate-ids`, a hard error) — the second
   delegate's slider and its references are renamed to `compSlider`.
+- Environment drift, worked around in the workflow: the official Fedora 44
+  updates repository now ships **quickshell 0.2.1** (a git snapshot) while
+  the shell targets Quickshell 0.3.2+. The qmllint job enables the
+  documented COPR deliberately so dnf resolves to the newer EVR; the
+  official 0.2.1 package also owns no directory entries, so the module-path
+  discovery now cuts at `/Quickshell` instead of matching a bare directory
+  line. NOTE for the owner: `install-fedora.sh`'s probe-first logic
+  installs whatever quickshell official repos carry (0.2.1 today) — the
+  0.3.2+ requirement is not version-checked anywhere; that is a repo-side
+  decision, recorded here rather than silently patched.
 
 The `deploy --install as root` refusal case needs `sudo -n` and runs on the
 GitHub runner; it was not locally executable (sandbox sudo policy) and is

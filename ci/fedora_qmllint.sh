@@ -50,17 +50,23 @@ if ! grep -qE 'qmllint 6\.' <<<"$VERSION"; then
   echo "FATAL: qmllint is not the Qt 6 tool (${VERSION:-no version output}) - refusing a fake green from the Qt5 syntax-only binary"; exit 3
 fi
 
-# Locate the Quickshell QML module directory and derive the shared import
-# root that also holds the Qt6 modules (e.g. /usr/lib64/qt6/qml).
-QS_DIR=""
-if QS_DIR="$(rpm -ql quickshell | grep -m1 -E 'qml/Quickshell/?$')"; then
-  [ -n "$QS_DIR" ] || { echo 'FATAL: Quickshell QML module not found via rpm -ql'; exit 3; }
+# Locate the Quickshell QML module and derive the shared import root that also
+# holds the Qt6 modules (e.g. /usr/lib64/qt6/qml).
+# The first rpm -ql line that MENTIONS qml/Quickshell can be the bare module
+# directory (COPR build) or a file deep inside it (the official Fedora 44
+# quickshell 0.2.1 package owns no directory entries) - both forms yield the
+# same root after cutting at "/Quickshell". Verified against both packages.
+QS_LINE=""
+if QS_LINE="$(rpm -ql quickshell | grep -m1 'qml/Quickshell')"; then
+  [ -n "$QS_LINE" ] || { echo 'FATAL: Quickshell QML module not found via rpm -ql'; exit 3; }
 else
-  echo 'FATAL: Quickshell QML module not found via rpm -ql'; exit 3
+  echo 'FATAL: Quickshell QML module not found via rpm -ql (is quickshell installed?)'; exit 3
 fi
-IMPORTS=$(dirname "$(dirname "${QS_DIR%/}")")
-echo "Quickshell module: ${QS_DIR%/}"
+IMPORTS="${QS_LINE%%/Quickshell*}"
+echo "Quickshell evidence: $QS_LINE"
 echo "Import root: $IMPORTS"
+[ -d "$IMPORTS/Quickshell" ] || { echo "FATAL: $IMPORTS/Quickshell is not a directory on disk"; exit 3; }
+[ -f "$IMPORTS/Quickshell/qmldir" ] || { echo "FATAL: $IMPORTS/Quickshell/qmldir missing - the module cannot resolve"; exit 3; }
 
 mapfile -t files < <( { find qml -name '*.qml'; find . -maxdepth 1 -name '*.qml'; } | sort -u)
 [ "${#files[@]}" -gt 0 ] || { echo 'FATAL: no QML files found'; exit 3; }

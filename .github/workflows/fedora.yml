@@ -33,9 +33,14 @@ jobs:
           dnf -y --setopt=install_weak_deps=False install \
             git qt6-qtdeclarative-devel qt6-qtbase-devel qt6-qtsvg-devel \
             dnf-plugins-core dnf5-plugins
-          if ! dnf -q repoquery --available quickshell >/dev/null 2>&1; then
-            dnf -y copr enable errornointernet/quickshell
-          fi
+          # The official Fedora 44 updates repository now carries quickshell
+          # 0.2.1 (a git snapshot) while this shell targets Quickshell 0.3.2+,
+          # so the documented COPR is enabled deliberately and dnf resolves
+          # to the higher EVR from it. install-fedora.sh's own fallback logic
+          # (probe first, COPR only when absent) is exercised by the
+          # fedora-contract job instead - here the goal is the right module
+          # version for type resolution, not installer behavior.
+          dnf -y copr enable errornointernet/quickshell
           dnf -y install quickshell
           # Fedora keeps qmllint and the other Qt6 tools under /usr/lib64/qt6/bin,
           # which is NOT on PATH in a minimal container (verified on a real

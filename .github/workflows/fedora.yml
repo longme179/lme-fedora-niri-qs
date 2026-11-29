@@ -1,0 +1,58 @@
+# Checks that need the real Fedora 44 stack (Qt6 qmllint + Quickshell module,
+# niri validator, dnf resolver) run inside a stock fedora:44 container so they
+# are reproducible from zero on GitHub Actions.
+#
+# Quickshell is not in Fedora's official repositories (verified against
+# packages.fedoraproject.org; requirements-fedora.txt documents the same),
+# so the Quickshell QML module is installed through the COPR that
+# scripts/install-fedora.sh itself documents as the fallback. The provision
+# step mirrors that script's own logic: query first, enable the COPR only
+# when the package is absent.
+#
+# NOT COVERED here (impossible to verify honestly in a container): GPU/
+# Wayland rendering, niri blur behaviour, PipeWire/Serpantinum audio,
+# BlueZ devices, charging sysfs, fcitx5, swaylock - see docs/CI.md.
+name: Fedora
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: fedora-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qmllint:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    steps:
+      - name: "Provision (git is installed first so checkout works in-container)"
+        run: |
+          dnf -y --setopt=install_weak_deps=False install \
+            git qt6-qtdeclarative-devel qt6-qtbase-devel qt6-qtsvg-devel \
+            dnf-plugins-core dnf5-plugins
+          if ! dnf -q repoquery --available quickshell >/dev/null 2>&1; then
+            dnf -y copr enable errornointernet/quickshell
+          fi
+          dnf -y install quickshell
+          command -v qmllint >/dev/null || { echo 'FATAL: qmllint missing'; exit 3; }
+          qmllint --version
+      - uses: actions/checkout@v4
+      - run: ./ci/fedora_qmllint.sh
+  fedora-contract:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    steps:
+      - name: Provision
+        run: |
+          dnf -y --setopt=install_weak_deps=False install git python3 niri \
+            dnf-plugins-core dnf5-plugins
+          if ! dnf -q repoquery --available quickshell >/dev/null 2>&1; then
+            dnf -y copr enable errornointernet/quickshell
+          fi
+          niri --version
+      - uses: actions/checkout@v4
+      - run: ./ci/fedora_contract.sh

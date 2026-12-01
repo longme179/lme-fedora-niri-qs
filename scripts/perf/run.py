@@ -22,8 +22,11 @@ the scenarios run; each one ends at its next repetition when less than 45 s rema
 In <out>: records.json (one record per repetition), meta.json, summary.json, summary.md,
 probe/ (probe logs), state/ (stand-in logs, config snapshot, verify.json), inject.log
 (the replay script: every input with its time), sampler.jsonl, ref.log, kernel.log,
-standin.log, preflight.log. Exit code 0 = ran and the session is back; 1 = the run failed;
-2 = refused before the swap (nothing to restore); 3 = ran, but the session is NOT as it was.
+standin.log, preflight.log. Exit code 0 = ran, criteria PASS and the session is back;
+1 = the run failed; 2 = refused before the swap (nothing to restore); 3 = ran, but the
+session is NOT as it was; 4 = ran and the session is back, but a measured criterion
+FAILED; 5 = ran and the session is back, but the verdict is INCOMPLETE (missing CPU
+samples, no refresh rate, a truncated run: never treat as a pass).
 """
 import argparse
 import json
@@ -324,6 +327,16 @@ def live(args) -> int:
     say(f"restore: {'OK, the deployed shell is back' if code == 0 else 'NOT VERIFIED, read verify.json'}; summary: {out / 'summary.md'}")
     if failure.startswith(("FAILED", "ABORTED", "STOPPED")) and code == 0:
         code = 1
+    # The perf verdict rides on top of the session codes and never masks them:
+    # 4 = the measured criteria FAILED, 5 = they could not be evaluated (INCOMPLETE).
+    # A restore problem (3) stays more severe than any perf outcome.
+    if code in (0, 1):
+        perf = (summary.get("verdict") or {}).get("verdict")
+        if perf == "FAIL":
+            code = 4
+        elif perf == "INCOMPLETE" and code == 0:
+            code = 5
+    say(f"verdict: {(summary.get('verdict') or {}).get('verdict')}; exit {code}")
     return code
 
 
@@ -414,6 +427,9 @@ def simulated(args) -> int:
         "label": args.label, "ref": "", "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "epoch_ms": started,
         "seconds": round((ctx.now() - started) / 1000.0, 1), "simulated": True, "scenarios": specs, "faults": args.faults,
         "warmup_end_ms": ctx.meta.get("warmup_end_ms"), "truncated": ctx.meta.get("truncated"), "ended": failure or "finished",
+        # The model renders on a 120 Hz grid (sim.py FRAME_MS); recorded so the frame budget
+        # criteria and the verdict have a refresh rate to chew on, like a live run would.
+        "screen": {"name": "model", "refresh_hz": 120.0},
     }, indent=1) + "\n")
     summary = analyze.summarize(out)
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")

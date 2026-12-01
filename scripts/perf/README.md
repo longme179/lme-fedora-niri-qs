@@ -20,7 +20,7 @@ fix with numbers. Nothing here changes what the shell does; the probe only watch
 | `scenarios.py` | S4/S2/S1/S3: real input, probe timeline, one functional assertion per number |
 | `sim.py` | a model of the shell for the offline self-test (`run.py --simulate`, faults on purpose) |
 | `selftest.py` | 9 cases on the model: every detector must fire on its fault and stay silent on a healthy run |
-| `analyze.py` | records -> medians/p95/max, failure rates, exit criteria, before/after tables |
+| `analyze.py` | records -> medians/p95/max, failure rates, exit criteria, CPU per process, verdict PASS/FAIL/INCOMPLETE with exit codes (0/1/2), before/after tables with a regression verdict |
 | `standin.py` | swap the deployed shell for an instrumented one and put everything back (dead-man timer) |
 | `restore_shell.sh` | the restore, idempotent, armed with retry timers |
 | `drill_standin.py` | swap/restore drill against a stand-in shell (sandbox) |
@@ -30,10 +30,29 @@ fix with numbers. Nothing here changes what the shell does; the probe only watch
 | `probe/Probe.qml` | the probe singleton copied into a scratch tree: marks, frames, state sampler, `defer()` wrapping every `Qt.callLater` so a stall names its site |
 | `inject.py` + `uinput_inject.c` | real input through one uinput device pair (keyboard + absolute pointer) |
 | `probe.py` | talk to the probe (IPC to observe and open a top-level panel; never to switch tabs) |
-| `sampler.py` | external RSS/CPU sampler of the shell and Settings processes |
+| `sampler.py` | external RSS/CPU sampler of the shell and Settings processes (per-thread CPU, child CPU via cutime+cstime, context switches, schedstat) |
 | `refclient.qml` | reference Wayland client: is the compositor alive when the shell is not |
 | `preflight.qml` | parse-check every QML file of a tree before anything is swapped |
 
+## Verdict contract (CPU plan P0)
+
+- `analyze.py` ends with a verdict: **PASS** (all criteria hold, CPU data present),
+  **FAIL** (a criterion failed or the session was not restored), **INCOMPLETE**
+  (missing CPU samples, no usable refresh rate, a truncated run, a restarted PID:
+  never treated as a pass). Exit code 0/1/2 respectively.
+- `run.py` maps the verdict onto its own exit codes: 4 = criteria FAIL, 5 = INCOMPLETE,
+  on top of the session codes (1/2/3), which stay more severe.
+- The frame budget follows the measured `meta.screen.refresh_hz` (1000/Hz). A run
+  without a usable refresh rate is INCOMPLETE for the frame criteria — a 60 Hz screen
+  is never judged with the 120 Hz budget, and there is no silent fallback.
+- CPU per process comes from the sampler's `threads` records: total, GUI thread
+  (tid == pid), render threads (`QSGRenderThread`), child CPU (`cutime+cstime`) and
+  wake-ups/s (voluntary context switches), differenced only inside one PID lifetime;
+  a PID restart makes the run INCOMPLETE instead of merging samples.
+- The A/B comparison lists regressions with the noise rule of the measurement
+  contract (worse by more than max(5% of A, absolute floor)); any regression makes
+  the A/B exit non-zero. The floors are provisional until the P1 baseline fixes them.
+- `ci/unit/test_perf_verdict.py` exercises all of this offline: no shell, no /proc.
 ## Rules baked into the code
 
 - The IPC never switches a tab or a page; it may open a top-level panel (one S4 route) and

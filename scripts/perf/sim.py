@@ -121,6 +121,16 @@ class SimShell:
         self.building = {"cc": set(), "settings": set()}
         self.settings = {"alive": False, "shown": False, "page": FIRST_PAGE}    # the other process
         self.handles = {name: open(path, "a", buffering=1) for name, path in self.paths.items()}
+        # The model's own /proc: sampler.jsonl with one threads record per 40 ms sample, so
+        # the CPU aggregation of analyze.py has a healthy baseline to add up (CPU plan P0:
+        # a selftest that cannot produce CPU numbers could never prove the verdict contract).
+        self.sampler = open(self.out / "sampler.jsonl", "a", buffering=1)
+        self.cpu_ms = 0.0           # shell thread CPU so far (one GUI thread in the model)
+        self.gui_ms = 0.0
+        self.render_ms = 0.0
+        self.settings_cpu_ms = 0.0
+        self.child_ms = 0.0
+        self.switches = 0
         self.write("shell", f"@@PROBE sink epoch={self.origin + 5:.0f} clock=5 t0=0 hires=true")
         threading.Thread(target=self.loop, daemon=True).start()
 
@@ -284,7 +294,43 @@ class SimShell:
             self.run_due(now)
             if now >= next_sample:
                 self.sample()
+                self.sample_cpu(now)
                 next_sample = now + 40
+
+    def sample_cpu(self, now):
+        """One sampler.py-shaped threads record: the model burns GUI-thread CPU while it has
+        something on screen and while tasks run, and nothing while idle. A freeze counts as
+        CPU too (a busy loop), which is what a real frozen GUI thread looks like from /proc."""
+        busy = bool(self.s["panelOpen"] or self.s["island"] or self.settings["shown"]) or bool(self.tasks)
+        gui_burn = 60.0 if busy else 4.0            # ms of CPU per 40 ms sample
+        render_burn = 18.0 if busy else 1.0
+        if self.freeze:
+            gui_burn = 39.0
+        self.cpu_ms += gui_burn + render_burn
+        self.gui_ms += gui_burn
+        self.render_ms += render_burn
+        self.child_ms += 3.0 if busy else 0.3
+        self.switches += 12 if busy else 2
+        if self.settings["alive"]:
+            self.settings_cpu_ms += 8.0 if self.settings["shown"] else 0.5
+        def thread_table(pid, gui_ms, render_ms):
+            # sampler.py shape: {tid: [name, state, utime_ms, stime_ms, wchan]}; tid 1 == pid is
+            # the GUI thread, a named render thread carries the scene graph cost.
+            return {"1": ["quickshell", "R", round(gui_ms * 0.7), round(gui_ms * 0.3), "do_nanosleep"],
+                    "7": ["QSGRenderThread", "R", round(render_ms * 0.7), round(render_ms * 0.3), "do_nanosleep"]}
+        procs = {"shell": {"pid": 41111, "rss_kb": 250000,
+                           "threads": thread_table(41111, self.gui_ms, self.render_ms),
+                           "proc": {"child_ms": round(self.child_ms), "voluntary": self.switches,
+                                    "nonvoluntary": 3, "sched_ns": 0, "starttime": "12"},
+                           "thread_extras": {"1": {"voluntary": self.switches, "nonvoluntary": 1, "sched_ns": 0}}}}
+        if self.settings["alive"]:
+            procs["settings"] = {"pid": 42222, "rss_kb": 120000,
+                                 "threads": thread_table(42222, self.settings_cpu_ms, 0.0),
+                                 "proc": {"child_ms": 0, "voluntary": 0, "nonvoluntary": 0, "sched_ns": 0,
+                                          "starttime": "34"},
+                                 "thread_extras": {}}
+        self.sampler.write(json.dumps({"t": round(self.origin + now, 3), "kind": "threads", "procs": procs},
+                                       separators=(",", ":")) + "\n")
 
     # ---- what the probe answers ------------------------------------------------------------------
     def state(self, proc):

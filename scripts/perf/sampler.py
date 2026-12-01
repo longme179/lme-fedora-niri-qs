@@ -64,6 +64,61 @@ def read_threads(pid: int) -> dict:
     return found
 
 
+def read_proc(pid: int) -> dict:
+    """Child CPU (cutime+cstime), context switches and schedstat of the whole process.
+
+    The thread table answers "which thread", this answers "and everything the children
+    burned on top". Without it a short-lived `niri msg` or `wlsunset` restart lands in no
+    thread total and CPU can be undercounted (CPU plan N5).
+    """
+    out = {"child_ms": None, "voluntary": None, "nonvoluntary": None, "sched_ns": None, "starttime": None}
+    try:
+        with open(f"/proc/{pid}/stat") as handle:
+            stat = handle.read()
+        close = stat.rindex(")") + 2
+        fields = stat[close:].split()
+        # fields[11..14] are utime, stime, cutime, cstime of the post-parenthesis split
+        out["child_ms"] = round((int(fields[13]) + int(fields[14])) * TICK_MS)
+        out["starttime"] = fields[19]
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("voluntary_ctxt_switches:"):
+                out["voluntary"] = int(line.split()[1])
+            elif line.startswith("nonvoluntary_ctxt_switches:"):
+                out["nonvoluntary"] = int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    try:
+        out["sched_ns"] = int(Path(f"/proc/{pid}/schedstat").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        pass
+    return out
+
+
+def thread_extras(pid: int) -> dict:
+    """Per-thread context switches and schedstat, keyed by tid (GUI/render wake-up attribution)."""
+    out = {}
+    try:
+        tasks = list(os.scandir(f"/proc/{pid}/task"))
+    except OSError:
+        return out
+    for entry in tasks:
+        switches = {}
+        try:
+            for line in Path(f"{entry.path}/status").read_text().splitlines():
+                if line.startswith("voluntary_ctxt_switches:"):
+                    switches["voluntary"] = int(line.split()[1])
+                elif line.startswith("nonvoluntary_ctxt_switches:"):
+                    switches["nonvoluntary"] = int(line.split()[1])
+            switches["sched_ns"] = int(Path(f"{entry.path}/schedstat").read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            continue
+        out[entry.name] = switches
+    return out
+
+
 def rss_kb(pid: int) -> int:
     try:
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
@@ -216,7 +271,8 @@ class Sampler:
                         del self.pids[name]
                         self.write(t=round(now_ms(), 3), kind="settings", pid=pid, gone=True)
                     continue
-                procs[name] = {"pid": pid, "rss_kb": rss_kb(pid), "threads": read_threads(pid)}
+                procs[name] = {"pid": pid, "rss_kb": rss_kb(pid), "threads": read_threads(pid),
+                               "proc": read_proc(pid), "thread_extras": thread_extras(pid)}
             if procs:
                 self.write(t=round(now_ms(), 3), kind="threads", procs=procs)
             if not alive(args.pid):

@@ -247,16 +247,28 @@ class Probe:
         return self.tail(name).read()
 
     def screen(self) -> dict:
-        """The focused output in logical pixels, the coordinate space of the injector and of the rects."""
+        """The focused output in logical pixels, the coordinate space of the injector and of the rects.
+
+        niri's "current_mode" is an INDEX into "modes" (and reads 0 on a set-up like the owner's),
+        not a mode object; the mode's field is "refresh_rate" in mHz. The old dict-with-"refresh"
+        read made refresh_hz None on every live run, so the frame criteria never evaluated.
+        """
         focused = niri(["focused-output"], self.env)
         name = focused.get("name") or next(iter(niri(["outputs"], self.env)), "")
         outputs = niri(["outputs"], self.env)
         info = outputs.get(name) or {}
         logical = info.get("logical") or {}
-        mode = info.get("current_mode") or {}
+        modes = info.get("modes") or []
+        mode = {}
+        current = info.get("current_mode")
+        if isinstance(current, dict):          # a future/other niri that inlines the mode
+            mode = current
+        elif isinstance(current, int) and 0 <= current < len(modes):
+            mode = modes[current] or {}        # the index form every live run has shown
+        refresh_mhz = mode.get("refresh_rate") or mode.get("refresh") or 0
         return {"name": name, "x": logical.get("x", 0), "y": logical.get("y", 0), "width": logical.get("width", 0),
                 "height": logical.get("height", 0), "scale": info.get("logical", {}).get("scale"),
-                "refresh_hz": round(mode.get("refresh", 0) / 1000.0, 2) if mode.get("refresh") else None,
+                "refresh_hz": round(refresh_mhz / 1000.0, 2) if refresh_mhz else None,
                 "outputs": len(outputs)}
 
     # ---- compositor ------------------------------------------------------------------------

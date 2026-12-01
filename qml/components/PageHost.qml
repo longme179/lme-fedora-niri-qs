@@ -35,6 +35,11 @@ Item {
     // True while the shown page slides in (prewarm() gates use it to stay out of the way).
     readonly property bool entering: enterMotion.running
     signal pageLoaded(var item)
+    // The item that just became the shown page (CPU plan P2a). Parked pages have no
+    // observable "I am presented" state of their own — parking is an x offset, visible
+    // stays true for the whole retained tree — so pages doing background work subscribe
+    // through this hook and unsubscribe when another page is presented instead.
+    signal pagePresented(var item)
 
     function touch(pageKey) {
         const i = order.indexOf(pageKey);
@@ -120,6 +125,7 @@ Item {
         touch(page.pageKey);
         const hadFocus = !!shown && shown.activeFocus;
         shown = page;
+        pagePresented(page.item || null);   // parked pages learn they are no longer it
         page.focus = true;
         if (hadFocus) page.forceActiveFocus();
         if (animate && Theme.animations) { enter = 0; enterMotion.restart(); }

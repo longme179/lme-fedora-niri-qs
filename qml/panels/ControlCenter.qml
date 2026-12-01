@@ -147,10 +147,12 @@ GlassPanel {
             // unvisited tab shortly after the panel opens, so clicks only switch.
             property var pending: []
             property double warmedAt: 0
+            property bool warmDone: false
             function warmNext() {
                 if (Date.now() - warmedAt < 350) return;
                 warmedAt = Date.now();
                 if (pending.length) dashboard.preload([pending.shift().id]);
+                warmDone = !pending.length   // a plain bool, so the running binding re-evaluates
             }
             // Tab builds incubate (asyncPages): the walk only STARTS builds in quiet
             // windows, and a clicked tab preempts an in-flight incubation. The sync
@@ -161,14 +163,18 @@ GlassPanel {
                 interval: 350; repeat: true
                 // Runs while the panel is open and — once the stage prewarm builds
                 // this tree in the background — also while it sits retained, so
-                // the tab walk completes before the first open ever happens.
-                running: root.initialized && (root.visible || dashboard.entries && Object.keys(dashboard.entries).length > 0)
+                // the tab walk completes before the first open ever happens. The
+                // timer STOPS when the walk is finished (CPU plan Q4/P2a): it used
+                // to keep waking ~2.86 times per second forever after the last tab
+                // was built, because `entries` stays populated once retained.
+                running: root.initialized && !dashboard.warmDone
+                         && (root.visible || dashboard.entries && Object.keys(dashboard.entries).length > 0)
                 onTriggered: dashboard.warmNext()
-                onRunningChanged: if (running) dashboard.pending = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id)
+                onRunningChanged: if (running) { dashboard.warmDone = false; dashboard.pending = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
             }
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }
-            onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; }
+            onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; if (item && "host" in item) item.host = dashboard; }
             onKeyChanged: root.lastTabChange = Date.now()
         }
     }

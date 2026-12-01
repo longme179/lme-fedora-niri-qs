@@ -21,10 +21,42 @@ Item {
     }
     function percent(value) { return value === null || value === undefined ? "—" : Number(value).toFixed(1)+"%"; }
     function bytes(value) { if (value === null || value === undefined) return "—"; return value >= 1048576 ? (value/1048576).toFixed(1)+" MiB" : (value/1024).toFixed(1)+" KiB"; }
-    function subscribe() { MonitorState.enabled = true; if (ShellState.backendReady) ShellState.run("monitor", {enabled: true}); }
-    Component.onCompleted: subscribe()
-    Component.onDestruction: { MonitorState.enabled = false; if (ShellState.backendReady) ShellState.run("monitor", {enabled: false}); }
-    Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.subscribe(); } }
+    // Consumer-counted subscription (CPU plan P2a): the page is RETAINED after its
+    // first visit, so Component.onDestruction never runs, and the old always-on
+    // subscribe kept /proc/net/dev + the backend process-table sampling running
+    // forever after one Monitor visit. The host's pagePresented hook flips
+    // `presenting`; a parked page unsubscribes, the presented tab resubscribes
+    // (the same consumer-count pattern as WifiWidget/ShellState.watchWifi).
+    //
+    // The unsubscribe is DEBOUNCED (5 s): a quick tab cycle presents and parks the
+    // page within milliseconds, and each flip used to send a monitor IPC — the
+    // backend rebuilds its sampler on every enable, and the empty state between
+    // flips tears the process table down to "Connecting…", so a fast tab walk
+    // paid the resubscribe cost dozens of times per visit round. 5 s of grace
+    // keeps one subscription across the walk; the parked page still unsubscribes
+    // once the cycling stops.
+    property bool presenting: false
+    property Timer unsubscribeDelay: Timer {
+        interval: 5000
+        onTriggered: root.syncSubscription()   // presenting is settled false by now
+    }
+    function syncSubscription() {
+        const wanted = presenting;
+        if (wanted === MonitorState.enabled) return;   // no state change, no IPC
+        if (wanted) { unsubscribeDelay.stop(); MonitorState.enabled = true; if (ShellState.backendReady) ShellState.run("monitor", {enabled: true}); }
+        else { MonitorState.enabled = false; if (ShellState.backendReady) ShellState.run("monitor", {enabled: false}); }
+    }
+    onPresentingChanged: {
+        if (presenting) syncSubscription();   // subscribe at once; park defers to the debounce
+        else unsubscribeDelay.restart();
+    }
+    // The control-center host announces every presentation; this page is `it` when
+    // the announcement names this item, and a different page means park -> unsubscribe.
+    property var host: null
+    onHostChanged: if (host) host.pagePresented.connect(function(item) { root.presenting = (item === root); })
+    Component.onCompleted: syncSubscription()   // presenting is false: nothing subscribed until the first presentation
+    Component.onDestruction: { unsubscribeDelay.stop(); MonitorState.enabled = false; if (ShellState.backendReady) ShellState.run("monitor", {enabled: false}); }
+    Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady && root.presenting) root.syncSubscription(); } }
     Flickable {
         id: scroll; anchors.fill: parent; clip: true
         contentWidth: width; contentHeight: body.implicitHeight + 16; boundsBehavior: Flickable.StopAtBounds

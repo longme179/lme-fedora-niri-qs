@@ -36,10 +36,20 @@ QtObject {
     readonly property var section: ({cores: coreRows, interfaces: interfaceRows, history: history,
                                     sampledAt: sampledAt, error: monitorError})
 
-    // The system poll: 2 s, matching the backend's --interval default (plan §5 Q2, no A6 change).
-    // procfs has no inotify — watchChanges stays false and the timer drives reload()s.
-    property Timer poll: Timer {
+    // Two polls (CPU plan P2a), both 2 s — the backend --interval default (no A6 change):
+    //  - the summary poll feeds the bar's resources caption and the control dashboard tile
+    //    (systemFields: aggregate cpu + memory). It keeps running in every native session:
+    //    the bar asks for CPU% all day, and stopping it would blank those.
+    //  - the detail poll builds the monitor panel's tables — per-core rows, net interfaces
+    //    and the rate history — plus the /proc/net/dev read. A consumer-gated poll
+    //    (CPU plan P2a): with `enabled` false (no System monitor surface open) those reads
+    //    and row builds stop instead of re-reading /proc forever while nobody looks.
+    property Timer summaryPoll: Timer {
         interval: 2000; running: root.nativeMode; repeat: true
+        onTriggered: { statView.reload(); memView.reload(); }
+    }
+    property Timer detailPoll: Timer {
+        interval: 2000; running: root.nativeMode && root.enabled; repeat: true
         onTriggered: root.tick()
     }
     property ElapsedTimer netClock: ElapsedTimer {}  // the net window: restarted only on monitor ticks
@@ -67,16 +77,14 @@ QtObject {
     onEnabledChanged: if (nativeMode && enabled) netInterval = 0
 
     function tick() {
-        if (enabled) {
-            // The completed net window: history pairs this interval's rates with the same window's
-            // cpu/memory (both were ingested during the previous tick).
-            const elapsed = netClock.restart();
-            netInterval = elapsed;
-            pushHistory(elapsed > 0 ? elapsed : 0);
-            netView.reload();
-        }
-        statView.reload();
-        memView.reload();
+        // The completed net window: history pairs this interval's rates with the same window's
+        // cpu/memory (both were ingested during the previous tick — by the summary poll now;
+        // see its comment: the detail poll must not also reload statView/memView, or the
+        // two 2 s timers drift apart and each source is read twice per interval).
+        const elapsed = netClock.restart();
+        netInterval = elapsed;
+        pushHistory(elapsed > 0 ? elapsed : 0);
+        netView.reload();
     }
 
     function ingestStat(text) {

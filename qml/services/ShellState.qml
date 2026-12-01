@@ -367,6 +367,7 @@ QtObject {
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-session-daemons"] : []) // Q4: the native services own wlsunset/swayidle
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-weather"] : []) // Q5: WeatherState.qml owns weather; the backend section stays fetch-idle (A/B window)
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-wallpaper"] : []) // Q5 leg 2: WallpaperState.qml owns the scheduler; the backend keeps user saves (A/B window)
+            .concat(!root.backendDemo && !root.settingsApp ? ["--no-system-probes"] : []) // CPU plan P3: NativeState/SystemMerge own audio/microphone/network/power profiles; the backend stops their fork+exec probes (idle CPU)
         stdinEnabled: true
         running: true
         stdout: SplitParser { onRead: data => root.accept(data) }

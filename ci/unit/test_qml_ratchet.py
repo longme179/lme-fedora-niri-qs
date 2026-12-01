@@ -10,6 +10,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import unittest.mock  # noqa: F401  (patch used in Qt5 refusal cases)
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -115,6 +116,26 @@ class TestRatchetCheck(unittest.TestCase):
         self.baseline.unlink()
         code, _ = self.check(Baseline.scan_with({}))
         self.assertEqual(code, 3)
+
+
+
+
+class TestQt5Refusal(unittest.TestCase):
+    def test_qt5_binary_is_refused(self):
+        # "qmllint 1.0" is the Qt5-era binary (syntax-check only, observed on the
+        # calibration host); it must never produce a baseline.
+        import subprocess
+        with unittest.mock.patch.object(subprocess, "run",
+                                        return_value=subprocess.CompletedProcess([], 0, stdout="qmllint 1.0\n")):
+            with self.assertRaises(SystemExit) as caught:
+                ratchet.qmllint_version("/usr/bin/qmllint")
+            self.assertIn("not the Qt 6 tool", str(caught.exception))
+
+    def test_qt6_binary_is_accepted(self):
+        import subprocess
+        with unittest.mock.patch.object(subprocess, "run",
+                                        return_value=subprocess.CompletedProcess([], 0, stdout="qmllint 6.11.2\n")):
+            self.assertEqual(ratchet.qmllint_version("/usr/lib64/qt6/bin/qmllint"), "6.11.2")
 
 
 if __name__ == "__main__":

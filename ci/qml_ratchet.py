@@ -46,7 +46,14 @@ def qmllint_version(binary: str) -> str:
     match = VERSION_RE.search(done.stdout) or VERSION_RE.search(done.stderr)
     if not match:
         raise SystemExit(f"cannot read the qmllint version from {binary!r}: {done.stdout!r} {done.stderr!r}")
-    return match.group(1)
+    version = match.group(1)
+    # A Qt5-era qmllint reports "qmllint 1.0" (observed: qt5-qtdeclarative-devel
+    # 5.15.18) and syntax-checks only — it would produce a 0-finding baseline that
+    # gates nothing. Refuse it the same way fedora_qmllint.sh does.
+    if not version.startswith("6."):
+        raise SystemExit(f"{binary} is qmllint {version}, not the Qt 6 tool — refusing a fake-green baseline; "
+                         "install qt6-qtdeclarative-devel (the real binary lives under /usr/lib64/qt6/bin)")
+    return version
 
 
 def normalized(message: str) -> str:

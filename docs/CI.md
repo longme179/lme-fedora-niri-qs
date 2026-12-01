@@ -105,6 +105,25 @@ Each exclusion in `.qmllint.ini` exists because of exactly these findings:
 | `syntax.duplicate-ids` | 1 | **error, not suppressible** | real defect — fixed in this PR (duplicate `id: slider` in `LiquidGlassSettings.qml`) |
 | `ImportFailure`/plugin/qmldir/compiler | 0 | defaults (live gate) | the import-resolution classes that historically killed startup stay fully gated — zero findings today means the gate is green AND armed |
 
+### The debt ratchet (P5)
+
+`ci/qml_ratchet.py` turns the visible-but-ungated info trail into a one-way
+gate. `scan` fingerprints every qmllint `--json` finding as
+`category | relative path | normalized message` (line/column, numbers and
+quoted names stripped, multiplicity kept) and writes
+`ci/qml_lint_baseline.json` with the qmllint version in its header.
+`check`, run by `ci/fedora_qmllint.sh` after the `--max-warnings 0` pass,
+fails on any finding that is not in the baseline — even when the total count
+went down — and prints the three numbers that matter: `baseline`, `new`,
+`fixed`. A qmllint version change refuses to compare (re-baseline in its own
+PR). Inline `// qmllint disable` comments are counted against a one-entry
+allowlist (`qml/services/BluetoothState.qml`, the shipped suppression); a new
+inline suppression outside it fails the run. A Qt5-era qmllint (reports
+"qmllint 1.0", syntax-checks only — observed on a developer host) is refused
+before it can write a zero-finding baseline. While the baseline file is
+absent the ratchet stays unarmed and only prints the proposal; committing
+the reviewed baseline arms it.
+
 Info-level diagnostics do not count toward `--max-warnings 0` (verified
 empirically on Qt 6.11.2): they are printed in every CI log as a live audit
 trail but do not fail the run. Tightening the gate later means changing

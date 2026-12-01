@@ -83,4 +83,18 @@ for f in "${files[@]}"; do
   "$QMLLINT" --max-warnings 0 -I "$IMPORTS" "$f" || { echo "QMLLINT FAIL: $f"; fail=1; }
 done
 [ "$fail" -eq 0 ] && echo "OK: ${#files[@]} QML files lint clean"
+
+# The debt ratchet (CPU plan P5): the --max-warnings 0 pass above gates warnings
+# only; info-level debt stays visible but ungated. The ratchet fingerprints every
+# finding and fails on any NEW one against the tracked baseline
+# ci/qml_lint_baseline.json. When the baseline is absent (first landing, or a
+# deliberate re-baseline PR) the run only PRINTS what scan would record and stays
+# green here; committing the baseline afterwards turns the ratchet on.
+if [ -f ci/qml_lint_baseline.json ]; then
+  python3 ci/qml_ratchet.py check --qmllint "$QMLLINT" --imports "$IMPORTS" || fail=1
+else
+  echo "NOTE: ci/qml_lint_baseline.json is absent — ratchet not armed yet."
+  python3 ci/qml_ratchet.py scan --qmllint "$QMLLINT" --imports "$IMPORTS" --out /tmp/qml_lint_baseline_proposal.json
+  echo "Proposal written to /tmp/qml_lint_baseline_proposal.json: commit it (reviewed) to arm the gate."
+fi
 exit "$fail"

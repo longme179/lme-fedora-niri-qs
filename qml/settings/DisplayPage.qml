@@ -17,6 +17,18 @@ ColumnLayout {
     property bool dirty: false
     property string selectedName: ""
     property real now: Date.now()
+    // Presentation gate (CPU plan P2b): this page is RETAINED after its first visit and
+    // `visible` stays true while it is parked (parking is an x offset) and while the
+    // settings window is closed — so `visible` cannot gate the refresh timer. The host
+    // flips `presented` (true only for the shown page of an active window); the timer
+    // and the now-clock stop on a parked or closed page, and one refresh fires when it
+    // is presented again so the layout view is never stale.
+    property bool presented: false
+    onPresentedChanged: if (presented) refreshView()
+    function refreshView() {
+        root.now = Date.now();
+        if (ShellState.backendReady && !ShellState.pendingActions.displayRefresh) ShellState.run("displayRefresh");
+    }
     readonly property bool testing: ["applying", "pending", "reverting"].includes(preview.status)
     readonly property var selected: drafts.find(d => d.name === selectedName) || drafts[0] || null
     readonly property var output: outputs.find(o => selected && o.name === selected.name) || null
@@ -43,13 +55,13 @@ ColumnLayout {
             if (ShellState.lastResult && ShellState.lastResult.ok && ShellState.lastResult.action === "displayConfirm") root.dirty = false;
         }
     }
-    Timer { interval: 3000; repeat: true; running: root.visible; onTriggered: { root.now = Date.now(); if (ShellState.backendReady && !ShellState.pendingActions.displayRefresh) ShellState.run("displayRefresh"); } }
+    Timer { interval: 3000; repeat: true; running: root.presented; onTriggered: root.refreshView() }
     SettingsCard {
         visible: ShellState.batterySaverActive
         title: "Battery saver controls display modes"
         description: "Resolution and refresh rate are temporarily limited. Turn off Battery saver in Behavior before applying another display layout."
     }
-    SettingsCard { MirrorControls { Layout.fillWidth: true } }
+    SettingsCard { MirrorControls { presented: root.presented; Layout.fillWidth: true } }
     SettingsCard {
         title: "Arrange displays"
         description: "Select a display, drag it into place, or enter exact coordinates. Changes are tested before they are saved."

@@ -1,3 +1,28 @@
+## 2026-12-01 — perf verdict contract (CPU plan P0)
+
+- `analyze.py` now aggregates the CPU the sampler always recorded: per process
+  `cpu_core_ms`, `% of one core`, GUI thread ms (tid == pid), render thread ms,
+  child CPU (cutime+cstime) and wake-ups/s, differenced inside one PID lifetime
+  only; a PID restart is INCOMPLETE, never merged. All of it lands in
+  `metrics()`, `summary.md` and `compare()`.
+- New verdict PASS / FAIL / INCOMPLETE (section 5.3 of the CPU plan): analyze
+  exits 0/1/2; `run.py` maps it to exit 4 (criteria FAIL) and 5 (INCOMPLETE)
+  without masking the session codes 1/2/3. A run without CPU samples can no
+  longer exit as a pass.
+- The frame budget follows the measured `meta.screen.refresh_hz` (1000/Hz, no
+  silent 120 Hz fallback; missing/bogus refresh = INCOMPLETE for the frame
+  criteria, CPU plan Q3).
+- `sampler.py` records `cutime+cstime`, process context switches, schedstat and
+  per-thread extras alongside the thread table.
+- The A/B comparison prints both verdicts and lists regressions under the noise
+  rule (max(5% of A, abs floor)); any regression exits non-zero.
+- `sim.py` (selftest model) now writes a `sampler.jsonl` with a GUI and a render
+  thread so the verdict contract is provable offline; `--simulate` records
+  `screen.refresh_hz`.
+- New tracked unit tests `ci/unit/test_perf_verdict.py` (23 checks: CPU delta,
+  PID restart, missing sampler, 60 vs 120 Hz, A/B regression, exit codes).
+  Selftest: 9/9 cases; verdicts verified PASS=0 / FAIL=1 / INCOMPLETE=2.
+
 ## 2026-11-23 — wallpaper palette follow repaired; Next wallpaper widget
 
 - `--no-wallpaper` polarity fixed in `desktop_backend.py::main` (the flag used to

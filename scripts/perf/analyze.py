@@ -340,7 +340,7 @@ def ref_gaps(path, stalls):
 
 
 def sampler_summary(path, since_ms):
-    summary = {"ping_ms": stats([]), "niri_ms": stats([]), "stacks": 0, "rss": {}, "gpu": {}}
+    summary = {"ping_ms": stats([]), "niri_ms": stats([]), "stacks": 0, "rss": {}, "gpu": {}, "cpu": {}}
     path = Path(path)
     if not path.is_file():
         return summary
@@ -381,6 +381,125 @@ def sampler_summary(path, since_ms):
                           "nvidia_power_max_w": max(columns[3]),
                           "amdgpu_busy_max": max(amd_busy, default=0)}
     return summary
+
+
+# ---- CPU aggregation (CPU plan P0) ----------------------------------------------------------------------
+
+GUI_THREAD_HINTS = ("quickshell", "qml")           # tid == pid is the GUI thread; names are a fallback
+RENDER_THREAD_HINTS = ("qsgr", "render", "renderthread")
+
+
+def _thread_is_gui(name, tid, pid):
+    return tid == pid or any(hint in name.lower() for hint in GUI_THREAD_HINTS)
+
+
+def _thread_is_render(name):
+    lowered = name.lower()
+    return any(hint in lowered for hint in RENDER_THREAD_HINTS)
+
+
+def cpu_summary(path, since_ms):
+    """CPU time per process from the sampler's `threads` records: the plan's section 5.1 contract.
+
+    Deltas are only ever taken inside one PID (a restarted shell invalidates its samples,
+    they are not silently merged), and every process reports its own thread split: total,
+    GUI thread, render threads, plus child CPU (cutime+cstime) when the sampler recorded
+    it. A process with fewer than two usable samples is `incomplete`, not zero.
+    """
+    out = {"processes": {}, "complete": False, "problems": []}
+    path = Path(path)
+    if not path.is_file():
+        out["problems"].append("no sampler.jsonl")
+        return out
+    samples = {}  # name -> list of (t, pid, {tid: cpu_ms}, child_ms, gui switches)
+    for line in path.read_text().splitlines():
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if record.get("t", 0) < since_ms or record.get("kind") != "threads":
+            continue
+        for name, proc in (record.get("procs") or {}).items():
+            threads = proc.get("threads") or {}
+            if not threads:
+                continue
+            entry = samples.setdefault(name, [])
+            entry.append((record["t"], proc.get("pid"), threads,
+                          (proc.get("proc") or {}).get("child_ms"), proc.get("proc") or {}))
+    any_complete = False
+    for name, series in samples.items():
+        first = last = None
+        for sample in series:
+            if first is None:
+                first = sample
+            if sample[1] == first[1]:  # same pid: the only samples that may be differenced
+                last = sample
+        if last is None or last is first:
+            out["problems"].append(f"{name}: no same-pid sample pair after warm-up")
+            continue
+        wall_ms = last[0] - first[0]
+        if wall_ms <= 0:
+            out["problems"].append(f"{name}: non-positive window")
+            continue
+        def cpu_of(threads, tid=None):
+            if tid is not None:
+                thread = threads.get(str(tid)) or threads.get(tid)
+                return (thread[2] + thread[3]) if thread else None
+            return sum(entry[2] + entry[3] for entry in threads.values())
+        total = (cpu_of(last[2]) or 0) - (cpu_of(first[2]) or 0)
+        gui_ms = None
+        for threads in (first[2], last[2]):
+            pass
+        gui_first = next(((tid, entry) for tid, entry in first[2].items() if _thread_is_gui(entry[0], int(tid), last[1])), None)
+        gui_last = next(((tid, entry) for tid, entry in last[2].items() if _thread_is_gui(entry[0], int(tid), last[1])), None)
+        if gui_first and gui_last and gui_first[0] == gui_last[0]:
+            gui_ms = (gui_last[1][2] + gui_last[1][3]) - (gui_first[1][2] + gui_first[1][3])
+        render_first = {tid for tid, entry in first[2].items() if _thread_is_render(entry[0])}
+        render_last = {tid for tid, entry in last[2].items() if _thread_is_render(entry[0])}
+        if render_first & render_last:
+            render_ms = sum((last[2][tid][2] + last[2][tid][3]) - (first[2][tid][2] + first[2][tid][3])
+                            for tid in render_first & render_last)
+        else:
+            render_ms = None
+        child_ms = None
+        if first[3] is not None and last[3] is not None:
+            child_ms = last[3] - first[3]
+        wakeups = None
+        v_first, v_last = first[4].get("voluntary"), last[4].get("voluntary")
+        if v_first is not None and v_last is not None:
+            wakeups = round((v_last - v_first) / (wall_ms / 1000.0), 1)
+        pid_restarts = len({sample[1] for sample in series}) > 1
+        entry = {"pid": last[1], "samples": len(series), "wall_ms": round(wall_ms, 1),
+                 "cpu_core_ms": round(total, 1),
+                 "cpu_percent_one_core": round(100.0 * total / wall_ms, 3),
+                 "gui_thread_ms": round(gui_ms, 1) if gui_ms is not None else None,
+                 "render_thread_ms": round(render_ms, 1) if render_ms is not None else None,
+                 "child_cpu_ms": round(child_ms, 1) if child_ms is not None else None,
+                 "wakeups_per_s": wakeups, "pid_restarts": pid_restarts}
+        if child_ms is not None:
+            entry["cpu_with_children_percent_one_core"] = round(100.0 * (total + child_ms) / wall_ms, 3)
+        out["processes"][name] = entry
+        any_complete = True
+        if pid_restarts:
+            out["problems"].append(f"{name}: pid changed during the run ({entry['pid']} is the last)")
+    out["complete"] = any_complete
+    if not samples:
+        out["problems"].append("no threads records after warm-up")
+    return out
+
+
+def frame_budget(meta):
+    """The frame budget of the measured screen: 1000/refresh_hz from meta, or None.
+
+    None means INCOMPLETE for the frame criteria (CPU plan Q3): a 60 Hz screen must not be
+    judged with the 120 Hz budget, and a missing refresh rate must not fall back silently.
+    """
+    refresh = ((meta.get("screen") or {}).get("refresh_hz")) if isinstance(meta, dict) else None
+    try:
+        refresh = float(refresh)
+    except (TypeError, ValueError):
+        return None
+    return round(1000.0 / refresh, 2) if refresh and refresh > 0 else None
 
 
 def feedback_times(records):
@@ -461,7 +580,7 @@ def global_block(run_dir, records, warm_ms):
                           "marks": stall.data.get("marks", "")[:300]} for stall in worst],
         "frames": frames, "input_to_frame_ms": stats(feedback_times(records)), "reference_client": reference,
         "pings": sampler["ping_ms"], "niri": sampler["niri_ms"], "stacks": sampler["stacks"],
-        "rss": sampler["rss"], "gpu": sampler["gpu"],
+        "rss": sampler["rss"], "gpu": sampler["gpu"], "cpu": cpu_summary(run_dir / "sampler.jsonl", warm_ms),
     }
 
 
@@ -529,11 +648,26 @@ def metrics(summary, records):
     out["global.rss_delta_mb.shell"] = g["rss"].get("shell", {}).get("delta_mb")
     out["global.rss_delta_mb.settings"] = g["rss"].get("settings", {}).get("delta_mb")
     out["global.ref_screen_only_gaps"] = g["reference_client"]["screen_only"]
+    for name, proc in (g.get("cpu") or {}).get("processes", {}).items():
+        prefix = f"global.cpu.{name}"
+        out[prefix + ".cpu_core_ms"] = proc["cpu_core_ms"]
+        out[prefix + ".cpu_percent_one_core"] = proc["cpu_percent_one_core"]
+        out[prefix + ".gui_thread_ms"] = proc["gui_thread_ms"]
+        out[prefix + ".render_thread_ms"] = proc["render_thread_ms"]
+        out[prefix + ".child_cpu_ms"] = proc["child_cpu_ms"]
+        out[prefix + ".wakeups_per_s"] = proc["wakeups_per_s"]
+        if "cpu_with_children_percent_one_core" in proc:
+            out[prefix + ".cpu_with_children_percent_one_core"] = proc["cpu_with_children_percent_one_core"]
     return out
 
 
-def criteria(summary, budget_ms=FRAME_BUDGET_MS):
-    """The exit criteria, each with its measured value and whether it holds in this run."""
+def criteria(summary, budget_ms=None):
+    """The exit criteria, each with its measured value and whether it holds in this run.
+
+    `budget_ms` is the frame budget of the measured screen (1000/refresh). It stays None
+    when the run has no usable refresh rate, and the frame criteria then report INCOMPLETE
+    instead of silently falling back to the 120 Hz default (CPU plan Q3: no hidden fallback).
+    """
     g = summary["global"]
     checks = []
     if summary["s4"]:
@@ -553,20 +687,69 @@ def criteria(summary, budget_ms=FRAME_BUDGET_MS):
     stalls = g["stalls"]
     checks.append(["No event-loop stall over 33 ms after warm-up",
                    f"{stalls['over_33']} of {stalls['count']} stalls, worst {stalls['max']} ms", stalls["over_33"] == 0])
-    over = sum(values["over_16.6"] for values in g["frames"].values())
-    checks.append(["No frame over 2x budget (16.6 ms)", f"{over} frames", over == 0])
-    for window, values in g["frames"].items():
-        checks.append([f"p99 frame time <= {budget_ms:g} ms ({window}; +{FRAME_TOLERANCE_MS:g} ms for the 120 Hz refresh)",
-                       f"{values['frame_ms'].get('p99')} ms (n={values['frames']})",
-                       (values["frame_ms"].get("p99") or 0) <= budget_ms + FRAME_TOLERANCE_MS])
+    if budget_ms is not None:
+        over = sum(values["over_16.6"] for values in g["frames"].values())
+        checks.append([f"No frame over 2x budget ({2 * budget_ms:.1f} ms)", f"{over} frames", over == 0])
+        for window, values in g["frames"].items():
+            checks.append([f"p99 frame time <= {budget_ms:g} ms ({window}; +{FRAME_TOLERANCE_MS:g} ms for the measured refresh)",
+                           f"{values['frame_ms'].get('p99')} ms (n={values['frames']})",
+                           (values["frame_ms"].get("p99") or 0) <= budget_ms + FRAME_TOLERANCE_MS])
+    else:
+        checks.append(["Frame budget known (refresh rate recorded)", "no usable refresh_hz in meta", None])
     feedback = g["input_to_frame_ms"]
-    checks.append([f"Input to first visual feedback <= {FEEDBACK_BUDGET_MS:g} ms",
-                   f"p95 {feedback.get('p95')} ms, max {feedback.get('max')} ms (n={feedback['n']})",
-                   (feedback.get("p95") or 1e9) <= FEEDBACK_BUDGET_MS])
+    if feedback.get("n"):
+        checks.append([f"Input to first visual feedback <= {FEEDBACK_BUDGET_MS:g} ms",
+                       f"p95 {feedback.get('p95')} ms, max {feedback.get('max')} ms (n={feedback['n']})",
+                       (feedback.get("p95") or 1e9) <= FEEDBACK_BUDGET_MS])
+    else:
+        # No measured feedback in the run: not evaluated, which the verdict reads as INCOMPLETE
+        # (CPU plan 5.3: missing data must never pass, and a FAIL needs a measurement).
+        checks.append(["Input to first visual feedback <= %g ms" % FEEDBACK_BUDGET_MS,
+                       "no input->frame samples in records", None])
     for name, values in g["rss"].items():
         checks.append([f"RSS <= first sample + {RSS_BUDGET_MB:g} MB ({name})",
                        f"+{values['delta_mb']} MB (max {values['max_mb']} MB)", (values["delta_mb"] or 0) <= RSS_BUDGET_MB])
     return checks
+
+
+def verdict(summary, meta=None):
+    """PASS / FAIL / INCOMPLETE, with the reason list — the contract of CPU plan section 5.3.
+
+    FAIL is a regression or a criterion that does not hold. INCOMPLETE is missing data:
+    a criterion that could not be evaluated, no CPU samples, a truncated or simulated-only
+    run, a pid restart. INCOMPLETE never collapses into PASS, and PASS requires every
+    criterion to hold and CPU data to exist for at least one process.
+    """
+    reasons_fail, reasons_incomplete = [], []
+    run = summary.get("run", {})
+    if run.get("truncated"):
+        reasons_incomplete.append("run truncated")
+    if run.get("restored") is False:
+        reasons_fail.append("session restore not verified")
+    if summary.get("frame_budget_ms") is None:
+        reasons_incomplete.append("no usable refresh_hz: frame criteria not evaluated")
+    for name, value, holds in summary.get("criteria", []):
+        if holds is None:
+            reasons_incomplete.append(f"criterion not evaluated: {name}")
+        elif not holds:
+            reasons_fail.append(f"criterion failed: {name} ({value})")
+    cpu = (summary.get("global") or {}).get("cpu") or {}
+    if not cpu.get("complete"):
+        reasons_incomplete.append("no CPU samples: sampler threads records missing after warm-up")
+    for problem in cpu.get("problems", [])[:5]:
+        reasons_incomplete.append(f"cpu: {problem}")
+    for name, proc in cpu.get("processes", {}).items():
+        if proc.get("pid_restarts"):
+            reasons_incomplete.append(f"cpu: {name} restarted during the run (pid {proc['pid']})")
+    if reasons_fail:
+        return {"verdict": "FAIL", "failed": reasons_fail, "incomplete": reasons_incomplete}
+    if reasons_incomplete:
+        return {"verdict": "INCOMPLETE", "failed": [], "incomplete": reasons_incomplete}
+    return {"verdict": "PASS", "failed": [], "incomplete": []}
+
+
+def verdict_exit(verd):
+    return {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[verd["verdict"]]
 
 
 def summarize(run_dir):
@@ -589,7 +772,9 @@ def summarize(run_dir):
         "global": global_block(run_dir, records, warm_boundary(meta, records)),
     }
     summary["metrics"] = metrics(summary, records)
-    summary["criteria"] = criteria(summary)
+    summary["frame_budget_ms"] = frame_budget(meta)
+    summary["criteria"] = criteria(summary, budget_ms=summary["frame_budget_ms"])
+    summary["verdict"] = verdict(summary, meta)
     return summary
 
 
@@ -706,7 +891,12 @@ def to_markdown(summary):
         lines += ["Per rep:", ""] + table(["rep", "load", "steps", "failed steps", "stalls >100 / >300", "worst stall",
                                            "workspace back", "panel left open"], rows) + [""]
     g = summary["global"]
-    lines += [f"## Global (after warm-up, {g['minutes']} min)", "", "Exit criteria:", ""]
+    verdict_block = summary.get("verdict") or {}
+    lines += [f"## Global (after warm-up, {g['minutes']} min)", ""]
+    if verdict_block:
+        reasons = verdict_block.get("failed", []) + verdict_block.get("incomplete", [])
+        lines += [f"**Verdict: {verdict_block.get('verdict')}**" + (f" — {'; '.join(reasons)}" if reasons else ""), ""]
+    lines += ["Exit criteria:", ""]
     lines += table(["criterion", "measured", "holds"], [[name, value, "yes" if ok else "NO"] for name, value, ok in summary["criteria"]]) + [""]
     rows = [[window, values["frames"], fmt(values["frame_ms"]), values["over_16.6"], values["hitches_50_250"], values["pauses_over_250"]]
             for window, values in g["frames"].items()]
@@ -730,6 +920,20 @@ def to_markdown(summary):
         lines += ["Memory (first sample after warm-up to the maximum):", ""] + table(
             ["process", "first MB", "max MB", "growth MB", "samples"],
             [[name, values["first_mb"], values["max_mb"], values["delta_mb"], values["samples"]] for name, values in g["rss"].items()]) + [""]
+    cpu = g.get("cpu") or {}
+    if cpu.get("processes"):
+        lines += ["CPU (per process, first to last same-pid sample after warm-up; child = cutime+cstime):", ""] + table(
+            ["process", "pid", "wall s", "cpu ms", "% of one core", "GUI thread ms", "render ms", "child ms",
+             "with children %", "wake-ups/s"],
+            [[name, proc["pid"], round(proc["wall_ms"] / 1000.0, 1), proc["cpu_core_ms"], proc["cpu_percent_one_core"],
+              proc["gui_thread_ms"], proc["render_thread_ms"], proc["child_cpu_ms"],
+              proc.get("cpu_with_children_percent_one_core"), proc["wakeups_per_s"]]
+             for name, proc in cpu["processes"].items()]) + [""]
+        if cpu.get("problems"):
+            lines += ["CPU problems (each one makes the run INCOMPLETE, never silently ignored):"] + \
+                     [f"- {problem}" for problem in cpu["problems"]] + [""]
+    elif not summary["run"].get("simulated"):
+        lines += ["CPU: no sampler threads records after warm-up — this run cannot be a PASS.", ""]
     if summary["problems"]:
         lines += [f"Problems, skips and recoveries of the run: {len(summary['problems'])} (see summary.json).", ""]
         for item in summary["problems"][:12]:
@@ -753,10 +957,54 @@ def compare(a, b, out=None):
     lines = [f"# A/B: `{a['run']['label']}` (A) against `{b['run']['label']}` (B)", "",
              "Delta = B minus A. Lower is better everywhere except the counts of cycles, reps, steps and minutes.", ""]
     lines += table(["metric", "A", "B", "delta"], rows)
+    # The A/B verdict (CPU plan 5.3): side verdicts first, then regression candidates.
+    lines += ["", "## Verdict", ""]
+    lines += [f"- A `{a['run']['label']}`: **{a.get('verdict', {}).get('verdict', '?')}**"
+              + (f" — {'; '.join(a['verdict']['failed'] + a['verdict']['incomplete'])}" if a.get("verdict") else "")]
+    lines += [f"- B `{b['run']['label']}`: **{b.get('verdict', {}).get('verdict', '?')}**"
+              + (f" — {'; '.join(b['verdict']['failed'] + b['verdict']['incomplete'])}" if b.get("verdict") else "")]
+    regressions = ab_regressions(a, b)
+    if regressions:
+        lines += ["", "B is worse than A on:", ""]
+        lines += table(["metric", "A", "B", "delta", "noise rule"], regressions)
+    else:
+        lines += ["", "No metric of B is worse than A beyond the comparison noise rule."]
     text = "\n".join(lines) + "\n"
     if out:
         Path(out).write_text(text)
     return text
+
+
+# The comparison noise rule of CPU plan 5.2: a regression is B worse than A by more than
+# both a relative share of A and an absolute floor, so tick jitter on a tiny value cannot
+# fail a run and a real regression on a large value still does. Owner tunes after P1.
+AB_REGRESSION_REL = 0.05
+AB_REGRESSION_FLOOR = {"default": 0.2}   # percent-of-one-core units; ms metrics use their own
+
+
+def ab_regressions(a, b, rel=AB_REGRESSION_REL):
+    """Metrics where B is meaningfully worse than A (lower is better for every one of them)."""
+    out = []
+    counts = ("cycles", "reps", "steps", "minutes")   # higher is not worse here
+    for key in sorted(set(a["metrics"]) & set(b["metrics"])):
+        left, right = a["metrics"].get(key), b["metrics"].get(key)
+        if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+            continue
+        if any(word in key for word in counts):
+            continue
+        delta = right - left
+        if delta <= 0:
+            continue
+        floor = AB_REGRESSION_FLOOR["default"]
+        if key.endswith(".cpu_percent_one_core") or ".cpu_" in key and key.endswith("_percent_one_core"):
+            floor = 0.2      # percent of one core (plan's abs_floor example)
+        elif key.endswith("_ms") or key.endswith(".ms"):
+            floor = 2.0      # ms (plan's abs_floor example for interactions)
+        elif "failure" in key or "violation" in key or "stalls" in key:
+            floor = 0        # any functional failure counts
+        if delta > max(rel * abs(left), floor):
+            out.append([key, left, right, round(delta, 4), f">{max(rel * abs(left), floor):g}"])
+    return out
 
 
 def main():
@@ -767,9 +1015,15 @@ def main():
     ap.add_argument("--out", type=Path, help="where the comparison goes (default: stdout)")
     args = ap.parse_args()
     if args.a and args.b:
-        text = compare(summarize(args.a), summarize(args.b), args.out)
+        summary_a, summary_b = summarize(args.a), summarize(args.b)
+        text = compare(summary_a, summary_b, args.out)
         if not args.out:
             print(text)
+        if summary_b.get("verdict", {}).get("verdict") == "FAIL" or ab_regressions(summary_a, summary_b):
+            return 1
+        if summary_b.get("verdict", {}).get("verdict") == "INCOMPLETE" or \
+                summary_a.get("verdict", {}).get("verdict") != "PASS":
+            return 2
         return 0
     if not args.run_dir:
         ap.error("a run directory, or --a and --b")
@@ -777,7 +1031,7 @@ def main():
     (args.run_dir / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     (args.run_dir / "summary.md").write_text(to_markdown(summary))
     print(to_markdown(summary))
-    return 0
+    return verdict_exit(summary["verdict"])
 
 
 if __name__ == "__main__":

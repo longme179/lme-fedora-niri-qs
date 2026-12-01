@@ -534,9 +534,11 @@ class DesktopBackend:
     def __init__(self, runner: CommandRunner | None = None, preferences: Preferences | None = None,
                  apps: Applications | None = None, proc: Path = Path("/proc"), sysfs: Path = Path("/sys"),
                  demo: bool = False, settings_only: bool = False, weather: WeatherClient | None = None,
-                 weather_fetch: bool = True, manage_idle: bool = False, session_daemons: bool = True, no_wallpaper: bool = False) -> None:
+                 weather_fetch: bool = True, manage_idle: bool = False, session_daemons: bool = True, no_wallpaper: bool = False,
+                 no_system_probes: bool = False) -> None:
         self.demo = demo
         self.settings_only = settings_only
+        self.no_system_probes = no_system_probes
         self.shell_entry = os.environ.get('LME_SHELL_ENTRY') or str(Path(__file__).resolve().parents[1] / 'shell.qml')
         self.manage_idle = manage_idle
         self.no_wallpaper = no_wallpaper
@@ -1124,14 +1126,23 @@ class DesktopBackend:
             if job: self.start_feature('wallpaperCycle', lambda: follow_wallpaper_palette(self, job(), self.wallpapers.current(self.preferences.values['wallpaperPlaylistOutput'] or '')))
         # Window/focus event bursts must not cause expensive hardware probes.
         if self.system_cache is None or time.monotonic() - self.last_system_sample >= 1.5:
+            # CPU plan P3 (idle): the DEPRECATED(Q1->Q6) sections below (network/audio/microphone,
+            # power profiles) are native QML now (NativeState/SystemMerge: the native side wins the
+            # merge), and each of their probes is a fork+exec on this poll loop (4x nmcli sync per
+            # snapshot, 2x wpctl, busctl — measured 2.2-3.2% of one core and a stretched poll
+            # cadence, P1 session 2026-12-01). With --no-system-probes the backend stops spawning
+            # them entirely (a missing section is passthrough in the merge); the file-gap sections
+            # (tempC/brightness/charging), privacy and recording stay — they have no native source.
+            probes = not self.no_system_probes
             system = self.cpu_memory()
-            system.update(tempC=self.temperature(), battery=self.battery(), network=self.network(details=self.wifi_watching),  # DEPRECATED(Q2->Q6): tempC/brightness stay backend-fed (no directory globs in quickshell 0.3.2); cpu/memory are native (MonitorState.qml)
-                          audio=self.audio(), microphone=self.audio("@DEFAULT_AUDIO_SOURCE@"), brightness=self.brightness(),
+            system.update(tempC=self.temperature(), battery=self.battery(),
+                          network=self.network(details=self.wifi_watching) if probes or self.wifi_watching else None,  # DEPRECATED(Q2->Q6): tempC/brightness stay backend-fed (no directory globs in quickshell 0.3.2); cpu/memory are native (MonitorState.qml)
+                          audio=self.audio() if probes else None, microphone=self.audio("@DEFAULT_AUDIO_SOURCE@") if probes else None, brightness=self.brightness(),
                           charging=self.charging(), recording=self.recording())  # DEPRECATED(Q1->Q6): audio/microphone/battery/network sections are now native QML (qml/services/NativeState.qml); kept for the A/B window
             self.system_cache = system
             self.last_system_sample = time.monotonic()
-        if "audio" not in self.system_cache: self.system_cache["audio"] = self.audio()
-        if "microphone" not in self.system_cache: self.system_cache["microphone"] = self.audio("@DEFAULT_AUDIO_SOURCE@")
+        if "audio" not in self.system_cache: self.system_cache["audio"] = self.audio() if not self.no_system_probes else None
+        if "microphone" not in self.system_cache: self.system_cache["microphone"] = self.audio("@DEFAULT_AUDIO_SOURCE@") if not self.no_system_probes else None
         if "brightness" not in self.system_cache: self.system_cache["brightness"] = self.brightness()
         self.system_cache["privacy"] = self.privacy()
         adapter = self.preferences.values["bluetoothAdapter"]
@@ -1141,7 +1152,13 @@ class DesktopBackend:
             self.sampled_bluetooth_adapter = adapter
             self.last_bluetooth_sample = time.monotonic()
         if self.power_cache is None or time.monotonic() - self.last_power_sample >= 5:
-            self.power_cache = {"powerProfile": self.power_profile(), "powerProfiles": self.power_profiles()}  # DEPRECATED(Q1->Q6): power profiles are now native QML (PowerState.profile/.profiles)
+            # CPU plan P3 (idle): busctl/powerprofilesctl forks retire with --no-system-probes
+            # (native PowerState owns the profile); the cache still refreshes so an explicit
+            # "refresh" action (power_cache = None) re-probes once on demand.
+            if self.no_system_probes:
+                self.power_cache = {"powerProfile": None, "powerProfiles": []}
+            else:
+                self.power_cache = {"powerProfile": self.power_profile(), "powerProfiles": self.power_profiles()}  # DEPRECATED(Q1->Q6): power profiles are now native QML (PowerState.profile/.profiles)
             self.last_power_sample = time.monotonic()
         self.system_cache.update(bluetooth=self.bluetooth_cache, peripheralBatteries=self.peripheral_cache, **self.power_cache)
         if self.manage_idle and self.session_daemons: self.idle_state = self.idle_control.sync(self.preferences.values, self.system_cache["battery"]["acOnline"])  # DEPRECATED(Q4->Q6): native IdleState owns swayidle; A/B window
@@ -1588,13 +1605,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-session-daemons", action="store_true", help="The native QML services own wlsunset/swayidle; this backend stays read-only for them")
     parser.add_argument("--no-weather", action="store_true", help="The native QML service (WeatherState.qml) owns weather; this backend stays fetch-idle for the A/B window")
     parser.add_argument("--no-wallpaper", action="store_true", help="The native QML service (WallpaperState.qml) owns the playlist scheduler; this backend keeps user saves (A/B window)")
+    parser.add_argument("--no-system-probes", action="store_true", help="Native QML owns audio/microphone/network/power profiles (NativeState/SystemMerge); this backend stops their fork+exec probes (CPU plan P3)")
     args = parser.parse_args(argv)
     if not math.isfinite(args.interval) or args.interval < 0.5:
         parser.error("--interval must be at least 0.5 seconds")
     if args.demo and (args.restore_wallpaper or args.restore_displays):
         parser.error("Wallpaper restoration is disabled in demo mode")
     initialize_catalog()
-    backend = DesktopBackend(demo=args.demo, settings_only=args.settings or bool(args.restore_wallpaper) or args.restore_displays, weather_fetch=not (args.once or args.no_weather), manage_idle=not (args.once or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), session_daemons=not args.no_session_daemons, no_wallpaper=bool(args.once or args.no_wallpaper or args.settings or args.demo or args.restore_wallpaper or args.restore_displays))
+    backend = DesktopBackend(demo=args.demo, settings_only=args.settings or bool(args.restore_wallpaper) or args.restore_displays, weather_fetch=not (args.once or args.no_weather), manage_idle=not (args.once or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), session_daemons=not args.no_session_daemons, no_wallpaper=bool(args.once or args.no_wallpaper or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), no_system_probes=bool(args.no_system_probes))
     if args.restore_displays:
         if backend.saver_snapshot()['active']:
             print('Displays: Battery saver is active; keeping current modes', file=sys.stderr)

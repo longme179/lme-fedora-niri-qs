@@ -126,10 +126,27 @@ Item {
         const hadFocus = !!shown && shown.activeFocus;
         shown = page;
         pagePresented(page.item || null);   // parked pages learn they are no longer it
+        syncPresented(shown, null);
         page.focus = true;
         if (hadFocus) page.forceActiveFocus();
         if (animate && Theme.animations) { enter = 0; enterMotion.restart(); }
         else enter = 1;
+    }
+    // Keeps every built page's `presented` flag truthful (P2b): exactly the shown page
+    // of an active host is presented. Called from present(), onActiveChanged and the
+    // page delegate's onLoaded — the only places the truth can change.
+    function syncPresented(page, skip) {
+        for (const key in entries) {
+            const other = entries[key];
+            if (other === page) continue;
+            if (other.item && "presented" in other.item && other.item.presented) other.item.presented = false;
+        }
+        if (page && page.item && "presented" in page.item) page.item.presented = root.active && root.shown === page;
+    }
+    onActiveChanged: {
+        // A closed window keeps no page timers alive (see `active`): presented follows it
+        // down, and the reopen of the same page re-presents it without a page switch.
+        if (shown && shown.item && "presented" in shown.item) shown.item.presented = active;
     }
     // Cancels an incubating page and forgets it; a background page goes back to the queue.
     function drop(page) {
@@ -204,6 +221,13 @@ Item {
             onLoaded: {
                 root.pageLoaded(item);
                 if (pageKey === root.key) root.present(page);
+                // Presentation gate (CPU plan P2b): the page root may declare a bool
+                // `presented` (the same opt-in pattern as `embedded` in NotificationCenter).
+                // It is true only while this page is the shown page of an ACTIVE host —
+                // parking keeps `visible` true (an x offset is free, visibility toggling
+                // is not), so `visible` cannot stop a retained page's timers; `presented`
+                // can, and it also goes false when the whole window closes.
+                if (item && "presented" in item) item.presented = root.active && root.shown === page;
             }
         }
     }

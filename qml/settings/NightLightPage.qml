@@ -11,10 +11,15 @@ ColumnLayout {
     id: root
     spacing: 20
     readonly property var state: ShellState.nightLight || {}
+    // Presentation gate (CPU plan P2b): retained page, `visible` stays true while
+    // parked/closed (see IdlePage) — `presented` is set by the hosting PageHost and
+    // gates the timer; one refresh fires when the page is presented again.
+    property bool presented: false
+    onPresentedChanged: if (presented) refresh()
     function refresh(retry) { if (ShellState.backendReady) ShellState.run("nightLightRefresh", {retry: !!retry}); }
     Component.onCompleted: refresh()
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.refresh(); } }
-    Timer { interval: 2500; running: root.visible && ShellState.settingsApp; repeat: true; onTriggered: root.refresh() }
+    Timer { interval: 2500; running: root.presented && ShellState.settingsApp; repeat: true; onTriggered: root.refresh() }
     SettingsCard {
         title: "Warmer evenings"
         description: "Reduce blue light with display gamma control. Stop other gamma controllers before enabling."

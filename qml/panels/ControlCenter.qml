@@ -174,7 +174,7 @@ GlassPanel {
             }
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }
-            onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; if (item && "host" in item) item.host = dashboard; }
+            onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; }
             onKeyChanged: root.lastTabChange = Date.now()
         }
     }

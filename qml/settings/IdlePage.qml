@@ -11,10 +11,16 @@ ColumnLayout {
     spacing: 20
     readonly property var status: ShellState.idle || {}
     readonly property var durations: [0,1,2,3,5,10,15,20,30,60,120,240]
+    // Presentation gate (CPU plan P2b): the page is retained after its first visit and
+    // `visible` stays true while parked and while the settings window is closed, so it
+    // cannot gate this timer. `presented` is set by the hosting PageHost (the same
+    // opt-in pattern as `embedded`); one refresh fires when the page is presented again.
+    property bool presented: false
+    onPresentedChanged: if (presented) refresh()
     function refresh() { if (ShellState.backendReady) ShellState.run("idleRefresh"); }
     Component.onCompleted: refresh()
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.refresh(); } }
-    Timer { interval: 2000; running: root.visible && ShellState.backendReady; repeat: true; onTriggered: root.refresh() }
+    Timer { interval: 2000; running: root.presented && ShellState.backendReady; repeat: true; onTriggered: root.refresh() }
     function choices(source, key, minutes) {
         const all = durations.includes(minutes) ? durations : durations.concat(minutes).sort((a,b)=>a-b);
         const profile = (ShellState.preferences.idleProfiles || {})[source] || {};

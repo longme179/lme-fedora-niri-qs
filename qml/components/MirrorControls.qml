@@ -28,10 +28,16 @@ ColumnLayout {
     }
     onOutputsChanged: selectAvailable()
     onSourceNameChanged: selectAvailable()
-    onVisibleChanged: if (visible) refresh()
+    // Presentation gate (CPU plan P2b): this component lives inside DisplayPage and is
+    // built once and retained with it. `visible` stays true while the page is parked or
+    // the settings window is closed, so it cannot gate the refresh timer. The hosting
+    // DisplayPage passes its own host-driven `presented` down; one refresh fires when it
+    // becomes presented again (the old onVisibleChanged refresh, on the new flag).
+    property bool presented: false
+    onPresentedChanged: if (presented) refresh()
     Component.onCompleted: refresh()
-    Connections { target: ShellState; function onBackendReadyChanged() { if (root.visible) root.refresh(); } }
-    Timer { interval: 3000; repeat: true; running: root.visible; onTriggered: root.refresh() }
+    Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented) root.refresh(); } }
+    Timer { interval: 3000; repeat: true; running: root.presented; onTriggered: root.refresh() }
     LabelText { text: "Display mirroring"; font.pixelSize: 18; font.weight: Font.Bold; Layout.fillWidth: true }
     LabelText {
         text: "Mirror one active display onto another monitor or projector. The image fits without cropping; Stop restores the destination workspace."

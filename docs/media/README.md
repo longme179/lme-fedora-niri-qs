@@ -27,6 +27,12 @@ with the repository.
 | `lock-screen.jpg` | Lock screen, cropped to the centre | `grim`, then cropped to x 410–1510, y 100–1080 |
 | `launcher.gif`, `control-center.gif`, `notification.gif`, `volume-osd.gif`, `power-menu.gif` | The same surfaces opening and in use | `wf-recorder` at 60 fps, cropped and re-encoded at 10 fps |
 | `demo.mp4` | A 35-second tour of the shell | `wf-recorder` at 60 fps, re-encoded at 30 fps (H.264, CRF 24) |
+| `tour-poster.jpg` | The frame at 0:10 of the tour, Control Center open; links to the video from the README | Extracted from `demo.mp4`, scaled to 1280×720 |
+
+The tour is linked through a poster image rather than embedded: GitHub only
+keeps a `<video>` tag in a README when its source is a URL created by GitHub's
+own editor upload (a browser session is needed for that), and drops the tag for
+repository files and release assets.
 
 The GIFs and the video were cropped or framed to start below the top bar, so
 the Activity island's recording indicator (shown whenever a recorder runs) is

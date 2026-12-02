@@ -37,13 +37,13 @@ touch QML to make it yours.
 
 ## In action
 
-<video src="https://github.com/longme179/lme-fedora-niri-qs/releases/download/6.1.0/demo.mp4" width="100%" controls muted loop playsinline>
-  Your browser cannot play this video inline. Download it from docs/media/demo.mp4.
-</video>
+<p align="center">
+  <a href="docs/media/demo.mp4"><img src="docs/media/tour-poster.jpg" alt="The Control Center open over the desktop, a frame from the 35-second tour" width="960"></a>
+</p>
 
-<p align="center"><sub>A 35-second tour: launcher, Control Center, a notification, the volume OSD and the power menu.
-It was recorded with wf-recorder, which is why the Activity island shows its recording indicator.
-<a href="docs/media/demo.mp4">Download the MP4</a> (5 MB).</sub></p>
+<p align="center"><sub><a href="docs/media/demo.mp4"><strong>Watch the 35-second tour</strong></a> (MP4, 5 MB):
+launcher, Control Center, a notification, the volume OSD and the power menu.
+It was recorded with wf-recorder, which is why the Activity island shows its recording indicator.</sub></p>
 
 | Launcher | Control Center |
 | --- | --- |

@@ -37,7 +37,7 @@ touch QML to make it yours.
 
 ## In action
 
-<video src="https://raw.githubusercontent.com/longme179/lme-fedora-niri-qs/main/docs/media/demo.mp4" width="100%" controls muted loop playsinline>
+<video src="https://github.com/longme179/lme-fedora-niri-qs/releases/download/6.1.0/demo.mp4" width="100%" controls muted loop playsinline>
   Your browser cannot play this video inline. Download it from docs/media/demo.mp4.
 </video>
 

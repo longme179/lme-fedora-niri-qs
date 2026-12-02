@@ -308,7 +308,13 @@ QtObject {
             // Stable references keep bindings from re-evaluating every poll; the merged system caches in SystemMerge.js.
             if (Identity.keep(next, snapshot, "displays", snapshot.displays)) next.displays = snapshot.displays;
             snapshot = next;
-            if (!demo && !settingsApp && !backendDemo) NativeState.compareSections(next, system, apps, niri, draggingWindow); // Q1/Q2/Q4 A/B window
+            // Q1/Q2/Q4 A/B window. The counters are a diagnostic: a throw in them must not take the
+            // state update down with it (#211 follow-up: the compare read a field of null and
+            // backendReady never turned true).
+            if (!demo && !settingsApp && !backendDemo) {
+                try { NativeState.compareSections(next, system, apps, niri, draggingWindow); }
+                catch (error) { console.warn("A/B compare skipped:", error); }
+            }
             // Q4 session-daemon sync at the backend's 2 s poll cadence (desktop_backend.py's
             // state_snapshot loop owned wlsunset/swayidle and re-checked the mirror there —
             // the native services now own them, driven from the snapshot hook with the

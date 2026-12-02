@@ -1,4 +1,5 @@
 ## Unreleased
+- Control Center works again (tab switching, edit mode, the backend-gated tiles and actions): since the idle-probe change of 2026-12-02 the shell threw on every backend snapshot and never marked the backend ready, which also disabled notification history, notes, mirror controls, palette apply, audio hardware controls and the desktop ambient layer
 - Panels open instantly after the first build: every visited overlay panel is retained in one keyed stack (LRU 4) and the stage is prewarmed synchronously, so Control Center opens in ~0.1 s instead of ~1 s and switching back to it no longer rebuilds the tree
 - Settings pages are retained per key (LRU 6): switching back to a visited page is immediate; the standalone Settings window hides on close and quits after `LME_SETTINGS_LINGER_MS` (default 60 s) so reopening reuses the warm process
 - Two-way settings hot-reload: a background watcher in the backend serve loop picks up external edits of settings.json and republishes the snapshot within the 0.25 s poll interval (the UI used to wait for the ~2 s snapshot poll), while UI writes keep updating the file atomically on every committed change

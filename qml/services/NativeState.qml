@@ -222,6 +222,11 @@ QtObject {
         for (const [section, fields] of pairs) {
             if (!(section in (backend || {})) || !(section in (native || {}))) continue;
             const left = backend[section], right = native[section];
+            // No sample on one side, nothing to compare: --no-system-probes sends null for the
+            // gated sections and a native model is null until it is up. Reading a field of that
+            // null threw on every snapshot and ShellState.accept() never reached backendReady
+            // (#211 follow-up).
+            if (left == null || right == null) continue;
             // REL: strength is a cross-instant sample (the backend's nmcli poll vs the live
             // Networking model) that jitters a few points on the same network — 65 vs 71
             // observed live, all other fields equal — so it is banded by 8 like the Q2

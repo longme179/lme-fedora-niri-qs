@@ -88,9 +88,12 @@ function strips(points, width, height) {
     const spans = scanlines(points);
     const topHits = [], middleHits = [], bottomHits = [];
     let previous = [];
-    // Inset six-logical-pixel bands stay inside the antialiased silhouette with 3x fewer Region QObjects.
-    for (let y = top; y < bottom; y += 6) {
-        const h = Math.min(6, bottom - y);
+    // Hybrid scanlines: 2px precision across the curved top/bottom 36px caps to avoid
+    // corner stair-stepping, 6px across the gentle middle to keep Region count low.
+    for (let y = top; y < bottom; ) {
+        const cap = (y - top < 36) || (bottom - y <= 36);
+        const step = cap ? 2 : 6;
+        const h = Math.min(step, bottom - y);
         spans(y + .001, topHits);
         spans(y + h / 2, middleHits);
         spans(y + h - .001, bottomHits);
@@ -112,6 +115,7 @@ function strips(points, width, height) {
             else { const band = {x: left, y: y, width: right - left, height: h}; result.push(band); current.push(band); }
         }
         previous = current;
+        y += h;
     }
     return result;
 }

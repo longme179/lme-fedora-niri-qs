@@ -92,17 +92,33 @@ QtObject {
     property var wifiResult: null
     property string osdLabel: ""; property real osdValue: 0
     property bool osdOpen: false
+    property int lastFocusedWindowId: -1
+    readonly property var niriWindows: niri.windows || []
+    onNiriWindowsChanged: {
+        const focused = niriWindows.find(w => w.is_focused);
+        if (focused && focused.id !== undefined) lastFocusedWindowId = Number(focused.id);
+        else if (lastFocusedWindowId >= 0 && !niriWindows.some(w => Number(w.id) === lastFocusedWindowId)) lastFocusedWindowId = -1;
+    }
     readonly property string focusedTitle: {
-        const windows = niri.windows || [];
-        const focused = windows.find(w => w.is_focused);
+        const windows = niriWindows;
+        const focused = windows.find(w => w.is_focused)
+            || ((panelOpen || authenticationActive) && lastFocusedWindowId >= 0 ? windows.find(w => Number(w.id) === lastFocusedWindowId) : null);
         return focused && focused.title ? focused.title : root.shellName;
     }
 
     function isPanelOpen(name) { return FeatureCatalog.panel(name) ? catalogPanelOpen && panelKind === name : root[name + "Open"] === true; }
-    function closePanels() {
-        catalogPanelOpen = false;
-        launchpadOpen = false; launcherOpen = false; controlOpen = false; notificationsOpen = false;
-        powerOpen = false; settingsOpen = false; trayOpen = false; overviewOpen = false; activityOpen = false; wifiOpen = false;
+    function closePanels(exceptProp) {
+        if (exceptProp !== "catalogPanelOpen") catalogPanelOpen = false;
+        if (exceptProp !== "launchpadOpen") launchpadOpen = false;
+        if (exceptProp !== "launcherOpen") launcherOpen = false;
+        if (exceptProp !== "controlOpen") controlOpen = false;
+        if (exceptProp !== "notificationsOpen") notificationsOpen = false;
+        if (exceptProp !== "powerOpen") powerOpen = false;
+        if (exceptProp !== "settingsOpen") settingsOpen = false;
+        if (exceptProp !== "trayOpen") trayOpen = false;
+        if (exceptProp !== "overviewOpen") overviewOpen = false;
+        if (exceptProp !== "activityOpen") activityOpen = false;
+        if (exceptProp !== "wifiOpen") wifiOpen = false;
     }
     function togglePanel(name, screen) {
         if (authenticationActive) return;
@@ -113,22 +129,25 @@ QtObject {
         if (FeatureCatalog.panel(name)) {
             const wasOpen = isPanelOpen(name);
             const replacing = panelOpen && !wasOpen;
-            closePanels();
+            if (wasOpen) { closePanels(); return; }
             if (replacing) panelSwap++;
             if (screen) panelScreen = screen;
-            panelKind = name; catalogPanelOpen = !wasOpen;
-            if (name === "notifications") { notificationsOpen = !wasOpen; if (notificationsOpen) Notifications.markRead(); }
+            panelKind = name; catalogPanelOpen = true;
+            if (name === "notifications") { notificationsOpen = true; Notifications.markRead(); }
+            closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
+            if (name === "notifications") catalogPanelOpen = true;
             return;
         }
         const key = name + "Open";
         if (!legacyPanels.includes(name)) return;
         const wasOpen = root[key];
         const replacing = panelOpen && !wasOpen;
-        closePanels();
+        if (wasOpen) { closePanels(); return; }
         if (replacing) panelSwap++;
         if (screen) panelScreen = screen;
         if (name !== "activity") panelKind = name;
-        root[key] = !wasOpen;
+        root[key] = true;
+        closePanels(key);
         if (notificationsOpen) Notifications.markRead();
     }
     function settingsPageAvailable(page) {
@@ -175,15 +194,19 @@ QtObject {
     property real captureStartedAt: 0
     signal captureSaved(real startedAt)
     function takeScreenshot(mode) {
-        if (!['screen', 'area'].includes(mode) || demo || authenticationActive || shooter.running) return;
+        if (!['screen', 'area', 'window'].includes(mode) || demo || authenticationActive || shooter.running) return;
         closePanels(); recordDelay.stop(); statusMessage=""; captureMode = mode; captureDeadline=Date.now()+3000; captureDelay.restart();
     }
     function launchFlameshot() {
         if (LockState.locked || demo || authenticationActive || shooter.running) return;
-        const mode = captureMode === "area" ? "gui" : "full";
         captureDeadline = Date.now() + 3000;
         captureStartedAt = Date.now();
-        shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec env XDG_CURRENT_DESKTOP=sway flameshot " + mode + " -p \"$HOME/Pictures/Screenshots\""];
+        if (captureMode === "window") {
+            shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec niri msg action screenshot-window --write-to-disk true --path \"$HOME/Pictures/Screenshots/window-$(date +%Y%m%d-%H%M%S).png\""];
+        } else {
+            const mode = captureMode === "area" ? "gui" : "full";
+            shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec env XDG_CURRENT_DESKTOP=sway flameshot " + mode + " -p \"$HOME/Pictures/Screenshots\""];
+        }
         shooter.running = true;
     }
     property Timer captureDelay: Timer {
@@ -197,7 +220,7 @@ QtObject {
         onExited: exitCode => {
             root.captureDeadline = 0;
             if (exitCode !== 0) {
-                root.statusMessage = "Screenshot failed. Install Flameshot or check the shell log.";
+                root.statusMessage = captureMode === "window" ? "Window screenshot failed. Focus a window and try again." : "Screenshot failed. Install Flameshot or check the shell log.";
                 root.statusError = true; root.statusTimer.restart();
                 return;
             }

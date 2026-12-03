@@ -78,9 +78,11 @@ ColumnLayout {
             title: record.type.charAt(0).toUpperCase()+record.type.slice(1)
             description: modelData
             RowLayout {
-                Layout.fillWidth: true
-                ExpressiveSwitch { text: "Visible"; checked: entry.record.enabled; onToggled: DesktopState.patch(entry.modelData,{enabled:checked}) }
-                ExpressiveSwitch { text: "Interactive"; checked: entry.record.interactive; onToggled: DesktopState.patch(entry.modelData,{interactive:checked}) }
+                Layout.fillWidth: true; spacing: 12
+                ExpressiveSwitch { checked: entry.record.enabled; Accessible.name: "Visible"; onToggled: DesktopState.patch(entry.modelData,{enabled:checked}) }
+                LabelText { text: "Visible"; Layout.rightMargin: 12 }
+                ExpressiveSwitch { checked: entry.record.interactive; Accessible.name: "Interactive"; onToggled: DesktopState.patch(entry.modelData,{interactive:checked}) }
+                LabelText { text: "Interactive"; Layout.fillWidth: true }
             }
             LiquidComboBox {
                 Layout.fillWidth: true

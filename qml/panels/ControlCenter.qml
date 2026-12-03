@@ -113,7 +113,7 @@ GlassPanel {
             }
         GridLayout {
             id: tabGrid; anchors.fill: parent; columnSpacing: 5; rowSpacing: 5
-            columns: 3
+            columns: width >= 620 ? root.tabEntries.length : 3
             Repeater {
                 id: tabRepeater; model: root.tabEntries
                 // itemAt() is not notifiable: count reaches its final value during async
@@ -164,10 +164,9 @@ GlassPanel {
             prewarmGate: () => !dashboard.entering && Date.now() - root.lastTabChange > 600
             Timer {
                 interval: 350; repeat: true
-                running: root.initialized && !dashboard.warmDone
-                         && (root.presented || dashboard.pageCount > 0)
+                running: root.initialized && root.presented && !dashboard.warmDone && !dashboard.prewarming && !dashboard.pending
                 onTriggered: dashboard.warmNext()
-                onRunningChanged: if (running) { dashboard.warmDone = false; dashboard.warmQueue = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
+                onRunningChanged: if (running && !dashboard.warmQueue.length) { dashboard.warmDone = false; dashboard.warmQueue = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
             }
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }

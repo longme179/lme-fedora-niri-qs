@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import "../theme"
 
 // Animated pill segment control (Serpantinum Switch port); drives tabs and modes.
@@ -23,38 +24,41 @@ Rectangle {
 
         Repeater {
             model: root.options
-            delegate: Rectangle {
+            delegate: AbstractButton {
                 id: segment
                 required property string modelData
                 required property int index
                 readonly property bool active: root.currentIndex === index
                 width: label.implicitWidth + 22
                 height: root.pillHeight
-                radius: height / 2
-                color: active ? root.accentColor : area.containsMouse ? Theme.buttonHover : "transparent"
-                Behavior on color { enabled: Theme.animations; ColorMotion {} }
+                hoverEnabled: true
+                Accessible.name: modelData
+                Accessible.role: Accessible.PageTab
+                Accessible.selected: active
+                onClicked: {
+                    if (root.currentIndex === segment.index)
+                        return;
+                    root.currentIndex = segment.index;
+                    root.activated(segment.index);
+                }
 
-                LabelText {
+                background: Rectangle {
+                    radius: height / 2
+                    color: segment.active ? root.accentColor : segment.hovered ? Theme.buttonHover : "transparent"
+                    border.width: segment.visualFocus ? 2 : 0
+                    border.color: Theme.text
+                    Behavior on color { enabled: Theme.animations; ColorMotion {} }
+                }
+
+                contentItem: LabelText {
                     id: label
-                    anchors.centerIn: parent
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     text: segment.modelData
                     color: segment.active ? Theme.onPrimary : Theme.muted
                     font.pixelSize: 12
                     font.weight: segment.active ? Font.DemiBold : Font.Medium
                     Behavior on color { enabled: Theme.animations; ColorMotion {} }
-                }
-
-                MouseArea {
-                    id: area
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.currentIndex === segment.index)
-                            return;
-                        root.currentIndex = segment.index;
-                        root.activated(segment.index);
-                    }
                 }
             }
         }

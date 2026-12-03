@@ -52,7 +52,7 @@ MotionPopup {
         }
     }
     background: Rectangle {
-        radius: Theme.radius; color: Theme.panel
+        radius: Theme.radius; color: Theme.liquidGlass ? "transparent" : Theme.panel
         border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
         GlassMaterial { anchors.fill: parent; radius: parent.radius }
     }
@@ -118,7 +118,7 @@ MotionPopup {
         padding: 24; modal: true; focus: true; closePolicy: Popup.CloseOnEscape
         onClosed: { root.plannedUuid = ""; root.plannedDevice = ""; }
         background: Rectangle {
-            radius: 24; color: Theme.panel; border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
+            radius: 24; color: Theme.liquidGlass ? "transparent" : Theme.panel; border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
         }
         contentItem: ColumnLayout {

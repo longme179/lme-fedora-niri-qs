@@ -42,13 +42,14 @@ ColumnLayout {
         id: row
         required property int index
         readonly property var entry: root.cards[index] || ({id: "", enabled: false, size: "full"})
-        Layout.fillWidth: true; implicitHeight: 62; radius: 16
+        Layout.fillWidth: true; implicitHeight: Math.max(62, cardRowLayout.implicitHeight + 16); radius: 16
         color: target.containsDrag ? Theme.primaryContainer : Theme.surfaceContainer
         DropArea {
             id: target; anchors.fill: parent; keys: ["control-module"]
             onDropped: drop => { if (drop.source === proxy) { root.move(proxy.moduleId, row.index); drop.acceptProposedAction(); } }
         }
         RowLayout {
+            id: cardRowLayout
             anchors.fill: parent; anchors.margins: 8; spacing: 6
             Item {
                 objectName: "controlGrip-" + row.entry.id
@@ -63,8 +64,8 @@ ColumnLayout {
                 }
             }
             LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
-            IconButton { glyph: "↑"; implicitWidth: 26; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
-            IconButton { glyph: "↓"; implicitWidth: 26; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
+            IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
+            IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
             LiquidComboBox { implicitWidth: 96; model: ["Full", "Half"]; currentIndex: row.entry.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: (root.titles[row.entry.id] || row.entry.id) + " card size"; onActivated: root.patch(row.entry.id, {size: currentIndex ? "half" : "full"}) }
             ExpressiveSwitch { objectName: "controlShow-" + row.entry.id; checked: row.entry.enabled === true; enabled: root.ready; Accessible.name: "Show " + (root.titles[row.entry.id] || row.entry.id); onToggled: root.patch(row.entry.id, {enabled: checked}) }
         }

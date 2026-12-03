@@ -23,6 +23,19 @@ QtObject {
     // The System monitor panel is open: gates /proc/net/dev sampling and the history window,
     // mirroring the backend's monitor_enabled action.
     property bool enabled: false
+    property var summaryConsumers: []
+    readonly property bool summaryWanted: summaryConsumers.length > 0 || enabled
+
+    function watchSummary(consumer, active) {
+        if (!consumer) return;
+        const wasWanted = summaryWanted;
+        if (active) {
+            if (!summaryConsumers.includes(consumer)) summaryConsumers = summaryConsumers.concat([consumer]);
+        } else if (summaryConsumers.includes(consumer)) {
+            summaryConsumers = summaryConsumers.filter(item => item !== consumer);
+        }
+        if (!wasWanted && summaryWanted && nativeMode && !LockState.screenLocked) reloadSummary();
+    }
 
     property var systemFields: ({cpu: null, memoryPercent: null, memoryUsedGiB: null, memoryTotalGiB: null})
     property var coreRows: []
@@ -45,8 +58,8 @@ QtObject {
     //    (CPU plan P2a): with `enabled` false (no System monitor surface open) those reads
     //    and row builds stop instead of re-reading /proc forever while nobody looks.
     property Timer summaryPoll: Timer {
-        interval: 2000; running: root.nativeMode && !LockState.screenLocked; repeat: true
-        onTriggered: { statView.reload(); memView.reload(); }
+        interval: 2000; running: root.nativeMode && root.summaryWanted && !LockState.screenLocked; repeat: true
+        onTriggered: root.reloadSummary()
     }
     property Timer detailPoll: Timer {
         interval: 2000; running: root.nativeMode && root.enabled; repeat: true
@@ -56,12 +69,12 @@ QtObject {
     property real netInterval: 0                      // the interval the in-flight net read should use
 
     property FileView statView: FileView {
-        path: root.nativeMode ? "/proc/stat" : ""
+        path: root.nativeMode && root.summaryWanted ? "/proc/stat" : ""
         watchChanges: false; printErrors: false
         onLoaded: root.ingestStat(text())
     }
     property FileView memView: FileView {
-        path: root.nativeMode ? "/proc/meminfo" : ""
+        path: root.nativeMode && root.summaryWanted ? "/proc/meminfo" : ""
         watchChanges: false; printErrors: false
         onLoaded: root.ingestMem(text())
     }
@@ -89,16 +102,32 @@ QtObject {
 
     property var pendingCpu: undefined
     property var pendingMem: null
-    property bool flushQueued: false
+    property int pendingReloads: 0
+    property Timer flushTimer: Timer {
+        interval: 50
+        onTriggered: root.flushSystemFields()
+    }
+
+    function reloadSummary() {
+        pendingReloads = 2;
+        flushTimer.restart();
+        statView.reload();
+        memView.reload();
+    }
 
     function scheduleSystemFlush() {
-        if (flushQueued) return;
-        flushQueued = true;
-        Qt.callLater(flushSystemFields);
+        if (pendingReloads > 0) pendingReloads--;
+        if (pendingReloads <= 0) {
+            flushTimer.stop();
+            flushSystemFields();
+        } else if (!flushTimer.running) {
+            flushTimer.restart();
+        }
     }
 
     function flushSystemFields() {
-        flushQueued = false;
+        flushTimer.stop();
+        pendingReloads = 0;
         const cpu = pendingCpu !== undefined ? pendingCpu : systemFields.cpu;
         const mem = pendingMem;
         pendingCpu = undefined;

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "../theme"
 
@@ -21,33 +22,33 @@ ColumnLayout {
 
             Repeater {
                 model: presetRow.modelData
-                delegate: Rectangle {
+                delegate: AbstractButton {
                     id: chip
                     required property string modelData
                     readonly property bool active: root.eqData && root.eqData.preset === modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
-                    radius: height / 2
-                    color: active ? root.accentColor : area.containsMouse ? Theme.buttonHover : Theme.buttonFill
-                    border.width: active ? 0 : 1
-                    border.color: Theme.outlineVariant
-                    Behavior on color { ColorMotion {} }
+                    hoverEnabled: true
+                    Accessible.name: modelData + " preset"
+                    Accessible.role: Accessible.Button
+                    onClicked: root.presetSelected(chip.modelData)
 
-                    LabelText {
-                        anchors.centerIn: parent
+                    background: Rectangle {
+                        radius: height / 2
+                        color: chip.active ? root.accentColor : chip.hovered ? Theme.buttonHover : Theme.buttonFill
+                        border.width: chip.visualFocus ? 2 : (chip.active ? 0 : 1)
+                        border.color: chip.visualFocus ? Theme.text : Theme.outlineVariant
+                        Behavior on color { ColorMotion {} }
+                    }
+
+                    contentItem: LabelText {
                         text: chip.modelData
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                         color: chip.active ? Theme.onPrimary : Theme.muted
                         font.pixelSize: 12
                         font.weight: chip.active ? Font.DemiBold : Font.Medium
                         Behavior on color { ColorMotion {} }
-                    }
-
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.presetSelected(chip.modelData)
                     }
                 }
             }

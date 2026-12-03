@@ -669,10 +669,16 @@ class DesktopBackend:
         self._temp_cache: float | int | None = None
         self._last_temp_sample = 0.0
         self._backlight_path: Path | None = None
+        self._backlight_max: int | None = None
         self._backlight_multi = False
         self._backlight_checked = 0.0
         self._recording_cache: dict[str, Any] | None = None
         self._last_recording_sample = 0.0
+        self._charging_cache: dict[str, Any] | None = None
+        self._last_charging_sample = 0.0
+        self._controls_dirty = True
+        self._inotify_active = False
+        self._last_idle_digest: Any = None
         self._last_emitted_line: str | None = None
         self.privacy_cache = None
         self.last_privacy_sample = 0.0
@@ -1003,18 +1009,27 @@ class DesktopBackend:
             self._backlight_checked = now
             if len(devices) == 1:
                 self._backlight_path = devices[0]
+                try:
+                    maximum = int(self.read(self._backlight_path / "max_brightness") or "")
+                    self._backlight_max = maximum if maximum > 0 else None
+                except ValueError:
+                    self._backlight_max = None
             elif len(devices) > 1:
                 self._backlight_multi = True
         if self._backlight_path is not None:
             try:
                 current = int(self.read(self._backlight_path / "brightness") or "")
-                maximum = int(self.read(self._backlight_path / "max_brightness") or "")
-                if maximum > 0 and 0 <= current <= maximum:
+                maximum = self._backlight_max
+                if maximum is None:
+                    maximum = int(self.read(self._backlight_path / "max_brightness") or "")
+                    self._backlight_max = maximum if maximum > 0 else None
+                if maximum is not None and maximum > 0 and 0 <= current <= maximum:
                     if raw: return {"device": self._backlight_path.name, "current": current, "maximum": maximum}
                     return {"available": True, "percent": round(current * 100 / maximum)}
             except ValueError:
                 pass
             self._backlight_path = None
+            self._backlight_max = None
             self._backlight_checked = 0.0
         elif not self._backlight_multi:
             return None if raw else {"available": False, "percent": None}
@@ -1137,7 +1152,8 @@ class DesktopBackend:
     def snapshot(self) -> dict[str, Any]:
         if self.demo:
             return self.demo_snapshot()
-        self.preferences.reload()
+        if not self._inotify_active:
+            self.preferences.reload()
         self.saver_snapshot()
         # Emit each input acknowledgement before a completed background job
         # replaces lastResult. Otherwise a fast charge job could hide another
@@ -1175,8 +1191,8 @@ class DesktopBackend:
         now = time.monotonic()
         if self.system_cache is None or now - self.last_system_sample >= 1.5:
             if self.no_native_overlap:
-                temp_interval = 2.0 if self.monitor_enabled else 5.0
-                if self._last_temp_sample == 0.0 or now - self._last_temp_sample >= temp_interval:
+                panel_interval = 2.0 if self.monitor_enabled else 30.0
+                if self._controls_dirty or self._last_temp_sample == 0.0 or now - self._last_temp_sample >= (2.0 if self.monitor_enabled else panel_interval):
                     raw_temp = self.temperature()
                     # Hysteresis: a sensor hovering on a .5 boundary (52.4 <-> 52.6) must not
                     # flip the integer and force a full snapshot emit every few seconds.
@@ -1185,13 +1201,16 @@ class DesktopBackend:
                     elif self._temp_cache is None or abs(raw_temp - self._temp_cache) >= 1.0:
                         self._temp_cache = round(raw_temp)
                     self._last_temp_sample = now
+                if self._controls_dirty or self._charging_cache is None or now - self._last_charging_sample >= panel_interval:
+                    self._charging_cache = self.charging()
+                    self._last_charging_sample = now
                 system = {
                     "cpu": None, "memoryPercent": None, "memoryUsedGiB": None, "memoryTotalGiB": None,
                     "tempC": self._temp_cache, "battery": None,
                     "network": self.network(details=self.wifi_watching) if self.wifi_watching else None,
                     "audio": None, "microphone": None,
                     "brightness": self.brightness(),
-                    "charging": self.charging(),
+                    "charging": self._charging_cache,
                     "recording": self.recording(),
                 }
             else:
@@ -1215,7 +1234,8 @@ class DesktopBackend:
         if "brightness" not in self.system_cache: self.system_cache["brightness"] = self.brightness()
         self.system_cache["privacy"] = {"captures": [], "available": True} if self.no_native_overlap else self.privacy()
         adapter = self.preferences.values["bluetoothAdapter"]
-        if self.bluetooth_cache is None or adapter != self.sampled_bluetooth_adapter or time.monotonic() - self.last_bluetooth_sample >= 5:
+        bt_interval = 30.0 if (self.no_native_overlap and not self.monitor_enabled) else 5.0
+        if self.bluetooth_cache is None or self._controls_dirty or adapter != self.sampled_bluetooth_adapter or time.monotonic() - self.last_bluetooth_sample >= bt_interval:
             if self.no_native_overlap:
                 self.bluetooth_cache = self.bluetooth_rfkill()
                 self.peripheral_cache = []
@@ -1224,6 +1244,7 @@ class DesktopBackend:
                 self.peripheral_cache = merge_batteries(self.bluetooth_cache['batteries'], kernel_batteries(self.sysfs, self.read))  # DEPRECATED(Q1->Q6): native merge in NativeState.mergePeripherals
             self.sampled_bluetooth_adapter = adapter
             self.last_bluetooth_sample = time.monotonic()
+        self._controls_dirty = False
         if self.power_cache is None or time.monotonic() - self.last_power_sample >= 5:
             # CPU plan P3 (idle): busctl/powerprofilesctl forks retire with --no-system-probes
             # (native PowerState owns the profile); the cache still refreshes so an explicit
@@ -1312,8 +1333,12 @@ class DesktopBackend:
             self._recording_cache = owned
             self._last_recording_sample = time.monotonic()
             return owned
+        if self.no_native_overlap and not self.preferences.values.get("recordingEnabled", True):
+            self._recording_cache = {"active": False}
+            return self._recording_cache
         now = time.monotonic()
-        if self._recording_cache is not None and not self._recording_cache.get("active") and now - self._last_recording_sample < 10.0:
+        scan_interval = 30.0 if self.no_native_overlap else 10.0
+        if self._recording_cache is not None and not self._recording_cache.get("active") and not self._controls_dirty and now - self._last_recording_sample < scan_interval:
             return self._recording_cache
         supported = {"wf-recorder": "wf-recorder", "gpu-screen-recorder": "GPU Screen Recorder"}
         comm_candidates = {"wf-recorder", "gpu-screen-reco"}
@@ -1322,19 +1347,21 @@ class DesktopBackend:
             uptime = float((self.proc / "uptime").read_text().split()[0])
             ticks = os.sysconf("SC_CLK_TCK")
             matches = []
-            for entry in self.proc.iterdir():
-                if not entry.name.isdigit(): continue
-                try:
-                    comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip()
-                    if comm not in comm_candidates: continue
-                    if entry.stat().st_uid != uid: continue
-                    name = Path(os.readlink(entry / "exe")).name
-                    if name not in supported: continue
-                    fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
-                    if fields[0] == "Z": continue
-                    elapsed = max(0, int(uptime - int(fields[19]) / ticks))
-                    matches.append({"active": True, "name": supported[name], "elapsed": elapsed})
-                except (OSError, ValueError, IndexError): continue
+            with os.scandir(self.proc) as entries:
+                for entry in entries:
+                    if not entry.name.isdigit(): continue
+                    try:
+                        if entry.stat(follow_symlinks=False).st_uid != uid: continue
+                        epath = Path(entry.path)
+                        comm = (epath / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+                        if comm not in comm_candidates: continue
+                        name = Path(os.readlink(epath / "exe")).name
+                        if name not in supported: continue
+                        fields = (epath / "stat").read_text().rsplit(")", 1)[1].split()
+                        if fields[0] == "Z": continue
+                        elapsed = max(0, int(uptime - int(fields[19]) / ticks))
+                        matches.append({"active": True, "name": supported[name], "elapsed": elapsed})
+                    except (OSError, ValueError, IndexError): continue
             result = max(matches, key=lambda item: item["elapsed"]) if matches else {"active": False}
             self._recording_cache = result
             self._last_recording_sample = now
@@ -1482,6 +1509,8 @@ class DesktopBackend:
             if action in {"refresh", "micMute", "recordStart", "recordStop", "mirrorStart", "mirrorStop"}:
                 self.privacy_cache = None
             if action in {"refresh", "controlsRefresh", "bluetoothToggle", "bluetoothDevice"}: self.bluetooth_cache = None
+            if action in {"refresh", "controlsRefresh", "chargeMode", "bluetoothToggle", "bluetoothDevice", "monitor"}: self._controls_dirty = True
+            if action == "refresh": self.preferences.reload(force=True)
             if action in {"refresh", "controlsRefresh", "powerProfile"}: self.power_cache = None
             # Read back only the changed control, including writes that partially fail.
             field = {"volume": "audio", "mute": "audio", "micVolume": "microphone", "micMute": "microphone", "brightness": "brightness"}.get(action)
@@ -1796,6 +1825,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.demo:
             watcher = PrefsWatcher(backend.preferences.path, backend.preferences, lambda: None)
             if watcher.setup_inotify():
+                backend._inotify_active = True
                 selector.register(watcher.inotify_fd, selectors.EVENT_READ, "prefs_inotify")
             else:
                 wake = os.pipe()
@@ -1860,7 +1890,32 @@ def main(argv: list[str] | None = None) -> int:
             job_done = (backend.charge_job is not None and backend.charge_job.done()) or any(job.done() for job in backend.feature_jobs.values())
             niri_due = event_refresh_due is not None and now >= event_refresh_due
             if changed or job_done or niri_due or now >= next_poll:
-                emit(backend, force=bool(changed or job_done or niri_due))
+                force_emit = bool(changed or job_done or niri_due)
+                skip_idle_emit = False
+                if not force_emit and backend.no_native_overlap and not backend.wifi_watching and not backend.monitor_enabled and backend._last_emitted_line is not None:
+                    b_val = backend.brightness()
+                    b_pct = b_val.get("percent") if b_val else None
+                    rec_val = backend.recording()
+                    digest = (
+                        b_pct,
+                        backend._temp_cache,
+                        (backend._charging_cache or {}).get("mode") if backend._charging_cache else None,
+                        (backend._charging_cache or {}).get("limit") if backend._charging_cache else None,
+                        rec_val.get("active"),
+                        backend.preferences.revision,
+                        backend.saver_snapshot().get("active"),
+                        backend.result_sequence,
+                    )
+                    # Only skip full snapshot/json.dumps when periodic 30s panel probes aren't due.
+                    if (digest == backend._last_idle_digest
+                            and now - backend._last_temp_sample < 30.0
+                            and now - backend._last_charging_sample < 30.0
+                            and now - backend.last_bluetooth_sample < 30.0):
+                        skip_idle_emit = True
+                    else:
+                        backend._last_idle_digest = digest
+                if not skip_idle_emit:
+                    emit(backend, force=force_emit)
                 next_poll = time.monotonic() + args.interval
                 event_refresh_due = None
     except (KeyboardInterrupt, BrokenPipeError):

@@ -49,7 +49,7 @@ ColumnLayout {
         color: Theme.panel
         border.width: 1
         border.color: root.context.showFailure ? Theme.red : Theme.border
-        x: shakeOffset
+        transform: Translate { x: passwordCard.shakeOffset }
 
         RowLayout {
             anchors.fill: parent
@@ -57,48 +57,81 @@ ColumnLayout {
             anchors.rightMargin: 10
             spacing: 10
 
-            ShellText {
-                text: root.context.targetAction === LockContext.ActionEnum.Poweroff ? "Password to shut down"
-                    : root.context.targetAction === LockContext.ActionEnum.Reboot ? "Password to restart"
-                    : root.context.showFailure ? "Incorrect password"
-                    : "Enter password"
-                color: root.context.showFailure ? Theme.red : Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
+            Item {
                 Layout.fillWidth: true
-            }
+                Layout.fillHeight: true
 
-            TextInput {
-                id: passwordField
-                Layout.preferredWidth: 200
-                font.family: Theme.fontFamily
-                font.pixelSize: 16
-                color: Theme.text
-                echoMode: TextInput.Password
-                passwordCharacter: "●"
-                clip: true
-                activeFocusOnPress: true
-                text: root.context.currentText
-                onTextEdited: root.context.currentText = text
-                onAccepted: root.submit()
-                onActiveFocusChanged: if (activeFocus) cursorPosition = length
-                // A failed attempt clears the field but keeps focus, so the blinking
-                // caret sat at position 0 right beside "Incorrect password" and read
-                // as part of the message (owner L1 walkthrough nit). Hide it while
-                // the failure is up; the first keystroke clears showFailure
-                // (LockContext) and this binding restores the caret.
-                cursorVisible: !root.context.showFailure
+                ShellText {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: passwordField.length === 0
+                    text: root.context.targetAction === LockContext.ActionEnum.Poweroff ? "Password to shut down"
+                        : root.context.targetAction === LockContext.ActionEnum.Reboot ? "Password to restart"
+                        : root.context.showFailure ? "Incorrect password"
+                        : "Enter password"
+                    color: root.context.showFailure ? Theme.red : Theme.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+
+                TextInput {
+                    id: passwordField
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 16
+                    color: Theme.text
+                    echoMode: TextInput.Password
+                    passwordCharacter: "●"
+                    clip: true
+                    activeFocusOnPress: true
+                    text: root.context.currentText
+                    onTextEdited: root.context.currentText = text
+                    onAccepted: root.submit()
+                    onActiveFocusChanged: if (activeFocus) cursorPosition = length
+                    // A failed attempt clears the field but keeps focus, so the blinking
+                    // caret sat at position 0 right beside "Incorrect password" and read
+                    // as part of the message (owner L1 walkthrough nit). Hide it while
+                    // the failure is up; the first keystroke clears showFailure
+                    // (LockContext) and this binding restores the caret.
+                    cursorVisible: !root.context.showFailure
+                }
             }
 
             LiquidButton {
-                text: root.context.unlockInProgress ? "•••"
-                    : root.context.targetAction === LockContext.ActionEnum.Poweroff ? "⏻"
-                    : root.context.targetAction === LockContext.ActionEnum.Reboot ? "↻"
-                    : "→"
+                implicitWidth: 44
+                implicitHeight: 42
+                leftPadding: 0; rightPadding: 0
                 enabled: !root.context.unlockInProgress
+                Accessible.name: root.context.unlockInProgress ? "Checking password"
+                    : root.context.targetAction === LockContext.ActionEnum.Poweroff ? "Shut down"
+                    : root.context.targetAction === LockContext.ActionEnum.Reboot ? "Restart"
+                    : "Unlock"
                 onClicked: root.submit()
                 palette.button: Theme.surface
                 palette.buttonText: Theme.text
+                contentItem: Item {
+                    ShellText {
+                        anchors.centerIn: parent
+                        visible: root.context.unlockInProgress
+                        text: "•••"
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                    }
+                    ShellIcon {
+                        anchors.centerIn: parent
+                        visible: !root.context.unlockInProgress
+                        width: 18; height: 18
+                        name: root.context.targetAction === LockContext.ActionEnum.Poweroff ? "power"
+                            : root.context.targetAction === LockContext.ActionEnum.Reboot ? "refresh"
+                            : "chevron-right"
+                        color: Theme.text
+                    }
+                }
             }
         }
 

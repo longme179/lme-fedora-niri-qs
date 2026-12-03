@@ -117,7 +117,18 @@ class BatterySaver:
     def snapshot(self):
         busy = False
         lock_path = self.path.with_suffix(".lock")
-        if lock_path.exists():
+        state = None
+        state_unchanged = False
+        try:
+            st = self.path.stat()
+            stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+            if stamp == self._load_stamp and self._load_error is None:
+                state = self._load_state
+                state_unchanged = True
+        except OSError:
+            if self._load_stamp is None and self._load_state is None and self._load_error is None:
+                state_unchanged = True
+        if not state_unchanged and lock_path.exists():
             try:
                 with open(lock_path, "a", encoding="utf-8") as stream:
                     try:
@@ -127,7 +138,10 @@ class BatterySaver:
             except OSError:
                 pass
         try:
-            state = self._load() or {}
+            if not state_unchanged:
+                state = self._load() or {}
+            elif state is None:
+                state = {}
             warnings = list(state.get("warnings", []))
             socket = os.environ.get("NIRI_SOCKET", "")
             if (state.get("active") and state["pending"]["displays"] and state["socket"]

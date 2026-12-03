@@ -11,7 +11,7 @@ import "../components"
 Item {
     id: root
     implicitWidth: 440
-    implicitHeight: 430
+    implicitHeight: Math.max(310, bodyCol.implicitHeight + 48)
     focus: true
     property string pendingAction: ""
     property string pendingLabel: ""
@@ -31,7 +31,7 @@ Item {
         id: powerButton
         required property string actionName
         required property string label
-        property string symbol: ""
+        property string iconName: "power"
         property color accent: Theme.purple
         Layout.fillWidth: true
         Layout.preferredHeight: 58
@@ -45,21 +45,22 @@ Item {
         background: Rectangle {
             radius: Theme.smallRadius
             color: powerButton.hovered ? Theme.surface : Theme.alpha(Theme.surface, 0.55)
-            border.color: powerButton.activeFocus ? powerButton.accent : Theme.border
-            border.width: 1
+            border.color: powerButton.visualFocus || powerButton.activeFocus ? powerButton.accent : Theme.border
+            border.width: powerButton.visualFocus || powerButton.activeFocus ? 2 : 1
         }
         contentItem: RowLayout {
             spacing: 12
-            ShellText { text: powerButton.symbol; color: powerButton.accent; font.family: Theme.fontFamily; font.pixelSize: 20; Layout.preferredWidth: 28; horizontalAlignment: Text.AlignHCenter }
+            ShellIcon { name: powerButton.iconName; width: 20; height: 20; color: powerButton.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 20 }
             ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 14 }
             Item { Layout.fillWidth: true }
-            ShellText { text: "›"; color: Theme.muted; font.pixelSize: 22 }
+            ShellIcon { name: "chevron-right"; width: 14; height: 14; color: Theme.muted }
         }
     }
 
     GlassPanel { anchors.fill: parent }
 
     ColumnLayout {
+        id: bodyCol
         anchors.fill: parent
         anchors.margins: 24
         spacing: 14
@@ -71,7 +72,7 @@ Item {
                 ShellText { text: root.pendingAction ? "Confirm to continue." : "Your session, your pace."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
             }
             Item { Layout.fillWidth: true }
-            LiquidButton { text: "×"; Accessible.name: "Close power menu"; onClicked: ShellState.closePanels(); palette.button: Theme.surface; palette.buttonText: Theme.text }
+            IconButton { glyph: "×"; tooltip: "Close power menu"; onClicked: ShellState.closePanels() }
         }
 
         GridLayout {
@@ -80,11 +81,11 @@ Item {
             columnSpacing: 12
             rowSpacing: 12
             Layout.fillWidth: true
-            PowerButton { actionName: "lock"; label: "Lock"; symbol: "◈"; accent: Theme.cyan }
-            PowerButton { actionName: "suspend"; label: "Suspend"; symbol: "☾" }
-            PowerButton { actionName: "logout"; label: "Log out"; symbol: "↗"; accent: Theme.yellow }
-            PowerButton { actionName: "reboot"; label: "Restart"; symbol: "↻"; accent: Theme.pink }
-            PowerButton { actionName: "poweroff"; label: "Shut down"; symbol: "⏻"; accent: Theme.red; Layout.columnSpan: 2 }
+            PowerButton { actionName: "lock"; label: "Lock"; iconName: "lock"; accent: Theme.cyan }
+            PowerButton { actionName: "suspend"; label: "Suspend"; iconName: "suspend" }
+            PowerButton { actionName: "logout"; label: "Log out"; iconName: "logout"; accent: Theme.yellow }
+            PowerButton { actionName: "reboot"; label: "Restart"; iconName: "refresh"; accent: Theme.pink }
+            PowerButton { actionName: "poweroff"; label: "Shut down"; iconName: "power"; accent: Theme.red; Layout.columnSpan: 2 }
         }
 
         Rectangle {
@@ -129,7 +130,6 @@ Item {
                 }
             }
         }
-        Item { Layout.fillHeight: true; visible: !root.pendingAction }
         ShellText { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Session actions run through Fedora’s user session and logind."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
     }
 }

@@ -8,6 +8,8 @@ import "../services"
 import "../theme"
 GlassPanel {
     implicitWidth:700; implicitHeight:700
+    focus: true
+    Keys.onEscapePressed: ShellState.closePanels()
     ColumnLayout {
         anchors.fill:parent; anchors.margins:24; spacing:16
         RowLayout {

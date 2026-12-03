@@ -7,7 +7,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../services"
-import "../services/NativeCache.js" as NativeCache
 import "../theme"
 ExpressiveField {
     id: root
@@ -17,18 +16,18 @@ ExpressiveField {
     maximumLength: 80
     function ensureFamilies() {
         if (families.length) return;
-        families = NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+        families = Theme.installedFontFamilies();
     }
     IconButton {
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
         visible: ShellState.preferences.fontPicker !== false
         objectName: root.objectName + "-menu"
-        glyph: "⌄"; implicitWidth: 32; implicitHeight: 32; tooltip: "Choose installed font"
+        iconName: "chevron-down"; iconSize: 14; implicitWidth: 32; implicitHeight: 32; tooltip: "Choose installed font"
         onClicked: { root.ensureFamilies(); menu.open(); }
     }
     MotionPopup {
         id: menu
-        width: Math.max(300, root.width); height: 340; y: root.height + 6
+        width: Math.max(300, root.width); height: 340; x: Math.min(0, root.width - width); y: root.height + 6
         padding: 12; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Loader { active: menu.visible; sourceComponent: GlassPanel { radius: 20 } }
         contentItem: Loader {

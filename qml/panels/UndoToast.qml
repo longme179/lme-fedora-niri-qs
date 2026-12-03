@@ -14,12 +14,14 @@ PanelWindow {
     screen: ShellState.panelScreen || Quickshell.screens[0]
     visible: transition.mounted && !ShellState.authenticationActive
     anchors { bottom: true }
-    margins { bottom: Theme.panelTopMargin + 16 }
+    margins { bottom: Theme.barBottom ? Theme.panelTopMargin + 16 : 24 }
     implicitWidth: transition.item ? transition.item.implicitWidth : 0
     implicitHeight: transition.item ? transition.item.implicitHeight : 0
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-undo"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null
+    SurfaceBlurRegion { id: glassBlur; surface: transition.item as Item }
     mask: Region { item: transition.mounted && UndoState.pending ? transition.item : null }
     SlideLoader {
         id: transition

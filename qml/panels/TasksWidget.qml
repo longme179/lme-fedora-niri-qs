@@ -22,14 +22,10 @@ ColumnLayout {
     LabelText { text: "A little progress every day."; font.pixelSize: 19; font.weight: Font.Bold }
     RowLayout {
         Layout.fillWidth: true
-        TextField {
+        ExpressiveField {
             id: entry
             Layout.fillWidth: true; maximumLength: 240
-            placeholderText: "Add a task…"; color: Theme.text
-            palette.placeholderText: Theme.muted
-            selectionColor: Theme.accent; selectedTextColor: Theme.background
-            font.family: Theme.fontFamily; font.pixelSize: 13
-            background: Rectangle { color: Theme.liquidGlass ? Theme.fieldFill : Theme.surface; radius: 12; border.width: 1; border.color: entry.activeFocus ? Theme.accent : Theme.border }
+            placeholderText: "Add a task…"; Accessible.name: "Add a task"
             onAccepted: root.add()
         }
         LiquidButton { text: "Add"; enabled: entry.text.trim().length > 0 && root.tasks.length < 100 && !ShellState.pendingActions.setting; onClicked: root.add() }
@@ -38,11 +34,11 @@ ColumnLayout {
     ListView {
         Layout.fillWidth: true; Layout.fillHeight: true
         model: root.tasks; clip: true; spacing: 8; reuseItems: true; cacheBuffer: 250
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { id: taskScrollBar }
         delegate: Rectangle {
             id: task
             required property var modelData
-            width: ListView.view.width; height: Math.max(58, taskText.implicitHeight + 24)
+            width: ListView.view.width - (taskScrollBar.visible ? 10 : 0); height: Math.max(58, taskText.implicitHeight + 24)
             radius: 14; color: Theme.surface
             RowLayout {
                 anchors.fill: parent; anchors.margins: 10

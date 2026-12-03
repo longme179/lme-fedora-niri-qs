@@ -12,7 +12,7 @@ import "JellyGeometry.js" as Jelly
 Region {
     id: root
     property Item surface: null
-    readonly property Rectangle plate: surface as Rectangle
+    readonly property Rectangle plate: (surface && "item" in surface ? surface.item : surface) as Rectangle
     property bool popup: false
     readonly property var hostWindow: surface ? surface.QsWindow.window : null
     readonly property var geometryItems: {

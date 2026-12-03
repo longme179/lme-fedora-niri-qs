@@ -29,16 +29,17 @@ ColumnLayout {
                 }
             }
         }
-        LabelText { text: "Starting brightness · " + (ShellState.preferences.batterySaverBrightness ?? 70) + "%" }
+        LabelText { text: "Starting brightness · " + Math.round(batterySaverSlider.value) + "%" }
         LiquidSlider {
+            id: batterySaverSlider
             objectName: "batterySaverBrightness"
             Layout.fillWidth: true; from: 1; to: 100; stepSize: 1
-            value: ShellState.preferences.batterySaverBrightness ?? 70
             enabled: ShellState.backendReady && !ShellState.pendingActions.setting
             onMoved: if (!pressed) ShellState.run("setting", {key: "batterySaverBrightness", value: Math.round(value)})
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "batterySaverBrightness", value: Math.round(value)})
             Accessible.name: "Battery saver starting brightness"
         }
+        Binding { target: batterySaverSlider; property: "value"; value: ShellState.preferences.batterySaverBrightness ?? 70; when: !batterySaverSlider.pressed; restoreMode: Binding.RestoreNone }
         LabelText {
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
             text: "Applied once when battery saver starts. You can still change brightness normally while it is on. The audio spectrum and animated shapes pause; saved appearance preferences stay unchanged."
@@ -82,15 +83,16 @@ ColumnLayout {
         title: "Device batteries"
         description: "Headphones, mice and keyboards appear in Control center → Devices when BlueZ or the kernel reports their battery. A device without a reading shows no estimated percentage. Alerts respect Do Not Disturb."
         PreferenceSwitch { title: "Low device battery alerts"; detail: "Warn once per low-battery cycle; reconnecting does not repeat an alert in this shell session"; preference: "peripheralBatteryAlerts" }
-        LabelText { text: "Low battery threshold · " + (ShellState.preferences.peripheralBatteryThreshold || 20) + "%" }
+        LabelText { text: "Low battery threshold · " + Math.round(thresholdSlider.value) + "%" }
         LiquidSlider {
+            id: thresholdSlider
             objectName: "peripheralBatteryThreshold"
             Layout.fillWidth: true; from: 5; to: 50; stepSize: 1
-            value: ShellState.preferences.peripheralBatteryThreshold || 20
             onMoved: if (!pressed) ShellState.run("setting", {key: "peripheralBatteryThreshold", value: Math.round(value)})
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "peripheralBatteryThreshold", value: Math.round(value)})
             Accessible.name: "Low device battery threshold"
         }
+        Binding { target: thresholdSlider; property: "value"; value: ShellState.preferences.peripheralBatteryThreshold || 20; when: !thresholdSlider.pressed; restoreMode: Binding.RestoreNone }
     }
     SettingsCard {
         title: "Privacy and media"
@@ -106,10 +108,12 @@ ColumnLayout {
         description: "Auto tries NVIDIA NVENC, integrated GPU VAAPI, then CPU. Drivers are probed only when you start recording, so the RTX is not polled while idle."
         PreferenceSwitch { title: "Recording controls"; detail: "Capture card and Island start/stop controls"; preference: "recordingEnabled" }
         RowLayout {
+            Layout.fillWidth: true
             ExpressiveField { id: recordings; Layout.fillWidth:true; text:ShellState.preferences.recordingFolder || ""; Accessible.name:"Recording folder" }
             LiquidButton { text:"Save folder"; onClicked:ShellState.run("setting",{key:"recordingFolder",value:recordings.text}) }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Encoder"; Layout.fillWidth: true }
             LiquidComboBox {
                 property var values: ["auto","nvidia","radeon","cpu"]
@@ -120,6 +124,7 @@ ColumnLayout {
             }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Container"; Layout.fillWidth: true }
             LiquidComboBox {
                 id: recordingFormat; objectName: "recordingFormat"; model: ["mkv","mp4","mov","webm"]
@@ -133,6 +138,7 @@ ColumnLayout {
             }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Video codec"; Layout.fillWidth: true }
             LiquidComboBox {
                 objectName: "recordingCodec"
@@ -143,6 +149,7 @@ ColumnLayout {
             }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Frame rate"; Layout.fillWidth: true }
             LiquidComboBox {
                 model: ["24 fps","30 fps","60 fps","120 fps"]
@@ -152,6 +159,7 @@ ColumnLayout {
             }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Bitrate · kbps"; Layout.fillWidth: true }
             ExpressiveField { id: bitrate; Layout.preferredWidth: 110; text: String(ShellState.preferences.recordingBitrate || 12000); maximumLength: 6; Accessible.name: "Recording bitrate in kbps" }
             LiquidButton { text: "Apply"; enabled: /^\d+$/.test(bitrate.text) && Number(bitrate.text) >= 1000 && Number(bitrate.text) <= 100000; onClicked: ShellState.run("setting",{key:"recordingBitrate",value:Number(bitrate.text)}) }
@@ -204,19 +212,23 @@ ColumnLayout {
         description: "Spring popups follow the focused niri output, a chosen output, or all connected displays. Each output owns its popup timer. Input-method changes can be shown too."
         PreferenceSwitch { title: "Show OSD"; detail: "Volume and brightness feedback"; preference: "osdEnabled" } PreferenceSwitch { title: "Input method changes"; detail: "Show the active input method when it switches"; preference: "imeIndicator" }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Position"; Layout.fillWidth: true }
             LiquidComboBox { property var positions: ["top-left","top-center","top-right","center-left","center","center-right","bottom-left","bottom-center","bottom-right"]; model: positions; currentIndex: positions.indexOf(ShellState.preferences.osdPosition || "bottom-center"); onActivated: ShellState.run("setting",{key:"osdPosition",value:currentText}); Accessible.name: "OSD position" }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Layout"; Layout.fillWidth: true }
             LiquidComboBox { model: ["Horizontal","Vertical"]; currentIndex: ShellState.preferences.osdLayout === "vertical" ? 1 : 0; onActivated: ShellState.run("setting",{key:"osdLayout",value:currentIndex ? "vertical" : "horizontal"}); Accessible.name: "OSD layout" }
         }
         RowLayout {
+            Layout.fillWidth: true
             LabelText { text: "Output"; Layout.fillWidth: true }
             LiquidComboBox { property var outputs: ["focused","all",...Quickshell.screens.map(s => s.name)]; model: outputs; currentIndex: outputs.indexOf(ShellState.preferences.osdOutput || "focused"); onActivated: ShellState.run("setting",{key:"osdOutput",value:currentText}); Accessible.name: "OSD output" }
         }
-        LabelText { text: "Edge distance · " + (ShellState.preferences.osdMargin === undefined ? 24 : ShellState.preferences.osdMargin) + " px" }
-        LiquidSlider { Layout.fillWidth: true; from: 0; to: 96; stepSize: 1; value: ShellState.preferences.osdMargin === undefined ? 24 : ShellState.preferences.osdMargin; onMoved: if(!pressed) ShellState.run("setting",{key:"osdMargin",value:Math.round(value)}); onPressedChanged: if(!pressed) ShellState.run("setting",{key:"osdMargin",value:Math.round(value)}); Accessible.name: "OSD edge distance" }
+        LabelText { text: "Edge distance · " + Math.round(osdMarginSlider.value) + " px" }
+        LiquidSlider { id: osdMarginSlider; Layout.fillWidth: true; from: 0; to: 96; stepSize: 1; onMoved: if(!pressed) ShellState.run("setting",{key:"osdMargin",value:Math.round(value)}); onPressedChanged: if(!pressed) ShellState.run("setting",{key:"osdMargin",value:Math.round(value)}); Accessible.name: "OSD edge distance" }
+        Binding { target: osdMarginSlider; property: "value"; value: ShellState.preferences.osdMargin === undefined ? 24 : ShellState.preferences.osdMargin; when: !osdMarginSlider.pressed; restoreMode: Binding.RestoreNone }
     }
     SettingsCard {
         title: "Settings export and restore"

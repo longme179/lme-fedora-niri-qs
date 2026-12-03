@@ -42,8 +42,13 @@ ColumnLayout {
         onLoaded: (item as FolderDialog).open()
         sourceComponent: FolderDialog {
             title: "Choose a wallpaper folder"
-            onAccepted: { const url = selectedFolder.toString(); if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); } folderChooserLoader.active = false; }
-            onRejected: folderChooserLoader.active = false
+            onAccepted: {
+                const url = selectedFolder.toString();
+                if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); }
+                Qt.callLater(() => { folderChooserLoader.active = false; });
+            }
+            onRejected: Qt.callLater(() => { folderChooserLoader.active = false; })
+            onVisibleChanged: if (!visible) Qt.callLater(() => { folderChooserLoader.active = false; })
         }
     }
     Loader {
@@ -54,8 +59,13 @@ ColumnLayout {
             title: "Choose a wallpaper"
             nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
             fileMode: FileDialog.OpenFile
-            onAccepted: { const url = selectedFile.toString(); if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7)); chooserLoader.active = false; }
-            onRejected: chooserLoader.active = false
+            onAccepted: {
+                const url = selectedFile.toString();
+                if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7));
+                Qt.callLater(() => { chooserLoader.active = false; });
+            }
+            onRejected: Qt.callLater(() => { chooserLoader.active = false; })
+            onVisibleChanged: if (!visible) Qt.callLater(() => { chooserLoader.active = false; })
         }
     }
     SettingsCard {
@@ -91,7 +101,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             ExpressiveField { id: folder; Layout.fillWidth: true; text: ShellState.preferences.wallpaperFolder || ""; placeholderText: "Wallpaper folder path"; Accessible.name: "Wallpaper folder"; onAccepted: root.scan(text) }
-            LiquidButton { text: "Browse…"; onClicked: folderChooserLoader.active = true }
+            LiquidButton { text: "Browse…"; onClicked: { if (folderChooserLoader.item) (folderChooserLoader.item as FolderDialog).open(); else folderChooserLoader.active = true; } }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -109,10 +119,14 @@ ColumnLayout {
                 delegate: Item {
                     id: thumb; required property var modelData; width: gallery.cellWidth; height: gallery.cellHeight
                     Rectangle {
+                        id: thumbFrame
                         anchors.fill: parent; anchors.margins: 5; radius: 16; color: Theme.surface
-                        border.width: root.selectedPath === thumb.modelData.path ? 2 : 0; border.color: Theme.accent
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: root.selectedPath = thumb.modelData.path
+                        Keys.onSpacePressed: root.selectedPath = thumb.modelData.path
+                        border.width: root.selectedPath === thumb.modelData.path || thumbFrame.activeFocus ? 2 : 0; border.color: Theme.accent
                         Image { anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 34; source: thumb.modelData.url; sourceSize.width: 300; sourceSize.height: 180; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; clip: true }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: root.selectedPath = thumb.modelData.path }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: { thumbFrame.forceActiveFocus(); root.selectedPath = thumb.modelData.path; } }
                         LabelText { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10; text: thumb.modelData.name; font.pixelSize: 12; elide: Text.ElideRight }
                     }
                 }
@@ -251,7 +265,7 @@ ColumnLayout {
         LabelText { text: root.palettePath || "Bundled Dracula wallpaper"; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
         RowLayout {
             LiquidButton { text: root.wallpaperBusy ? "Applying…" : "Apply wallpaper"; enabled: root.selectedPath.length > 0 && ShellState.backendReady && !root.wallpaperBusy && !ShellState.pendingActions.setting; onClicked: ShellState.run("wallpaper", {path: root.selectedPath,output:root.targetOutput}) }
-            LiquidButton { text: "Choose an image…"; onClicked: chooserLoader.active = true }
+            LiquidButton { text: "Choose an image…"; onClicked: { if (chooserLoader.item) (chooserLoader.item as FileDialog).open(); else chooserLoader.active = true; } }
         }
     }
 }

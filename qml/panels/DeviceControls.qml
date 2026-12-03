@@ -89,9 +89,9 @@ Flickable {
             delegate: Rectangle {
                 id: device
                 required property var modelData
-                Layout.fillWidth: true; Layout.preferredHeight: 68; radius: 14; color: Theme.surface
+                Layout.fillWidth: true; Layout.preferredHeight: Math.max(68, deviceRow.implicitHeight + 24); radius: 14; color: Theme.surface
                 RowLayout {
-                    anchors.fill: parent; anchors.margins: 12
+                    id: deviceRow; anchors.fill: parent; anchors.margins: 12
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 4
                         LabelText { text: device.modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }

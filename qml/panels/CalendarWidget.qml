@@ -31,7 +31,7 @@ ColumnLayout {
             delegate: LabelText { required property string modelData; text: modelData; color: Theme.muted; font.pixelSize: 12; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; Layout.preferredWidth: 1 }
         }
         Repeater {
-            model: 42
+            model: Math.ceil((root.firstDay + root.dayCount) / 7) * 7
             delegate: Rectangle {
                 id: dayCell
                 objectName: "calendarDay-" + day
@@ -42,7 +42,7 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 48
                 radius: 14; color: isToday ? Theme.accent : valid ? Theme.surface : "transparent"
                 GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: dayCell.isToday }
-                LabelText { anchors.centerIn: parent; text: dayCell.valid ? dayCell.day : ""; color: dayCell.isToday ? Theme.background : Theme.text }
+                LabelText { anchors.centerIn: parent; text: dayCell.valid ? dayCell.day : ""; color: dayCell.isToday ? Theme.onPrimary : Theme.text }
             }
         }
     }

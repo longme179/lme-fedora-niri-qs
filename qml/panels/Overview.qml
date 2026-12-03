@@ -37,9 +37,10 @@ GlassPanel {
     function openWorkspaceMenu(anchorItem, windowId, currentWsId) {
         moveTargetWindowId = windowId;
         moveTargetWorkspaceId = currentWsId;
+        const menuH = Math.min(300, root.workspaces.length * 36 + 12);
         const pos = anchorItem.mapToItem(root, 0, anchorItem.height + 4);
         workspaceMenu.x = Math.max(8, Math.min(root.width - workspaceMenu.width - 8, pos.x + anchorItem.width - workspaceMenu.width));
-        workspaceMenu.y = Math.max(8, Math.min(root.height - workspaceMenu.implicitHeight - 8, pos.y));
+        workspaceMenu.y = Math.max(8, Math.min(root.height - menuH - 8, pos.y));
         workspaceMenu.open();
     }
     Keys.onEscapePressed: ShellState.closePanels()
@@ -143,10 +144,22 @@ GlassPanel {
                                             }
                                             LiquidButton {
                                                 id: wsMoveBtn
-                                                implicitWidth: 48; Layout.preferredWidth: 48; leftPadding: 8; rightPadding: 8
-                                                text: String(workspaceCard.modelData.idx) + " ⌄"
+                                                implicitWidth: 54; Layout.preferredWidth: 54; leftPadding: 8; rightPadding: 8
                                                 Accessible.name: "Move " + (windowCard.modelData.title || "window") + " to workspace"
                                                 onClicked: root.openWorkspaceMenu(wsMoveBtn, windowCard.modelData.id, windowCard.modelData.workspace_id)
+                                                contentItem: RowLayout {
+                                                    spacing: 4
+                                                    ShellText {
+                                                        Layout.fillWidth: true
+                                                        text: String(workspaceCard.modelData.idx)
+                                                        textFormat: Text.PlainText
+                                                        color: wsMoveBtn.palette.buttonText
+                                                        font: wsMoveBtn.font
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
+                                                    ShellIcon { name: "chevron-down"; width: 12; height: 12; color: Theme.muted }
+                                                }
                                             }
                                         }
                                         MouseArea {
@@ -186,24 +199,34 @@ GlassPanel {
         width: 196; padding: 6; popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: Theme.panel; radius: Theme.smallRadius
+            color: Theme.liquidGlass ? "transparent" : Theme.panel; radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: workspaceMenu.visible }
         }
         contentItem: Loader {
             active: workspaceMenu.visible
-            sourceComponent: ColumnLayout {
-                spacing: 2
-                Repeater {
-                    model: root.workspaces
-                    delegate: LiquidButton {
-                        required property var modelData
-                        Layout.fillWidth: true; implicitHeight: 34; flat: true
-                        selected: modelData.id === root.moveTargetWorkspaceId
-                        text: modelData.idx + " · " + (modelData.output || "Detached")
-                        onClicked: {
-                            root.moveWindow(root.moveTargetWindowId, modelData.id);
-                            workspaceMenu.close();
+            sourceComponent: Flickable {
+                implicitHeight: Math.min(288, menuCol.implicitHeight)
+                contentWidth: width
+                contentHeight: menuCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                ColumnLayout {
+                    id: menuCol
+                    width: parent.width
+                    spacing: 2
+                    Repeater {
+                        model: root.workspaces
+                        delegate: LiquidButton {
+                            required property var modelData
+                            Layout.fillWidth: true; implicitHeight: 34; flat: true
+                            selected: modelData.id === root.moveTargetWorkspaceId
+                            text: modelData.idx + " · " + (modelData.output || "Detached")
+                            onClicked: {
+                                root.moveWindow(root.moveTargetWindowId, modelData.id);
+                                workspaceMenu.close();
+                            }
                         }
                     }
                 }

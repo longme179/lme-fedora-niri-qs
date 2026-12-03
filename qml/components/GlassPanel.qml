@@ -23,10 +23,12 @@ Rectangle {
         bottomLeftRadius: root.bottomLeftRadius; bottomRightRadius: root.bottomRightRadius
     }
     Rectangle {
-        visible: !Theme.liquidGlass
+        visible: !Theme.liquidGlass && parent.border.width === 0
+        readonly property real leftR: parent.topLeftRadius >= 0 ? parent.topLeftRadius : parent.radius
+        readonly property real rightR: parent.topRightRadius >= 0 ? parent.topRightRadius : parent.radius
         anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.max(0, parent.width - parent.radius * 2)
+        x: leftR
+        width: Math.max(0, parent.width - leftR - rightR)
         height: 1
         color: Theme.alpha(Theme.text, 0.14)
     }

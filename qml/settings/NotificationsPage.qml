@@ -157,6 +157,7 @@ ColumnLayout {
                 Layout.preferredWidth: 120; text: ShellState.preferences.notificationQuietStart || "22:00"
                 placeholderText: "22:00"; maximumLength: 5; Accessible.name: "Quiet hours start"
                 onAccepted: ShellState.run("setting", {key: "notificationQuietStart", value: text.trim()})
+                onEditingFinished: ShellState.run("setting", {key: "notificationQuietStart", value: text.trim()})
             }
             LabelText { text: "To" }
             ExpressiveField {
@@ -164,6 +165,7 @@ ColumnLayout {
                 Layout.preferredWidth: 120; text: ShellState.preferences.notificationQuietEnd || "08:00"
                 placeholderText: "08:00"; maximumLength: 5; Accessible.name: "Quiet hours end"
                 onAccepted: ShellState.run("setting", {key: "notificationQuietEnd", value: text.trim()})
+                onEditingFinished: ShellState.run("setting", {key: "notificationQuietEnd", value: text.trim()})
             }
             Item { Layout.fillWidth: true }
             LabelText { visible: Notifications.quietHoursActive; text: "Active now"; color: Theme.accent }

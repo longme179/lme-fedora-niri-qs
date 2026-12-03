@@ -34,7 +34,7 @@ QtObject {
     readonly property string title: kind === "recording" ? "Recording · " + FocusTimer.format(recording.elapsed || 0)
         : kind === "timer" ? (FocusTimer.mode === 0 ? "Focus" : "Break") + " · " + FocusTimer.format(FocusTimer.remaining)
         : kind === "stopwatch" ? "Stopwatch · " + FocusTimer.format(FocusTimer.stopwatchElapsed)
-        : kind === "media" ? mediaTitle : (ShellState.niri.windows || []).find(w => w.is_focused)?.title || "Activity Island"
+        : kind === "media" ? mediaTitle : ((ShellState.niri.windows || []).find(w => w.is_focused) || ((ShellState.panelOpen || ShellState.authenticationActive) && ShellState.lastFocusedWindowId >= 0 ? (ShellState.niri.windows || []).find(w => Number(w.id) === ShellState.lastFocusedWindowId) : null))?.title || "Activity Island"
     readonly property string icon: kind === "recording" ? "record" : kind === "timer" || kind === "stopwatch" ? "clock" : kind === "media" ? "media" : "applications"
     function togglePlaying() { if (ShellState.demo) demoPlaying = !demoPlaying; else if (canPlay) player.togglePlaying(); }
     function previous() { if (!ShellState.demo && canPrevious) player.previous(); }

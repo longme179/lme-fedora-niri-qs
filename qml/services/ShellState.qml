@@ -92,9 +92,17 @@ QtObject {
     property var wifiResult: null
     property string osdLabel: ""; property real osdValue: 0
     property bool osdOpen: false
+    property int lastFocusedWindowId: -1
+    readonly property var niriWindows: niri.windows || []
+    onNiriWindowsChanged: {
+        const focused = niriWindows.find(w => w.is_focused);
+        if (focused && focused.id !== undefined) lastFocusedWindowId = Number(focused.id);
+        else if (lastFocusedWindowId >= 0 && !niriWindows.some(w => Number(w.id) === lastFocusedWindowId)) lastFocusedWindowId = -1;
+    }
     readonly property string focusedTitle: {
-        const windows = niri.windows || [];
-        const focused = windows.find(w => w.is_focused);
+        const windows = niriWindows;
+        const focused = windows.find(w => w.is_focused)
+            || ((panelOpen || authenticationActive) && lastFocusedWindowId >= 0 ? windows.find(w => Number(w.id) === lastFocusedWindowId) : null);
         return focused && focused.title ? focused.title : root.shellName;
     }
 

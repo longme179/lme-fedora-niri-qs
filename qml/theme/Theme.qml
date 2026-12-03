@@ -169,7 +169,7 @@ QtObject {
     readonly property real glassShadowPad: 12  // matches Serpantinum GlassFill pad / GlassMaterial.pad
     readonly property real glassPillShadow: ShellState.preferences.barPillShadow === false ? 0 : 3.0  // bar pill drop shadow strength (shadowAmt scale; Serpantinum default 1)
     // Shadow flight envelope: surface padding so bounds cannot clip pill shadows; 0 when off.
-    readonly property int barShadowPad: glassPillShadow > 0 ? glassShadowPad : 0
+    readonly property int barShadowPad: liquidGlass && glassPillShadow > 0 ? glassShadowPad : 0
     readonly property int barWindowSideMargin: Math.max(0, barSideMargin - barShadowPad)
     readonly property int barWindowTopMargin: barBottom ? 0 : Math.max(0, barTopMargin - barShadowPad)
     readonly property int barWindowHeight: barBottom ? (barShadowPad + barHeight + barTopMargin) : (barTopMargin - barWindowTopMargin + barHeight + barShadowPad)

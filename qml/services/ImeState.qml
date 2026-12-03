@@ -93,7 +93,7 @@ Singleton {
             return;
         lastIMLabel = label;
         if (ShellState.preferences.imeIndicator !== false) {
-            OSDManager.show(label, 0, label);
+            OSDManager.show("Input method", 0, label);
         }
     }
 

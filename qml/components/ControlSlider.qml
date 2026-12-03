@@ -38,27 +38,31 @@ Rectangle {
         }
     }
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 10; spacing: 0
+        anchors.fill: parent; anchors.margins: Theme.compact ? 8 : 10; spacing: 0
         RowLayout {
-            Layout.fillWidth: true; spacing: 6
+            Layout.fillWidth: true; Layout.preferredHeight: 28; spacing: 6
             IconButton {
                 objectName: "controlMute-" + root.channel
                 visible: root.channel !== "brightness"
-                implicitWidth: 30; implicitHeight: 30
+                implicitWidth: 28; implicitHeight: 28
                 iconName: root.icon; active: !!root.device.muted
                 enabled: !!root.device.available && !root.editing
                 Accessible.name: (root.device.muted ? "Unmute " : "Mute ") + root.label.toLowerCase()
                 onClicked: ShellState.run(root.channel === "micLevel" ? "micMute" : "mute")
             }
-            ShellIcon { visible: root.channel === "brightness"; name: root.icon; color: root.accent; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+            Item {
+                visible: root.channel === "brightness"
+                Layout.preferredWidth: 28; Layout.preferredHeight: 28
+                ShellIcon { anchors.centerIn: parent; name: root.icon; color: root.accent; width: 20; height: 20 }
+            }
             LabelText { text: root.label; Layout.fillWidth: true; font.weight: Font.Bold; font.pixelSize: 14; elide: Text.ElideRight }
-            LabelText { text: !root.device.available ? "Unavailable" : root.device.muted ? "Muted" : Math.round(slider.value) + "%"; color: root.device.muted ? Theme.pink : Theme.muted; font.pixelSize: 12 }
-            IconButton { visible: root.channel === "volume"; iconName: "settings"; implicitWidth: 30; implicitHeight: 30; tooltip: "Audio settings"; enabled: !root.editing; onClicked: ShellState.run("openSettings", {target: "audio"}) }
+            LabelText { text: !root.device.available ? "Unavailable" : root.device.muted ? "Muted" : Math.round(slider.value) + "%"; color: root.device.muted ? Theme.pink : Theme.muted; font.pixelSize: 12; font.features: ({ "tnum": 1 }) }
+            IconButton { visible: root.channel === "volume"; iconName: "settings"; implicitWidth: 28; implicitHeight: 28; tooltip: "Audio settings"; enabled: !root.editing; onClicked: ShellState.run("openSettings", {target: "audio"}) }
         }
         LiquidSlider {
             id: slider
             objectName: "controlSlider-" + root.channel
-            Layout.fillWidth: true
+            Layout.fillWidth: true; implicitHeight: 32
             from: root.channel === "brightness" ? 1 : 0; to: 100; stepSize: 1
             enabled: !!root.device.available && !root.editing
             opacity: root.editing || enabled ? 1 : .35

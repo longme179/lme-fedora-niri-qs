@@ -40,7 +40,8 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
                 Rectangle {
-                    width: 62; height: 62; radius: 18; color: Theme.tertiaryContainer; clip: true
+                    Layout.preferredWidth: 62; Layout.preferredHeight: 62; implicitWidth: 62; implicitHeight: 62
+                    radius: 18; color: Theme.tertiaryContainer; clip: true
                     SmartImage { anchors.fill: parent; source: root.presented ? ActivityState.artwork : ""; cache: false }
                     ShellIcon { visible: !ActivityState.artwork; anchors.centerIn: parent; width: 28; height: 28; name: "media"; color: Theme.cyan }
                 }
@@ -92,17 +93,24 @@ ColumnLayout {
                 LiquidButton { objectName: "activityTimer"; text: FocusTimer.running ? "Pause" : "Start"; selected: true; onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start() }
                 LiquidButton { objectName: "activityTimerReset"; text: "Reset"; onClicked: FocusTimer.reset() }
             }
-            Rectangle { Layout.fillWidth: true; height: 5; radius: 3; color: Theme.alpha(Theme.text, 0.10); Rectangle { width: parent.width * Math.max(0, Math.min(1, 1 - FocusTimer.remaining / FocusTimer.durations[FocusTimer.mode])); height: parent.height; radius: 3; color: Theme.accent } }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 5; Layout.preferredHeight: 5; radius: 3; color: Theme.alpha(Theme.text, 0.10); Rectangle { width: parent.width * Math.max(0, Math.min(1, 1 - FocusTimer.remaining / FocusTimer.durations[FocusTimer.mode])); height: parent.height; radius: 3; color: Theme.accent } }
         }
     }
-    RowLayout {
-        Layout.fillWidth: true; spacing: 10
-        ColumnLayout {
-            Layout.fillWidth: true; spacing: 4
-            LabelText { text: "Stopwatch"; font.weight: Font.Bold }
-            LabelText { text: FocusTimer.format(FocusTimer.stopwatchElapsed); color: Theme.muted; font.pixelSize: 18 }
+    Rectangle {
+        Layout.fillWidth: true; implicitHeight: stopwatchRow.implicitHeight + 24
+        radius: 22; color: Theme.cardFill
+        GlassMaterial { anchors.fill: parent; radius: parent.radius }
+        RowLayout {
+            id: stopwatchRow
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+            spacing: 10
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 4
+                LabelText { text: "Stopwatch"; font.weight: Font.Bold }
+                LabelText { text: FocusTimer.format(FocusTimer.stopwatchElapsed); color: Theme.muted; font.pixelSize: 18; font.features: ({ "tnum": 1 }) }
+            }
+            LiquidButton { objectName: "activityStopwatch"; text: FocusTimer.stopwatchRunning ? "Pause" : "Start"; onClicked: FocusTimer.toggleStopwatch() }
+            LiquidButton { objectName: "activityStopwatchReset"; text: "Reset"; onClicked: FocusTimer.resetStopwatch() }
         }
-        LiquidButton { objectName: "activityStopwatch"; text: FocusTimer.stopwatchRunning ? "Pause" : "Start"; onClicked: FocusTimer.toggleStopwatch() }
-        LiquidButton { objectName: "activityStopwatchReset"; text: "Reset"; onClicked: FocusTimer.resetStopwatch() }
     }
 }

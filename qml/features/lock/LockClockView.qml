@@ -42,7 +42,9 @@ Item {
             ShellIcon { name: "wifi"; color: Theme.text; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16 }
             ShellText {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: text.length > 0 && text.length < 16
+                visible: text.length > 0
+                width: Math.min(implicitWidth, 160)
+                elide: Text.ElideRight
                 text: NetworkState.state.ssid
                 color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
             }
@@ -78,7 +80,7 @@ Item {
             }
             ShellText {
                 anchors.verticalCenter: parent.verticalCenter
-                text: (PowerState.battery.charging ? "⚡ " : "") + PowerState.battery.percent + "%"
+                text: (PowerState.battery.charging ? "+" : "") + PowerState.battery.percent + "%"
                 color: root.batteryLow ? Theme.red : Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
             }
         }
@@ -91,13 +93,15 @@ Item {
 
         ShellText {
             id: clockText
+            anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "HH:mm")
             color: Theme.text; font.family: Theme.fontFamily
-            font.pixelSize: Math.min(root.width, root.height) * 0.16
+            font.pixelSize: Math.round(Math.min(root.width, root.height) * 0.16)
             font.weight: Font.Light
         }
         ShellText {
             id: dateText
+            anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "dddd, MMMM d")
             color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 18
         }

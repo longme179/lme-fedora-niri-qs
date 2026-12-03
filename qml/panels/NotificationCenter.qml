@@ -62,7 +62,7 @@ Item {
             ShellText { text: "Notifications"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 23; font.weight: Font.Bold }
             Item { Layout.fillWidth: true }
             IconButton { iconName: "settings"; tooltip: "Notification settings"; onClicked: ShellState.openSettingsPage("notifications") }
-            LiquidButton { text: "×"; Accessible.name: "Close notifications"; onClicked: ShellState.closePanels(); palette.button: Theme.surface; palette.buttonText: Theme.text }
+            IconButton { glyph: "×"; tooltip: "Close notifications"; onClicked: ShellState.closePanels() }
         }
         Rectangle {
             Layout.fillWidth: true
@@ -88,8 +88,8 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
-            ExpressiveField { Layout.fillWidth: true; placeholderText: "Search notification history"; Accessible.name: "Search notifications"; onTextChanged: root.query = text }
-            LiquidComboBox { model: ["DND duration…", "15 minutes", "1 hour", "8 hours", "Until turned off", "Turn off DND"]; Accessible.name: "Do not disturb duration"; onActivated: { if (currentIndex) Notifications.setDnd([0, 15, 60, 480, -1, 0][currentIndex]); currentIndex = 0; } }
+            ExpressiveField { Layout.fillWidth: true; Layout.minimumWidth: 0; placeholderText: "Search notification history"; Accessible.name: "Search notifications"; onTextChanged: root.query = text }
+            LiquidComboBox { Layout.minimumWidth: 148; model: ["DND timer", "15 minutes", "1 hour", "8 hours", "Until turned off", "Turn off DND"]; Accessible.name: "Do not disturb duration"; onActivated: { if (currentIndex) Notifications.setDnd([0, 15, 60, 480, -1, 0][currentIndex]); currentIndex = 0; } }
         }
         LabelText { visible: Notifications.sharingDnd; text: "Notification popups are paused while sharing your screen"; color: Theme.green; Layout.fillWidth: true; wrapMode: Text.Wrap }
         LabelText { visible: Notifications.dnd; Layout.fillWidth: true; color: Theme.yellow; wrapMode: Text.Wrap; text: Notifications.dndUntil === -1 ? "Popups silenced until turned off" : "Popups resume at " + Qt.formatDateTime(new Date(Notifications.dndUntil), "hh:mm") }
@@ -129,12 +129,12 @@ Item {
                 cacheBuffer: 300
                 model: root.grouped
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar { id: notificationScrollBar }
                 delegate: Item {
                     id: historyEntry
                     objectName: "notificationCard-" + (modelData.id || modelData.appName)
                     required property var modelData
-                    width: notificationList.width
+                    width: notificationList.width - (notificationScrollBar.visible ? 10 : 0)
                     height: modelData.group ? (groupLoader.item ? (groupLoader.item as Item).implicitHeight + 18 : 42)
                         : (cardLoader.item ? (cardLoader.item as Item).implicitHeight : 96)
                     Loader {

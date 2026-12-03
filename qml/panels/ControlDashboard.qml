@@ -60,7 +60,6 @@ Item {
                 : Theme.mix(Theme.panel, tile.accent, tile.hovered ? 0.38 : 0.28) : Theme.surfaceContainerHigh
             border.color: tile.activeFocus ? tile.accent : tile.active ? Theme.alpha(tile.accent, 0.48) : Theme.border
             border.width: 1
-            opacity: root.editing || tile.enabled ? 1 : 0.5
             Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
             Behavior on color { ColorMotion {} }
         }
@@ -69,7 +68,7 @@ Item {
             ShellIcon { name: tile.iconName; color: tile.active ? tile.accent : Theme.text; Layout.preferredWidth: 24; Layout.preferredHeight: 24; Layout.alignment: Qt.AlignHCenter }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
-                ShellText { Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: tile.width < 150 ? Text.AlignHCenter : Text.AlignLeft; text: tile.label; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: tile.width < 150 ? 12 : 14; font.weight: Font.Bold }
+                ShellText { Layout.fillWidth: true; wrapMode: tile.width < 150 ? Text.WordWrap : Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: tile.width < 150 ? Text.AlignHCenter : Text.AlignLeft; text: tile.label; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: tile.width < 150 ? 12 : 14; font.weight: Font.Bold }
                 ShellText { visible: tile.width >= 150; Layout.fillWidth: true; text: tile.detail; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
             }
         }
@@ -105,7 +104,7 @@ Item {
                 editing: root.editing; dragLayer: root; viewport: scroll
                 components: ({wifi: wifiModule, bluetooth: bluetoothModule, microphone: microphoneModule, dnd: ShellState.settingsPageAvailable("notifications") ? dndModule : null,
                     stayAwake: ShellState.settingsPageAvailable("idle") ? stayAwakeModule : null, motion: motionModule, nightLight: ShellState.settingsPageAvailable("nightLight") ? nightLightModule : null, overview: overviewModule,
-                    captureScreen: screenModule, captureArea: areaModule,
+                    captureScreen: screenModule, captureArea: areaModule, captureWindow: windowModule,
                     volume: volumeModule, micLevel: micLevelModule, brightness: brightnessModule, powerProfile: powerProfileModule,
                     batterySaver: batterySaverModule, equalizer: equalizerModule, wallpaper: wallpaperModule, settings: settingsModule, power: powerModule})
             }
@@ -240,8 +239,8 @@ Item {
             Layout.fillWidth: true
             implicitHeight: media.implicitHeight + 28
             MediaAmbient { anchors.fill: parent; anchors.margins: 12; presented: root.presented; playing: ShellState.demo ? ActivityState.demoPlaying : !!root.player && root.player.isPlaying }
-            radius: Theme.smallRadius
-            color: Theme.surface
+            radius: 20
+            color: Theme.cardFill
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
             ColumnLayout {
                 id: media
@@ -257,7 +256,7 @@ Item {
                         color: Theme.panel
                         clip: true
                         SmartImage { anchors.fill: parent; source: root.mediaDisplay ? root.mediaDisplay.artUrl : "" }
-                        ShellText { anchors.centerIn: parent; visible: !root.mediaDisplay || !root.mediaDisplay.artUrl; text: "♫"; color: Theme.pink; font.pixelSize: 26 }
+                        ShellIcon { anchors.centerIn: parent; visible: !root.mediaDisplay || !root.mediaDisplay.artUrl; name: "media"; width: 24; height: 24; color: Theme.pink }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -288,7 +287,7 @@ Item {
         id: resourcesModule
         Rectangle {
             implicitHeight: resources.implicitHeight + 28
-            radius: Theme.smallRadius; color: Theme.surface
+            radius: 20; color: Theme.cardFill
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
             ColumnLayout {
                 id: resources
@@ -347,4 +346,5 @@ Item {
     }
     Component { id: screenModule; Tile { label: "Screen capture"; detail: "Capture your display"; iconName: "camera"; onClicked: ShellState.takeScreenshot("screen") } }
     Component { id: areaModule; Tile { label: "Select area"; detail: "Choose a region"; iconName: "camera"; onClicked: ShellState.takeScreenshot("area") } }
+    Component { id: windowModule; Tile { label: "Focused window"; detail: "Capture active window"; iconName: "overview"; onClicked: ShellState.takeScreenshot("window") } }
 }

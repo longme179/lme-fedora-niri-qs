@@ -89,7 +89,9 @@ Loader {
                         required property real wsId
                         required property string wsLabel
                         required property bool wsFocused
-                        width: wsFocused ? 42 : 34; height: 30; implicitHeight: 30
+                        width: Math.min(120, Math.max(wsFocused ? 42 : 34, Math.ceil(wsMeasure.implicitWidth) + (wsFocused ? 22 : 16)))
+                        height: 30; implicitHeight: 30
+                        LabelText { id: wsMeasure; visible: false; text: workspace.wsLabel; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight }
                         // This nested viewport has no vertical overdraw; retain width/radius motion.
                         scale: 1
                         leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
@@ -153,7 +155,7 @@ Loader {
             implicitHeight: 30; leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
             Accessible.name: BarRegistry.info(root.moduleId).title + ": " + caption
             onClicked: if (!BarGestures.perform(root.moduleId, "left", root.screenInfo)) ShellState.togglePanel(root.moduleId === "network" ? "wifi" : "control", root.screenInfo)
-            background: Rectangle { radius: 15; color: statusButton.hovered || ShellState.controlOpen ? Theme.barHover : "transparent"; border.width: statusButton.visualFocus ? 2 : 0; border.color: Theme.accent }
+            background: Rectangle { radius: 15; color: statusButton.hovered || (root.moduleId === "network" ? ShellState.wifiOpen : ShellState.controlOpen) ? Theme.barHover : "transparent"; border.width: statusButton.visualFocus ? 2 : 0; border.color: Theme.accent }
             LabelText { id: captionMeasure; visible: false; text: statusButton.caption; font: statusText.font }
             contentItem: Item {
                 Row {

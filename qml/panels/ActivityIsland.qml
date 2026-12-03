@@ -3,6 +3,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "../components"
 import "../services"
 import "../theme"
@@ -35,7 +36,7 @@ SlideLoader {
     Keys.onEscapePressed: ShellState.closePanels()
     // The pill family's motion language (A4b): width rides the morph token, height the long shapeshift tail.
     MotionValue { id: widthSpring; large: true; morphMs: Motion.morph; value: root.compactWidth; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedWidth : root.compactWidth }
-    MotionValue { id: heightSpring; large: true; morphMs: Motion.shapeshift; value: 30; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedHeight : 30 }
+    MotionValue { id: heightSpring; large: true; morphMs: Math.min(Motion.shapeshift, Motion.morph + 120); value: 30; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedHeight : 30 }
     // A4c: the corner radius rides the same morph as the width — one flight, not two clocks.
     MotionValue { id: radiusSpring; morphMs: Motion.morph; value: root.compactRadius; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedRadius : root.compactRadius }
     // Rewind to the compact size when dormant so the next open re-expands.
@@ -51,21 +52,28 @@ SlideLoader {
         else { widthSpring.snapTo(root.compactWidth); heightSpring.snapTo(30); radiusSpring.snapTo(root.compactRadius); }
     }
     content: GlassPanel { role: "islandFill";
-        implicitHeight: card.implicitHeight + 76
+        implicitHeight: islandLayout.implicitHeight + 28
         anchors.fill: parent; radius: radiusSpring.value; clip: true
         MouseArea { anchors.fill: parent }
-        Row {
-            x: 16; y: 8; spacing: 8
-            ShellIcon { name: ActivityState.icon; width: 18; height: 18; color: ActivityState.kind === "recording" ? Theme.red : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            LabelText { objectName: "activityPanelTitle"; text: "Activity Island"; width: Math.max(0, root.width - 94); elide: Text.ElideRight; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight; anchors.verticalCenter: parent.verticalCenter }
-        }
-        IconButton { objectName: "activityClose"; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; implicitWidth: 30; implicitHeight: 30; glyph: "×"; Accessible.name: "Close activity"; onClicked: ShellState.closePanels(); Component.onCompleted: Qt.callLater(() => forceActiveFocus()) }
-        ScrollView {
-            id: activityScroll
-            x: 16; y: 52; width: Math.max(0, parent.width - 32); height: Math.max(0, parent.height - 68); clip: true
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ActivityCard { id: card; presented: root.shown && !root.dormant; width: Math.max(0, root.expandedWidth - 32) }
+        ColumnLayout {
+            id: islandLayout
+            anchors.fill: parent; anchors.margins: 14; spacing: 10
+            RowLayout {
+                id: islandHeader
+                Layout.fillWidth: true; spacing: 8
+                ShellIcon { name: ActivityState.icon; width: 18; height: 18; color: ActivityState.kind === "recording" ? Theme.red : Theme.accent }
+                LabelText { objectName: "activityPanelTitle"; text: "Activity Island"; Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight }
+                IconButton { objectName: "activityClose"; implicitWidth: 30; implicitHeight: 30; glyph: "×"; Accessible.name: "Close activity"; onClicked: ShellState.closePanels(); Component.onCompleted: Qt.callLater(() => forceActiveFocus()) }
+            }
+            ScrollView {
+                id: activityScroll
+                Layout.fillWidth: true; Layout.fillHeight: true
+                implicitHeight: card.implicitHeight
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ActivityCard { id: card; presented: root.shown && !root.dormant; width: activityScroll.availableWidth }
+            }
         }
     }
 }

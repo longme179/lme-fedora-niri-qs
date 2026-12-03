@@ -13,7 +13,7 @@ import "../theme"
 GlassPanel {
     id: root
     implicitWidth: 620
-    implicitHeight: 440
+    implicitHeight: Math.max(eqColumn.implicitHeight, audioColumn.implicitHeight) + 144
     focus: true
     Keys.onEscapePressed: ShellState.closePanels()
 
@@ -97,7 +97,15 @@ GlassPanel {
 
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: qsTr("Equalizer"); font.pixelSize: 22; font.weight: Font.Bold; Layout.fillWidth: true }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 2
+                LabelText { text: qsTr("Equalizer"); font.pixelSize: 22; font.weight: Font.Bold }
+                LabelText {
+                    visible: root.pageIndex === 0
+                    text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"
+                    color: Theme.muted; font.pixelSize: 12; font.weight: Font.Medium
+                }
+            }
             IconButton { glyph: "×"; tooltip: qsTr("Close equalizer"); onClicked: ShellState.closePanels() }
         }
 
@@ -167,14 +175,6 @@ GlassPanel {
                 selected: root.pageIndex === 0 && root.eqData && root.eqData.pending === true
                 selectionColor: Theme.accent
                 onClicked: root.pageIndex === 0 ? EqualizerState.commit() : EqualizerState.resetAudio()
-            }
-
-            LabelText {
-                visible: root.pageIndex === 0
-                text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"
-                color: Theme.muted
-                font.pixelSize: 13
-                font.bold: true
             }
         }
 

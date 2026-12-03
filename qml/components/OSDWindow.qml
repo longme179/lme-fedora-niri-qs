@@ -21,7 +21,12 @@ PanelWindow {
     anchors.bottom: position.startsWith("bottom")
     anchors.left: position.endsWith("left")
     anchors.right: position.endsWith("right")
-    margins { top: (ShellState.preferences.osdMargin ?? 24); bottom: (ShellState.preferences.osdMargin ?? 24); left: (ShellState.preferences.osdMargin ?? 24); right: (ShellState.preferences.osdMargin ?? 24) }
+    readonly property int baseMargin: ShellState.preferences.osdMargin ?? 24
+    margins {
+        top: (!Theme.barBottom && position.startsWith("top") ? Theme.panelTopMargin : 0) + baseMargin
+        bottom: (Theme.barBottom && position.startsWith("bottom") ? Theme.panelTopMargin : 0) + baseMargin
+        left: baseMargin; right: baseMargin
+    }
     implicitWidth: vertical ? 90 : 280; implicitHeight: vertical ? 240 : 86
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     mask: open ? null : emptyMask
@@ -41,7 +46,20 @@ PanelWindow {
                     anchors.fill: parent; radius: 28
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 16; spacing: 10
-                        LabelText { text: root.entry ? root.entry.label : ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; font.weight: Font.Bold; font.pixelSize: 13 }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            LabelText {
+                                text: root.entry ? root.entry.label : ""
+                                Layout.fillWidth: true; elide: Text.ElideRight
+                                horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
+                                font.weight: Font.Bold; font.pixelSize: 13
+                            }
+                            LabelText {
+                                visible: !root.vertical && !(root.entry && root.entry.text)
+                                text: root.entry ? Math.round(root.entry.value) + "%" : ""
+                                color: Theme.accent; font.weight: Font.Bold; font.pixelSize: 13; font.features: ({ "tnum": 1 })
+                            }
+                        }
                         Item {
                             Layout.fillWidth: true; Layout.fillHeight: true
                             Rectangle {
@@ -57,11 +75,12 @@ PanelWindow {
                             }
                             LabelText {
                                 visible: !!(root.entry && root.entry.text)
-                                anchors.centerIn: parent; text: root.entry ? root.entry.text : ""
+                                anchors.centerIn: parent; width: parent.width; elide: Text.ElideRight
+                                text: root.entry ? root.entry.text : ""
                                 font.weight: Font.Bold; font.pixelSize: 18; color: Theme.accent; horizontalAlignment: Text.AlignHCenter
                             }
                         }
-                        LabelText { visible: root.vertical && !(root.entry && root.entry.text); text: root.entry ? Math.round(root.entry.value)+"%" : ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: Theme.accent }
+                        LabelText { visible: root.vertical && !(root.entry && root.entry.text); text: root.entry ? Math.round(root.entry.value)+"%" : ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: Theme.accent; font.features: ({ "tnum": 1 }) }
                     }
                     HoverHandler { onHoveredChanged: { if(hovered) timeout.stop(); else if(root.open) timeout.restart(); } }
                 }

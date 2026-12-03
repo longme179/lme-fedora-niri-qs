@@ -113,7 +113,7 @@ GlassPanel {
             }
         GridLayout {
             id: tabGrid; anchors.fill: parent; columnSpacing: 5; rowSpacing: 5
-            columns: 3
+            columns: width >= 620 ? root.tabEntries.length : 3
             Repeater {
                 id: tabRepeater; model: root.tabEntries
                 // itemAt() is not notifiable: count reaches its final value during async

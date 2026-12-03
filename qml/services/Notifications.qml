@@ -73,14 +73,76 @@ Singleton {
     function setDnd(minutes) { if (!enabled) return; ShellState.run("setting", {key: "dndUntil", value: minutes < 0 ? -1 : minutes === 0 ? 0 : Math.round(Date.now() + minutes * 60000)}); }
     function muteApp(name, mute) { if (!enabled) return; ShellState.run("setting", {key: "notificationMutedApps", value: mute ? [...new Set([...mutedApps, name])] : mutedApps.filter(n => n !== name)}); }
     function blockApp(name, block) { if (!enabled) return; ShellState.run("setting", {key: "notificationBlockedApps", value: block ? [...new Set([...blockedApps, name])] : blockedApps.filter(n => n !== name)}); }
-    Timer { interval: 1000; running: (root.dnd && root.dndUntil > 0) || ShellState.preferences.notificationQuietHours === true; repeat: true; onTriggered: root.now = Date.now() }
+
+    function nextBoundaryDelayMs() {
+        const current = Date.now();
+        let best = Infinity;
+        if (dndUntil > current) best = Math.min(best, dndUntil - current + 150);
+        if (ShellState.preferences.notificationQuietHours === true) {
+            const start = parseHourMinute(ShellState.preferences.notificationQuietStart || "22:00");
+            const end = parseHourMinute(ShellState.preferences.notificationQuietEnd || "08:00");
+            if (start >= 0 && end >= 0 && start !== end) {
+                const clock = new Date(current);
+                const msToday = ((clock.getHours() * 60 + clock.getMinutes()) * 60 + clock.getSeconds()) * 1000 + clock.getMilliseconds();
+                const targets = [start * 60000, end * 60000];
+                for (let i = 0; i < targets.length; i++) {
+                    let delta = targets[i] - msToday;
+                    if (delta <= 0) delta += 86400000;
+                    if (delta + 250 < best) best = delta + 250;
+                }
+            }
+        }
+        return Number.isFinite(best) ? Math.max(500, Math.min(900000, Math.ceil(best))) : 0;
+    }
+
+    function armBoundaryTimer() {
+        const delay = nextBoundaryDelayMs();
+        if (delay > 0) {
+            boundaryTimer.interval = delay;
+            boundaryTimer.restart();
+        } else {
+            boundaryTimer.stop();
+        }
+    }
+
+    Timer {
+        id: boundaryTimer
+        repeat: false
+        onTriggered: {
+            root.now = Date.now();
+            root.armBoundaryTimer();
+        }
+    }
+
+    onDndUntilChanged: { now = Date.now(); armBoundaryTimer(); }
+    readonly property string quietScheduleKey: (ShellState.preferences.notificationQuietHours === true) + "|"
+        + (ShellState.preferences.notificationQuietStart || "22:00") + "|"
+        + (ShellState.preferences.notificationQuietEnd || "08:00")
+    onQuietScheduleKeyChanged: { now = Date.now(); armBoundaryTimer(); }
+
+    function restoreHistory() {
+        if (!root.enabled || root.historyLoaded || !ShellState.backendReady) return;
+        root.historyLoaded = true;
+        const restored = (ShellState.snapshot.notificationHistory || []).filter(e => !root.history.some(liveEntry => String(liveEntry.id) === String(e.id))).map(e => Object.assign({}, e, {id: String(e.id).startsWith("saved-") ? e.id : "saved-" + e.timestamp + "-" + e.id, active: false, popup: false, actions: []}));
+        if (restored.length) root.history = [...root.history, ...restored].slice(0, 200);
+        persistedFingerprint = persistedProjection();
+    }
+
+    Component.onCompleted: {
+        restoreHistory();
+        armBoundaryTimer();
+    }
+
     Connections {
         target: ShellState
         function onBackendReadyChanged() {
             if (!ShellState.backendReady) {
                 if (root.saving) root.saveError = "The backend stopped before notification history could be saved.";
                 root.submittedRevision = -1;
-            } else if (root.enabled && root.historyLoaded && root.historyDirty) persistDelay.restart();
+            } else {
+                root.restoreHistory();
+                if (root.enabled && root.historyLoaded && root.historyDirty) persistDelay.restart();
+            }
         }
         function onLastResultChanged() {
             const result = ShellState.lastResult;
@@ -92,13 +154,10 @@ Singleton {
             if (root.historyRevision > attempted) persistDelay.restart();
         }
         function onSnapshotChanged() {
-            if (!root.enabled || root.historyLoaded || !ShellState.backendReady) return;
-            root.historyLoaded = true;
-            const restored = (ShellState.snapshot.notificationHistory || []).filter(e => !root.history.some(liveEntry => String(liveEntry.id) === String(e.id))).map(e => Object.assign({}, e, {id: String(e.id).startsWith("saved-") ? e.id : "saved-" + e.timestamp + "-" + e.id, active: false, popup: false, actions: []}));
-            root.history = [...root.history, ...restored].slice(0, 200);
+            root.restoreHistory();
         }
     }
-    onHistoryChanged: {
+    function schedulePersist() {
         if (!enabled || !historyLoaded || ShellState.demo || ShellState.settingsApp) return;
         const projection = persistedProjection();
         if (projection === persistedFingerprint) return;
@@ -162,12 +221,14 @@ Singleton {
         live = next;
         history = [snapshot(notification, Date.now(), !effectiveDnd && !quietHoursActive && !mutedApps.includes(notification.appName) && !notification.lastGeneration && !ShellState.notificationsOpen), ...history.filter(entry => entry.id !== notification.id)].slice(0, 200);
         if (!notification.lastGeneration && !ShellState.notificationsOpen) unreadCount++;
+        schedulePersist();
     }
 
     function refresh(notification) {
         const previous = history.find(entry => entry.id === notification.id);
         if (!previous) return;
         history = history.map(entry => entry.id === notification.id ? snapshot(notification, previous.timestamp, previous.popup) : entry);
+        schedulePersist();
     }
 
     function closed(id, reason) {
@@ -175,22 +236,27 @@ Singleton {
         const wrapper = next[id];
         delete next[id];
         live = next;
+        const beforeCount = history.length;
         history = history.filter(entry => entry.id !== id || (!entry.transient && reason !== NotificationCloseReason.CloseRequested)).map(entry => {
             if (entry.id !== id) return entry;
             return Object.assign({}, entry, { active: false, popup: false, actions: [] });
         });
+        if (history.length !== beforeCount) schedulePersist();
         if (wrapper) Qt.callLater(() => wrapper.destroy());
     }
 
     function hidePopup(id) {
+        if (!history.some(entry => entry.id === id && entry.popup)) return;
         history = history.map(entry => entry.id === id ? Object.assign({}, entry, { popup: false }) : entry);
     }
 
     function dismiss(id) {
         const wrapper = live[id];
         if (wrapper && wrapper.notification) wrapper.notification.dismiss();
+        const beforeCount = history.length;
         history = history.filter(entry => entry.id !== id);
         if (history.length === 0) unreadCount = 0;
+        if (history.length !== beforeCount) schedulePersist();
     }
 
     function dismissAll() {
@@ -198,13 +264,20 @@ Singleton {
             const wrapper = live[id];
             if (wrapper && wrapper.notification) wrapper.notification.dismiss();
         });
+        const hadItems = history.length > 0;
         history = [];
         unreadCount = 0;
+        if (hadItems) schedulePersist();
+    }
+
+    function clearPopups() {
+        if (!history.some(entry => entry.popup)) return;
+        history = history.map(entry => entry.popup ? Object.assign({}, entry, { popup: false }) : entry);
     }
 
     function markRead() {
         unreadCount = 0;
-        history = history.map(entry => Object.assign({}, entry, { popup: false }));
+        clearPopups();
     }
     function local(summary, body) {
         if (!enabled) return;
@@ -213,6 +286,7 @@ Singleton {
                     timestamp: timestamp, urgency: 1, actions: [], active: true, popup: !effectiveDnd && !quietHoursActive && !ShellState.notificationsOpen,
                     transient: false, local: true}, ...history].slice(0, 200);
         if (!ShellState.notificationsOpen) unreadCount++;
+        schedulePersist();
     }
     Timer {
         interval: 1000; repeat: true
@@ -234,13 +308,13 @@ Singleton {
     }
 
     onEffectiveDndChanged: {
-        if (effectiveDnd) history = history.map(entry => Object.assign({}, entry, { popup: false }));
+        if (effectiveDnd) clearPopups();
     }
 
     // Entering the quiet window dismisses popups already on screen; the
     // notifications stay in history (popups, not history, is what it quiets).
     onQuietHoursActiveChanged: {
-        if (quietHoursActive) history = history.map(entry => Object.assign({}, entry, { popup: false }));
+        if (quietHoursActive) clearPopups();
     }
 
     LazyLoader {

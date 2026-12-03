@@ -57,11 +57,26 @@ function imageArguments(path, preferences, animate) {
     return args;
 }
 
+var _sigPrefs = null;
+var _sigValue = "";
+
 function signature(preferences) {
-    return JSON.stringify([preferences.wallpaperPlaylist || [], preferences.wallpaperPlaylistEnabled === true,
+    if (preferences && preferences === _sigPrefs) return _sigValue;
+    const value = JSON.stringify([preferences.wallpaperPlaylist || [], preferences.wallpaperPlaylistEnabled === true,
         preferences.wallpaperPlaylistShuffle === true, preferences.wallpaperPlaylistInterval || 300,
         preferences.wallpaperPlaylistOutput || "", preferences.wallpaper || "",
         Object.keys(preferences.wallpaperOutputs || {}).sort().map(function (name) { return [name, preferences.wallpaperOutputs[name]]; })]);
+    _sigPrefs = preferences;
+    _sigValue = value;
+    return value;
+}
+
+function sameSortedNames(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    if (a.length === 0) return true;
+    const sa = a.slice().sort(), sb = b.slice().sort();
+    for (var i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) return false;
+    return true;
 }
 
 // The due() port. state = {connected: [...]|null, applied: {name: path}, signature: string|null,
@@ -69,9 +84,18 @@ function signature(preferences) {
 // wasPaused: bool, retryAt: number}. Returns {state, job} where job is
 // {kind: "restore", outputs: [names]} | {kind: "advance", output: string} | null.
 function plan(state, preferences, outputs, now, powerSaving) {
-    var next = JSON.parse(JSON.stringify(state));
+    var next = {
+        connected: state.connected ? state.connected.slice() : null,
+        applied: Object.assign({}, state.applied),
+        signature: state.signature,
+        cursor: state.cursor ? state.cursor.slice() : null,
+        deadline: state.deadline,
+        remaining: state.remaining,
+        wasPaused: state.wasPaused,
+        retryAt: state.retryAt
+    };
     var names = Array.from(outputs || []);
-    if (JSON.stringify(names.slice().sort()) !== JSON.stringify((next.connected || []).slice().sort())) next.retryAt = 0;
+    if (!sameSortedNames(names, next.connected || [])) next.retryAt = 0;
     if (next.connected === null && names.length) {
         // start.sh owns the initial shared image, including its --wallpaper override.
         var applied = Object.assign({}, next.applied);

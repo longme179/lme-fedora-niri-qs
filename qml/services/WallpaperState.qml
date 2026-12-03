@@ -65,9 +65,11 @@ QtObject {
     }
     property Timer watchdog: Timer {
         onTriggered: {
+            const done = awww.reply;
             awww.reply = null;
             awww.running = false;  // the watchdog kill: the queued job settles as a failure
             root.busy = false;
+            if (done) done(false, "");
             root.flush();
         }
     }
@@ -112,15 +114,44 @@ QtObject {
         stderr: SplitParser { onRead: line => console.warn("[awww-daemon]", line) }
     }
 
-    // ---- the scheduler (ShellState.accept drives this at the poll cadence) ---------
+    property var lastOutputs: []
+    property Timer scheduleTimer: Timer {
+        onTriggered: if (!root.inert) root.sync(root.lastPreferences, root.lastOutputs, root.powerSaving, root.writeSetting, root.runAction)
+    }
+
+    function armSchedule(currentNow) {
+        if (inert) { scheduleTimer.stop(); return; }
+        let nextDue = null;
+        if (machine.deadline !== null && Number.isFinite(machine.deadline))
+            nextDue = machine.deadline;
+        if (machine.retryAt > currentNow) {
+            const outputs = lastOutputs || [];
+            const prefs = lastPreferences || {};
+            const hasPendingRestore = outputs.some(name => {
+                const want = (prefs.wallpaperOutputs || {})[name] || prefs.wallpaper || "";
+                return want && machine.applied[name] !== want;
+            });
+            if (hasPendingRestore)
+                nextDue = nextDue === null ? machine.retryAt : Math.min(nextDue, machine.retryAt);
+        }
+        if (nextDue === null) { scheduleTimer.stop(); return; }
+        const delayMs = Math.max(500, Math.min(3600000, Math.ceil((nextDue - currentNow) * 1000) + 100));
+        scheduleTimer.interval = delayMs;
+        scheduleTimer.restart();
+    }
+
+    // ---- the scheduler (reactive sync + exact one-shot deadline timer) -------------
     function sync(preferences, outputs, saving, writeSetting, runAction) {
         lastPreferences = preferences || {};
+        lastOutputs = outputs || [];
         if (writeSetting) root.writeSetting = writeSetting;
         if (runAction) root.runAction = runAction;
         if (inert) return;
         powerSaving = saving === true;
-        const plan = Wallpaper.plan(machine, lastPreferences, outputs || [], now(), powerSaving);
+        const currentNow = now();
+        const plan = Wallpaper.plan(machine, lastPreferences, lastOutputs, currentNow, powerSaving);
         machine = plan.state;
+        armSchedule(currentNow);
         if (!plan.job || busy) return;
         if (plan.job.kind === "restore") executeRestore(plan.job.outputs);
         else if (plan.job.kind === "advance") executeAdvance(plan.job.output, true, null);

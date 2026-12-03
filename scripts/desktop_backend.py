@@ -509,8 +509,8 @@ class Preferences:
             if temporary and os.path.exists(temporary): os.unlink(temporary)
 
 
-def emit(backend: DesktopBackend) -> None:  # publishes snapshot+actionPending/lastResult via action_pending.py
-    publish(backend, FEATURE_CATALOG_ERROR)
+def emit(backend: DesktopBackend, *, force: bool = True) -> bool:  # publishes snapshot+actionPending/lastResult via action_pending.py
+    return publish(backend, FEATURE_CATALOG_ERROR, force=force)
 
 
 def split_nmcli(line: str) -> list[str]:
@@ -535,10 +535,11 @@ class DesktopBackend:
                  apps: Applications | None = None, proc: Path = Path("/proc"), sysfs: Path = Path("/sys"),
                  demo: bool = False, settings_only: bool = False, weather: WeatherClient | None = None,
                  weather_fetch: bool = True, manage_idle: bool = False, session_daemons: bool = True, no_wallpaper: bool = False,
-                 no_system_probes: bool = False) -> None:
+                 no_system_probes: bool = False, no_native_overlap: bool = False) -> None:
         self.demo = demo
         self.settings_only = settings_only
         self.no_system_probes = no_system_probes
+        self.no_native_overlap = no_native_overlap
         self.shell_entry = os.environ.get('LME_SHELL_ENTRY') or str(Path(__file__).resolve().parents[1] / 'shell.qml')
         self.manage_idle = manage_idle
         self.no_wallpaper = no_wallpaper
@@ -651,17 +652,28 @@ class DesktopBackend:
         self.night_light = NightLight(self.runner); self.night_state = {}
         self.recorder = Recorder(self.runner,sysfs)
         self.mirror = DisplayMirror(self.runner)
-        self.mirror_state = self.mirror.state() if not demo else {'active': False, 'available': True, 'error': ''}
+        self.mirror_state = {'active': False, 'available': True, 'error': ''} if (demo or no_native_overlap) else self.mirror.state()
         self.platform = {"niriVersion": "Demo" if demo else "Not checked", "popupBlurSupported": demo}
         if manage_idle and not demo and not settings_only: self.platform = self.compositor_features()
         self.display_control = DisplayControl(self.runner)
         self.notification_path = self.preferences.path.parent / "notification-history.json"
         self.notification_history = self.valid_notifications(read_json(self.notification_path, [])) if not demo and not settings_only else []
-        self.apps = [] if demo or settings_only else self.applications.scan(); self.apps_revision = 0  # DEPRECATED(Q2->Q6): apps list is native (LauncherState.qml); kept for the A/B window
+        self._notification_history_sent = False
+        self.apps = [] if (demo or settings_only or no_native_overlap) else self.applications.scan(); self.apps_revision = 0  # DEPRECATED(Q2->Q6): apps list is native (LauncherState.qml); kept for the A/B window
         self.last_app_scan = time.monotonic()
         self.last_cpu: tuple[int, int] | None = None
         self.system_cache: dict[str, Any] | None = None
         self.last_system_sample = 0.0
+        self._temp_sensor: Path | None = None
+        self._temp_sensor_checked = 0.0
+        self._temp_cache: float | int | None = None
+        self._last_temp_sample = 0.0
+        self._backlight_path: Path | None = None
+        self._backlight_multi = False
+        self._backlight_checked = 0.0
+        self._recording_cache: dict[str, Any] | None = None
+        self._last_recording_sample = 0.0
+        self._last_emitted_line: str | None = None
         self.privacy_cache = None
         self.last_privacy_sample = 0.0
         self.bluetooth_cache = None
@@ -730,8 +742,29 @@ class DesktopBackend:
                               memoryUsedGiB=round(used / 1024 ** 2, 2), memoryTotalGiB=round(total / 1024 ** 2, 2))
         return result
 
+    def _read_temp_sensor(self, sensor: Path) -> float | None:
+        raw = self.read(sensor)
+        if raw is None:
+            return None
+        try:
+            value = float(raw) / 1000
+            if math.isfinite(value) and -20 <= value <= 150:
+                return round(value, 1)
+        except ValueError:
+            pass
+        return None
+
     def temperature(self) -> float | None:
         # Read CPU sensors only: querying the NVIDIA GPU can wake a sleeping dGPU.
+        if self._temp_sensor is not None:
+            cached = self._read_temp_sensor(self._temp_sensor)
+            if cached is not None:
+                return cached
+            self._temp_sensor = None
+        now = time.monotonic()
+        if self._temp_sensor_checked and now - self._temp_sensor_checked < 60.0:
+            return None
+        self._temp_sensor_checked = now
         candidates: list[Path] = []
         for directory in sorted((self.sysfs / "class/hwmon").glob("hwmon*")):
             name = self.read(directory / "name")
@@ -745,12 +778,10 @@ class DesktopBackend:
             if self.read(directory / "type") in {"x86_pkg_temp", "cpu-thermal", "acpitz"}:
                 candidates.append(directory / "temp")
         for sensor in candidates:
-            try:
-                value = float(self.read(sensor) or "nan") / 1000
-                if math.isfinite(value) and -20 <= value <= 150:
-                    return round(value, 1)
-            except ValueError:
-                continue
+            value = self._read_temp_sensor(sensor)
+            if value is not None:
+                self._temp_sensor = sensor
+                return value
         return None
 
     def battery(self) -> dict[str, Any]:
@@ -873,6 +904,11 @@ class DesktopBackend:
                                "soft": self.read(path / "soft") == "1", "hard": self.read(path / "hard") == "1"})
         return blocks
 
+    def bluetooth_rfkill(self) -> dict[str, Any]:
+        blocks = self.bluetooth_blocks()
+        return {"available": False, "enabled": False, "adapters": [], "devices": [], "batteries": [], "adapter": "",
+                "softBlocked": any(item["soft"] for item in blocks), "hardBlocked": any(item["hard"] for item in blocks)}
+
     def bluetooth(self) -> dict[str, Any]:
         blocks = self.bluetooth_blocks()
         result = {"available": False, "enabled": False, "adapters": [], "devices": [], "batteries": [], "adapter": "",
@@ -961,17 +997,27 @@ class DesktopBackend:
         return {"available": True, "volume": round(value * 100), "muted": "[MUTED]" in (output or "")}
 
     def brightness(self, *, raw=False) -> dict[str, Any] | None:
-        devices = list((self.sysfs / "class/backlight").glob("*"))
-        # Keep brightnessctl's device selection when more than one backlight exists.
-        if len(devices) == 1:
+        now = time.monotonic()
+        if self._backlight_path is None and not self._backlight_multi and (not self._backlight_checked or now - self._backlight_checked >= 60.0):
+            devices = list((self.sysfs / "class/backlight").glob("*"))
+            self._backlight_checked = now
+            if len(devices) == 1:
+                self._backlight_path = devices[0]
+            elif len(devices) > 1:
+                self._backlight_multi = True
+        if self._backlight_path is not None:
             try:
-                current = int(self.read(devices[0] / "brightness") or "")
-                maximum = int(self.read(devices[0] / "max_brightness") or "")
+                current = int(self.read(self._backlight_path / "brightness") or "")
+                maximum = int(self.read(self._backlight_path / "max_brightness") or "")
                 if maximum > 0 and 0 <= current <= maximum:
-                    if raw: return {"device": devices[0].name, "current": current, "maximum": maximum}
+                    if raw: return {"device": self._backlight_path.name, "current": current, "maximum": maximum}
                     return {"available": True, "percent": round(current * 100 / maximum)}
             except ValueError:
                 pass
+            self._backlight_path = None
+            self._backlight_checked = 0.0
+        elif not self._backlight_multi:
+            return None if raw else {"available": False, "percent": None}
         output = self.try_run("brightnessctl", "--class=backlight", "-m")
         # Backlight-only class excludes keyboard and wireless status LEDs.
         for line in (output or "").splitlines():
@@ -1104,7 +1150,7 @@ class DesktopBackend:
         if self.manage_idle and self.session_daemons and not self.settings_only:
             place = self.weather.auto_location if self.preferences.values['weatherAutoLocation'] else self.preferences.values['weatherLocation']
             self.night_state = self.night_light.sync(self.preferences.values, place)  # DEPRECATED(Q4->Q6): native NightLightState owns wlsunset; A/B window
-        if not self.settings_only:
+        if not self.settings_only and not self.no_native_overlap:
             self.mirror_state = self.mirror.state(
                 outputs=self.display_control.outputs() if self.mirror.child else None,
                 enabled=self.preferences.values['mirroringEnabled'])
@@ -1114,63 +1160,89 @@ class DesktopBackend:
             if liquid and self.platform['niriVersion'] == 'Not checked': self.platform = self.compositor_features()
             self.niri = self.niri_state() if liquid else {"available": False, "windows": [], "workspaces": []}; self.niri_cache.seed(self.niri)
             return {"apps": [], "niri": self.niri, "system": {}, "weather": weather, **self.feature_snapshot()}
-        if time.monotonic() - self.last_app_scan > 60:
-            self.apps = self.applications.scan(); self.apps_revision += 1  # DEPRECATED(Q2->Q6): native DesktopEntries list is live; A/B window
-            self.last_app_scan = time.monotonic()
-        self.niri = self.niri_cache.snapshot() or self.niri_state()  # DEPRECATED(Q4->Q6): native NiriState serves; A/B window
-        if not self.niri_cache.valid: self.niri_cache.seed(self.niri)
+        if not self.no_native_overlap:
+            if time.monotonic() - self.last_app_scan > 60:
+                self.apps = self.applications.scan(); self.apps_revision += 1  # DEPRECATED(Q2->Q6): native DesktopEntries list is live; A/B window
+                self.last_app_scan = time.monotonic()
+            self.niri = self.niri_cache.snapshot() or self.niri_state()  # DEPRECATED(Q4->Q6): native NiriState serves; A/B window
+            if not self.niri_cache.valid: self.niri_cache.seed(self.niri)
         if self.manage_idle and not self.no_wallpaper and os.environ.get('LME_NO_WALLPAPER') != '1' and not any(key.startswith('wallpaper') for key in self.feature_jobs):
             job=self.wallpapers.due(item.get('output') for item in self.niri['workspaces'] if item.get('output'))
             # A scheduler advance changes the wallpaper: follow with a palette regeneration
             # like apply_wallpaper, so even a backend that still schedules never strands the palette.
             if job: self.start_feature('wallpaperCycle', lambda: follow_wallpaper_palette(self, job(), self.wallpapers.current(self.preferences.values['wallpaperPlaylistOutput'] or '')))
         # Window/focus event bursts must not cause expensive hardware probes.
-        if self.system_cache is None or time.monotonic() - self.last_system_sample >= 1.5:
-            # CPU plan P3 (idle): the DEPRECATED(Q1->Q6) sections below (network/audio/microphone,
-            # power profiles) are native QML now (NativeState/SystemMerge: the native side wins the
-            # merge), and each of their probes is a fork+exec on this poll loop (4x nmcli sync per
-            # snapshot, 2x wpctl, busctl — measured 2.2-3.2% of one core and a stretched poll
-            # cadence, P1 session 2026-12-01). With --no-system-probes the backend stops spawning
-            # them entirely (a missing section is passthrough in the merge); the file-gap sections
-            # (tempC/brightness/charging), privacy and recording stay — they have no native source.
-            probes = not self.no_system_probes
-            system = self.cpu_memory()
-            system.update(tempC=self.temperature(), battery=self.battery(),
-                          network=self.network(details=self.wifi_watching) if probes or self.wifi_watching else None,  # DEPRECATED(Q2->Q6): tempC/brightness stay backend-fed (no directory globs in quickshell 0.3.2); cpu/memory are native (MonitorState.qml)
-                          audio=self.audio() if probes else None, microphone=self.audio("@DEFAULT_AUDIO_SOURCE@") if probes else None, brightness=self.brightness(),
-                          charging=self.charging(), recording=self.recording())  # DEPRECATED(Q1->Q6): audio/microphone/battery/network sections are now native QML (qml/services/NativeState.qml); kept for the A/B window
+        now = time.monotonic()
+        if self.system_cache is None or now - self.last_system_sample >= 1.5:
+            if self.no_native_overlap:
+                temp_interval = 2.0 if self.monitor_enabled else 5.0
+                if self._last_temp_sample == 0.0 or now - self._last_temp_sample >= temp_interval:
+                    raw_temp = self.temperature()
+                    self._temp_cache = round(raw_temp) if raw_temp is not None else None
+                    self._last_temp_sample = now
+                system = {
+                    "cpu": None, "memoryPercent": None, "memoryUsedGiB": None, "memoryTotalGiB": None,
+                    "tempC": self._temp_cache, "battery": None,
+                    "network": self.network(details=self.wifi_watching) if self.wifi_watching else None,
+                    "audio": None, "microphone": None,
+                    "brightness": self.brightness(),
+                    "charging": self.charging(),
+                    "recording": self.recording(),
+                }
+            else:
+                # CPU plan P3 (idle): the DEPRECATED(Q1->Q6) sections below (network/audio/microphone,
+                # power profiles) are native QML now (NativeState/SystemMerge: the native side wins the
+                # merge), and each of their probes is a fork+exec on this poll loop (4x nmcli sync per
+                # snapshot, 2x wpctl, busctl — measured 2.2-3.2% of one core and a stretched poll
+                # cadence, P1 session 2026-12-01). With --no-system-probes the backend stops spawning
+                # them entirely (a missing section is passthrough in the merge); the file-gap sections
+                # (tempC/brightness/charging), privacy and recording stay — they have no native source.
+                probes = not self.no_system_probes
+                system = self.cpu_memory()
+                system.update(tempC=self.temperature(), battery=self.battery(),
+                              network=self.network(details=self.wifi_watching) if probes or self.wifi_watching else None,  # DEPRECATED(Q2->Q6): tempC/brightness stay backend-fed (no directory globs in quickshell 0.3.2); cpu/memory are native (MonitorState.qml)
+                              audio=self.audio() if probes else None, microphone=self.audio("@DEFAULT_AUDIO_SOURCE@") if probes else None, brightness=self.brightness(),
+                              charging=self.charging(), recording=self.recording())  # DEPRECATED(Q1->Q6): audio/microphone/battery/network sections are now native QML (qml/services/NativeState.qml); kept for the A/B window
             self.system_cache = system
             self.last_system_sample = time.monotonic()
-        if "audio" not in self.system_cache: self.system_cache["audio"] = self.audio() if not self.no_system_probes else None
-        if "microphone" not in self.system_cache: self.system_cache["microphone"] = self.audio("@DEFAULT_AUDIO_SOURCE@") if not self.no_system_probes else None
+        if "audio" not in self.system_cache: self.system_cache["audio"] = None if (self.no_system_probes or self.no_native_overlap) else self.audio()
+        if "microphone" not in self.system_cache: self.system_cache["microphone"] = None if (self.no_system_probes or self.no_native_overlap) else self.audio("@DEFAULT_AUDIO_SOURCE@")
         if "brightness" not in self.system_cache: self.system_cache["brightness"] = self.brightness()
-        self.system_cache["privacy"] = self.privacy()
+        self.system_cache["privacy"] = {"captures": [], "available": True} if self.no_native_overlap else self.privacy()
         adapter = self.preferences.values["bluetoothAdapter"]
         if self.bluetooth_cache is None or adapter != self.sampled_bluetooth_adapter or time.monotonic() - self.last_bluetooth_sample >= 5:
-            self.bluetooth_cache = self.bluetooth()  # DEPRECATED(Q1->Q6): bluetooth section is now native QML (BluetoothState.sectionFor); A/B window
-            self.peripheral_cache = merge_batteries(self.bluetooth_cache['batteries'], kernel_batteries(self.sysfs, self.read))  # DEPRECATED(Q1->Q6): native merge in NativeState.mergePeripherals
+            if self.no_native_overlap:
+                self.bluetooth_cache = self.bluetooth_rfkill()
+                self.peripheral_cache = []
+            else:
+                self.bluetooth_cache = self.bluetooth()  # DEPRECATED(Q1->Q6): bluetooth section is now native QML (BluetoothState.sectionFor); A/B window
+                self.peripheral_cache = merge_batteries(self.bluetooth_cache['batteries'], kernel_batteries(self.sysfs, self.read))  # DEPRECATED(Q1->Q6): native merge in NativeState.mergePeripherals
             self.sampled_bluetooth_adapter = adapter
             self.last_bluetooth_sample = time.monotonic()
         if self.power_cache is None or time.monotonic() - self.last_power_sample >= 5:
             # CPU plan P3 (idle): busctl/powerprofilesctl forks retire with --no-system-probes
             # (native PowerState owns the profile); the cache still refreshes so an explicit
             # "refresh" action (power_cache = None) re-probes once on demand.
-            if self.no_system_probes:
+            if self.no_system_probes or self.no_native_overlap:
                 self.power_cache = {"powerProfile": None, "powerProfiles": []}
             else:
                 self.power_cache = {"powerProfile": self.power_profile(), "powerProfiles": self.power_profiles()}  # DEPRECATED(Q1->Q6): power profiles are now native QML (PowerState.profile/.profiles)
             self.last_power_sample = time.monotonic()
         self.system_cache.update(bluetooth=self.bluetooth_cache, peripheralBatteries=self.peripheral_cache, **self.power_cache)
-        if self.manage_idle and self.session_daemons: self.idle_state = self.idle_control.sync(self.preferences.values, self.system_cache["battery"]["acOnline"])  # DEPRECATED(Q4->Q6): native IdleState owns swayidle; A/B window
+        if self.manage_idle and self.session_daemons and self.system_cache.get("battery"): self.idle_state = self.idle_control.sync(self.preferences.values, self.system_cache["battery"]["acOnline"])  # DEPRECATED(Q4->Q6): native IdleState owns swayidle; A/B window
         if self.monitor_enabled and (not self.monitor.state or time.monotonic() - self.monitor.state["sampledAt"] >= 1.5):
-            self.monitor.sample(self.system_cache)  # DEPRECATED(Q2->Q6): cores/interfaces/history are native (MonitorState.qml); the process table stays backend-fed
-        return {"apps": self.apps, "niri": self.niri, "system": self.system_cache, "weather": weather,
-                **self.feature_snapshot(), "notificationHistory": self.notification_history,
-                "monitor": self.monitor.state if self.monitor_enabled else {}, "revisions": {"apps": self.apps_revision, "niri": self.niri_cache.revision, "preferences": self.preferences.revision, "launcherUsage": self.launcher_history.revision}}
+            self.monitor.sample(self.system_cache, processes_only=self.no_native_overlap)  # DEPRECATED(Q2->Q6): cores/interfaces/history are native (MonitorState.qml); the process table stays backend-fed
+        result = {"apps": self.apps, "niri": self.niri, "system": self.system_cache, "weather": weather,
+                  **self.feature_snapshot(),
+                  "monitor": self.monitor.state if self.monitor_enabled else {}, "revisions": {"apps": self.apps_revision, "niri": self.niri_cache.revision, "preferences": self.preferences.revision, "launcherUsage": self.launcher_history.revision}}
+        if not self.no_native_overlap or not self._notification_history_sent:
+            result["notificationHistory"] = self.notification_history
+            self._notification_history_sent = True
+        return result
 
     def feature_snapshot(self):
         return {"batterySaver": dict(self.battery_saver_state), "imageUtilities": dict(self.image_utilities.state), **self.action_state(), "preferences": dict(self.preferences.values), "lastResult": dict(self.last_result),
-                "launcherUsage": self.launcher_history.snapshot(enabled=self.preferences.values['launcherRanking']), "launcherHistoryError": self.launcher_history.error,  # DEPRECATED(Q2->Q6): usage store is native (LauncherState.qml FileView)
+                "launcherUsage": {} if self.no_native_overlap else self.launcher_history.snapshot(enabled=self.preferences.values['launcherRanking']), "launcherHistoryError": "" if self.no_native_overlap else self.launcher_history.error,  # DEPRECATED(Q2->Q6): usage store is native (LauncherState.qml FileView)
                 "mirror": self.mirror_state, "recorder": self.recorder.state(), "fileSearch": self.file_search,
                 "palettePreview": self.palette_preview, "wallpaperLibrary": self.wallpaper_library, "wallpaperTransitions": WALLPAPER_TRANSITIONS, "wallpaperDaemon": self.wallpaper_daemon, "displays": self.displays,
                 "idle": self.idle_state, "keybinds": self.keybinds, "platform": self.platform,
@@ -1231,16 +1303,26 @@ class DesktopBackend:
     def recording(self) -> dict[str, Any]:
         """Read supported recorder processes belonging to this session's user."""
         owned = self.recorder.state()
-        if owned["active"]: return owned
+        if owned["active"]:
+            self._recording_cache = owned
+            self._last_recording_sample = time.monotonic()
+            return owned
+        now = time.monotonic()
+        if self._recording_cache is not None and not self._recording_cache.get("active") and now - self._last_recording_sample < 10.0:
+            return self._recording_cache
         supported = {"wf-recorder": "wf-recorder", "gpu-screen-recorder": "GPU Screen Recorder"}
+        comm_candidates = {"wf-recorder", "gpu-screen-reco"}
         try:
+            uid = os.getuid()
             uptime = float((self.proc / "uptime").read_text().split()[0])
             ticks = os.sysconf("SC_CLK_TCK")
             matches = []
             for entry in self.proc.iterdir():
                 if not entry.name.isdigit(): continue
                 try:
-                    if entry.stat().st_uid != os.getuid(): continue
+                    comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+                    if comm not in comm_candidates: continue
+                    if entry.stat().st_uid != uid: continue
                     name = Path(os.readlink(entry / "exe")).name
                     if name not in supported: continue
                     fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
@@ -1248,8 +1330,14 @@ class DesktopBackend:
                     elapsed = max(0, int(uptime - int(fields[19]) / ticks))
                     matches.append({"active": True, "name": supported[name], "elapsed": elapsed})
                 except (OSError, ValueError, IndexError): continue
-            return max(matches, key=lambda item: item["elapsed"]) if matches else {"active": False}
-        except (OSError, ValueError): return {"active": False}
+            result = max(matches, key=lambda item: item["elapsed"]) if matches else {"active": False}
+            self._recording_cache = result
+            self._last_recording_sample = now
+            return result
+        except (OSError, ValueError):
+            self._recording_cache = {"active": False}
+            self._last_recording_sample = now
+            return {"active": False}
 
     def demo_snapshot(self) -> dict[str, Any]:
         if hasattr(self, "_demo_state"):
@@ -1606,13 +1694,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-weather", action="store_true", help="The native QML service (WeatherState.qml) owns weather; this backend stays fetch-idle for the A/B window")
     parser.add_argument("--no-wallpaper", action="store_true", help="The native QML service (WallpaperState.qml) owns the playlist scheduler; this backend keeps user saves (A/B window)")
     parser.add_argument("--no-system-probes", action="store_true", help="Native QML owns audio/microphone/network/power profiles (NativeState/SystemMerge); this backend stops their fork+exec probes (CPU plan P3)")
+    parser.add_argument("--no-native-overlap", action="store_true", help="Native QML owns battery/cpu/memory/bluetooth/privacy/apps/niri/launcherUsage; backend keeps only file-gap probes and omits unchanged snapshots")
     args = parser.parse_args(argv)
     if not math.isfinite(args.interval) or args.interval < 0.5:
         parser.error("--interval must be at least 0.5 seconds")
     if args.demo and (args.restore_wallpaper or args.restore_displays):
         parser.error("Wallpaper restoration is disabled in demo mode")
     initialize_catalog()
-    backend = DesktopBackend(demo=args.demo, settings_only=args.settings or bool(args.restore_wallpaper) or args.restore_displays, weather_fetch=not (args.once or args.no_weather), manage_idle=not (args.once or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), session_daemons=not args.no_session_daemons, no_wallpaper=bool(args.once or args.no_wallpaper or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), no_system_probes=bool(args.no_system_probes))
+    backend = DesktopBackend(demo=args.demo, settings_only=args.settings or bool(args.restore_wallpaper) or args.restore_displays, weather_fetch=not (args.once or args.no_weather), manage_idle=not (args.once or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), session_daemons=not args.no_session_daemons, no_wallpaper=bool(args.once or args.no_wallpaper or args.settings or args.demo or args.restore_wallpaper or args.restore_displays), no_system_probes=bool(args.no_system_probes), no_native_overlap=bool(args.no_native_overlap))
     if args.restore_displays:
         if backend.saver_snapshot()['active']:
             print('Displays: Battery saver is active; keeping current modes', file=sys.stderr)
@@ -1669,13 +1758,10 @@ def main(argv: list[str] | None = None) -> int:
                 event_process.wait(timeout=1)
         event_process = None
     watcher = None
-    wake = os.pipe() if not args.demo else None
-    if wake is not None:
-        watcher = PrefsWatcher(backend.preferences.path, backend.preferences, lambda: os.write(wake[1], b"1")).start()
-        selector.register(wake[0], selectors.EVENT_READ, "prefs")
+    wake = None
     try:
         signal.signal(signal.SIGTERM, stop_backend)
-        emit(backend)
+        emit(backend, force=True)
         try:
             selector.register(sys.stdin, selectors.EVENT_READ, "input")
         except PermissionError:
@@ -1683,11 +1769,19 @@ def main(argv: list[str] | None = None) -> int:
             selector.close()
             selector = selectors.SelectSelector()
             selector.register(sys.stdin, selectors.EVENT_READ, "input")
+        if not args.demo:
+            watcher = PrefsWatcher(backend.preferences.path, backend.preferences, lambda: None)
+            if watcher.setup_inotify():
+                selector.register(watcher.inotify_fd, selectors.EVENT_READ, "prefs_inotify")
+            else:
+                wake = os.pipe()
+                watcher = PrefsWatcher(backend.preferences.path, backend.preferences, lambda: os.write(wake[1], b"1")).start()
+                selector.register(wake[0], selectors.EVENT_READ, "prefs")
         while True:  # main event loop: stdin JSON-lines + niri events + feature completions -> emit snapshots
             changed = False
             if args.settings and (backend.preferences.values['surfaceStyle'] != 'liquid' or backend.battery_saver_state['active']) and event_process is not None:
                 close_event_stream()
-            if not args.demo and event_process is None and backend.niri["available"] and time.monotonic() >= next_event_retry:
+            if not args.demo and not backend.no_native_overlap and event_process is None and backend.niri["available"] and time.monotonic() >= next_event_retry:
                 try:
                     event_process = subprocess.Popen(  # DEPRECATED(Q4->Q6): native NiriState owns the stream; A/B window
                         [backend.runner.executable("niri"), "msg", "--json", "event-stream"],
@@ -1698,10 +1792,14 @@ def main(argv: list[str] | None = None) -> int:
                     close_event_stream()
                     next_event_retry = time.monotonic() + 5
             deadline = min(next_poll, event_refresh_due) if event_refresh_due is not None else next_poll
-            if not args.demo and event_process is None and backend.niri["available"]:
+            if not args.demo and not backend.no_native_overlap and event_process is None and backend.niri["available"]:
                 deadline = min(deadline, next_event_retry)
-            if backend.feature_jobs: deadline = min(deadline, time.monotonic() + .2)
+            if backend.feature_jobs or backend.charge_job is not None: deadline = min(deadline, time.monotonic() + .2)
             for key, _mask in selector.select(max(0, deadline - time.monotonic())):
+                if key.data == "prefs_inotify":
+                    if watcher is not None and watcher.process_inotify():
+                        changed = True
+                    continue
                 data = os.read(key.fd, 65536)
                 if not data:
                     selector.unregister(key.fileobj)
@@ -1731,12 +1829,14 @@ def main(argv: list[str] | None = None) -> int:
                     error = handle_line(backend.handle, line)   # REL: scripts/action_pending.py::handle_line – stdin JSON-lines
                     if error is not None: backend.last_result = error
                     # Send each result even if several commands arrived together.
-                    emit(backend)
+                    emit(backend, force=True)
                     next_poll = time.monotonic() + args.interval
                     event_refresh_due = None
             now = time.monotonic()
-            if changed or now >= next_poll or any(job.done() for job in backend.feature_jobs.values()) or (event_refresh_due is not None and now >= event_refresh_due):
-                emit(backend)
+            job_done = (backend.charge_job is not None and backend.charge_job.done()) or any(job.done() for job in backend.feature_jobs.values())
+            niri_due = event_refresh_due is not None and now >= event_refresh_due
+            if changed or job_done or niri_due or now >= next_poll:
+                emit(backend, force=bool(changed or job_done or niri_due))
                 next_poll = time.monotonic() + args.interval
                 event_refresh_due = None
     except (KeyboardInterrupt, BrokenPipeError):

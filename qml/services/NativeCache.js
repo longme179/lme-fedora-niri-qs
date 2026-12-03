@@ -7,12 +7,74 @@
 var sectionCache = {};
 var sectionsPrevious = null;
 var networkPublished = null;
+var iconCache = {};
+var iconCacheCount = 0;
+var windowAppsRef = null;
+var windowExactMap = null;
+var windowIconCache = {};
+var windowIconCacheCount = 0;
+var usageStoreRef = null;
+var usageToday = -1;
+var usageEnabled = null;
+var usageResult = {};
 
 function stable(key, value) {
     const previous = sectionCache[key];
+    if (previous === value) return previous;
     if (previous !== undefined && JSON.stringify(previous) === JSON.stringify(value)) return previous;
     sectionCache[key] = value;
     return value;
+}
+
+function cachedAppIcon(icon, resolver) {
+    if (!icon) return "";
+    if (icon in iconCache) return iconCache[icon];
+    const resolved = resolver(icon);
+    if (iconCacheCount >= 512) { iconCache = {}; iconCacheCount = 0; }
+    iconCache[icon] = resolved;
+    iconCacheCount++;
+    return resolved;
+}
+
+function cachedWindowIcon(appIdRaw, apps, appIconFn) {
+    if (apps !== windowAppsRef) {
+        windowAppsRef = apps;
+        windowExactMap = {};
+        windowIconCache = {};
+        windowIconCacheCount = 0;
+        if (Array.isArray(apps)) {
+            for (let i = 0; i < apps.length; i++) {
+                const item = apps[i];
+                if (!item || !item.id) continue;
+                const key = item.id.replace(/\.desktop$/, "").toLowerCase();
+                if (!(key in windowExactMap)) windowExactMap[key] = item;
+            }
+        }
+    }
+    const appId = String(appIdRaw || "").toLowerCase();
+    if (appId in windowIconCache) return windowIconCache[appId];
+    let app = windowExactMap ? windowExactMap[appId] : null;
+    if (!app && appId.length > 0 && Array.isArray(apps)) {
+        for (let i = 0; i < apps.length; i++) {
+            const item = apps[i];
+            if (item && item.id && item.id.toLowerCase().indexOf(appId) >= 0) { app = item; break; }
+        }
+    }
+    const resolved = appIconFn(app ? app.icon : appIdRaw);
+    if (windowIconCacheCount >= 256) { windowIconCache = {}; windowIconCacheCount = 0; }
+    windowIconCache[appId] = resolved;
+    windowIconCacheCount++;
+    return resolved;
+}
+
+function cachedUsage(store, today, rankingEnabled, computeFn) {
+    if (store === usageStoreRef && today === usageToday && rankingEnabled === usageEnabled)
+        return usageResult;
+    usageStoreRef = store;
+    usageToday = today;
+    usageEnabled = rankingEnabled;
+    usageResult = computeFn();
+    return usageResult;
 }
 
 function sameBase(next) {

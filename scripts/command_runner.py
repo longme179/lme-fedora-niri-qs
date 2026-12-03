@@ -32,9 +32,11 @@ class CommandError(RuntimeError):
 
 class CommandRunner:
     def __init__(self) -> None:
-        # Existing commands stay cached; missing or removed tools are rechecked on demand.
+        # Existing commands stay cached; missing or removed tools are rechecked on demand (with 60 s negative TTL).
         self.commands = {name: shutil.which(name) for name in TOOLS}
         self.commands['quickshell'] = shutil.which(os.environ.get('LME_QS_BINARY', 'quickshell')) or self.commands['quickshell'] or shutil.which('qs')
+        now = time.monotonic()
+        self._missing_checked = {name: now for name, path in self.commands.items() if not path}
         self.closed = Event()
         self.pending: set[Event] = set()
         self.lock = Lock()
@@ -42,12 +44,21 @@ class CommandRunner:
     def available(self, name: str) -> bool:
         if name not in self.commands: return False
         path = self.commands[name]
-        if not path or not os.access(path, os.X_OK):
-            search = os.pathsep.join([os.environ.get("PATH", ""), str(Path.home()/".local/bin"), "/usr/local/bin", "/usr/bin", "/bin"])
-            self.commands[name] = shutil.which(name, path=search)
-            if name == 'quickshell':
-                self.commands[name] = shutil.which(os.environ.get('LME_QS_BINARY','quickshell'),path=search) or self.commands[name] or shutil.which('qs',path=search)
-        return bool(self.commands[name])
+        if path and os.access(path, os.X_OK):
+            return True
+        now = time.monotonic()
+        if not path and now - self._missing_checked.get(name, 0.0) < 60.0:
+            return False
+        search = os.pathsep.join([os.environ.get("PATH", ""), str(Path.home()/".local/bin"), "/usr/local/bin", "/usr/bin", "/bin"])
+        found = shutil.which(name, path=search)
+        if name == 'quickshell':
+            found = shutil.which(os.environ.get('LME_QS_BINARY','quickshell'),path=search) or found or shutil.which('qs',path=search)
+        self.commands[name] = found
+        if found:
+            self._missing_checked.pop(name, None)
+        else:
+            self._missing_checked[name] = now
+        return bool(found)
 
     def executable(self, name: str) -> str:
         if not self.available(name):

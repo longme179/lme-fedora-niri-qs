@@ -69,8 +69,23 @@ QtObject {
     function unit() { return lastPreferences.weatherUnit === undefined ? "celsius" : lastPreferences.weatherUnit; }
     function keyOf(value) { return value && value.latitude !== undefined ? JSON.stringify([value.latitude, value.longitude, unit()]) : ""; }
 
-    // Snapshot hook (ShellState.accept calls this at the 2 s poll cadence; Night Light reads
-    // the resolved place right after, exactly like the backend's weather section fed it).
+    property string lastSectionJson: ""
+    property Timer refreshTimer: Timer {
+        onTriggered: if (!root.inert && root.prepared) root.sync(root.lastPreferences)
+    }
+
+    function armRefresh(currentNow) {
+        if (inert || !prepared || geoPending || forecastPending) { refreshTimer.stop(); return; }
+        const automatic = lastPreferences.weatherAutoLocation === undefined || lastPreferences.weatherAutoLocation === true;
+        let nextDue = null;
+        if (automatic && geoDue > currentNow) nextDue = geoDue;
+        if (forecastDue > currentNow) nextDue = nextDue === null ? forecastDue : Math.min(nextDue, forecastDue);
+        if (nextDue === null) { refreshTimer.stop(); return; }
+        refreshTimer.interval = Math.max(5000, Math.min(3600000, Math.ceil((nextDue - currentNow) * 1000) + 250));
+        refreshTimer.restart();
+    }
+
+    // Snapshot hook (reactive on preferences + exact one-shot timer for geoDue/forecastDue).
     function sync(preferences) {
         lastPreferences = preferences || {};
         if (inert) return;
@@ -89,6 +104,7 @@ QtObject {
             }, message => { error = String(message).slice(0, 180); forecastDue = now() + 120; forecastPending = false; sync(lastPreferences); });
         }
         rebuild();
+        armRefresh(time);
     }
 
     function detect() {
@@ -109,7 +125,11 @@ QtObject {
             location: spot || {}, loading: geoPending || forecastPending,
             stale: !!error || (automatic && !!geoError), error: automatic && geoError ? geoError : error,
             search: searchState});
-        section = inert || !prepared ? null : built;
+        const nextSection = inert || !prepared ? null : built;
+        const nextJson = nextSection === null ? "null" : JSON.stringify(nextSection);
+        if (nextJson === lastSectionJson && section !== null) return;
+        lastSectionJson = nextJson;
+        section = nextSection;
     }
 
     // ---- Q5/Q6 action surface (Q6 leg 1: select writes preferences natively through StorageState) ----

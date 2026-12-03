@@ -167,8 +167,19 @@ QtObject {
         publish(false);
     }
 
+    property Timer activeWatch: Timer {
+        interval: 5000; repeat: true
+        running: mirror.running
+        onTriggered: root.recheck(root.preferences)
+    }
+
     function publish(active) {
-        section = {active: active, source: active ? root.source : "", target: active ? root.target : "",
+        const nextSource = active ? root.source : "";
+        const nextTarget = active ? root.target : "";
+        if (section && section.active === active && section.source === nextSource
+                && section.target === nextTarget && section.error === error && section.available === available)
+            return;
+        section = {active: active, source: nextSource, target: nextTarget,
                    error: error, available: available};
     }
 }

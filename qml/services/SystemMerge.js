@@ -4,15 +4,22 @@
 // so bar and panel bindings do not re-evaluate on every backend poll (replaces the system Identity.keep line).
 .pragma library
 
-var cache = {backend: null, base: null, merged: null};
+var cache = {backend: null, rawCache: "", base: null, merged: null};
+
+function backendKey(backend, base) {
+    if (!base || !backend) return JSON.stringify(backend);
+    // In native sessions, compose() overwrites every key present in `base`; only the
+    // transitional file-gap keys from `backend` can change the merged object.
+    const bt = backend.bluetooth || {};
+    return JSON.stringify([backend.tempC, backend.brightness, backend.charging,
+        backend.recording, backend.privacy, bt.softBlocked === true, bt.hardBlocked === true]);
+}
 
 function merge(backend, base, compose) {
-    // Reference fast path first: the backend polls on a 2 s cadence and NativeState re-merges
-    // on every native tick, so the cache used to JSON.stringify the whole backend snapshot on
-    // each call (measured hot in run s1-n10-b). Equal references answer before any stringify;
-    // the stringify remains for the poll that delivers a fresh-but-content-equal object.
+    // Reference fast path first: equal references answer before any stringify;
+    // key comparison remains for polls delivering a fresh-but-content-equal object.
     if (cache.merged && cache.backend === backend && sameSections(cache.base, base)) return cache.merged;
-    const raw = JSON.stringify(backend);
+    const raw = backendKey(backend, base);
     if (cache.merged && cache.rawCache === raw && sameSections(cache.base, base)) return cache.merged;
     cache = {backend: backend, rawCache: raw, base: base, merged: Object.assign({}, backend, compose(backend, base))};
     return cache.merged;

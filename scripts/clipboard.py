@@ -23,7 +23,6 @@ import shutil
 import tempfile
 
 from content_types import MAX_TEXT, image_type
-from settings_schema import clipboard_schema as PREFERENCE_SCHEMA
 
 MAX_IMAGE = 8 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
@@ -70,25 +69,27 @@ class History:
         self.limit, self.max_total = limit, max_total
         self.db = sqlite3.connect(directory / "history.sqlite3", timeout=5)
         self.db.row_factory = sqlite3.Row
-        self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS entries (
-                id TEXT PRIMARY KEY, kind TEXT NOT NULL, mime TEXT NOT NULL,
-                data BLOB NOT NULL, preview TEXT NOT NULL, search TEXT NOT NULL,
-                suffix TEXT NOT NULL, created REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE IF NOT EXISTS trash (
-                batch INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL,
-                data BLOB NOT NULL, preview TEXT NOT NULL, search TEXT NOT NULL, suffix TEXT NOT NULL,
-                created REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, kept_at REAL NOT NULL,
-                PRIMARY KEY (batch, id)
-            );
-            CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
-            INSERT OR IGNORE INTO meta VALUES ('revision', 0), ('paused', 0), ('trash_batch', 0);
-        """)
-        (directory / "history.sqlite3").chmod(0o600)
-        # Self-heal the file size: image churn leaves freelist pages nothing ever
-        # reclaims (the live DB reached 42 MB holding 13 entries), so any opener
-        # reclaims once when the waste passes 2048 pages (~8 MB).
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 1:
+            self.db.executescript("""
+                CREATE TABLE IF NOT EXISTS entries (
+                    id TEXT PRIMARY KEY, kind TEXT NOT NULL, mime TEXT NOT NULL,
+                    data BLOB NOT NULL, preview TEXT NOT NULL, search TEXT NOT NULL,
+                    suffix TEXT NOT NULL, created REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS trash (
+                    batch INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL,
+                    data BLOB NOT NULL, preview TEXT NOT NULL, search TEXT NOT NULL, suffix TEXT NOT NULL,
+                    created REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, kept_at REAL NOT NULL,
+                    PRIMARY KEY (batch, id)
+                );
+                CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+                INSERT OR IGNORE INTO meta VALUES ('revision', 0), ('paused', 0), ('trash_batch', 0);
+                PRAGMA user_version = 1;
+            """)
+            (directory / "history.sqlite3").chmod(0o600)
+
+    def _reclaim_if_needed(self):
+        # Self-heal the file size after write/delete churn: reclaim once when waste passes 2048 pages (~8 MB).
         try:
             if self.db.execute("PRAGMA freelist_count").fetchone()[0] > 2048:
                 self.db.execute("VACUUM")
@@ -277,7 +278,10 @@ class History:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             cursor = self.db.execute("DELETE FROM trash WHERE batch=?", (batch,))
-            return cursor.rowcount
+            removed = cursor.rowcount
+        if removed:
+            self._reclaim_if_needed()
+        return removed
 
 
 def capture(kind: str, directory: Path):  # REL: qml/services/ClipboardState.qml – spawned worker JSON-lines protocol
@@ -288,21 +292,30 @@ def capture(kind: str, directory: Path):  # REL: qml/services/ClipboardState.qml
     history = History(directory, config['clipboardLimit'])
     try:
         ident = history.store(kind, data)
-        # The event line rides the watcher pipe back to the shell (wl-paste --watch
-        # forwards the worker's stdout — probed live 2026-11-13); silent on refusals.
-        if ident: print(json.dumps({"revision": history.revision}), flush=True)
+        if ident:
+            if kind == "image":
+                history._reclaim_if_needed()
+            # The event line rides the watcher pipe back to the shell (wl-paste --watch
+            # forwards the worker's stdout — probed live 2026-11-13); silent on refusals.
+            print(json.dumps({"revision": history.revision}), flush=True)
     except ValueError: pass  # Oversized/unsupported selections never print clipboard contents.
     finally: history.db.close()
 
 
 def preferences() -> dict:
-    defaults = PREFERENCE_SCHEMA.defaults("clipboard")
+    # Matches config/clipboard.json without importing settings_schema (avoids parsing 24 JSON files per spawn).
+    defaults = {"clipboardEnabled": True, "clipboardImages": True, "clipboardLimit": 100}
     config = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "lme-shell/settings.json"
     try:
-        value = json.loads(config.read_text())
-        for key in defaults:
-            try: defaults[key] = PREFERENCE_SCHEMA.validate(key, value.get(key))
-            except ValueError: pass
+        value = json.loads(config.read_text(encoding="utf-8"))
+        if isinstance(value, dict):
+            if type(value.get("clipboardEnabled")) is bool:
+                defaults["clipboardEnabled"] = value["clipboardEnabled"]
+            if type(value.get("clipboardImages")) is bool:
+                defaults["clipboardImages"] = value["clipboardImages"]
+            limit = value.get("clipboardLimit")
+            if type(limit) is int and 20 <= limit <= 500:
+                defaults["clipboardLimit"] = limit
     except (OSError, ValueError, AttributeError): pass
     return defaults
 

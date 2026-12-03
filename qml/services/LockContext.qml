@@ -125,8 +125,11 @@ QtObject {
 
     // Fingerprint enrollment probe: fprintd-list's enrolled-print rows are stable
     // machine-readable identifiers, independent of localized headings (iNiR lesson).
+    readonly property bool probeFingerprint: Quickshell.env("LME_SHELL_DEMO") !== "1"
+        && Quickshell.env("LME_SHELL_SETTINGS") !== "1"
+        && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     property Process fingerprintCheckProc: Process {
-        running: true
+        running: root.probeFingerprint
         command: ["bash", "-c", "command -v fprintd-list >/dev/null && fprintd-list $(whoami) 2>/dev/null || exit 1"]
         stdout: StdioCollector {
             id: fingerprintOutputCollector

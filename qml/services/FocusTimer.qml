@@ -31,7 +31,7 @@ QtObject {
     }
     function resetStopwatch() { stopwatchRunning = false; stopwatchSaved = 0; stopwatchElapsed = 0; }
     property Timer ticker: Timer {
-        interval: 250; repeat: true; running: root.running || root.stopwatchRunning
+        interval: 1000; repeat: true; running: root.running || root.stopwatchRunning
         onTriggered: {
             if (root.running) {
                 root.remaining = Math.max(0, Math.ceil((root.deadline - Date.now()) / 1000));

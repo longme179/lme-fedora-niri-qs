@@ -32,9 +32,10 @@ QtObject {
         path: root.settingsPath
         watchChanges: true
         printErrors: false
+        onFileChanged: reload()
         onLoaded: {
             let parsed = null;
-            try { parsed = JSON.parse(String(text)); } catch (error) { parsed = null; }
+            try { parsed = JSON.parse(text()); } catch (error) { parsed = null; }
             if (parsed && typeof parsed === "object") root.values = parsed;
         }
     }
@@ -60,7 +61,17 @@ QtObject {
             root.pumpTool();
         }
     }
-    property Timer toolWatchdog: Timer { onTriggered: { tool.timedOut = true; tool.reply = null; tool.running = false; root.toolBusy = false; root.pumpTool(); } }
+    property Timer toolWatchdog: Timer {
+        onTriggered: {
+            const done = tool.reply;
+            tool.timedOut = true;
+            tool.reply = null;
+            tool.running = false;
+            root.toolBusy = false;
+            if (done) done(false, "");
+            root.pumpTool();
+        }
+    }
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
         if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }

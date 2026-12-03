@@ -144,10 +144,22 @@ GlassPanel {
                                             }
                                             LiquidButton {
                                                 id: wsMoveBtn
-                                                implicitWidth: 48; Layout.preferredWidth: 48; leftPadding: 8; rightPadding: 8
-                                                text: String(workspaceCard.modelData.idx) + " ⌄"
+                                                implicitWidth: 54; Layout.preferredWidth: 54; leftPadding: 8; rightPadding: 8
                                                 Accessible.name: "Move " + (windowCard.modelData.title || "window") + " to workspace"
                                                 onClicked: root.openWorkspaceMenu(wsMoveBtn, windowCard.modelData.id, windowCard.modelData.workspace_id)
+                                                contentItem: RowLayout {
+                                                    spacing: 4
+                                                    ShellText {
+                                                        Layout.fillWidth: true
+                                                        text: String(workspaceCard.modelData.idx)
+                                                        textFormat: Text.PlainText
+                                                        color: wsMoveBtn.palette.buttonText
+                                                        font: wsMoveBtn.font
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
+                                                    ShellIcon { name: "chevron-down"; width: 12; height: 12; color: Theme.muted }
+                                                }
                                             }
                                         }
                                         MouseArea {
@@ -187,7 +199,7 @@ GlassPanel {
         width: 196; padding: 6; popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: Theme.panel; radius: Theme.smallRadius
+            color: Theme.liquidGlass ? "transparent" : Theme.panel; radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: workspaceMenu.visible }
         }

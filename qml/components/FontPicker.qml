@@ -19,10 +19,10 @@ ExpressiveField {
         families = Theme.installedFontFamilies();
     }
     IconButton {
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
         visible: ShellState.preferences.fontPicker !== false
         objectName: root.objectName + "-menu"
-        glyph: "⌄"; implicitWidth: 32; implicitHeight: 32; tooltip: "Choose installed font"
+        iconName: "chevron-down"; iconSize: 14; implicitWidth: 32; implicitHeight: 32; tooltip: "Choose installed font"
         onClicked: { root.ensureFamilies(); menu.open(); }
     }
     MotionPopup {

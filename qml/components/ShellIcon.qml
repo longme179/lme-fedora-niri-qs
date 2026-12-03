@@ -9,21 +9,25 @@ Item {
     property string name: "bell"
     property color color: "white"
     readonly property var iconPaths: Paths.icon(name)
+    readonly property real uniformScale: Math.min(width, height) / 24
     implicitWidth: 18
     implicitHeight: 18
 
     // Draw small shell icons with a shared 24px vector grid via CurveRenderer:
-    // zero per-icon Canvas FBOs and zero texture uploads on color/hover changes.
+    // uniform scaling + centered positioning prevents non-square distortion and clipping.
     Shape {
         width: 24
         height: 24
+        x: (root.width - 24 * root.uniformScale) / 2
+        y: (root.height - 24 * root.uniformScale) / 2
+        antialiasing: true
         preferredRendererType: Shape.CurveRenderer
-        transform: Scale { xScale: root.width / 24; yScale: root.height / 24 }
+        transform: Scale { xScale: root.uniformScale; yScale: root.uniformScale }
 
         ShapePath {
             strokeColor: root.color
             fillColor: "transparent"
-            strokeWidth: 1.8
+            strokeWidth: 2.0
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: root.iconPaths.stroke }

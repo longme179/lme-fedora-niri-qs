@@ -34,9 +34,10 @@ Item {
         id: gpuRipple
         Item {
             ShaderEffect {
-                x: Math.max(0, root.clickX - rippleRadius); y: Math.max(0, root.clickY - rippleRadius)
-                width: Math.max(0, Math.min(root.width, root.clickX + rippleRadius) - x)
-                height: Math.max(0, Math.min(root.height, root.clickY + rippleRadius) - y)
+                readonly property real pad: 2
+                x: Math.max(0, root.clickX - rippleRadius - pad); y: Math.max(0, root.clickY - rippleRadius - pad)
+                width: Math.max(0, Math.min(root.width, root.clickX + rippleRadius + pad) - x)
+                height: Math.max(0, Math.min(root.height, root.clickY + rippleRadius + pad) - y)
                 property real widthPx: width
                 property real heightPx: height
                 property real rippleCenterX: root.clickX

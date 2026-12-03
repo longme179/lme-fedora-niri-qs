@@ -48,16 +48,15 @@ ComboBox {
         elide: Text.ElideRight
     }
 
-    indicator: LabelText {
+    indicator: ShellIcon {
         x: root.width - width - 10
         y: (root.height - height) / 2
         width: 14
-        height: 16
-        text: "⌄"
+        height: 14
+        name: "chevron-down"
         color: root.enabled ? Theme.text : Theme.muted
-        font.pixelSize: 14
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        rotation: menu.visible ? 180 : 0
+        Behavior on rotation { enabled: Theme.animations; MotionAnimation {} }
     }
 
     delegate: ItemDelegate {
@@ -110,7 +109,7 @@ ComboBox {
         popupType: Popup.Item
 
         background: Rectangle {
-            color: Theme.panel
+            color: Theme.liquidGlass ? "transparent" : Theme.panel
             radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1
             border.color: Theme.border

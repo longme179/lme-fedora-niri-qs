@@ -124,7 +124,7 @@ void main() {
 
     vec3 tcol = tintColor.rgb;
     float B = clamp(tintAmount * 0.85, 0.0, 0.15);
-    float A = clamp(B + panelOpacity * 0.75, 0.0, 0.92);
+    float A = clamp(B + panelOpacity * (1.0 - 0.45 * nest) * 0.75, 0.0, 0.92);
     vec3 premul = tcol * A + vec3(lightScalar);
 
     if (grain > 0.0) {

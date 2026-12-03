@@ -18,7 +18,7 @@ MotionPopup {
     property string errorText: ""
     readonly property color selectedColor: Qt.hsva(hue, saturation, value, alpha)
     signal chosen(color color)
-    width: 350; height: (pickerLoader.item ? (pickerLoader.item as Item).implicitHeight : 360) + 32; padding: 16
+    width: 350; height: (pickerLoader.item ? (pickerLoader.item as Item).implicitHeight : 472) + 32; padding: 16
     modal: true; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Loader {
         active: root.visible

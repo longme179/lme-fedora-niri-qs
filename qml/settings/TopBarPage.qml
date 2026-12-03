@@ -39,7 +39,7 @@ ColumnLayout {
         width: 148; padding: 6; popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: Theme.panel; radius: Theme.smallRadius
+            color: Theme.liquidGlass ? "transparent" : Theme.panel; radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: zoneMenu.visible }
         }
@@ -295,11 +295,23 @@ ColumnLayout {
                         IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index < root.layout[zoneCard.modelData].length - 1; tooltip: "Move module later"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index + 2) }
                         LiquidButton {
                             id: zoneBtn
-                            Layout.preferredWidth: 108; implicitHeight: 34; leftPadding: 10; rightPadding: 10
-                            text: zoneCard.modelData.charAt(0).toUpperCase() + zoneCard.modelData.slice(1) + " ⌄"
+                            Layout.preferredWidth: 116; implicitHeight: 34; leftPadding: 10; rightPadding: 10
                             enabled: root.ready
                             Accessible.name: BarRegistry.info(moduleRow.modelData).title + " position"
                             onClicked: root.openZoneMenu(zoneBtn, moduleRow.modelData, zoneCard.modelData)
+                            contentItem: RowLayout {
+                                spacing: 4
+                                ShellText {
+                                    Layout.fillWidth: true
+                                    text: zoneCard.modelData.charAt(0).toUpperCase() + zoneCard.modelData.slice(1)
+                                    textFormat: Text.PlainText
+                                    color: zoneBtn.palette.buttonText
+                                    font: zoneBtn.font
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                ShellIcon { name: "chevron-down"; width: 12; height: 12; color: Theme.muted }
+                            }
                         }
                         IconButton { glyph: "×"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready; tooltip: "Remove " + BarRegistry.info(moduleRow.modelData).title; onClicked: root.remove(moduleRow.modelData) }
                     }

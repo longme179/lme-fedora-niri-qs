@@ -121,7 +121,7 @@ ColumnLayout {
         onOpened: { if (!root.awaitingConnection) Qt.callLater(() => root.focusPasswordRequested()); }
         onClosed: { root.selectedNetwork = null; root.awaitingConnection = false; root.connectionError = ""; }
         background: Rectangle {
-            radius: 24; color: Theme.panel; border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
+            radius: 24; color: Theme.liquidGlass ? "transparent" : Theme.panel; border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: connectionDialog.visible }
         }
         contentItem: Loader {

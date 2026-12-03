@@ -31,18 +31,20 @@ QtObject {
         onLoadFailed: { root.themeProblem("Glass controls could not be read"); settled = true; }
     }
     readonly property color glassBase: glass.tint || "#f0081420"
+    readonly property color glassInk: readableOn(glassBase, "#151b23", "#ffffff")
+    readonly property color glassMutedInk: readableOn(glassBase, "#3c4654", "#e5ebf5")
     readonly property var glassColors: ({
-        background:"#151b23", panel:glassBase, surface:"#0cffffff", text:"#ffffff", muted:"#e5ebf5", border:"#66ffffff",
+        background:"#151b23", panel:glassBase, surface:"#0cffffff", text:glassInk, muted:glassMutedInk, border:"#66ffffff",
         purple:"#c9d6e7", pink:"#dbd3df", cyan:"#c9e1e7", green:"#8ed7ae", yellow:"#eed295", red:"#f4a0a0",
         primaryContainer:"#20ffffff", secondaryContainer:"#08ffffff", tertiaryContainer:"#08ffffff",
         surfaceContainer:"#0cffffff", surfaceContainerHigh:"#0cffffff", onPrimary:readableOn(glassAccent),
         buttonFill:"#10ffffff", buttonHover:"#20ffffff", buttonPressed:"#30ffffff", buttonSelected:glassAccent,
-        buttonText:"#ffffff", iconColor:"#ffffff", iconHover:"#33ffffff",
+        buttonText:glassInk, iconColor:glassInk, iconHover:"#33ffffff",
         fieldFill:"#52101c28", fieldText:"#ffffff", switchTrack:glassAccent, switchThumb:readableOn(glassAccent, "#273442", "#eef4fb"),
         sliderTrack:"#18ffffff", sliderFill:glassAccent, barFill:glassBase, barBorder:"#55ffffff",
-        barText:"#ffffff", barMuted:"#e5ebf5", barHover:"#18ffffff", workspaceActive:"#28ffffff", workspaceText:"#ffffff",
+        barText:glassInk, barMuted:glassMutedInk, barHover:"#18ffffff", workspaceActive:"#28ffffff", workspaceText:glassInk,
         panelFill:glassBase, cardFill:"#0cffffff", controlFill:glassBase, launcherFill:glassBase, islandFill:glassBase, settingsFill:glassBase,
-        notificationFill:glassBase, notificationTitle:"#ffffff", notificationBody:"#e5ebf5", notificationAccent:glassAccent, notificationBorder:"#55ffffff"
+        notificationFill:glassBase, notificationTitle:glassInk, notificationBody:glassMutedInk, notificationAccent:glassAccent, notificationBorder:"#55ffffff"
     })
     property var custom: ({})
     readonly property var overrides: NativeCache.stable("theme.overrides", ShellState.preferences.themeOverrides || ({}))
@@ -175,8 +177,9 @@ QtObject {
     readonly property int barWindowHeight: barBottom ? (barShadowPad + barHeight + barTopMargin) : (barTopMargin - barWindowTopMargin + barHeight + barShadowPad)
     readonly property int barBorderWidth: ShellState.preferences.barBorderWidth === undefined ? 1 : ShellState.preferences.barBorderWidth
     readonly property var barCorners: NativeCache.stable("theme.barCorners", ShellState.preferences.barCorners || ({topLeft: -1, topRight: -1, bottomLeft: -1, bottomRight: -1}))
-    function islandStyle(zone) { return (ShellState.preferences.barIslandStyles || {})[zone] || {}; }
-    function cornersFor(zone) { return zone ? islandStyle(zone).corners || ({topLeft: -1, topRight: -1, bottomLeft: -1, bottomRight: -1}) : barCorners; }
+    readonly property var emptyStyleObj: ({})
+    function islandStyle(zone) { return (ShellState.preferences.barIslandStyles || {})[zone] || emptyStyleObj; }
+    function cornersFor(zone) { return zone ? islandStyle(zone).corners || barCorners : barCorners; }
     function barCornerRadius(corner, height, zone) {
         const value = cornersFor(zone || "")[corner];
         return Math.max(0, value === undefined || value < 0 ? height / 2 : Math.min(value, height / 2));

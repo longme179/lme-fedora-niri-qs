@@ -95,7 +95,7 @@ Item {
             glassPad: root.pad
             shadowAmt: root.shadow * (1 - 0.6 * root.nest)
             tintColor: Theme.panel; tintAmount: 0.35 * 0.5 * (1 - 0.5 * root.nest)
-            rim: root.baseRim * (1 - .35 * root.nest); nest: root.nest
+            rim: root.baseRim; nest: root.nest
             bezel: Math.max(3, Math.min(14, Math.min(root.width, root.height) * .28)) * (Theme.glass.edgeWidth ?? 1)
         }
     }

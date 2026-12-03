@@ -119,7 +119,6 @@ ComboBox {
         contentItem: Loader {
             id: menuLoader
             active: menu.visible
-            implicitHeight: item ? (item as ListView).contentHeight : 0
             sourceComponent: ListView {
                 clip: true
                 implicitHeight: contentHeight

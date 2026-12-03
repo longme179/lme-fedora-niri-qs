@@ -30,35 +30,52 @@ AbstractButton {
     Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
     opacity: enabled ? 1 : 0.4
     background: Rectangle {
+        id: bgPlate
         radius: Theme.springMotion ? radiusMotion.value : root.radiusTarget
         property color stateFill: root.active ? Theme.primaryContainer
                            : root.hovered ? Theme.iconHover : Theme.alpha(Theme.iconHover, 0)
         Behavior on stateFill { enabled: !Theme.shapeMorph; ColorMotion {} }
         color: Theme.shapeMorph ? "transparent" : stateFill
-        MorphShape { anchors.fill: parent; visible: Theme.shapeMorph; shape: root.down && Theme.animations ? "flower" : root.hovered && Theme.animations ? "square" : "circle"; color: parent.stateFill; strokeColor: root.visualFocus ? Theme.accent : "transparent"; strokeWidth: root.visualFocus ? 2 : 0 }
+        Loader {
+            anchors.fill: parent
+            active: Theme.shapeMorph
+            visible: active
+            sourceComponent: MorphShape {
+                shape: root.down && Theme.animations ? "flower" : root.hovered && Theme.animations ? "square" : "circle"
+                color: bgPlate.stateFill
+                strokeColor: root.visualFocus ? Theme.accent : "transparent"
+                strokeWidth: root.visualFocus ? 2 : 0
+            }
+        }
         border.width: root.visualFocus && !Theme.shapeMorph ? 2 : 0
         border.color: Theme.accent
         Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
     }
     LiquidFeedback { z: -.5; hovered: root.hovered; pressed: root.down; originX: root.pressX; originY: root.pressY; radius: root.plate ? root.plate.radius : root.cornerRadius }
     contentItem: Item {
-        ShellIcon {
+        Loader {
             anchors.centerIn: parent
             width: root.iconSize; height: root.iconSize
-            visible: root.iconName.length > 0
-            name: root.iconName
-            color: root.active ? root.accentColor : Theme.iconColor
-            Behavior on color { ColorMotion {} }
+            active: root.iconName.length > 0
+            visible: active
+            sourceComponent: ShellIcon {
+                name: root.iconName
+                color: root.active ? root.accentColor : Theme.iconColor
+                Behavior on color { ColorMotion {} }
+            }
         }
-        LabelText {
+        Loader {
             anchors.fill: parent
-            visible: root.iconName.length === 0
-            text: root.glyph || root.text
-            color: root.active ? root.accentColor : Theme.iconColor
-            Behavior on color { ColorMotion {} }
-            font.pixelSize: root.glyphSize
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            active: root.iconName.length === 0
+            visible: active
+            sourceComponent: LabelText {
+                text: root.glyph || root.text
+                color: root.active ? root.accentColor : Theme.iconColor
+                Behavior on color { ColorMotion {} }
+                font.pixelSize: root.glyphSize
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
     ToolTip.visible: hovered && tooltip.length > 0

@@ -125,6 +125,8 @@ Item {
                 anchors.fill: parent
                 clip: true
                 spacing: 10
+                reuseItems: true
+                cacheBuffer: 300
                 model: root.grouped
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
@@ -133,24 +135,33 @@ Item {
                     objectName: "notificationCard-" + (modelData.id || modelData.appName)
                     required property var modelData
                     width: notificationList.width
-                    height: modelData.group ? groupHeading.implicitHeight + 18 : cardContent.implicitHeight
-                    RowLayout {
-                        id: groupHeading; visible: !!historyEntry.modelData.group
-                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        LabelText { text: historyEntry.modelData.appName + " · " + (historyEntry.modelData.total || 0); Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold }
-                        LiquidButton { text: Notifications.mutedApps.includes(historyEntry.modelData.appName) ? "Allow popups" : "Mute popups"; font.pixelSize: 11; onClicked: Notifications.muteApp(historyEntry.modelData.appName, !Notifications.mutedApps.includes(historyEntry.modelData.appName)) }
-                        LiquidButton { text: "Block"; font.pixelSize: 11; onClicked: Notifications.blockApp(historyEntry.modelData.appName, true) }
+                    height: modelData.group ? (groupLoader.item ? (groupLoader.item as Item).implicitHeight + 18 : 42)
+                        : (cardLoader.item ? (cardLoader.item as Item).implicitHeight : 96)
+                    Loader {
+                        id: groupLoader
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        active: !!historyEntry.modelData.group
+                        visible: active
+                        sourceComponent: RowLayout {
+                            spacing: 8
+                            LabelText { text: historyEntry.modelData.appName + " · " + (historyEntry.modelData.total || 0); Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold }
+                            LiquidButton { text: Notifications.mutedApps.includes(historyEntry.modelData.appName) ? "Allow popups" : "Mute popups"; font.pixelSize: 11; onClicked: Notifications.muteApp(historyEntry.modelData.appName, !Notifications.mutedApps.includes(historyEntry.modelData.appName)) }
+                            LiquidButton { text: "Block"; font.pixelSize: 11; onClicked: Notifications.blockApp(historyEntry.modelData.appName, true) }
+                        }
                     }
-                    NotificationCard {
-                        id: cardContent
+                    Loader {
+                        id: cardLoader
                         anchors.left: parent.left; anchors.right: parent.right
-                        height: implicitHeight
-                        visible: !historyEntry.modelData.group
-                        entry: historyEntry.modelData
-                        timeText: historyEntry.modelData.group ? "" : root.timeText(historyEntry.modelData.timestamp)
-                        animateIdle: false
-                        onDismissRequested: Notifications.dismiss(historyEntry.modelData.id)
-                        onActionRequested: identifier => Notifications.invokeAction(historyEntry.modelData.id, identifier)
+                        active: !historyEntry.modelData.group
+                        visible: active
+                        sourceComponent: NotificationCard {
+                            height: implicitHeight
+                            entry: historyEntry.modelData
+                            timeText: root.timeText(historyEntry.modelData.timestamp)
+                            animateIdle: false
+                            onDismissRequested: Notifications.dismiss(historyEntry.modelData.id)
+                            onActionRequested: identifier => Notifications.invokeAction(historyEntry.modelData.id, identifier)
+                        }
                     }
                 }
             }

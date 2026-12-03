@@ -20,6 +20,49 @@ ColumnLayout {
     readonly property var selectedCorners: Theme.cornersFor(styleZone)
     readonly property int selectedBorderWidth: styleZone ? (selectedStyle.borderWidth === undefined ? 1 : selectedStyle.borderWidth) : Theme.barBorderWidth
     property string pickerField: "borderColor"
+    property string zoneMenuModuleId: ""
+    property string zoneMenuCurrent: ""
+    function openZoneMenu(anchorItem, moduleId, currentZone) {
+        zoneMenuModuleId = moduleId;
+        zoneMenuCurrent = currentZone;
+        const host = Overlay.overlay;
+        if (host) {
+            const pos = anchorItem.mapToItem(host, 0, anchorItem.height + 4);
+            zoneMenu.x = Math.max(8, Math.min(host.width - zoneMenu.width - 8, pos.x + anchorItem.width - zoneMenu.width));
+            zoneMenu.y = Math.max(8, Math.min(host.height - 140, pos.y));
+        }
+        zoneMenu.open();
+    }
+    MotionPopup {
+        id: zoneMenu
+        parent: Overlay.overlay
+        width: 148; padding: 6; popupType: Popup.Item
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: Theme.panel; radius: Theme.smallRadius
+            border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
+            GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: zoneMenu.visible }
+        }
+        contentItem: Loader {
+            active: zoneMenu.visible
+            sourceComponent: ColumnLayout {
+                spacing: 2
+                Repeater {
+                    model: BarRegistry.zones
+                    delegate: LiquidButton {
+                        required property string modelData
+                        Layout.fillWidth: true; implicitHeight: 34; flat: true
+                        selected: modelData === root.zoneMenuCurrent
+                        text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                        onClicked: {
+                            root.move(root.zoneMenuModuleId, modelData, root.layout[modelData].length);
+                            zoneMenu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
     onIslandsChanged: styleTarget.currentIndex = islands ? 1 : 0
     ColorPicker {
         id: borderPicker; parent: Overlay.overlay; anchors.centerIn: parent
@@ -250,13 +293,13 @@ ColumnLayout {
                         LabelText { text: BarRegistry.info(moduleRow.modelData).title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
                         IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index > 0; tooltip: "Move module earlier"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index - 1) }
                         IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index < root.layout[zoneCard.modelData].length - 1; tooltip: "Move module later"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index + 2) }
-                        LiquidComboBox {
-                            Layout.preferredWidth: 116
-                            model: ["Left", "Center", "Right"]
-                            currentIndex: BarRegistry.zones.indexOf(zoneCard.modelData)
+                        LiquidButton {
+                            id: zoneBtn
+                            Layout.preferredWidth: 108; implicitHeight: 34; leftPadding: 10; rightPadding: 10
+                            text: zoneCard.modelData.charAt(0).toUpperCase() + zoneCard.modelData.slice(1) + " ⌄"
                             enabled: root.ready
                             Accessible.name: BarRegistry.info(moduleRow.modelData).title + " position"
-                            onActivated: root.move(moduleRow.modelData, BarRegistry.zones[currentIndex], root.layout[BarRegistry.zones[currentIndex]].length)
+                            onClicked: root.openZoneMenu(zoneBtn, moduleRow.modelData, zoneCard.modelData)
                         }
                         IconButton { glyph: "×"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready; tooltip: "Remove " + BarRegistry.info(moduleRow.modelData).title; onClicked: root.remove(moduleRow.modelData) }
                     }

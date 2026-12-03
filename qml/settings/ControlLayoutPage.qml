@@ -26,37 +26,47 @@ ColumnLayout {
         save(layout.map(item => ControlRegistry.cardIds.includes(item.id) ? next.shift() : item));
     }
     function patch(id, changes) { save(layout.map(item => item.id === id ? Object.assign({}, item, changes) : item)); }
-    component ModuleRow: Rectangle {
-        id: row
-        required property var modelData
+    component TileRow: Rectangle {
+        id: tileRow
         required property int index
-        property bool card: false
+        readonly property var entry: root.buttons[index] || ({id: "", enabled: false})
+        Layout.fillWidth: true; implicitHeight: 54; radius: 16
+        color: Theme.surfaceContainer
+        RowLayout {
+            anchors.fill: parent; anchors.margins: 8; spacing: 8
+            LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
+            ExpressiveSwitch { objectName: "controlShow-" + tileRow.entry.id; checked: tileRow.entry.enabled === true; enabled: root.ready; Accessible.name: "Show " + (root.titles[tileRow.entry.id] || tileRow.entry.id); onToggled: root.patch(tileRow.entry.id, {enabled: checked}) }
+        }
+    }
+    component CardRow: Rectangle {
+        id: row
+        required property int index
+        readonly property var entry: root.cards[index] || ({id: "", enabled: false, size: "full"})
         Layout.fillWidth: true; implicitHeight: 62; radius: 16
         color: target.containsDrag ? Theme.primaryContainer : Theme.surfaceContainer
         DropArea {
-            id: target; anchors.fill: parent; enabled: row.card; keys: ["control-module"]
+            id: target; anchors.fill: parent; keys: ["control-module"]
             onDropped: drop => { if (drop.source === proxy) { root.move(proxy.moduleId, row.index); drop.acceptProposedAction(); } }
         }
         RowLayout {
             anchors.fill: parent; anchors.margins: 8; spacing: 6
             Item {
-                objectName: "controlGrip-" + row.modelData.id
-                visible: row.card
+                objectName: "controlGrip-" + row.entry.id
                 Layout.preferredWidth: 26; Layout.fillHeight: true
                 LabelText { anchors.centerIn: parent; text: "⠿"; font.pixelSize: 22; color: Theme.muted }
                 MouseArea {
                     anchors.fill: parent; enabled: root.ready; cursorShape: Qt.SizeAllCursor; drag.target: proxy
-                    onPressed: { const p = mapToItem(proxy.parent, 0, 0); proxy.x = p.x; proxy.y = p.y; proxy.moduleId = row.modelData.id; proxy.visible = true; }
+                    onPressed: { const p = mapToItem(proxy.parent, 0, 0); proxy.x = p.x; proxy.y = p.y; proxy.moduleId = row.entry.id; proxy.visible = true; }
                     onPositionChanged: proxy.Drag.active = drag.active
                     onReleased: { proxy.Drag.drop(); proxy.Drag.active = false; proxy.visible = false; }
                     onCanceled: { proxy.Drag.cancel(); proxy.Drag.active = false; proxy.visible = false; }
                 }
             }
-            LabelText { text: root.titles[row.modelData.id] || row.modelData.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
-            IconButton { visible: row.card; glyph: "↑"; implicitWidth: 26; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.modelData.id, row.index - 1) }
-            IconButton { visible: row.card; glyph: "↓"; implicitWidth: 26; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.modelData.id, row.index + 2) }
-            LiquidComboBox { visible: row.card; implicitWidth: 96; model: ["Full", "Half"]; currentIndex: row.modelData.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: root.titles[row.modelData.id] + " card size"; onActivated: root.patch(row.modelData.id, {size: currentIndex ? "half" : "full"}) }
-            ExpressiveSwitch { objectName: "controlShow-" + row.modelData.id; checked: row.modelData.enabled; enabled: root.ready; Accessible.name: "Show " + root.titles[row.modelData.id]; onToggled: root.patch(row.modelData.id, {enabled: checked}) }
+            LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
+            IconButton { glyph: "↑"; implicitWidth: 26; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
+            IconButton { glyph: "↓"; implicitWidth: 26; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
+            LiquidComboBox { implicitWidth: 96; model: ["Full", "Half"]; currentIndex: row.entry.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: (root.titles[row.entry.id] || row.entry.id) + " card size"; onActivated: root.patch(row.entry.id, {size: currentIndex ? "half" : "full"}) }
+            ExpressiveSwitch { objectName: "controlShow-" + row.entry.id; checked: row.entry.enabled === true; enabled: root.ready; Accessible.name: "Show " + (root.titles[row.entry.id] || row.entry.id); onToggled: root.patch(row.entry.id, {enabled: checked}) }
         }
     }
     SettingsCard {
@@ -72,11 +82,11 @@ ColumnLayout {
     }
     SettingsCard {
         title: "Canvas buttons"
-        Repeater { model: root.buttons; delegate: ModuleRow {} }
+        Repeater { model: root.buttons.length; delegate: TileRow {} }
     }
     SettingsCard {
         title: "Detailed cards"
-        Repeater { model: root.cards; delegate: ModuleRow { card: true } }
+        Repeater { model: root.cards.length; delegate: CardRow {} }
         Rectangle {
             Layout.fillWidth: true; implicitHeight: 40; radius: 16; color: append.containsDrag ? Theme.primaryContainer : Theme.surfaceContainer
             LabelText { anchors.centerIn: parent; text: "Drop here to move a card to the end"; color: Theme.muted; font.pixelSize: 12 }

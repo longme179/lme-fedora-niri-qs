@@ -12,7 +12,16 @@ ColumnLayout {
     property string savedPath: ""
     readonly property var state: ShellState.keybinds || {}
     property string query: ""
-    readonly property var matches: (state.bindings || []).filter(b => query.toLowerCase().trim().split(/\s+/).every(word => (b.key+" "+b.title+" "+b.action).toLowerCase().includes(word)))
+    readonly property var matches: {
+        const list = state.bindings || [];
+        const q = query.trim().toLowerCase();
+        if (!q) return list;
+        const words = q.split(/\s+/);
+        return list.filter(b => {
+            const hay = (b.key + " " + b.title + " " + b.action).toLowerCase();
+            return words.every(word => hay.includes(word));
+        });
+    }
     function refresh() { if (ShellState.backendReady) ShellState.run("keybindRefresh"); }
     Component.onCompleted: { savedPath = ShellState.preferences.niriConfigPath || ""; refresh(); }
     Connections {
@@ -36,7 +45,7 @@ ColumnLayout {
     LabelText { text: root.matches.length+" shortcuts"; font.weight: Font.Bold; color: Theme.muted }
     ListView {
         id: list; objectName: "keybindList"; Layout.fillWidth: true; Layout.preferredHeight: 420; clip: true
-        model: root.matches; spacing: 8; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
+        model: root.matches; spacing: 8; boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 300; ScrollBar.vertical: ScrollBar {}
         delegate: Rectangle {
             id: bind; required property var modelData
             width: list.width-12; height: content.implicitHeight+28; radius: 18; color: Theme.surfaceContainer

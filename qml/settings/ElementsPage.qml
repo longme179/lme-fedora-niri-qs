@@ -41,10 +41,11 @@ ColumnLayout {
             ExpressiveField { id: filter; Layout.fillWidth: true; placeholderText: "Filter elements"; Accessible.name: "Filter theme elements" }
         }
         Repeater {
-            model: (Theme.catalog.colors[group.currentIndex] || {tokens: []}).tokens.filter(key => Theme.tokenTitle(key).toLowerCase().includes(filter.text.toLowerCase()))
+            model: (Theme.catalog.colors[group.currentIndex] || {tokens: []}).tokens
             delegate: ColumnLayout {
                 id: row
                 required property string modelData
+                visible: filter.text.length === 0 || Theme.tokenTitle(modelData).toLowerCase().includes(filter.text.toLowerCase())
                 Layout.fillWidth: true; spacing: 4
                 property string error: ""
                 function apply() {

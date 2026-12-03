@@ -20,6 +20,28 @@ GlassPanel {
     onPresentedChanged: if (!presented) draggedWindowId = -1
     Component.onDestruction: ShellState.draggingWindow = false
     readonly property var workspaces: presented ? ShellState.workspacesFor(null) : []
+    readonly property var windowsByWorkspace: {
+        if (!presented) return ({});
+        const map = {};
+        const wins = ShellState.niri.windows || [];
+        for (let i = 0; i < wins.length; i++) {
+            const w = wins[i];
+            const k = w.workspace_id;
+            if (!map[k]) map[k] = [];
+            map[k].push(w);
+        }
+        return map;
+    }
+    property int moveTargetWindowId: -1
+    property int moveTargetWorkspaceId: -1
+    function openWorkspaceMenu(anchorItem, windowId, currentWsId) {
+        moveTargetWindowId = windowId;
+        moveTargetWorkspaceId = currentWsId;
+        const pos = anchorItem.mapToItem(root, 0, anchorItem.height + 4);
+        workspaceMenu.x = Math.max(8, Math.min(root.width - workspaceMenu.width - 8, pos.x + anchorItem.width - workspaceMenu.width));
+        workspaceMenu.y = Math.max(8, Math.min(root.height - workspaceMenu.implicitHeight - 8, pos.y));
+        workspaceMenu.open();
+    }
     Keys.onEscapePressed: ShellState.closePanels()
     function moveWindow(id, target) {
         const window = (ShellState.niri.windows || []).find(item => item.id === id);
@@ -59,7 +81,7 @@ GlassPanel {
                     delegate: Rectangle {
                         id: workspaceCard
                         required property var modelData
-                        readonly property var windows: (ShellState.niri.windows || []).filter(window => window.workspace_id === modelData.id)
+                        readonly property var windows: root.windowsByWorkspace[modelData.id] || []
                         Layout.fillWidth: true
                         Layout.preferredWidth: (workspaceGrid.width - (workspaceGrid.columns - 1) * 14) / workspaceGrid.columns
                         Layout.preferredHeight: Math.max(222, windowList.implicitHeight + 64)
@@ -111,7 +133,7 @@ GlassPanel {
                                             anchors.fill: parent; anchors.margins: 10; spacing: 10
                                             Item {
                                                 Layout.preferredWidth: 30; Layout.preferredHeight: 30
-                                                Image { id: appImage; anchors.fill: parent; source: ShellState.windowIcon(windowCard.modelData); fillMode: Image.PreserveAspectFit }
+                                                Image { id: appImage; anchors.fill: parent; source: ShellState.windowIcon(windowCard.modelData); sourceSize: Qt.size(30, 30); asynchronous: true; fillMode: Image.PreserveAspectFit }
                                                 ShellIcon { anchors.centerIn: parent; name: "applications"; visible: appImage.status !== Image.Ready; color: Theme.accent }
                                             }
                                             ColumnLayout {
@@ -119,13 +141,12 @@ GlassPanel {
                                                 LabelText { Layout.fillWidth: true; text: windowCard.modelData.title || "Untitled window"; elide: Text.ElideRight; font.pixelSize: 12 }
                                                 LabelText { Layout.fillWidth: true; text: windowCard.modelData.app_id || "Application"; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: 10 }
                                             }
-                                            LiquidComboBox {
-                                                implicitWidth: 48; Layout.preferredWidth: 48
-                                                model: root.workspaces.map(item => item.idx + " · " + (item.output || "Detached"))
-                                                currentIndex: root.workspaces.findIndex(item => item.id === windowCard.modelData.workspace_id)
-                                                displayText: currentIndex >= 0 ? String(root.workspaces[currentIndex].idx) : "–"
-                                                Accessible.name: "Move " + windowCard.modelData.title + " to workspace"
-                                                onActivated: root.moveWindow(windowCard.modelData.id, root.workspaces[currentIndex].id)
+                                            LiquidButton {
+                                                id: wsMoveBtn
+                                                implicitWidth: 48; Layout.preferredWidth: 48; leftPadding: 8; rightPadding: 8
+                                                text: String(workspaceCard.modelData.idx) + " ⌄"
+                                                Accessible.name: "Move " + (windowCard.modelData.title || "window") + " to workspace"
+                                                onClicked: root.openWorkspaceMenu(wsMoveBtn, windowCard.modelData.id, windowCard.modelData.workspace_id)
                                             }
                                         }
                                         MouseArea {
@@ -159,6 +180,35 @@ GlassPanel {
             }
         }
         LabelText { text: "Left-click the topbar overview button for niri's live window previews. Right-click for this board."; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    }
+    MotionPopup {
+        id: workspaceMenu
+        width: 196; padding: 6; popupType: Popup.Item
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: Theme.panel; radius: Theme.smallRadius
+            border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
+            GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: workspaceMenu.visible }
+        }
+        contentItem: Loader {
+            active: workspaceMenu.visible
+            sourceComponent: ColumnLayout {
+                spacing: 2
+                Repeater {
+                    model: root.workspaces
+                    delegate: LiquidButton {
+                        required property var modelData
+                        Layout.fillWidth: true; implicitHeight: 34; flat: true
+                        selected: modelData.id === root.moveTargetWorkspaceId
+                        text: modelData.idx + " · " + (modelData.output || "Detached")
+                        onClicked: {
+                            root.moveWindow(root.moveTargetWindowId, modelData.id);
+                            workspaceMenu.close();
+                        }
+                    }
+                }
+            }
+        }
     }
     Rectangle {
         id: dragProxy

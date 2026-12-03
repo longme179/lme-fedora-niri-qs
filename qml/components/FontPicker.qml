@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../services"
+import "../services/NativeCache.js" as NativeCache
 import "../theme"
 ExpressiveField {
     id: root
@@ -14,50 +15,58 @@ ExpressiveField {
     signal fontSelected(string family)
     rightPadding: ShellState.preferences.fontPicker === false ? 12 : 42
     maximumLength: 80
-    Component.onCompleted: Qt.callLater(() => families=Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a,b) => a.localeCompare(b)))
+    function ensureFamilies() {
+        if (families.length) return;
+        families = NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+    }
     IconButton {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         visible: ShellState.preferences.fontPicker !== false
         objectName: root.objectName + "-menu"
         glyph: "⌄"; implicitWidth: 32; implicitHeight: 32; tooltip: "Choose installed font"
-        onClicked: { search.text=""; menu.open(); search.forceActiveFocus(); }
+        onClicked: { root.ensureFamilies(); menu.open(); }
     }
     MotionPopup {
         id: menu
-        width: Math.max(300,root.width); height: 340; y: root.height + 6
+        width: Math.max(300, root.width); height: 340; y: root.height + 6
         padding: 12; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: GlassPanel { radius: 20 }
-        contentItem: ColumnLayout {
-            ExpressiveField {
-                id: search; objectName: "fontSearch"; Layout.fillWidth: true
-                placeholderText: "Search installed fonts"; Accessible.name: "Search installed fonts"
-                onAccepted: if (list.count) root.choose(list.model[0])
-                Keys.onDownPressed: { list.currentIndex=0; list.forceActiveFocus(); }
-            }
-            ListView {
-                id: list; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                model: root.families.filter(f => f.toLowerCase().includes(search.text.trim().toLowerCase()))
-                currentIndex: -1; boundsBehavior: Flickable.StopAtBounds
-                spacing: 4
-                header: Item { height: 4 }
-                footer: Item { height: 4 }
-                ScrollBar.vertical: ScrollBar {}
-                Keys.onReturnPressed: if (currentIndex>=0) root.choose(model[currentIndex])
-                delegate: Item {
+        background: Loader { active: menu.visible; sourceComponent: GlassPanel { radius: 20 } }
+        contentItem: Loader {
+            active: menu.visible
+            sourceComponent: ColumnLayout {
+                Component.onCompleted: Qt.callLater(() => search.forceActiveFocus())
+                ExpressiveField {
+                    id: search; objectName: "fontSearch"; Layout.fillWidth: true
+                    placeholderText: "Search installed fonts"; Accessible.name: "Search installed fonts"
+                    onAccepted: if (list.count) root.choose(list.model[0])
+                    Keys.onDownPressed: { list.currentIndex = 0; list.forceActiveFocus(); }
+                }
+                ListView {
+                    id: list; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    reuseItems: true; cacheBuffer: 250
+                    model: root.families.filter(f => f.toLowerCase().includes(search.text.trim().toLowerCase()))
+                    currentIndex: -1; boundsBehavior: Flickable.StopAtBounds
+                    spacing: 4
+                    header: Item { height: 4 }
+                    footer: Item { height: 4 }
+                    ScrollBar.vertical: ScrollBar {}
+                    Keys.onReturnPressed: if (currentIndex >= 0) root.choose(model[currentIndex])
+                    delegate: Item {
                         id: fontRow
-                    required property string modelData
-                    required property int index
-                    width: list.width; height: option.implicitHeight + 8
-                    LiquidButton {
-                        id: option; x: 4; y: 4; width: parent.width - 12
-                        text: fontRow.modelData; font.family: fontRow.modelData
-                        selected: list.currentIndex === fontRow.index
-                        onClicked: root.choose(fontRow.modelData)
+                        required property string modelData
+                        required property int index
+                        width: list.width; height: option.implicitHeight + 8
+                        LiquidButton {
+                            id: option; x: 4; y: 4; width: parent.width - 12
+                            text: fontRow.modelData; font.family: fontRow.modelData
+                            selected: list.currentIndex === fontRow.index
+                            onClicked: root.choose(fontRow.modelData)
+                        }
                     }
                 }
+                LabelText { visible: !list.count; text: "No installed fonts match"; color: Theme.muted }
             }
-            LabelText { visible: !list.count; text: "No installed fonts match"; color: Theme.muted }
         }
     }
-    function choose(family) { root.text=family; fontSelected(family); menu.close(); root.forceActiveFocus(); }
+    function choose(family) { root.text = family; fontSelected(family); menu.close(); root.forceActiveFocus(); }
 }

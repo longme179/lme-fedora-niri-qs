@@ -56,6 +56,7 @@ SettingsCard {
     ListView {
         id:list; objectName:"wallpaperPlaylistItems"
         Layout.fillWidth:true; Layout.preferredHeight:Math.min(300,root.playlist.length*52)
+        reuseItems:true; cacheBuffer:250
         model:root.playlist; clip:true; spacing:4; boundsBehavior:Flickable.StopAtBounds
         ScrollBar.vertical:ScrollBar {}
         delegate:RowLayout {

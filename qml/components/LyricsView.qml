@@ -76,7 +76,7 @@ ColumnLayout {
         id: transcript; objectName: "lyricsTranscript"
         visible: root.expanded && !root.singleLine && root.lyricData.status === "ready" && root.lyricData.synced === true
         Layout.fillWidth: true; Layout.preferredHeight: 220
-        clip: true; model: root.lines; spacing: 8; boundsBehavior: Flickable.StopAtBounds
+        clip: true; model: root.lines; spacing: 8; boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 250
         onMovementStarted: root.following = false
         ScrollBar.vertical: ScrollBar {}
         delegate: LiquidButton {

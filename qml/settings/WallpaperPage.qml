@@ -22,6 +22,7 @@ ColumnLayout {
     readonly property bool wallpaperBusy: !!ShellState.pendingActions.wallpaper || !!ShellState.pendingActions.wallpaperResetOutput || !!ShellState.pendingActions.wallpaperNext
     readonly property var schemes: Theme.paletteSchemes
     readonly property bool previewMatches: palette.path === palettePath && ["paletteScheme", "paletteMode", "paletteContrast"].every(key => palette[key] === ShellState.preferences[key])
+    property bool presented: true
     property string query: ""
     property string selectedPath: ""
     readonly property var library: ShellState.snapshot.wallpaperLibrary || {entries: []}
@@ -31,18 +32,31 @@ ColumnLayout {
         ShellState.run("setting", {key: "wallpaperFolder", value: path});
         ShellState.run("wallpaperScan", {folder: path});
     }
-    function initialize() { if (ShellState.backendReady && (ShellState.preferences.wallpaperFolder || ShellState.demo)) ShellState.run("wallpaperScan", {folder: ShellState.preferences.wallpaperFolder}); }
+    function initialize() { if (presented && ShellState.backendReady && (ShellState.preferences.wallpaperFolder || ShellState.demo)) ShellState.run("wallpaperScan", {folder: ShellState.preferences.wallpaperFolder}); }
     Component.onCompleted: initialize()
+    onPresentedChanged: if (presented) initialize()
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.initialize(); } }
-    FolderDialog {
-        id: folderChooser; title: "Choose a wallpaper folder"
-        onAccepted: { const url = selectedFolder.toString(); if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); } }
+    Loader {
+        id: folderChooserLoader
+        active: false
+        onLoaded: (item as FolderDialog).open()
+        sourceComponent: FolderDialog {
+            title: "Choose a wallpaper folder"
+            onAccepted: { const url = selectedFolder.toString(); if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); } folderChooserLoader.active = false; }
+            onRejected: folderChooserLoader.active = false
+        }
     }
-    FileDialog {
-        id: chooser; title: "Choose a wallpaper"
-        nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
-        fileMode: FileDialog.OpenFile
-        onAccepted: { const url = selectedFile.toString(); if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7)); }
+    Loader {
+        id: chooserLoader
+        active: false
+        onLoaded: (item as FileDialog).open()
+        sourceComponent: FileDialog {
+            title: "Choose a wallpaper"
+            nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
+            fileMode: FileDialog.OpenFile
+            onAccepted: { const url = selectedFile.toString(); if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7)); chooserLoader.active = false; }
+            onRejected: chooserLoader.active = false
+        }
     }
     SettingsCard {
         title:"Display and transition"
@@ -77,7 +91,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             ExpressiveField { id: folder; Layout.fillWidth: true; text: ShellState.preferences.wallpaperFolder || ""; placeholderText: "Wallpaper folder path"; Accessible.name: "Wallpaper folder"; onAccepted: root.scan(text) }
-            LiquidButton { text: "Browse…"; onClicked: folderChooser.open() }
+            LiquidButton { text: "Browse…"; onClicked: folderChooserLoader.active = true }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -89,6 +103,7 @@ ColumnLayout {
             Layout.fillWidth: true; Layout.preferredHeight: root.entries.length ? 390 : 100
             GridView {
                 id: gallery; anchors.fill: parent; clip: true
+                reuseItems: true; cacheBuffer: 300
                 cellWidth: width / Math.max(1, Math.floor(width / 180)); cellHeight: 150
                 model: root.entries; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
                 delegate: Item {
@@ -96,8 +111,8 @@ ColumnLayout {
                     Rectangle {
                         anchors.fill: parent; anchors.margins: 5; radius: 16; color: Theme.surface
                         border.width: root.selectedPath === thumb.modelData.path ? 2 : 0; border.color: Theme.accent
-                        Image { anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 34; source: thumb.modelData.url; sourceSize.width: 300; sourceSize.height: 180; asynchronous: true; fillMode: Image.PreserveAspectCrop; clip: true }
-                        LiquidButton { anchors.fill: parent; flat: true; cornerRadius: parent.radius; Accessible.name: "Preview " + thumb.modelData.name; background: Item {}  contentItem: Item {}  onClicked: root.selectedPath = thumb.modelData.path }
+                        Image { anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 34; source: thumb.modelData.url; sourceSize.width: 300; sourceSize.height: 180; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; clip: true }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: root.selectedPath = thumb.modelData.path }
                         LabelText { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10; text: thumb.modelData.name; font.pixelSize: 12; elide: Text.ElideRight }
                     }
                 }
@@ -236,7 +251,7 @@ ColumnLayout {
         LabelText { text: root.palettePath || "Bundled Dracula wallpaper"; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
         RowLayout {
             LiquidButton { text: root.wallpaperBusy ? "Applying…" : "Apply wallpaper"; enabled: root.selectedPath.length > 0 && ShellState.backendReady && !root.wallpaperBusy && !ShellState.pendingActions.setting; onClicked: ShellState.run("wallpaper", {path: root.selectedPath,output:root.targetOutput}) }
-            LiquidButton { text: "Choose an image…"; onClicked: chooser.open() }
+            LiquidButton { text: "Choose an image…"; onClicked: chooserLoader.active = true }
         }
     }
 }

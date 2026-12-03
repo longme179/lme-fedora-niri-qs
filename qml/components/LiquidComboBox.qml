@@ -48,33 +48,23 @@ ComboBox {
         elide: Text.ElideRight
     }
 
-    indicator: Canvas {
-        x: root.width - width - 11
+    indicator: LabelText {
+        x: root.width - width - 10
         y: (root.height - height) / 2
-        width: 10
-        height: 6
-        property color strokeColor: root.enabled ? Theme.text : Theme.muted
-        onStrokeColorChanged: requestPaint()
-        onPaint: {
-            const context = getContext("2d");
-            context.clearRect(0, 0, width, height);
-            context.strokeStyle = strokeColor;
-            context.lineWidth = 1.5;
-            context.lineCap = "round";
-            context.lineJoin = "round";
-            context.beginPath();
-            context.moveTo(1, 1);
-            context.lineTo(width / 2, height - 1);
-            context.lineTo(width - 1, 1);
-            context.stroke();
-        }
+        width: 14
+        height: 16
+        text: "⌄"
+        color: root.enabled ? Theme.text : Theme.muted
+        font.pixelSize: 14
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
     }
 
     delegate: ItemDelegate {
         id: option
         required property int index
         enabled: root.enabled && !root.disabledIndices.includes(index)
-        width: menuList.width
+        width: Math.max(0, menu.width - menu.leftPadding - menu.rightPadding)
         height: 36
         leftPadding: 12
         rightPadding: 25
@@ -114,7 +104,7 @@ ComboBox {
         x: root.width - width
         y: root.height + 6
         width: Math.max(root.width, 176)
-        implicitHeight: Math.min(menuList.contentHeight + topPadding + bottomPadding, 300)
+        implicitHeight: Math.min((menuLoader.item ? (menuLoader.item as ListView).contentHeight : 0) + topPadding + bottomPadding, 300)
         padding: 6
         // Keep the menu inside the shell's surface, independent of the system Qt style.
         popupType: Popup.Item
@@ -124,16 +114,20 @@ ComboBox {
             radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1
             border.color: Theme.border
-            GlassMaterial { anchors.fill: parent; radius: parent.radius }
+            GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: menu.visible }
         }
-        contentItem: ListView {
-            id: menuList
-            clip: true
-            implicitHeight: contentHeight
-            model: root.popup.visible ? root.delegateModel : null
-            currentIndex: root.highlightedIndex
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollIndicator.vertical: ScrollIndicator {}
+        contentItem: Loader {
+            id: menuLoader
+            active: menu.visible
+            implicitHeight: item ? (item as ListView).contentHeight : 0
+            sourceComponent: ListView {
+                clip: true
+                implicitHeight: contentHeight
+                model: root.delegateModel
+                currentIndex: root.highlightedIndex
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollIndicator.vertical: ScrollIndicator {}
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ LiquidButton {
     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
     visible: !(ShellState.activityOpen && (!ShellState.panelScreen || ShellState.panelScreen === screenInfo))
     Accessible.name: "Activity: " + ActivityState.title + ". Expand media and timers."
-    Behavior on implicitWidth { MotionAnimation { large: true } }
+    Behavior on implicitWidth { enabled: Theme.animations && root.visible; NumberAnimation { duration: Math.round(160 / Theme.motionSpeed); easing.type: Easing.OutCubic } }
     background: Rectangle { radius: height / 2; color: root.hovered || ShellState.activityOpen ? Theme.barHover : "transparent"; border.width: root.visualFocus ? 2 : 0; border.color: Theme.accent }
     LabelText { id: measure; visible: false; text: ActivityState.title; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight }
     contentItem: Item {

@@ -25,18 +25,30 @@ SettingsCard {
     function generate() {
         ShellState.run("gowallGenerate",{paths:paths,operation:operation,options:{theme:themeBox.currentText,scale:scaleBox.currentIndex+2,colors:Math.round(colorCount.value),amount:Number(amount.text),dimensions:dimensions.text}});
     }
-    FileDialog {
-        id:inputs; title:"Choose images for gowall"; fileMode:FileDialog.OpenFiles
-        nameFilters:["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
-        onAccepted:root.paths=selectedFiles.map(url=>decodeURIComponent(url.toString().replace(/^file:\/\//,"")))
+    Loader {
+        id: inputsLoader
+        active: false
+        onLoaded: (item as FileDialog).open()
+        sourceComponent: FileDialog {
+            title: "Choose images for gowall"; fileMode: FileDialog.OpenFiles
+            nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
+            onAccepted: { root.paths = selectedFiles.map(url => decodeURIComponent(url.toString().replace(/^file:\/\//, ""))); inputsLoader.active = false; }
+            onRejected: inputsLoader.active = false
+        }
     }
-    FileDialog {
-        id:saveDialog; title:"Save processed PNG"; fileMode:FileDialog.SaveFile; nameFilters:["PNG image (*.png)"]; defaultSuffix:"png"
-        onAccepted:ShellState.run("gowallSave",{path:root.preview.path,destination:decodeURIComponent(selectedFile.toString().replace(/^file:\/\//,""))})
+    Loader {
+        id: saveDialogLoader
+        active: false
+        onLoaded: (item as FileDialog).open()
+        sourceComponent: FileDialog {
+            title: "Save processed PNG"; fileMode: FileDialog.SaveFile; nameFilters: ["PNG image (*.png)"]; defaultSuffix: "png"
+            onAccepted: { ShellState.run("gowallSave", {path: root.preview.path, destination: decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))}); saveDialogLoader.active = false; }
+            onRejected: saveDialogLoader.active = false
+        }
     }
     Flow {
         Layout.fillWidth:true; spacing:8
-        LiquidButton { objectName:"gowallChoose"; text:"Choose images…"; enabled:!root.busy; onClicked:inputs.open() }
+        LiquidButton { objectName:"gowallChoose"; text:"Choose images…"; enabled:!root.busy; onClicked:inputsLoader.active = true }
         LiquidButton { text:"Use current wallpaper"; enabled:!root.busy && !!root.currentWallpaper; onClicked:root.paths=[root.currentWallpaper] }
         LiquidButton { objectName:"gowallLoadThemes"; text:"Load themes"; enabled:!root.busy; onClicked:ShellState.run("gowallThemes") }
     }
@@ -81,7 +93,7 @@ SettingsCard {
     }
     Flow {
         visible:!!root.preview.path; Layout.fillWidth:true; spacing:8
-        LiquidButton { text:"Save PNG…"; enabled:!root.busy; onClicked:saveDialog.open() }
+        LiquidButton { text:"Save PNG…"; enabled:!root.busy; onClicked:saveDialogLoader.active = true }
         LiquidButton { text:"Use as wallpaper"; enabled:!root.busy && !ShellState.pendingActions.wallpaper; onClicked:ShellState.run("gowallApply",{path:root.preview.path,output:ShellState.preferences.wallpaperPlaylistOutput || ""}) }
     }
     LabelText { visible:!!root.preview.path; text:"Wallpaper target: "+(ShellState.preferences.wallpaperPlaylistOutput || "Shared background")+". Change target and transitions in Wallpaper settings."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }

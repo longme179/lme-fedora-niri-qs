@@ -37,7 +37,7 @@ ColumnLayout {
     LabelText { text: root.tasks.filter(task => !task.done).length + " remaining"; color: Theme.muted; font.pixelSize: 12 }
     ListView {
         Layout.fillWidth: true; Layout.fillHeight: true
-        model: root.tasks; clip: true; spacing: 8
+        model: root.tasks; clip: true; spacing: 8; reuseItems: true; cacheBuffer: 250
         ScrollBar.vertical: ScrollBar {}
         delegate: Rectangle {
             id: task

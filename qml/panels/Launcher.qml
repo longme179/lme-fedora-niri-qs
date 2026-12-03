@@ -58,7 +58,9 @@ Item {
     Timer { id: fileDelay; interval: 180; onTriggered: ShellState.run("fileSearch",{query:root.fileQuery}) }
     Timer { id: calculateDelay; interval: 140; onTriggered: ShellState.run("calculate", {query: root.expression}) }
     FileView {
-        id: emojiFile; path: Quickshell.shellPath("assets/emoji.json"); printErrors: true
+        id: emojiFile
+        path: root.mode === "emoji" ? Quickshell.shellPath("assets/emoji.json") : ""
+        printErrors: true
         onLoaded: { try { root.emoji = JSON.parse(text()); } catch (error) { root.calculationError = "Emoji index could not be read"; } }
     }
     Component.onCompleted: if (presented) Qt.callLater(focusSearch)
@@ -100,6 +102,7 @@ Item {
             Layout.fillWidth: true; Layout.fillHeight: true
             ListView {
                 id: resultsList; anchors.fill: parent; clip: true; spacing: 6; model: root.results
+                reuseItems: true; cacheBuffer: 300
                 boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
                 header: Item { height: 4 }
                 footer: Item { height: 4 }
@@ -109,8 +112,15 @@ Item {
                     Rectangle {
                         anchors.top: parent.top; anchors.bottom: parent.bottom
                         x: 4; width: parent.width - 16; radius: 16
-                        color: resultsList.currentIndex === resultRow.index ? Theme.primaryContainer : Theme.alpha(Theme.surfaceContainer, .6)
-                        LiquidButton { objectName: "launcherResult-" + resultRow.index; anchors.fill: parent; flat: true; cornerRadius: parent.radius; background: Item {}  contentItem: Item {}  Accessible.name: resultRow.modelData.name; onClicked: root.activate(resultRow.index) }
+                        color: resultsList.currentIndex === resultRow.index ? Theme.primaryContainer
+                            : rowMouse.containsMouse ? Theme.alpha(Theme.surfaceContainerHigh, .85) : Theme.alpha(Theme.surfaceContainer, .6)
+                        MouseArea {
+                            id: rowMouse
+                            objectName: "launcherResult-" + resultRow.index
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            Accessible.role: Accessible.Button; Accessible.name: resultRow.modelData.name
+                            onClicked: root.activate(resultRow.index)
+                        }
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 12; spacing: 14
                             Item {

@@ -16,14 +16,16 @@ Rectangle {
     visible: !!request.token
     implicitHeight: content.implicitHeight + 28
     radius: 20; color: Theme.surfaceContainerHigh; border.color: Theme.accent; border.width: 1
+    function syncRequest() {
+        if (input.requestToken !== (root.request.token || "")) {
+            input.requestToken = root.request.token || ""; input.clear();
+            if (root.inputRequired) Qt.callLater(() => input.forceActiveFocus());
+        }
+    }
+    Component.onCompleted: syncRequest()
     Connections {
         target: BluetoothState
-        function onRequestChanged() {
-            if (input.requestToken !== (root.request.token || "")) {
-                input.requestToken = root.request.token || ""; input.clear();
-                if (root.inputRequired) Qt.callLater(() => input.forceActiveFocus());
-            }
-        }
+        function onRequestChanged() { root.syncRequest(); }
     }
     ColumnLayout {
         id: content; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }

@@ -29,6 +29,7 @@ ColumnLayout {
     readonly property bool adapterChanged: !ShellState.demo && !!selectedNetwork && selectedDevice !== String(network.device || "")
     property string forgetUuid: ""
     property alias connectionPopup: connectionDialog
+    signal focusPasswordRequested()
     Connections {
         target: ShellState
         function onWifiResultChanged() {
@@ -36,7 +37,7 @@ ColumnLayout {
             if (!root.awaitingConnection || !connectionDialog.visible || value.action !== root.connectAction || value.pending) return;
             root.awaitingConnection = false;
             if (value.ok) connectionDialog.close();
-            else { root.connectionError = value.message || "Connection failed. Try again."; Qt.callLater(() => password.forceActiveFocus()); }
+            else { root.connectionError = value.message || "Connection failed. Try again."; Qt.callLater(() => root.focusPasswordRequested()); }
         }
         function onBackendReadyChanged() {
             if (!ShellState.backendReady && root.awaitingConnection) {
@@ -116,43 +117,50 @@ ColumnLayout {
         width: Math.min(440, parent ? parent.width - 32 : 440)
         padding: 24; modal: true; focus: true; popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape
-        onAboutToShow: { password.text = ""; reveal.checked = false; root.connectionError = ""; }
-        onOpened: { if (!root.awaitingConnection) password.forceActiveFocus(); }
-        onClosed: { password.text = ""; reveal.checked = false; root.selectedNetwork = null; root.awaitingConnection = false; root.connectionError = ""; }
+        onAboutToShow: { root.connectionError = ""; }
+        onOpened: { if (!root.awaitingConnection) Qt.callLater(() => root.focusPasswordRequested()); }
+        onClosed: { root.selectedNetwork = null; root.awaitingConnection = false; root.connectionError = ""; }
         background: Rectangle {
             radius: 24; color: Theme.panel; border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
-            GlassMaterial { anchors.fill: parent; radius: parent.radius }
+            GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: connectionDialog.visible }
         }
-        contentItem: ColumnLayout {
-            spacing: 16
-            LabelText { text: "Connect to " + (root.selectedNetwork ? root.selectedNetwork.ssid : "Wi-Fi"); font.weight: Font.Bold; font.pixelSize: 20; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { text: root.selectedNetwork && root.selectedNetwork.secured ? "Enter the Wi-Fi password, or leave blank to use a saved password." : "This network does not require a password."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            ExpressiveField { id: password; objectName: "wifiPassword"; visible: !!root.selectedNetwork && !!root.selectedNetwork.secured; enabled: !root.busy; Layout.fillWidth: true; placeholderText: "Wi-Fi password"; maximumLength: 128; echoMode: reveal.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText; Accessible.name: "Wi-Fi password"; onAccepted: connectButton.clicked() }
-            RowLayout {
-                visible: password.visible
-                ExpressiveSwitch { id: reveal; enabled: !root.busy; Accessible.name: "Show Wi-Fi password" }
-                LabelText { text: "Show password" }
-            }
-            LabelText {
-                objectName: "wifiConnectionStatus"
-                Layout.fillWidth: true; wrapMode: Text.Wrap
-                visible: text.length > 0
-                text: !ShellState.backendReady ? "Desktop backend is reconnecting…" : root.adapterChanged ? "The Wi-Fi adapter changed. Close this dialog and choose the network again." : root.awaitingConnection ? "Connecting… You can close this dialog while the connection continues." : root.connectionError
-                color: root.awaitingConnection ? Theme.muted : Theme.red
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                LiquidButton { text: root.awaitingConnection ? "Close" : "Cancel"; onClicked: connectionDialog.close() }
-                Item { Layout.fillWidth: true }
-                LiquidButton {
-                    id: connectButton; objectName: "wifiConnectSubmit"; text: root.awaitingConnection ? "Connecting…" : "Connect"
-                    enabled: !root.busy && !!root.selectedNetwork && ShellState.backendReady && !root.adapterChanged
-                    onClicked: {
-                        if (!enabled) return;
-                        root.connectAction = root.selectedNetwork.savedUuid ? "wifiSaved" : "wifiConnect";
-                        root.connectionError = ""; root.awaitingConnection = true;
-                        const secret = password.text; password.text = ""; reveal.checked = false;
-                        ShellState.run(root.connectAction, {device: root.selectedDevice, uuid: root.selectedNetwork.savedUuid || "", bssid: root.selectedNetwork.bssid || "", ssid: root.selectedNetwork.ssid, password: secret});
+        contentItem: Loader {
+            active: connectionDialog.visible
+            sourceComponent: ColumnLayout {
+                spacing: 16
+                Connections {
+                    target: root
+                    function onFocusPasswordRequested() { if (password.visible) password.forceActiveFocus(); }
+                }
+                LabelText { text: "Connect to " + (root.selectedNetwork ? root.selectedNetwork.ssid : "Wi-Fi"); font.weight: Font.Bold; font.pixelSize: 20; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: root.selectedNetwork && root.selectedNetwork.secured ? "Enter the Wi-Fi password, or leave blank to use a saved password." : "This network does not require a password."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                ExpressiveField { id: password; objectName: "wifiPassword"; visible: !!root.selectedNetwork && !!root.selectedNetwork.secured; enabled: !root.busy; Layout.fillWidth: true; placeholderText: "Wi-Fi password"; maximumLength: 128; echoMode: reveal.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText; Accessible.name: "Wi-Fi password"; onAccepted: connectButton.clicked() }
+                RowLayout {
+                    visible: password.visible
+                    ExpressiveSwitch { id: reveal; enabled: !root.busy; Accessible.name: "Show Wi-Fi password" }
+                    LabelText { text: "Show password" }
+                }
+                LabelText {
+                    objectName: "wifiConnectionStatus"
+                    Layout.fillWidth: true; wrapMode: Text.Wrap
+                    visible: text.length > 0
+                    text: !ShellState.backendReady ? "Desktop backend is reconnecting…" : root.adapterChanged ? "The Wi-Fi adapter changed. Close this dialog and choose the network again." : root.awaitingConnection ? "Connecting… You can close this dialog while the connection continues." : root.connectionError
+                    color: root.awaitingConnection ? Theme.muted : Theme.red
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    LiquidButton { text: root.awaitingConnection ? "Close" : "Cancel"; onClicked: connectionDialog.close() }
+                    Item { Layout.fillWidth: true }
+                    LiquidButton {
+                        id: connectButton; objectName: "wifiConnectSubmit"; text: root.awaitingConnection ? "Connecting…" : "Connect"
+                        enabled: !root.busy && !!root.selectedNetwork && ShellState.backendReady && !root.adapterChanged
+                        onClicked: {
+                            if (!enabled) return;
+                            root.connectAction = root.selectedNetwork.savedUuid ? "wifiSaved" : "wifiConnect";
+                            root.connectionError = ""; root.awaitingConnection = true;
+                            const secret = password.text; password.text = ""; reveal.checked = false;
+                            ShellState.run(root.connectAction, {device: root.selectedDevice, uuid: root.selectedNetwork.savedUuid || "", bssid: root.selectedNetwork.bssid || "", ssid: root.selectedNetwork.ssid, password: secret});
+                        }
                     }
                 }
             }

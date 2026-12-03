@@ -17,6 +17,13 @@ var usageStoreRef = null;
 var usageToday = -1;
 var usageEnabled = null;
 var usageResult = {};
+var fontFamiliesCache = null;
+
+function cachedFontFamilies(loaderFn) {
+    if (fontFamiliesCache !== null) return fontFamiliesCache;
+    fontFamiliesCache = loaderFn();
+    return fontFamiliesCache;
+}
 
 function stable(key, value) {
     const previous = sectionCache[key];

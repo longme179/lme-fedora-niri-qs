@@ -9,6 +9,7 @@ import "../theme"
 
 ColumnLayout {
     id: root
+    property bool presented: true
     readonly property var devices: ShellState.system.peripheralBatteries || []
     readonly property int threshold: ShellState.preferences.peripheralBatteryThreshold || 20
     visible: devices.length > 0
@@ -16,7 +17,7 @@ ColumnLayout {
 
     LabelText { text: "Device batteries"; font.weight: Font.Bold; Layout.topMargin: 8 }
     Repeater {
-        model: root.devices
+        model: root.presented ? root.devices : []
         delegate: Rectangle {
             id: battery
             required property var modelData

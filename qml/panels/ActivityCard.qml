@@ -9,6 +9,7 @@ import "../theme"
 
 ColumnLayout {
     id: root
+    property bool presented: true
     spacing: 12
     Rectangle {
         visible: ActivityState.recording.active === true
@@ -31,7 +32,7 @@ ColumnLayout {
         Layout.fillWidth: true; implicitHeight: mediaContent.implicitHeight + 28
         radius: 22; color: Theme.surfaceContainerHigh
         GlassMaterial { anchors.fill: parent; radius: parent.radius }
-        MediaAmbient { anchors.fill: parent; anchors.margins: 12; playing: ActivityState.playing }
+        MediaAmbient { anchors.fill: parent; anchors.margins: 12; playing: ActivityState.playing; presented: root.presented }
         ColumnLayout {
             id: mediaContent
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
@@ -40,7 +41,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 12
                 Rectangle {
                     width: 62; height: 62; radius: 18; color: Theme.tertiaryContainer; clip: true
-                    SmartImage { anchors.fill: parent; source: ActivityState.artwork }
+                    SmartImage { anchors.fill: parent; source: root.presented ? ActivityState.artwork : ""; cache: false }
                     ShellIcon { visible: !ActivityState.artwork; anchors.centerIn: parent; width: 28; height: 28; name: "media"; color: Theme.cyan }
                 }
                 ColumnLayout {
@@ -49,7 +50,7 @@ ColumnLayout {
                     LabelText { text: ActivityState.artist; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
             }
-            AudioVisualizer { Layout.fillWidth: true; visible: ActivityState.hasMedia && ShellState.preferences.audioVisualizer === true; playing: ActivityState.playing }
+            AudioVisualizer { Layout.fillWidth: true; visible: ActivityState.hasMedia && ShellState.preferences.audioVisualizer === true; presented: root.presented; playing: ActivityState.playing }
             MediaProgress { objectName: "activityMediaProgress"; Layout.fillWidth: true; player: ActivityState.player; playing: ActivityState.playing }
             RowLayout {
                 visible: ActivityState.players.length > 1; Layout.fillWidth: true
@@ -61,7 +62,7 @@ ColumnLayout {
                 }
             }
             MediaActions { Layout.fillWidth: true; player: ActivityState.player; prefix: "activity" }
-            LyricsView { Layout.fillWidth: true; player: ActivityState.player }
+            LyricsView { Layout.fillWidth: true; player: ActivityState.player; presented: root.presented }
         }
     }
     Rectangle {

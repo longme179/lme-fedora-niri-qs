@@ -88,6 +88,12 @@ Singleton {
         send("eqRevert");
     }
 
+    property real pendingBalanceValue: 0
+    property Timer balanceSendTimer: Timer {
+        interval: 60
+        onTriggered: root.send("eqBalance", {value: root.pendingBalanceValue})
+    }
+
     function setBalance(value) {
         const clamped = Math.max(-1, Math.min(1, Number(value)));
         if (!Number.isFinite(clamped))
@@ -97,7 +103,8 @@ Singleton {
         eqData = next;
         savedEqData = Object.assign({}, next);
         lastLocalUpdate = Date.now();
-        send("eqBalance", {value: next.balance});
+        pendingBalanceValue = next.balance;
+        balanceSendTimer.restart();
     }
 
     function setFlag(name, value) {
@@ -123,6 +130,7 @@ Singleton {
     }
 
     function resetAudio() {
+        balanceSendTimer.stop();
         const next = Object.assign({}, eqData);
         next.balance = 0;
         next.mono = false;

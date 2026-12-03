@@ -37,9 +37,10 @@ GlassPanel {
     function openWorkspaceMenu(anchorItem, windowId, currentWsId) {
         moveTargetWindowId = windowId;
         moveTargetWorkspaceId = currentWsId;
+        const menuH = Math.min(300, root.workspaces.length * 36 + 12);
         const pos = anchorItem.mapToItem(root, 0, anchorItem.height + 4);
         workspaceMenu.x = Math.max(8, Math.min(root.width - workspaceMenu.width - 8, pos.x + anchorItem.width - workspaceMenu.width));
-        workspaceMenu.y = Math.max(8, Math.min(root.height - workspaceMenu.implicitHeight - 8, pos.y));
+        workspaceMenu.y = Math.max(8, Math.min(root.height - menuH - 8, pos.y));
         workspaceMenu.open();
     }
     Keys.onEscapePressed: ShellState.closePanels()
@@ -192,18 +193,28 @@ GlassPanel {
         }
         contentItem: Loader {
             active: workspaceMenu.visible
-            sourceComponent: ColumnLayout {
-                spacing: 2
-                Repeater {
-                    model: root.workspaces
-                    delegate: LiquidButton {
-                        required property var modelData
-                        Layout.fillWidth: true; implicitHeight: 34; flat: true
-                        selected: modelData.id === root.moveTargetWorkspaceId
-                        text: modelData.idx + " · " + (modelData.output || "Detached")
-                        onClicked: {
-                            root.moveWindow(root.moveTargetWindowId, modelData.id);
-                            workspaceMenu.close();
+            sourceComponent: Flickable {
+                implicitHeight: Math.min(288, menuCol.implicitHeight)
+                contentWidth: width
+                contentHeight: menuCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                ColumnLayout {
+                    id: menuCol
+                    width: parent.width
+                    spacing: 2
+                    Repeater {
+                        model: root.workspaces
+                        delegate: LiquidButton {
+                            required property var modelData
+                            Layout.fillWidth: true; implicitHeight: 34; flat: true
+                            selected: modelData.id === root.moveTargetWorkspaceId
+                            text: modelData.idx + " · " + (modelData.output || "Detached")
+                            onClicked: {
+                                root.moveWindow(root.moveTargetWindowId, modelData.id);
+                                workspaceMenu.close();
+                            }
                         }
                     }
                 }

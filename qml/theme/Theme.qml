@@ -228,7 +228,8 @@ QtObject {
     }
     function alpha(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity * color.a); }
     function mix(a, b, amount) { return Qt.rgba(a.r * (1 - amount) + b.r * amount, a.g * (1 - amount) + b.g * amount, a.b * (1 - amount) + b.b * amount, 1); }
-    function readableOn(bg, dark, light) { const l = 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b; return l > 0.45 ? (dark || "#151b23") : (light || "#f2f7fc"); }
+    function readableOn(bg, dark, light) { const c = Qt.color(bg); const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return l > 0.45 ? (dark || "#151b23") : (light || "#f2f7fc"); }
+    function installedFontFamilies() { return NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)); }
     function loadPalette() {
         try {
             const value = JSON.parse(palette.text());

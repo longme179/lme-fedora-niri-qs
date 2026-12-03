@@ -13,6 +13,7 @@ import "../theme"
 GlassPanel {
     id: root
     property var windowInfo: null
+    property bool presented: false
     readonly property var items: ShellState.demo ? [] : SystemTray.items.values
     implicitWidth: 268
     implicitHeight: Math.min(content.implicitHeight + 24, 360)
@@ -54,7 +55,7 @@ GlassPanel {
                 verticalAlignment: Text.AlignVCenter
             }
             Repeater {
-                model: root.items
+                model: root.presented ? root.items : []
                 delegate: AbstractButton {
                     id: trayButton
                     required property var modelData

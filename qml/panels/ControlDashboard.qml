@@ -27,6 +27,9 @@ Item {
     readonly property date now: clock.date
     property bool editing: false
     property bool presented: false
+    Component.onCompleted: MonitorState.watchSummary(root, presented)
+    onPresentedChanged: MonitorState.watchSummary(root, presented)
+    Component.onDestruction: MonitorState.watchSummary(root, false)
     property alias grid: quickGrid
     readonly property var cards: (ShellState.preferences.controlLayout || []).filter(item => ControlRegistry.cardIds.includes(item.id))
     readonly property var cardComponents: ({weather: ShellState.settingsPageAvailable("weather") ? weatherModule : null, charging: chargingModule, media: mediaModule, resources: resourcesModule, capture: captureModule})
@@ -297,14 +300,14 @@ Item {
                         Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
                         spacing: 5
                         Caption { text: "CPU" }
-                        ShellText { text: root.numeric(ShellState.system.cpu, "%"); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(ShellState.system.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
                         spacing: 5
                         Caption { text: "RAM" }
-                        ShellText { text: root.numeric(ShellState.system.memoryPercent, "%"); color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(ShellState.system.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -319,6 +322,7 @@ Item {
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
                     text: {
+                        if (!root.presented) return "";
                         const details = [];
                         if (ShellState.system.tempC !== null && ShellState.system.tempC !== undefined)
                             details.push("Temp " + Math.round(ShellState.system.tempC) + "°C");

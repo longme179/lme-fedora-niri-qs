@@ -33,11 +33,7 @@ PageHost {
         // panel built synchronously on first open (wifi 282 ms, control 199 ms...).
         // pageCount is a plain int property and notifies normally.
         running: root.pageCount > 0
-        onTriggered: root.prewarm(() => {
-            const kinds = ["launchpad", "launcher", "power", "overview", "tray", "wifi"]
-                .concat((FeatureCatalog.data.panel || []).map(entry => entry.id));
-            return kinds.filter((kind, index) => kinds.indexOf(kind) === index);
-        }, () => !ShellState.panelOpen && !ShellState.activityOpen)
+        onTriggered: root.prewarm(() => ["launcher"], () => !ShellState.panelOpen && !ShellState.activityOpen)
     }
 
     Component { id: launchpadComponent; LaunchpadPanel {} }

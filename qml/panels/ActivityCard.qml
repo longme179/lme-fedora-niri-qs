@@ -51,7 +51,7 @@ ColumnLayout {
                 }
             }
             AudioVisualizer { Layout.fillWidth: true; visible: ActivityState.hasMedia && ShellState.preferences.audioVisualizer === true; presented: root.presented; playing: ActivityState.playing }
-            MediaProgress { objectName: "activityMediaProgress"; Layout.fillWidth: true; player: ActivityState.player; playing: ActivityState.playing }
+            MediaProgress { objectName: "activityMediaProgress"; Layout.fillWidth: true; presented: root.presented; player: ActivityState.player; playing: ActivityState.playing }
             RowLayout {
                 visible: ActivityState.players.length > 1; Layout.fillWidth: true
                 LiquidComboBox {

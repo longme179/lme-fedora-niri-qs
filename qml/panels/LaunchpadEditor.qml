@@ -22,12 +22,13 @@ ColumnLayout {
     property int draftKindIndex: 0
     property int draftModeIndex: 0
     property string draftCwd: ""
+    property int editRevision: 0
     readonly property var entries: ShellState.preferences.launchpadEntries || ({})
     readonly property var matches: Search.apps(filter.text,Object.keys(entries).map(id=>Object.assign({id:id},entries[id])))
     function edit(id) {
         editingId = id; const entry = entries[id] || {name: "", command: "", kind: "command", terminal: false, cwd: ""};
         draftName = entry.name; draftCommand = entry.command; draftKindIndex = entry.kind === "bash" ? 1 : 0;
-        draftModeIndex = entry.terminal ? 1 : 0; draftCwd = entry.cwd; error = ""; editing = true;
+        draftModeIndex = entry.terminal ? 1 : 0; draftCwd = entry.cwd; error = ""; editing = true; editRevision++;
     }
     function save() {
         if (!draftName.trim() || !draftCommand.trim()) { error = "Enter a name and command first."; return; }
@@ -51,9 +52,11 @@ ColumnLayout {
                 const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""));
                 root.draftCommand = '"' + path.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
                 root.draftKindIndex = 0;
-                binaryLoader.active = false;
+                root.editRevision++;
+                Qt.callLater(() => { binaryLoader.active = false; });
             }
-            onRejected: binaryLoader.active = false
+            onRejected: Qt.callLater(() => { binaryLoader.active = false; })
+            onVisibleChanged: if (!visible) Qt.callLater(() => { binaryLoader.active = false; })
         }
     }
     RowLayout {
@@ -87,14 +90,27 @@ ColumnLayout {
         visible: active
         Layout.fillWidth: true
         sourceComponent: ColumnLayout {
+            id: editorForm
             spacing: 10
+            function syncFromDraft() {
+                title.text = root.draftName;
+                command.text = root.draftCommand;
+                folder.text = root.draftCwd;
+                kind.currentIndex = root.draftKindIndex;
+                mode.currentIndex = root.draftModeIndex;
+            }
+            Component.onCompleted: syncFromDraft()
+            Connections {
+                target: root
+                function onEditRevisionChanged() { editorForm.syncFromDraft(); }
+            }
             LabelText { text: root.editingId ? "Edit command" : "New command"; font.weight: Font.Bold }
-            ExpressiveField { id: title; objectName: "launchpadName"; Layout.fillWidth: true; placeholderText: "Name"; maximumLength: 80; text: root.draftName; onTextEdited: root.draftName = text; Accessible.name: "Command name" }
+            ExpressiveField { id: title; objectName: "launchpadName"; Layout.fillWidth: true; placeholderText: "Name"; maximumLength: 80; onTextEdited: root.draftName = text; Accessible.name: "Command name" }
             RowLayout {
                 Layout.fillWidth: true
-                LiquidComboBox { id: kind; objectName: "launchpadKind"; model: ["Executable + arguments", "Bash script"]; currentIndex: root.draftKindIndex; onActivated: root.draftKindIndex = currentIndex; Accessible.name: "Command type" }
-                LiquidComboBox { id: mode; objectName: "launchpadMode"; model: ["Background", "Terminal"]; currentIndex: root.draftModeIndex; onActivated: root.draftModeIndex = currentIndex; Accessible.name: "Launch mode" }
-                LiquidButton { text: "Browse…"; onClicked: binaryLoader.active = true }
+                LiquidComboBox { id: kind; objectName: "launchpadKind"; model: ["Executable + arguments", "Bash script"]; onActivated: root.draftKindIndex = currentIndex; Accessible.name: "Command type" }
+                LiquidComboBox { id: mode; objectName: "launchpadMode"; model: ["Background", "Terminal"]; onActivated: root.draftModeIndex = currentIndex; Accessible.name: "Launch mode" }
+                LiquidButton { text: "Browse…"; onClicked: { if (binaryLoader.item) (binaryLoader.item as FileDialog).open(); else binaryLoader.active = true; } }
             }
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 150; radius: 14; color: Theme.surface; border.color: Theme.border
@@ -103,12 +119,12 @@ ColumnLayout {
                     TextArea {
                         id: command; objectName: "launchpadCommand"; placeholderText: "Executable and arguments, or paste Bash here"
                         wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fontFamily; selectByMouse: true
-                        text: root.draftCommand; onTextChanged: if (text !== root.draftCommand) root.draftCommand = text
+                        onTextChanged: if (text !== root.draftCommand) root.draftCommand = text
                         Accessible.name: "Command or Bash script"
                     }
                 }
             }
-            ExpressiveField { id: folder; Layout.fillWidth: true; placeholderText: "Working directory (empty = home)"; text: root.draftCwd; onTextEdited: root.draftCwd = text; Accessible.name: "Working directory" }
+            ExpressiveField { id: folder; Layout.fillWidth: true; placeholderText: "Working directory (empty = home)"; onTextEdited: root.draftCwd = text; Accessible.name: "Working directory" }
             LabelText { text: root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color: root.error ? Theme.red : Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
             RowLayout {
                 LiquidButton { objectName: "launchpadSave"; text: "Save"; enabled: !ShellState.pendingActions.setting; onClicked: root.save() }

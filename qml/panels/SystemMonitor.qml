@@ -10,7 +10,7 @@ import "../theme"
 Item {
     id: root
     objectName: "systemMonitor"
-    readonly property var state: NativeState.monitor(ShellState.snapshot.monitor) || {} // Q2: native cores/interfaces/history over the backend process table
+    readonly property var state: presented ? (NativeState.monitor(ShellState.snapshot.monitor) || {}) : ({}) // Q2: native cores/interfaces/history over the backend process table
     readonly property var samples: state.history || []
     property string query: ""
     property int order: 0
@@ -70,7 +70,7 @@ Item {
                     LabelText { text: "System monitor"; font.pixelSize: 22; font.weight: Font.Bold }
                     LabelText { text: "2-second samples · only while open"; color: Theme.muted; font.pixelSize: 12 }
                 }
-                LabelText { text: ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.weight: Font.Bold }
+                LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.weight: Font.Bold }
             }
             LabelText { visible: !!root.state.error; text: root.state.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
             GridLayout {
@@ -83,7 +83,7 @@ Item {
                         readonly property string titleText: index === 0 ? "CPU" : "Memory"
                         readonly property string seriesKey: index === 0 ? "cpu" : "memory"
                         readonly property color accentCol: index === 0 ? Theme.cyan : Theme.purple
-                        readonly property string valueText: index === 0 ? root.percent(ShellState.system.cpu) : root.percent(ShellState.system.memoryPercent)
+                        readonly property string valueText: !root.presented ? "—" : index === 0 ? root.percent(ShellState.system.cpu) : root.percent(ShellState.system.memoryPercent)
                         Layout.fillWidth: true; implicitHeight: chartBody.implicitHeight + 28; radius: 20; color: Theme.surfaceContainer
                         ColumnLayout {
                             id: chartBody; anchors.left: card.left; anchors.right: card.right; anchors.top: card.top; anchors.margins: 14; spacing: 8

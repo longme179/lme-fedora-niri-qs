@@ -99,10 +99,18 @@ QtObject {
     }
 
     function isPanelOpen(name) { return FeatureCatalog.panel(name) ? catalogPanelOpen && panelKind === name : root[name + "Open"] === true; }
-    function closePanels() {
-        catalogPanelOpen = false;
-        launchpadOpen = false; launcherOpen = false; controlOpen = false; notificationsOpen = false;
-        powerOpen = false; settingsOpen = false; trayOpen = false; overviewOpen = false; activityOpen = false; wifiOpen = false;
+    function closePanels(exceptProp) {
+        if (exceptProp !== "catalogPanelOpen") catalogPanelOpen = false;
+        if (exceptProp !== "launchpadOpen") launchpadOpen = false;
+        if (exceptProp !== "launcherOpen") launcherOpen = false;
+        if (exceptProp !== "controlOpen") controlOpen = false;
+        if (exceptProp !== "notificationsOpen") notificationsOpen = false;
+        if (exceptProp !== "powerOpen") powerOpen = false;
+        if (exceptProp !== "settingsOpen") settingsOpen = false;
+        if (exceptProp !== "trayOpen") trayOpen = false;
+        if (exceptProp !== "overviewOpen") overviewOpen = false;
+        if (exceptProp !== "activityOpen") activityOpen = false;
+        if (exceptProp !== "wifiOpen") wifiOpen = false;
     }
     function togglePanel(name, screen) {
         if (authenticationActive) return;
@@ -113,22 +121,25 @@ QtObject {
         if (FeatureCatalog.panel(name)) {
             const wasOpen = isPanelOpen(name);
             const replacing = panelOpen && !wasOpen;
-            closePanels();
+            if (wasOpen) { closePanels(); return; }
             if (replacing) panelSwap++;
             if (screen) panelScreen = screen;
-            panelKind = name; catalogPanelOpen = !wasOpen;
-            if (name === "notifications") { notificationsOpen = !wasOpen; if (notificationsOpen) Notifications.markRead(); }
+            panelKind = name; catalogPanelOpen = true;
+            if (name === "notifications") { notificationsOpen = true; Notifications.markRead(); }
+            closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
+            if (name === "notifications") catalogPanelOpen = true;
             return;
         }
         const key = name + "Open";
         if (!legacyPanels.includes(name)) return;
         const wasOpen = root[key];
         const replacing = panelOpen && !wasOpen;
-        closePanels();
+        if (wasOpen) { closePanels(); return; }
         if (replacing) panelSwap++;
         if (screen) panelScreen = screen;
         if (name !== "activity") panelKind = name;
-        root[key] = !wasOpen;
+        root[key] = true;
+        closePanels(key);
         if (notificationsOpen) Notifications.markRead();
     }
     function settingsPageAvailable(page) {

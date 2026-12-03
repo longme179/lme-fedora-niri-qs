@@ -164,6 +164,8 @@ Loader {
                 }
             }
             SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.moduleId === "clock" }
+            Component.onCompleted: if (root.moduleId === "resources") MonitorState.watchSummary(statusButton, true)
+            Component.onDestruction: if (root.moduleId === "resources") MonitorState.watchSummary(statusButton, false)
         }
     }
 }

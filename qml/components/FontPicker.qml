@@ -7,7 +7,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../services"
-import "../services/NativeCache.js" as NativeCache
 import "../theme"
 ExpressiveField {
     id: root
@@ -17,7 +16,7 @@ ExpressiveField {
     maximumLength: 80
     function ensureFamilies() {
         if (families.length) return;
-        families = NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
+        families = Theme.installedFontFamilies();
     }
     IconButton {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter

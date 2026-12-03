@@ -10,7 +10,7 @@ Rectangle {
     // Render-thread opacity fade avoids per-frame JS Theme.alpha() evaluations.
     color: Theme.background
     opacity: shown ? strength : 0
-    visible: opacity > 0
+    visible: shown || opacity > 0
     Behavior on opacity {
         enabled: Theme.animations
         OpacityAnimator { duration: root.shown ? 220 : 150; easing.type: Easing.OutCubic }

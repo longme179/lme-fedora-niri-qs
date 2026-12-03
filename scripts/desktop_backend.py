@@ -1178,7 +1178,12 @@ class DesktopBackend:
                 temp_interval = 2.0 if self.monitor_enabled else 5.0
                 if self._last_temp_sample == 0.0 or now - self._last_temp_sample >= temp_interval:
                     raw_temp = self.temperature()
-                    self._temp_cache = round(raw_temp) if raw_temp is not None else None
+                    # Hysteresis: a sensor hovering on a .5 boundary (52.4 <-> 52.6) must not
+                    # flip the integer and force a full snapshot emit every few seconds.
+                    if raw_temp is None:
+                        self._temp_cache = None
+                    elif self._temp_cache is None or abs(raw_temp - self._temp_cache) >= 1.0:
+                        self._temp_cache = round(raw_temp)
                     self._last_temp_sample = now
                 system = {
                     "cpu": None, "memoryPercent": None, "memoryUsedGiB": None, "memoryTotalGiB": None,

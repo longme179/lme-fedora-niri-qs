@@ -60,7 +60,7 @@ Region {
     readonly property bool active: bounds.width > 0 && bounds.height > 0
     readonly property var warps: elasticities.filter(effect => effect && effect.rendering && !effect.software)
     readonly property var contour: {
-        if (!active || !warps.length) return [];
+        if (!active || !warps.length || !surface) return [];
         const radii = ["topRightRadius", "bottomRightRadius", "bottomLeftRadius", "topLeftRadius"].map(name => plate && plate[name] >= 0 ? plate[name] : plate ? plate.radius : Theme.radius);
         return Jelly.outline(surface.width, surface.height, radii);
     }
@@ -80,7 +80,7 @@ Region {
         return {x: matrix[0] + point.x * matrix[2] + point.y * matrix[4], y: matrix[1] + point.x * matrix[3] + point.y * matrix[5]};
     }
     function rebuild() {
-        if (!dirty) return;
+        if (!dirty || !surface || !hostWindow) { dirty = false; return; }
         dirty = false;
         const matrices = [];
         let owner = surface;

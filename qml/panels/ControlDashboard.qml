@@ -26,6 +26,7 @@ Item {
     readonly property var mediaDisplay: mediaPresentation.current
     readonly property date now: clock.date
     property bool editing: false
+    property bool presented: false
     property alias grid: quickGrid
     readonly property var cards: (ShellState.preferences.controlLayout || []).filter(item => ControlRegistry.cardIds.includes(item.id))
     readonly property var cardComponents: ({weather: ShellState.settingsPageAvailable("weather") ? weatherModule : null, charging: chargingModule, media: mediaModule, resources: resourcesModule, capture: captureModule})
@@ -34,7 +35,7 @@ Item {
         return value === null || value === undefined ? "—" : Math.round(value) + (suffix || "");
     }
 
-    SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible }
+    SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.presented }
     Keys.onEscapePressed: event => { if (root.editing) event.accepted = false; else ShellState.closePanels(); }
 
     component Tile: LiquidButton {
@@ -235,7 +236,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: media.implicitHeight + 28
-            MediaAmbient { anchors.fill: parent; anchors.margins: 12; playing: ShellState.demo ? ActivityState.demoPlaying : !!root.player && root.player.isPlaying }
+            MediaAmbient { anchors.fill: parent; anchors.margins: 12; presented: root.presented; playing: ShellState.demo ? ActivityState.demoPlaying : !!root.player && root.player.isPlaying }
             radius: Theme.smallRadius
             color: Theme.surface
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
@@ -263,9 +264,9 @@ Item {
                     }
                 }
                 MediaActions { Layout.fillWidth: true; player: root.player; prefix: "control" }
-                AudioVisualizer { Layout.fillWidth: true; playing: !!root.player && root.player.isPlaying }
-                MediaProgress { objectName: "controlMediaProgress"; Layout.fillWidth: true; player: root.player }
-                LyricsView { Layout.fillWidth: true; player: root.player }
+                AudioVisualizer { Layout.fillWidth: true; presented: root.presented; playing: !!root.player && root.player.isPlaying }
+                MediaProgress { objectName: "controlMediaProgress"; Layout.fillWidth: true; presented: root.presented; player: root.player }
+                LyricsView { Layout.fillWidth: true; presented: root.presented; player: root.player }
                 LiquidComboBox {
                     id: playerSelector
                     objectName: "controlPlayerSelector"

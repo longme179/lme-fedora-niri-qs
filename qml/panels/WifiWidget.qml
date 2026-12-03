@@ -9,8 +9,9 @@ import "../services"
 import "../theme"
 ColumnLayout {
     id: root
-    Component.onCompleted: ShellState.watchWifi(root, visible)
-    onVisibleChanged: { ShellState.watchWifi(root, visible); if (!visible) { forgetUuid = ""; networkDetailsActive = false; if (connectionDialog) connectionDialog.close(); } }
+    property bool presented: false
+    Component.onCompleted: ShellState.watchWifi(root, presented)
+    onPresentedChanged: { ShellState.watchWifi(root, presented); if (!presented) { forgetUuid = ""; networkDetailsActive = false; if (connectionDialog) connectionDialog.close(); } }
     Component.onDestruction: ShellState.watchWifi(root, false)
     spacing: 12
     readonly property var network: ShellState.system.network || {}
@@ -71,7 +72,7 @@ ColumnLayout {
         }
     }
     Repeater {
-        model: root.network.enabled ? root.network.networks || [] : []
+        model: root.presented && root.network.enabled ? root.network.networks || [] : []
         delegate: Rectangle {
             id: ap; required property var modelData
             Layout.fillWidth: true; implicitHeight: 74; radius: 16; color: Theme.surfaceContainerHigh
@@ -98,7 +99,7 @@ ColumnLayout {
     LabelText { visible: !!root.network.enabled && !(root.network.networks || []).length; text: "No visible networks. Run a scan or check airplane mode."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
     LabelText { text: "Saved networks"; font.weight: Font.Bold; font.pixelSize: 16; Layout.topMargin: 8 }
     Repeater {
-        model: root.network.saved || []
+        model: root.presented ? root.network.saved || [] : []
         delegate: RowLayout {
             id: saved; required property var modelData
             Layout.fillWidth: true; spacing: 8

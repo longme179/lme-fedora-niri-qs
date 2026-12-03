@@ -14,11 +14,12 @@ import "../theme"
 ColumnLayout {
     id: root
     property MprisPlayer player
+    property bool presented: true
     property bool expanded: false
     property bool following: true
     readonly property bool followDefault: ShellState.preferences.lyricsFollow !== false
     readonly property bool singleLine: ShellState.preferences.lyricsMode === "line" && !!player && player.positionSupported
-    readonly property bool active: expanded && visible && (Window.window?.visible ?? false) && ShellState.preferences.lyricsEnabled !== false
+    readonly property bool active: expanded && presented && visible && (Window.window?.visible ?? false) && ShellState.preferences.lyricsEnabled !== false
     readonly property LyricsSession session: player && player === ActivityState.player ? ActivityState.lyrics : localSession
     property LyricsSession subscribed: null
     readonly property var lyricData: session.lyricData

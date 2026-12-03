@@ -41,7 +41,6 @@ Item {
     property point pointerSample: Qt.point(-1, -1)
     property bool pointerInside: false
     property int framesRendered: 0
-    onFramesRenderedChanged: if (framesRendered) activity()
     function activity() { lastActivity = Date.now(); }
     function quiet() {
         const p = pointerWatch.point.position;

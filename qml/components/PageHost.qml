@@ -21,6 +21,10 @@ Item {
     property bool animate: true
     // false hides the shown page as well (a closed window keeps no page timers alive).
     property bool active: true
+    // Decoupled presentation gate: defaults to `active`, or bound separately by overlay hosts
+    // (PanelStage, ControlCenter) so parked panels set `presented: false` without toggling
+    // Item.visible (which costs ~500-800 ms of visibility propagation on reopen).
+    property bool hostPresented: active
     readonly property var item: shown ? shown.item : null
     property Loader shown: null
     property var entries: ({})
@@ -101,7 +105,7 @@ Item {
     Timer {
         id: prewarmTimer
         interval: root.asyncPages ? 100 : 350; repeat: true
-        running: root.prewarmQueue.length > 0 && !root.prewarming && !root.pending
+        running: root.active && root.prewarmQueue.length > 0 && !root.prewarming && !root.pending
         onTriggered: {
             if (!root.active) return; // a hidden window shows nothing new by building
             if (root.prewarmGate && !root.prewarmGate()) return;
@@ -133,20 +137,20 @@ Item {
         else enter = 1;
     }
     // Keeps every built page's `presented` flag truthful (P2b): exactly the shown page
-    // of an active host is presented. Called from present(), onActiveChanged and the
-    // page delegate's onLoaded — the only places the truth can change.
+    // of a presented host is presented. Called from present(), onHostPresentedChanged and
+    // the page delegate's onLoaded — the only places the truth can change.
     function syncPresented(page, skip) {
         for (const key in entries) {
             const other = entries[key];
             if (other === page) continue;
             if (other.item && "presented" in other.item && other.item.presented) other.item.presented = false;
         }
-        if (page && page.item && "presented" in page.item) page.item.presented = root.active && root.shown === page;
+        if (page && page.item && "presented" in page.item) page.item.presented = root.hostPresented && root.shown === page;
     }
-    onActiveChanged: {
-        // A closed window keeps no page timers alive (see `active`): presented follows it
-        // down, and the reopen of the same page re-presents it without a page switch.
-        if (shown && shown.item && "presented" in shown.item) shown.item.presented = active;
+    onHostPresentedChanged: {
+        // A closed panel or window keeps no page timers/watchers alive: presented follows
+        // hostPresented down, and reopening the same page re-presents it without a switch.
+        if (shown && shown.item && "presented" in shown.item) shown.item.presented = hostPresented;
     }
     // Cancels an incubating page and forgets it; a background page goes back to the queue.
     function drop(page) {
@@ -227,7 +231,7 @@ Item {
                 // parking keeps `visible` true (an x offset is free, visibility toggling
                 // is not), so `visible` cannot stop a retained page's timers; `presented`
                 // can, and it also goes false when the whole window closes.
-                if (item && "presented" in item) item.presented = root.active && root.shown === page;
+                if (item && "presented" in item) item.presented = root.hostPresented && root.shown === page;
             }
         }
     }

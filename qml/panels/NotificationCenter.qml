@@ -15,25 +15,34 @@ Item {
     implicitHeight: 760
     focus: true
     property bool embedded: false
+    property bool presented: false
     property date now: new Date()
     property string query: ""
-    readonly property var filtered: Notifications.history.filter(e => [e.appName, e.summary, e.body].join(" ").toLowerCase().includes(query.toLowerCase().trim()))
+    readonly property var filtered: presented ? Notifications.history.filter(e => [e.appName, e.summary, e.body].join(" ").toLowerCase().includes(query.toLowerCase().trim())) : []
     readonly property var grouped: {
-        const names = [...new Set(filtered.map(e => e.appName))];
-        let result = [];
-        for (const name of names) {
-            const entries = filtered.filter(e => e.appName === name);
-            result = result.concat([{group: true, appName: name, total: entries.length}], entries);
+        if (!presented || !filtered.length) return [];
+        const groups = new Map();
+        for (const entry of filtered) {
+            const name = entry.appName;
+            let list = groups.get(name);
+            if (!list) { list = []; groups.set(name, list); }
+            list.push(entry);
         }
+        const result = [];
+        groups.forEach((entries, name) => {
+            result.push({group: true, appName: name, total: entries.length});
+            for (const item of entries) result.push(item);
+        });
         return result;
     }
-    Timer { interval: 60000; running: root.visible; repeat: true; onTriggered: root.now = new Date() }
+    Timer { interval: 60000; running: root.presented; repeat: true; onTriggered: root.now = new Date() }
 
     function timeText(timestamp) {
         const elapsed = Math.max(0, Math.floor((root.now.getTime() - timestamp) / 60000));
         return elapsed < 1 ? "Now" : elapsed < 60 ? elapsed + " min ago" : Qt.formatDateTime(new Date(timestamp), "hh:mm");
     }
-    Component.onCompleted: Notifications.markRead()
+    Component.onCompleted: if (presented) Notifications.markRead()
+    onPresentedChanged: if (presented) { now = new Date(); Notifications.markRead(); }
     Connections {
         target: ShellState
         function onNotificationsOpenChanged() {

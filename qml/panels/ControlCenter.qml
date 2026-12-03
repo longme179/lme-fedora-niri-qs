@@ -20,16 +20,17 @@ GlassPanel {
     readonly property var tabComponents: ({ControlDashboard: controls, AudioMixer: audio, DeviceControls: devices, Agenda: agenda, SystemMonitor: monitor})
     property bool editing: false
     property bool initialized: false
+    property bool presented: false
     // Integer properties remain compatibility boundaries for existing fixtures/imports.
     property int currentTab: Quickshell.env("LME_SHELL_CONTROL_TAB") ? ControlRegistry.indexForId(Quickshell.env("LME_SHELL_CONTROL_TAB")) : ShellState.controlTab
     readonly property var selectedTab: ControlRegistry.tabForIndex(currentTab)
     readonly property int tabIndex: ControlRegistry.positionForIndex(currentTab)
     function selectTab(id) { currentTab = ControlRegistry.indexForId(id); }
-    function refreshControls() { if (initialized && visible && ControlRegistry.tabForIndex(currentTab).refresh && ShellState.backendReady) ShellState.run("controlsRefresh"); }
-    function markTabRead() { if (ControlRegistry.tabForIndex(currentTab).markRead) Notifications.markRead(); }
+    function refreshControls() { if (initialized && presented && ControlRegistry.tabForIndex(currentTab).refresh && ShellState.backendReady) ShellState.run("controlsRefresh"); }
+    function markTabRead() { if (presented && ControlRegistry.tabForIndex(currentTab).markRead) Notifications.markRead(); }
     onCurrentTabChanged: { editing = false; ShellState.controlTab = currentTab; markTabRead(); refreshControls(); }
-    onVisibleChanged: refreshControls()
-    Component.onCompleted: { initialized = true; markTabRead(); refreshControls(); }
+    onPresentedChanged: if (presented) { markTabRead(); refreshControls(); }
+    Component.onCompleted: { initialized = true; if (presented) { markTabRead(); refreshControls(); } }
     Connections {
         target: ShellState
         function onControlTabChanged() { if (root.currentTab !== ShellState.controlTab) root.currentTab = ShellState.controlTab; }
@@ -142,35 +143,31 @@ GlassPanel {
         PageHost {
             id: dashboard
             Layout.fillWidth: true; Layout.fillHeight: true
+            hostPresented: root.presented
             // First visits used to build synchronously on the click (a visible stall
             // while the user cycles tabs quickly); the warm-up timer below builds every
             // unvisited tab shortly after the panel opens, so clicks only switch.
-            property var pending: []
+            property var warmQueue: []
             property double warmedAt: 0
             property bool warmDone: false
             function warmNext() {
+                if (dashboard.prewarming || dashboard.pending) return;
                 if (Date.now() - warmedAt < 350) return;
                 warmedAt = Date.now();
-                if (pending.length) dashboard.preload([pending.shift().id]);
-                warmDone = !pending.length   // a plain bool, so the running binding re-evaluates
+                if (warmQueue.length) dashboard.preload([warmQueue.shift().id]);
+                warmDone = !warmQueue.length   // a plain bool, so the running binding re-evaluates
             }
             // Tab builds incubate (asyncPages): the walk only STARTS builds in quiet
             // windows, and a clicked tab preempts an in-flight incubation. The sync
             // walk used to block the open panel's frames for up to ~1.2 s (devices).
             asyncPages: true
-            prewarmGate: () => !root.entering && Date.now() - root.lastTabChange > 600
+            prewarmGate: () => !dashboard.entering && Date.now() - root.lastTabChange > 600
             Timer {
                 interval: 350; repeat: true
-                // Runs while the panel is open and — once the stage prewarm builds
-                // this tree in the background — also while it sits retained, so
-                // the tab walk completes before the first open ever happens. The
-                // timer STOPS when the walk is finished (CPU plan Q4/P2a): it used
-                // to keep waking ~2.86 times per second forever after the last tab
-                // was built, because `entries` stays populated once retained.
                 running: root.initialized && !dashboard.warmDone
-                         && (root.visible || dashboard.entries && Object.keys(dashboard.entries).length > 0)
+                         && (root.presented || dashboard.pageCount > 0)
                 onTriggered: dashboard.warmNext()
-                onRunningChanged: if (running) { dashboard.warmDone = false; dashboard.pending = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
+                onRunningChanged: if (running) { dashboard.warmDone = false; dashboard.warmQueue = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
             }
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }

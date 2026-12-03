@@ -12,6 +12,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Networking
+import "NativeCache.js" as NativeCache
 
 QtObject {
     id: root
@@ -49,7 +50,6 @@ QtObject {
     // reference-stable, and the watching lists compare by content (bounded: 60 rows). No UI
     // reads strength of the connected network outside WifiWidget's scan rows, which ride
     // `networks`, not this field (grep-verified).
-    property var published: null
     readonly property var emptyList: []
     readonly property var state: {
         const section = {available: true, enabled: Networking.wifiEnabled, connected: false,
@@ -70,24 +70,7 @@ QtObject {
             section.networks = networksList();
             section.saved = savedList();
         }
-        const previous = published;
-        if (previous) {
-            const sameStrength = typeof previous.strength !== "number" || typeof section.strength !== "number"
-                ? previous.strength === section.strength
-                : Math.abs(previous.strength - section.strength) <= 8;
-            if (previous.available === section.available && previous.enabled === section.enabled
-                    && previous.connected === section.connected
-                    && previous.wifiConnected === section.wifiConnected
-                    && previous.ssid === section.ssid && previous.device === section.device
-                    && sameStrength
-                    && (previous.networks === section.networks
-                        || JSON.stringify(previous.networks) === JSON.stringify(section.networks))
-                    && (previous.saved === section.saved
-                        || JSON.stringify(previous.saved) === JSON.stringify(section.saved)))
-                return previous;   // nothing a consumer can see moved: keep the old identity
-        }
-        published = section;
-        return section;
+        return NativeCache.dedupeNetwork(section);
     }
 
     // Port of the backend's `nmcli device wifi list` mapping: SSID-deduped (quickshell keys the

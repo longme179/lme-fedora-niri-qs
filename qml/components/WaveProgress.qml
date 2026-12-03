@@ -3,10 +3,12 @@
 // Adapted from DCommon M3WaveProgress at 50ca5ccb; LME theme and software fallback.
 import QtQuick
 import QtQuick.Window
+import "../services"
 import "../theme"
 
 Item {
     id: root
+    property bool presented: true
     property real value: 0
     property bool indeterminate: false
     property bool isPlaying: false
@@ -18,7 +20,7 @@ Item {
     property color trackColor: Theme.colorFor("sliderTrack", Theme.alpha(Theme.muted, .35))
     property color fillColor: Theme.sliderFill
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
-    readonly property bool animating: isPlaying && Theme.mediaWave && Theme.animations && visible && (Window.window?.visible ?? false)
+    readonly property bool animating: presented && isPlaying && Theme.mediaWave && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.ambientActive
     readonly property real ratio: indeterminate ? 1 : Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
     implicitHeight: 24
     signal frameTicked()

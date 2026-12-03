@@ -79,13 +79,13 @@ ShellRoot {
         color: "#22212c"
         Item { id: surface; anchors.fill: parent
         ActivityIsland { id: island }
-        Loader { id: clipboardLoader; anchors.centerIn: parent; active: ShellState.isPanelOpen("clipboard"); sourceComponent: Component { ClipboardPanel {} }
+        Loader { id: clipboardLoader; anchors.centerIn: parent; active: ShellState.isPanelOpen("clipboard"); sourceComponent: Component { ClipboardPanel { presented: true } }
             width: 620; height: 710 }
-        Loader { id: controlLoader; anchors.centerIn: parent; active: ShellState.controlOpen; sourceComponent: Component { ControlDashboard {} }
+        Loader { id: controlLoader; anchors.centerIn: parent; active: ShellState.controlOpen; sourceComponent: Component { ControlDashboard { presented: true } }
             width: 620; height: 760 }
         Loader {
             anchors.centerIn: parent; active: ShellState.notificationsOpen
-            sourceComponent: Component { NotificationCenter {} }
+            sourceComponent: Component { NotificationCenter { presented: true } }
             width: 620; height: 760
         }
         }

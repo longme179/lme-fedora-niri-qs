@@ -13,6 +13,7 @@ import "../components"
 Item {
     id: root
     implicitWidth: 700; implicitHeight: 650
+    property bool presented: false
     property string query: ""
     property string selectedId: ""
     property var emoji: []
@@ -24,14 +25,16 @@ Item {
     readonly property var files: ShellState.fileSearch || {query:"",entries:[]}  // Q5 leg 3: the native search section
     readonly property string expression: query.replace(/^=/, "").trim()
     readonly property var results: {
+        if (!presented) return [];
         const text = query.replace(/^[:@]/, "").trim().toLowerCase();
         if (mode === "files") return files.query===fileQuery ? (files.entries || []).map(e => Object.assign({},e,{detail:(e.directory ? "Folder · " : "File · ")+e.path})) : [];
         if (mode === "calculator") return calculation && !calculating ? [{kind: "copy", id: "calculation", name: calculation, detail: "Enter to copy result", value: calculation}] : [];
         if (mode === "emoji") return emoji.filter(e => (e.name + " " + e.keywords).includes(text)).slice(0, 100).map(e => ({kind: "copy", id: e.emoji, name: e.emoji + "  " + e.name, detail: "Copy emoji", value: e.emoji}));
-        const windows = (ShellState.niri.windows || []).filter(w => [w.title || "", w.app_id || ""].join(" ").toLowerCase().includes(text)).map(w => ({kind: "window", id: "window-" + w.id, windowId: w.id, name: w.title || w.app_id || "Window", detail: "Open window · workspace " + (((ShellState.niri.workspaces || []).find(ws => ws.id === w.workspace_id) || {}).idx || "—"), icon: ShellState.windowIcon(w)}));
+        const needWindows = mode === "windows" || text.length > 0;
+        const windows = needWindows ? (ShellState.niri.windows || []).filter(w => [w.title || "", w.app_id || ""].join(" ").toLowerCase().includes(text)).map(w => ({kind: "window", id: "window-" + w.id, windowId: w.id, name: w.title || w.app_id || "Window", detail: "Open window · workspace " + (((ShellState.niri.workspaces || []).find(ws => ws.id === w.workspace_id) || {}).idx || "—"), icon: ShellState.windowIcon(w)})) : [];
         if (mode === "windows") return windows;
-        const apps = Search.apps(text, ShellState.apps, ShellState.preferences.launcherRanking === false ? {} : ShellState.launcherUsage).map(a => ({kind: "app", id: a.id, name: a.name, detail: a.genericName || a.comment || "Launch application", icon: ShellState.appIcon(a.icon)}));
-        const commands=ShellState.preferences.launchpadEnabled===false ? [] : Search.apps(text,Object.keys(ShellState.preferences.launchpadEntries || {}).map(id=>Object.assign({id:id},ShellState.preferences.launchpadEntries[id]))).map(entry=>({kind:"launchpad",id:"launchpad-"+entry.id,commandId:entry.id,name:entry.name,detail:"Launchpad · "+(entry.terminal ? "Terminal" : "Background"),icon:ShellState.appIcon("utilities-terminal")}));
+        const apps = Search.apps(text, ShellState.apps, ShellState.preferences.launcherRanking === false ? {} : ShellState.launcherUsage).map(a => ({kind: "app", id: a.id, name: a.name, detail: a.genericName || a.comment || "Launch application", iconName: a.icon || ""}));
+        const commands=ShellState.preferences.launchpadEnabled===false ? [] : Search.apps(text,Object.keys(ShellState.preferences.launchpadEntries || {}).map(id=>Object.assign({id:id},ShellState.preferences.launchpadEntries[id]))).map(entry=>({kind:"launchpad",id:"launchpad-"+entry.id,commandId:entry.id,name:entry.name,detail:"Launchpad · "+(entry.terminal ? "Terminal" : "Background"),iconName:"utilities-terminal"}));
         return [...apps, ...commands, ...(text ? windows : [])];
     }
     function activate(index) {
@@ -58,7 +61,8 @@ Item {
         id: emojiFile; path: Quickshell.shellPath("assets/emoji.json"); printErrors: true
         onLoaded: { try { root.emoji = JSON.parse(text()); } catch (error) { root.calculationError = "Emoji index could not be read"; } }
     }
-    Component.onCompleted: Qt.callLater(focusSearch)
+    Component.onCompleted: if (presented) Qt.callLater(focusSearch)
+    onPresentedChanged: if (presented) Qt.callLater(focusSearch)
     Connections {
         target: ShellState
         function onLauncherOpenChanged() { if (ShellState.launcherOpen) Qt.callLater(root.focusSearch); }
@@ -111,7 +115,7 @@ Item {
                             anchors.fill: parent; anchors.margins: 12; spacing: 14
                             Item {
                                 Layout.preferredWidth: 36; Layout.preferredHeight: 36
-                                Image { id: appIcon; anchors.fill: parent; source: resultRow.modelData.icon || ""; sourceSize.width: 36; sourceSize.height: 36; asynchronous: true; fillMode: Image.PreserveAspectFit }
+                                Image { id: appIcon; anchors.fill: parent; source: resultRow.modelData.icon || (resultRow.modelData.iconName ? ShellState.appIcon(resultRow.modelData.iconName) : ""); sourceSize.width: 36; sourceSize.height: 36; asynchronous: true; fillMode: Image.PreserveAspectFit }
                                 LabelText { anchors.centerIn: parent; visible: appIcon.status !== Image.Ready; text: resultRow.modelData.id === "calculation" ? "=" : resultRow.modelData.kind === "copy" ? resultRow.modelData.value.substring(0, 2) : resultRow.modelData.name.charAt(0); font.pixelSize: 26; color: Theme.accent }
                             }
                             ColumnLayout {

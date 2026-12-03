@@ -9,6 +9,7 @@ import "../services"
 
 ColumnLayout {
     id: root
+    property bool presented: false
     property int tab: 0
     readonly property var tabs: ControlRegistry.visibleAgendaTabs(ShellState.preferences.quickNotes)
     readonly property var pages: ({CalendarWidget: calendar, TasksWidget: tasks, TimerWidget: timer, QuickNotes: notes})
@@ -33,7 +34,7 @@ ColumnLayout {
         }
     }
     Loader { Layout.fillWidth: true; Layout.fillHeight: true; sourceComponent: root.pages[ControlRegistry.tabForIndex(root.tab, true).entry] || FeatureCatalog.component(ControlRegistry.tabForIndex(root.tab, true).entry) }
-    Component { id: calendar; CalendarWidget {} }
+    Component { id: calendar; CalendarWidget { presented: root.presented } }
     Component { id: tasks; TasksWidget {} }
     Component { id: notes; QuickNotes {} }
     Component { id: timer; TimerWidget {} }

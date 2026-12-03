@@ -18,10 +18,10 @@ Flickable {
     readonly property var network: ShellState.system.network || {}
     readonly property bool nativePairing: !ShellState.demo && ShellState.preferences.bluetoothPairing !== false
     readonly property var devices: nativePairing && BluetoothState.state.ready ? BluetoothState.state.devices || [] : bluetooth.devices || []
-    function watch() { BluetoothState.watch(root, visible && nativePairing); }
+    function watch() { BluetoothState.watch(root, presented && nativePairing); }
     Component.onCompleted: watch()
     Component.onDestruction: BluetoothState.watch(root, false)
-    onVisibleChanged: watch()
+    onPresentedChanged: watch()
     onNativePairingChanged: watch()
     readonly property var adapters: bluetooth.adapters || []
     contentWidth: width; contentHeight: content.implicitHeight + 16
@@ -80,7 +80,7 @@ Flickable {
             LiquidButton { text: "Cancel"; onClicked: BluetoothState.cancel() }
         }
         Repeater {
-            model: root.devices
+            model: root.presented ? root.devices : []
             delegate: Rectangle {
                 id: device
                 required property var modelData
@@ -109,7 +109,7 @@ Flickable {
             LiquidButton { text: "Refresh"; onClicked: ShellState.run("refresh") }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; Layout.topMargin: 8; Layout.bottomMargin: 8 }
-        WifiWidget { Layout.fillWidth: true }
+        WifiWidget { presented: root.presented; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; Layout.topMargin: 8; Layout.bottomMargin: 8 }
         // presented follows this tab's PageHost presentation (CPU plan P2b): the
         // mirror polling stops while the tab is parked or the panel is closed.

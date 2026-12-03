@@ -8,13 +8,15 @@ import "../theme"
 
 ColumnLayout {
     id: root
+    property bool presented: true
     property date month: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
     property date today: new Date()
     readonly property int firstDay: (month.getDay() + 6) % 7
     readonly property int dayCount: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
     property var months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     spacing: 16
-    Timer { interval: 60000; running: root.visible; repeat: true; onTriggered: root.today = new Date() }
+    onPresentedChanged: if (presented) today = new Date()
+    Timer { interval: 60000; running: root.presented; repeat: true; onTriggered: root.today = new Date() }
     RowLayout {
         Layout.fillWidth: true
         IconButton { glyph: "‹"; tooltip: "Previous month"; onClicked: root.month = new Date(root.month.getFullYear(), root.month.getMonth() - 1, 1) }

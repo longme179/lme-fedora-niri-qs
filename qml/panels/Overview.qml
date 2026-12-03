@@ -14,10 +14,12 @@ GlassPanel {
     implicitWidth: 1120
     implicitHeight: 680
     focus: true
+    property bool presented: false
     property int draggedWindowId: -1
     onDraggedWindowIdChanged: ShellState.draggingWindow = draggedWindowId >= 0
+    onPresentedChanged: if (!presented) draggedWindowId = -1
     Component.onDestruction: ShellState.draggingWindow = false
-    readonly property var workspaces: ShellState.workspacesFor(null)
+    readonly property var workspaces: presented ? ShellState.workspacesFor(null) : []
     Keys.onEscapePressed: ShellState.closePanels()
     function moveWindow(id, target) {
         const window = (ShellState.niri.windows || []).find(item => item.id === id);

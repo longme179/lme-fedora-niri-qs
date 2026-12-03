@@ -119,6 +119,7 @@ ShellRoot {
         // Non-xray blur captures the native surface; reserve the flight envelope, not the whole output.
         readonly property rect viewport: {
             const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080;
+            if (!surfaceLive && !activityIsland.warmupActive && !panelLoader.warmupActive) return Qt.rect(0, 0, 1, 1);
             if (!ShellState.liquidBlurEnabled) return Qt.rect(0, 0, w, h);
             const frames = [];
             function reserve(x, y, width, height, edge) {
@@ -161,7 +162,7 @@ ShellRoot {
         BackgroundEffect.blurRegion: !visible || !surfaceLive ? null : (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassPopupBlur : null
         Region { id: glassPopupBlur; regions: [islandBlur, panelBlur, ...GlassState.popupsFor(overlay)] }
         SurfaceBlurRegion { id: islandBlur; surface: activityIsland.panel }
-        SurfaceBlurRegion { id: panelBlur; surface: panelLoader.item ? (panelLoader.item as PageHost).item as Item : null }
+        SurfaceBlurRegion { id: panelBlur; surface: panelLoader.mounted && !panelLoader.dormant && panelLoader.item ? (panelLoader.item as PageHost).item as Item : null }
         // Closing visuals must not block another bar click or the application beneath.
         mask: Region { item: ShellState.panelOpen ? overlay.contentItem : null }
         WlrLayershell.keyboardFocus: ShellState.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -197,7 +198,7 @@ ShellRoot {
                 // finishes until the first open pays it. The stage is built once, off the
                 // critical path (prewarm timer) or on first click at worst.
                 asynchronous: false
-                content: PanelStage { windowInfo: overlay }
+                content: PanelStage { windowInfo: overlay; hostPresented: !panelLoader.dormant && !panelLoader.warmupActive }
                 width: item ? Math.min(item.implicitWidth, parent.width - 32) : rememberedWidth || 400
                 height: item ? Math.min(item.implicitHeight, parent.height - Theme.panelTopMargin - 16) : rememberedHeight || 500
                 x: centered ? (parent.width - width) / 2

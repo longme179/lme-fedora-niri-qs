@@ -175,7 +175,15 @@ Loader {
         }
         move(shown ? 1 : 0);
     }
-    onShownChanged: if (initialized) {
+    function syncDirectPresented() {
+        if (item && "presented" in item && !("hostPresented" in item))
+            item.presented = shown && !dormant && !warmupActive;
+    }
+    onDormantChanged: syncDirectPresented()
+    onWarmupActiveChanged: syncDirectPresented()
+    onShownChanged: {
+        syncDirectPresented();
+        if (initialized) {
         if (shown) {
             dormant = false;
             retainedContent = content;
@@ -190,6 +198,7 @@ Loader {
                 exitX = offset.x; exitY = offset.y;
             }
         } else if (mounted) move(0);
+        }
     }
     onContentChanged: if (initialized && shown) {
         retainedContent = content;
@@ -207,6 +216,7 @@ Loader {
     }
     Component.onCompleted: { initialized = true; if (shown) { retainedContent = content; move(1); } }
     onLoaded: {
+        syncDirectPresented();
         const panel = item as Item;
         if (panel) {
             if (panel.implicitWidth > 0) rememberedWidth = panel.implicitWidth;

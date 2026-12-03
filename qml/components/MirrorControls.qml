@@ -35,7 +35,7 @@ ColumnLayout {
     // becomes presented again (the old onVisibleChanged refresh, on the new flag).
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
-    Component.onCompleted: refresh()
+    Component.onCompleted: if (presented) refresh()
     Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented) root.refresh(); } }
     Timer { interval: 3000; repeat: true; running: root.presented; onTriggered: root.refresh() }
     LabelText { text: "Display mirroring"; font.pixelSize: 18; font.weight: Font.Bold; Layout.fillWidth: true }

@@ -12,6 +12,7 @@ GlassPanel {
     id: root
     implicitWidth: 620
     implicitHeight: 710
+    property bool presented: false
     property string selectedId: ""
     property string previewImage: ""
     property bool activateAfterSearch: false
@@ -38,7 +39,8 @@ GlassPanel {
         if (history.currentIndex >= 0) selectedId = ClipboardState.entries[history.currentIndex].id;
         history.positionViewAtIndex(history.currentIndex, ListView.Contain);
     }
-    Component.onCompleted: { ClipboardState.search("", "all"); Qt.callLater(focusSearch); }
+    Component.onCompleted: if (presented) { ClipboardState.search("", "all"); Qt.callLater(focusSearch); }
+    onPresentedChanged: if (presented) { ClipboardState.search(search.text, ClipboardState.filter); Qt.callLater(focusSearch); }
     Connections {
         target: ClipboardState
         function onCopied() { ShellState.closePanels(); }

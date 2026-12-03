@@ -109,42 +109,49 @@ GlassPanel {
                 model: root.presented ? ClipboardState.entries : []
                 currentIndex: count > 0 ? 0 : -1
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar { id: clipScrollBar }
+                header: Item { height: 4 }
+                footer: Item { height: 4 }
                 onModelChanged: {
                     const previous = ClipboardState.entries.findIndex(item => item.id === root.selectedId);
                     currentIndex = previous >= 0 ? previous : ClipboardState.entries.length ? 0 : -1;
                 }
-                delegate: Rectangle {
-                    id: entry
+                delegate: Item {
+                    id: entryWrap
                     required property var modelData
                     required property int index
-                    width: history.width - 10; height: modelData.kind === "image" ? 116 : 92; radius: 18
-                    color: history.currentIndex === index ? Theme.primaryContainer : Theme.surfaceContainerHigh
-                    border.width: history.currentIndex === index ? 1 : 0; border.color: Theme.accent
-                    RowLayout {
-                        anchors.fill: parent; anchors.margins: 12; spacing: 12
-                        Item {
-                            visible: entry.modelData.kind === "image"
-                            Layout.preferredWidth: 104; Layout.fillHeight: true
-                            SmartImage { anchors.fill: parent; cache: false; source: entry.modelData.image; fillMode: Image.PreserveAspectFit }
-                            MouseArea { objectName: "clipboardImage" + entry.index; anchors.fill: parent; onClicked: { root.previewImage = entry.modelData.image; previewBack.forceActiveFocus(); } }
-                        }
-                        AbstractButton {
-                            Layout.fillWidth: true; Layout.fillHeight: true
-                            Accessible.name: entry.modelData.kind === "image" ? "Preview image" : "Copy clipboard text"
-                            enabled: entry.modelData.kind === "image" || ClipboardState.available && !ClipboardState.copyPending
-                            onClicked: { root.selectedId = entry.modelData.id; if (entry.modelData.kind === "image") { root.previewImage = entry.modelData.image; previewBack.forceActiveFocus(); } else ClipboardState.send("copy", {id: entry.modelData.id}); }
-                            contentItem: ColumnLayout {
-                                spacing: 5
-                                LabelText { text: entry.modelData.preview; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 14 }
-                                LabelText { text: (entry.modelData.pinned ? "Pinned · " : "") + (entry.modelData.kind === "image" ? "Click to preview" : Math.max(1, Math.round(entry.modelData.bytes / 1024)) + " KB · Text"); color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    width: history.width; height: modelData.kind === "image" ? 116 : 92
+                    Rectangle {
+                        id: entry
+                        x: 4; width: parent.width - (clipScrollBar.visible ? 16 : 8); height: parent.height
+                        radius: 18
+                        color: history.currentIndex === entryWrap.index ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                        border.width: history.currentIndex === entryWrap.index ? 1 : 0; border.color: Theme.accent
+                        RowLayout {
+                            anchors.fill: parent; anchors.margins: 12; spacing: 12
+                            Item {
+                                visible: entryWrap.modelData.kind === "image"
+                                Layout.preferredWidth: 104; Layout.fillHeight: true
+                                SmartImage { anchors.fill: parent; cache: false; source: entryWrap.modelData.image; fillMode: Image.PreserveAspectFit }
+                                MouseArea { objectName: "clipboardImage" + entryWrap.index; anchors.fill: parent; onClicked: { root.previewImage = entryWrap.modelData.image; previewBack.forceActiveFocus(); } }
                             }
-                        }
-                        ColumnLayout {
-                            spacing: 2
-                            IconButton { objectName: "clipboardCopy" + entry.index; visible: entry.modelData.kind === "image"; glyph: "⧉"; tooltip: "Copy image"; implicitWidth: 28; implicitHeight: 28; enabled: ClipboardState.available && !ClipboardState.copyPending; onClicked: ClipboardState.send("copy", {id: entry.modelData.id}) }
-                            IconButton { objectName: "clipboardPin" + entry.index; glyph: entry.modelData.pinned ? "◆" : "◇"; tooltip: entry.modelData.pinned ? "Unpin item" : "Pin item"; implicitWidth: 28; implicitHeight: 28; active: entry.modelData.pinned; onClicked: ClipboardState.send("pin", {id: entry.modelData.id}) }
-                            IconButton { objectName: "clipboardDelete" + entry.index; glyph: "×"; tooltip: "Delete item"; implicitWidth: 28; implicitHeight: 28; onClicked: ClipboardState.send("delete", {id: entry.modelData.id}) }
+                            AbstractButton {
+                                Layout.fillWidth: true; Layout.fillHeight: true
+                                Accessible.name: entryWrap.modelData.kind === "image" ? "Preview image" : "Copy clipboard text"
+                                enabled: entryWrap.modelData.kind === "image" || ClipboardState.available && !ClipboardState.copyPending
+                                onClicked: { root.selectedId = entryWrap.modelData.id; if (entryWrap.modelData.kind === "image") { root.previewImage = entryWrap.modelData.image; previewBack.forceActiveFocus(); } else ClipboardState.send("copy", {id: entryWrap.modelData.id}); }
+                                contentItem: ColumnLayout {
+                                    spacing: 5
+                                    LabelText { text: entryWrap.modelData.preview; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 14 }
+                                    LabelText { text: (entryWrap.modelData.pinned ? "Pinned · " : "") + (entryWrap.modelData.kind === "image" ? "Click to preview" : Math.max(1, Math.round(entryWrap.modelData.bytes / 1024)) + " KB · Text"); color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                }
+                            }
+                            ColumnLayout {
+                                spacing: 2
+                                IconButton { objectName: "clipboardCopy" + entryWrap.index; visible: entryWrap.modelData.kind === "image"; glyph: "⧉"; tooltip: "Copy image"; implicitWidth: 28; implicitHeight: 28; enabled: ClipboardState.available && !ClipboardState.copyPending; onClicked: ClipboardState.send("copy", {id: entryWrap.modelData.id}) }
+                                IconButton { objectName: "clipboardPin" + entryWrap.index; glyph: entryWrap.modelData.pinned ? "◆" : "◇"; tooltip: entryWrap.modelData.pinned ? "Unpin item" : "Pin item"; implicitWidth: 28; implicitHeight: 28; active: entryWrap.modelData.pinned; onClicked: ClipboardState.send("pin", {id: entryWrap.modelData.id}) }
+                                IconButton { objectName: "clipboardDelete" + entryWrap.index; glyph: "×"; tooltip: "Delete item"; implicitWidth: 28; implicitHeight: 28; onClicked: ClipboardState.send("delete", {id: entryWrap.modelData.id}) }
+                            }
                         }
                     }
                 }
@@ -157,7 +164,8 @@ GlassPanel {
                 LabelText { text: search.text ? "Try another word or filter." : "Copy text or an image from an application. It will appear in this history."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
             }
         }
-        LabelText { text: "↑ ↓ select    Enter copy text / preview image    Escape close"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outlineVariant }
+        LabelText { text: "↑ ↓ select · Enter copy text or preview · Esc close"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     Rectangle {
         visible: !!root.previewImage

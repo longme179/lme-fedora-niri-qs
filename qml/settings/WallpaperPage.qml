@@ -111,10 +111,14 @@ ColumnLayout {
                 delegate: Item {
                     id: thumb; required property var modelData; width: gallery.cellWidth; height: gallery.cellHeight
                     Rectangle {
+                        id: thumbFrame
                         anchors.fill: parent; anchors.margins: 5; radius: 16; color: Theme.surface
-                        border.width: root.selectedPath === thumb.modelData.path ? 2 : 0; border.color: Theme.accent
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: root.selectedPath = thumb.modelData.path
+                        Keys.onSpacePressed: root.selectedPath = thumb.modelData.path
+                        border.width: root.selectedPath === thumb.modelData.path || thumbFrame.activeFocus ? 2 : 0; border.color: Theme.accent
                         Image { anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 34; source: thumb.modelData.url; sourceSize.width: 300; sourceSize.height: 180; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; clip: true }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: root.selectedPath = thumb.modelData.path }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: { thumbFrame.forceActiveFocus(); root.selectedPath = thumb.modelData.path; } }
                         LabelText { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10; text: thumb.modelData.name; font.pixelSize: 12; elide: Text.ElideRight }
                     }
                 }

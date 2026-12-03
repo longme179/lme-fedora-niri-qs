@@ -116,7 +116,8 @@ Item {
                         // place in the filtered results, which is what the Repeater shows.
                         targetItem: {
                             navRepeater.population;
-                            const idx = root.results.findIndex(p => p.key === root.page);
+                            const pages = FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages;
+                            const idx = pages.findIndex(p => p.key === root.page);
                             const target = idx >= 0 ? navRepeater.itemAt(idx) : null;
                             return target && target.visible ? target : null;
                         }

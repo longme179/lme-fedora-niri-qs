@@ -27,7 +27,7 @@ ExpressiveField {
     }
     MotionPopup {
         id: menu
-        width: Math.max(300, root.width); height: 340; y: root.height + 6
+        width: Math.max(300, root.width); height: 340; x: Math.min(0, root.width - width); y: root.height + 6
         padding: 12; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Loader { active: menu.visible; sourceComponent: GlassPanel { radius: 20 } }
         contentItem: Loader {

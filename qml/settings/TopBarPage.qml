@@ -52,6 +52,7 @@ ColumnLayout {
                     delegate: LiquidButton {
                         required property string modelData
                         Layout.fillWidth: true; implicitHeight: 34; flat: true
+                        palette.button: "transparent"
                         selected: modelData === root.zoneMenuCurrent
                         text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
                         onClicked: {
@@ -248,7 +249,7 @@ ColumnLayout {
                 LabelText { visible: !!colorRow.error; text: colorRow.error; color: Theme.red; Layout.fillWidth: true }
             }
         }
-        LiquidButton { visible: !!root.styleZone; text: "Reset this island"; enabled: root.ready && !Theme.liquidGlass; onClicked: ShellState.run("setting", {key: "barIslandStyles", token: root.styleZone, value: ""}) }
+        LiquidButton { visible: !!root.styleZone; text: "Reset this island"; enabled: root.ready; onClicked: ShellState.run("setting", {key: "barIslandStyles", token: root.styleZone, value: ""}) }
     }
     Repeater {
         model: BarRegistry.zones

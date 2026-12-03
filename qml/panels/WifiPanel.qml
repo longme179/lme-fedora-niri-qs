@@ -10,6 +10,8 @@ GlassPanel {
     property bool presented: false
     property alias connectionPopup: wifi.connectionPopup
     implicitWidth: 560; implicitHeight: 760
+    focus: true
+    Keys.onEscapePressed: ShellState.closePanels()
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         RowLayout {

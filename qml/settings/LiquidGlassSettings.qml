@@ -21,7 +21,16 @@ SettingsCard {
     readonly property bool blurSupported: (ShellState.snapshot.platform || {}).popupBlurSupported === true
     readonly property string blurSnippetPath: "file://" + (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/lme-shell/liquid-blur.kdl"
     property bool blurSnippetApplied: false
-    property string materialPreset: "Clear"
+    readonly property string detectedPreset: {
+        const g = Theme.glass;
+        for (const name of ["Clear", "Frosted", "Vivid"]) {
+            const p = materialPresetValues[name];
+            if (String(g.tint || "").toLowerCase() === p.tint && Math.abs((g.opacity ?? 0) - p.opacity) < 0.02)
+                return name;
+        }
+        return "Custom";
+    }
+    property string materialPreset: detectedPreset
     readonly property var materialPresetValues: {
         "Clear": {tint:"#f0081420", opacity:0.65, rim:1, edgeWidth:1, grain:0.004},
         "Frosted": {tint:"#f0182436", opacity:0.9, rim:0.8, edgeWidth:0.5, grain:0.01},
@@ -53,11 +62,11 @@ SettingsCard {
         LiquidComboBox {
             objectName: "glassMaterialPreset"; Layout.fillWidth: true; Accessible.name: "Material preset"
             model: ["Clear","Frosted","Vivid"]
-            currentIndex: ["Clear","Frosted","Vivid"].indexOf(root.materialPreset)
+            currentIndex: Math.max(0, ["Clear","Frosted","Vivid"].indexOf(root.detectedPreset))
+            displayText: root.detectedPreset === "Custom" ? "Custom" : currentText
             onActivated: root.applyMaterialPreset(model[currentIndex])
         }
-        LabelText { objectName: "glassMaterialPresetDesc"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; text: root.materialPresetDesc[root.materialPreset] || "" }
-        LabelText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12; text: "Clear — Default clear tint: opacity 65%, edge 1, rim 1, grain 0.004.  Frosted — Heavier matte tint: opacity 90%, thin edge, rim 0.8, grain 0.01.  Vivid — Lighter tint with stronger edge: opacity 55%, rim 1.6, edge 1.5, grain 0.002. Presets are starting points; sliders stay editable." }
+        LabelText { objectName: "glassMaterialPresetDesc"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; text: root.materialPresetDesc[root.detectedPreset] || "Custom tint and opacity; choose a preset to reset or keep adjusting sliders below." }
     }
     PreferenceSwitch { title: "Glass selection"; detail: "A glass highlight follows the selected tab or Settings page"; preference: "glassSelection" }
     RowLayout {

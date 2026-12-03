@@ -34,10 +34,10 @@ GlassPanel {
         contentHeight: content.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { id: trayScrollBar }
         ColumnLayout {
             id: content
-            width: parent.width
+            width: parent.width - (trayScrollBar.visible ? 10 : 0)
             spacing: 6
             LabelText {
                 text: "System tray"

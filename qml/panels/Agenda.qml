@@ -28,7 +28,7 @@ ColumnLayout {
                 selected: current
                 selectionColor: Theme.accent
                 palette.button: Theme.surface
-                palette.buttonText: current ? Theme.background : Theme.text
+                palette.buttonText: current ? Theme.onPrimary : Theme.text
                 onClicked: root.selectTab(modelData.id)
             }
         }

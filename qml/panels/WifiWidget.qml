@@ -76,9 +76,9 @@ ColumnLayout {
         model: root.presented && root.network.enabled ? root.network.networks || [] : []
         delegate: Rectangle {
             id: ap; required property var modelData
-            Layout.fillWidth: true; implicitHeight: 74; radius: 16; color: Theme.surfaceContainerHigh
+            Layout.fillWidth: true; implicitHeight: Math.max(74, apRow.implicitHeight + 24); radius: 16; color: Theme.surfaceContainerHigh
             RowLayout {
-                anchors.fill: parent; anchors.margins: 12; spacing: 12
+                id: apRow; anchors.fill: parent; anchors.margins: 12; spacing: 12
                 ShellIcon { name: "wifi"; width: 20; height: 20; color: ap.modelData.connected ? Theme.cyan : Theme.muted }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 5
@@ -134,7 +134,7 @@ ColumnLayout {
                 }
                 LabelText { text: "Connect to " + (root.selectedNetwork ? root.selectedNetwork.ssid : "Wi-Fi"); font.weight: Font.Bold; font.pixelSize: 20; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabelText { text: root.selectedNetwork && root.selectedNetwork.secured ? "Enter the Wi-Fi password, or leave blank to use a saved password." : "This network does not require a password."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                ExpressiveField { id: password; objectName: "wifiPassword"; visible: !!root.selectedNetwork && !!root.selectedNetwork.secured; enabled: !root.busy; Layout.fillWidth: true; placeholderText: "Wi-Fi password"; maximumLength: 128; echoMode: reveal.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText; Accessible.name: "Wi-Fi password"; onAccepted: connectButton.clicked() }
+                ExpressiveField { id: password; objectName: "wifiPassword"; visible: !!root.selectedNetwork && !!root.selectedNetwork.secured; enabled: !root.busy; Layout.fillWidth: true; placeholderText: "Wi-Fi password"; maximumLength: 128; echoMode: reveal.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText; Accessible.name: "Wi-Fi password"; onAccepted: connectButton.clicked(); Component.onCompleted: if (visible) Qt.callLater(() => forceActiveFocus()) }
                 RowLayout {
                     visible: password.visible
                     ExpressiveSwitch { id: reveal; enabled: !root.busy; Accessible.name: "Show Wi-Fi password" }

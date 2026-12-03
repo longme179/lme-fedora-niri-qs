@@ -9,6 +9,7 @@
 // this view only reads services, so engine fixtures can load it standalone.
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import "../../services"
 import "../../theme"
 import "../../components"
@@ -16,7 +17,7 @@ import "../../components"
 Item {
     id: root
 
-    property date now: new Date()
+    readonly property date now: lockClock.date
     // The clock sits above centre so the media widget can sit below it (iNiR layout).
     readonly property real clockOffset: -Math.min(width, height) * 0.10
     readonly property bool batteryLow: PowerState.battery.available && !PowerState.battery.charging
@@ -158,12 +159,10 @@ Item {
         }
     }
 
-    // A live clock for the view (re-evaluates every 5s; cheap and battery-kind).
-    Timer {
-        interval: 5000
-        running: root.visible
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
+    // Minute-precision system clock: wakes once per minute instead of every 5 s while locked.
+    SystemClock {
+        id: lockClock
+        precision: SystemClock.Minutes
+        enabled: root.visible
     }
 }

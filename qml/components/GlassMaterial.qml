@@ -23,7 +23,6 @@ Item {
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var hostWindow: Window.window
     readonly property bool active: Theme.liquidGlass && visible && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
-    readonly property bool lightEnabled: active && enabled && !software && Theme.animations
     // Glass-on-glass nesting (Liquid Glass 2.0, gap G1): every ancestor stratum
     // carrying a glass surface below this one attenuates its rim and grain
     // instead of compounding them.
@@ -31,100 +30,43 @@ Item {
     property bool allowed: true
     property int nestLevel: 0
     readonly property real nest: Math.min(1, nestLevel * 0.5)
-    property var nestWatched: []
     property int nestWalks: 0
+    property bool nestQueued: false
     readonly property real baseRim: .45 * (Theme.glass.rim ?? 1)
-    property bool hasPointer: false
-    readonly property point pointerScenePosition: pointer.point.scenePosition
-    readonly property point lightPosition: hasPointer ? Qt.point(lightX.value, lightY.value) : Qt.point(width / 2, height / 2)
-    property real hoverAmount: lightEnabled && (hovered || pointer.hovered) ? 1 : 0
-    property real pressAmount: active && Theme.animations && pressed ? 1 : 0
     objectName: "glassMaterial"
-    Behavior on hoverAmount { enabled: root.active && Theme.animations; NumberAnimation { duration: Theme.animationDuration; easing.type: Easing.OutCubic } }
-    Behavior on pressAmount { enabled: root.active && Theme.animations; NumberAnimation { duration: Theme.animationDuration; easing.type: Easing.OutCubic } }
-    onHoverAmountChanged: if (hoverAmount === 0) hasPointer = false
-    onLightEnabledChanged: if (!lightEnabled && hoverAmount === 0) hasPointer = false
-    SpringMotion {
-        id: lightX; objectName: "glassLightX"
-        enabled: root.lightEnabled && Theme.springMotion && root.hoverAmount > 0
-        stiffness: Theme.springStiffness(false) * 2
-        damping: 2 * Math.sqrt(stiffness)
-        positionEpsilon: .12; velocityEpsilon: 1
-    }
-    SpringMotion {
-        id: lightY; objectName: "glassLightY"
-        enabled: lightX.enabled; stiffness: lightX.stiffness; damping: lightX.damping
-        positionEpsilon: lightX.positionEpsilon; velocityEpsilon: lightX.velocityEpsilon
-    }
-    function updateLight() {
-        if (!lightEnabled || !pointer.hovered) return;
-        const point = root.mapFromItem(null, pointerScenePosition.x, pointerScenePosition.y);
-        const x = Math.max(0, Math.min(width, point.x)), y = Math.max(0, Math.min(height, point.y));
-        if (!hasPointer) { lightX.snapTo(x); lightY.snapTo(y); hasPointer = true; }
-        else { lightX.retarget(x); lightY.retarget(y); }
-    }
-    function nestingStop() {
-        return hostWindow ? hostWindow.contentItem : null;
-    }
+
     function updateNest() {
-        nestWalks++;
-        // The nesting machinery (ancestor walk, nestWatched, the Instantiator's per-ancestor
-        // Connections) only feeds the glass shader uniforms; with liquid glass off (or the
-        // surface invisible) it is dead weight, and it is not cheap: every LiquidButton and
-        // glass control instantiates a GlassMaterial, so each scan-row or grid rebuild walked
-        // up to 48 ancestors and rebuilt Connections delegates through VDM/QMetaObjectBuilder
-        // even with surfaceStyle "smoked" — the recurring ~370 ms quiet stalls of s1-n10-fix3.
+        nestQueued = false;
         if (!root.active) {
-            if (nestWatched.length) nestWatched = [];
             if (nestLevel !== 0) nestLevel = 0;
             return;
         }
+        nestWalks++;
         const stop = root.hostWindow ? root.hostWindow.contentItem : null;
-        nestLevel = GlassNesting.nestLevel(root, stop);
-        const domain = [];
-        let a = root.parent, depth = 0;
-        while (a && a !== stop && depth < 48) { domain.push(a); a = a.parent; depth++; }
-        let same = domain.length === nestWatched.length;
-        for (let i = 0; same && i < domain.length; i++) same = domain[i] === nestWatched[i];
-        if (!same) nestWatched = domain;
+        const level = GlassNesting.nestLevel(root, stop);
+        if (level !== nestLevel) nestLevel = level;
     }
-    function scheduleNestUpdate() { nestTimer.restart() }
-    Timer { id: nestTimer; interval: 0; onTriggered: root.updateNest() }
+    function scheduleNestUpdate() {
+        if (!root.active) {
+            if (nestLevel !== 0) nestLevel = 0;
+            return;
+        }
+        if (nestQueued) return;
+        nestQueued = true;
+        Qt.callLater(updateNest);
+    }
     onActiveChanged: scheduleNestUpdate()
-    onParentChanged: { Qt.callLater(updateNest); scheduleNestUpdate(); }
-    onHostWindowChanged: { hasPointer = false; scheduleNestUpdate(); }
-    Component.onCompleted: updateNest()
-    readonly property var renderWindow: Window.window
-    Connections {
-        target: root.active && root.lightEnabled ? root.renderWindow : null
-        function onAfterAnimating() {
-            if (FrameLogger.enabled) FrameLogger.sample(Date.now(), "glass");
-            if (pointer.hovered || root.hoverAmount > 0) root.updateLight();
-        }
-    }
-    HoverHandler { id: pointer; enabled: root.lightEnabled }
-    Instantiator {
-        // Gated like the rest of the nesting machinery: with glass off this built one
-        // Connections delegate per ancestor for nothing (see updateNest).
-        active: root.active
-        model: root.nestWatched
-        delegate: Connections {
-            required property var modelData
-            target: modelData
-            function onChildrenChanged() { root.scheduleNestUpdate() }
-        }
-    }
-    Item {
-        id: glassFrame
+    onParentChanged: scheduleNestUpdate()
+    onHostWindowChanged: scheduleNestUpdate()
+    Component.onCompleted: if (root.active) updateNest()
+
+    Loader {
         anchors.centerIn: parent
         width: root.width + root.pad * 2
         height: root.height + root.pad * 2
-        visible: root.active
-        Loader {
-            anchors.fill: parent
-            active: root.active
-            sourceComponent: root.software ? fallback : optical
-        }
+        active: root.active
+        visible: active
+        sourceComponent: root.software ? fallback : optical
     }
     Component {
         id: fallback

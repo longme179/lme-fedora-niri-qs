@@ -7,6 +7,7 @@ import "../theme"
 // per-band pulses. Band edits are staged through EqualizerState.setBand.
 Item {
     id: root
+    property bool presented: true
     property var eqData: ({})
     property real intro: 1
     property color accentColor: Theme.accent
@@ -51,7 +52,7 @@ Item {
                 onDistChanged: {
                     if (dist <= 0.05) {
                         hasFired = false;
-                    } else if (dist > 0.4 && !hasFired) {
+                    } else if (dist > 0.4 && !hasFired && Theme.animations && root.presented) {
                         hasFired = true;
                         trackPulseAnim.restart();
                         ringPulseAnim.restart();
@@ -118,17 +119,19 @@ Item {
                         radius: 6
                         color: Theme.sliderTrack
 
-                        // Glow ring around the struck track (MusicEqView ring pulse).
+                        // Glow ring around the struck track (GPU scale + opacity avoids per-frame geometry rebuilds).
                         Rectangle {
                             z: -1
                             anchors.centerIn: parent
-                            width: parent.width + 17 + bandDelegate.ringPulse * 34
-                            height: parent.height + 17 + bandDelegate.ringPulse * 51
-                            radius: parent.radius + 8 + bandDelegate.ringPulse * 17
+                            width: parent.width + 24
+                            height: parent.height + 24
+                            radius: parent.radius + 12
+                            scale: 0.85 + bandDelegate.ringPulse * 0.45
                             color: "transparent"
                             border.color: root.accentColor
-                            border.width: 2 + bandDelegate.ringPulse * 4
+                            border.width: 3
                             opacity: bandDelegate.ringPulse * 0.8 * (1.0 - EqualizerState.eqLightningFade)
+                            visible: opacity > 0.001
                         }
 
                         // Filled range from the bottom up to the handle.
@@ -136,7 +139,7 @@ Item {
                             width: parent.width
                             height: (1 - bandSlider.visualPosition) * parent.height
                             y: bandSlider.visualPosition * parent.height
-                            clip: true
+                            clip: bandDelegate.trackPulse > 0 && bandDelegate.trackPulse < 1
 
                             Rectangle {
                                 anchors.fill: parent
@@ -186,10 +189,10 @@ Item {
                         color: bandSlider.pressed ? Qt.lighter(root.accentColor, 1.30)
                             : bandSlider.hovered ? Qt.lighter(root.accentColor, 1.15)
                             : Theme.text
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { enabled: Theme.animations; ColorAnimation { duration: 150 } }
 
                         property real targetScale: bandSlider.pressed ? 1.25 : bandSlider.hovered ? 1.08 : 1.0
-                        Behavior on targetScale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                        Behavior on targetScale { enabled: Theme.animations; NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
 
                         property real popScale: 1.0
                         property real flashOpacity: 0.0
@@ -210,9 +213,9 @@ Item {
                         }
                         Connections {
                             target: bandSlider
-                            function onMoved() { handlePop.restart(); }
+                            function onMoved() { if (Theme.animations) handlePop.restart(); }
                             function onPressedChanged() {
-                                if (!bandSlider.pressed)
+                                if (!bandSlider.pressed && Theme.animations)
                                     handleFlash.restart();
                             }
                         }
@@ -223,16 +226,19 @@ Item {
                             radius: parent.radius
                             color: "#ffffff"
                             opacity: handle.flashOpacity
+                            visible: opacity > 0.001
                         }
 
-                        // Halo burst when the lightning passes this band.
+                        // Halo burst when the lightning passes this band (GPU scale avoids geometry churn).
                         Rectangle {
                             anchors.centerIn: parent
-                            width: parent.width + 31 * bandDelegate.hitPulse
-                            height: width
-                            radius: width / 2
+                            width: 47
+                            height: 47
+                            radius: 23.5
+                            scale: 0.34 + 0.66 * bandDelegate.hitPulse
                             color: root.accentColor
                             opacity: bandDelegate.hitPulse * 0.45 * (1.0 - EqualizerState.eqLightningFade)
+                            visible: opacity > 0.001
                         }
 
                         scale: (targetScale * popScale) + (bandDelegate.hitPulse * 0.4 * (1.0 - EqualizerState.eqLightningFade))
@@ -262,7 +268,7 @@ Item {
 
         property real animTime: 0.0
         NumberAnimation on animTime {
-            running: lightning.visible && Theme.animations
+            running: root.presented && lightning.visible && Theme.animations
             loops: Animation.Infinite
             from: 0
             to: 1000

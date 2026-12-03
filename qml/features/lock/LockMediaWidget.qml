@@ -76,7 +76,6 @@ Rectangle {
     color: "transparent"
     border.width: 1
     border.color: Theme.border
-    clip: true
     // Real rounded corners: clip only cuts the bounding box, and MultiEffect's
     // mask blanked the whole layer on the live lock surface — the #160 silent
     // render regression, not one log line. iNiR's own mask for this card is
@@ -99,6 +98,7 @@ Rectangle {
     Image {
         anchors.fill: parent
         source: root.artUrl
+        sourceSize: Qt.size(128, 128)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
@@ -110,6 +110,7 @@ Rectangle {
             blur: 0.4
             blurMax: 32
             saturation: 0.4
+            autoPaddingEnabled: false
         }
     }
     // Flat 25% darken over the blurred cover — the owner's dark ground.
@@ -141,7 +142,6 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             radius: 12
             color: root.scheme.layer1
-            clip: true
             layer.enabled: true
             layer.effect: GE.OpacityMask {
                 maskSource: Rectangle { width: artThumb.width; height: artThumb.height; radius: artThumb.radius }
@@ -151,6 +151,7 @@ Rectangle {
                 id: art
                 anchors.fill: parent
                 source: root.artUrl
+                sourceSize: Qt.size(220, 220)
                 visible: root.artUrl !== "" && status === Image.Ready
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true

@@ -28,6 +28,11 @@ Item {
         id: wallpaper
         anchors.fill: parent
         source: root.source
+        // Decode at half resolution when blurred (4x less VRAM & GPU blur work) and cap to display size otherwise.
+        sourceSize: root.width > 0 && root.height > 0
+            ? Qt.size(Math.max(1, Math.round(root.width * (root.blurEnabled ? 0.5 : 1))),
+                      Math.max(1, Math.round(root.height * (root.blurEnabled ? 0.5 : 1))))
+            : Qt.size(960, 540)
         fillMode: Image.PreserveAspectCrop
         cache: false
         visible: false
@@ -42,8 +47,11 @@ Item {
         // battery saver is active (Theme.batterySaver mirrors the saver state).
         blurEnabled: root.blurEnabled
         blur: 0.8
-        blurMax: 64
+        blurMax: 32
         blurMultiplier: 1.0
+        autoPaddingEnabled: false
+        // Cache the static blurred wallpaper so password typing doesn't re-run a full-screen blur every frame.
+        layer.enabled: root.blurEnabled
         // Slight zoom hides the blurred edge sampling at the screen border.
         scale: root.blurEnabled ? 1.1 : 1
     }

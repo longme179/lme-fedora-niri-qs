@@ -25,7 +25,7 @@ Item {
         objectName: "barModuleViewport"
         anchors.fill: parent; anchors.margins: 1; anchors.leftMargin: 7; anchors.rightMargin: 7
         contentWidth: row.implicitWidth + 6; contentHeight: height
-        clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.HorizontalFlick
+        clip: contentWidth > width; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.HorizontalFlick
         Row {
             id: row
             x: 3

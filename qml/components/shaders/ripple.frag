@@ -40,11 +40,11 @@ void main() {
         return;
     }
 
+    const float AA = 0.75;
     vec2 px = qt_TexCoord0 * vec2(ubuf.widthPx, ubuf.heightPx) + vec2(ubuf.offsetX, ubuf.offsetY);
 
     float circleD = length(px - vec2(ubuf.rippleCenterX, ubuf.rippleCenterY)) - ubuf.rippleRadius;
-    float aaCircle = max(fwidth(circleD), 0.001);
-    float circleMask = 1.0 - smoothstep(-aaCircle, aaCircle, circleD);
+    float circleMask = 1.0 - smoothstep(-AA, AA, circleD);
     if (circleMask <= 0.0) {
         fragColor = vec4(0.0);
         return;
@@ -56,8 +56,7 @@ void main() {
         vec2 p = px - halfSize;
         float r = clamp(cornerRadius(p, ubuf.cornerRadiiPx), 0.0, min(halfSize.x, halfSize.y));
         float rrD = sdRoundRect(p, halfSize, r);
-        float aaRR = max(fwidth(rrD), 0.001);
-        rrMask = 1.0 - smoothstep(-aaRR, aaRR, rrD);
+        rrMask = 1.0 - smoothstep(-AA, AA, rrD);
     }
 
     float mask = circleMask * rrMask;

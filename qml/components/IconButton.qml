@@ -24,7 +24,7 @@ AbstractButton {
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations ? 1 : down ? .96 - Theme.deformation * .3 : hovered ? 1.045 + Theme.deformation * .2 : 1
     readonly property real radiusTarget: down ? Math.max(8, cornerRadius - 6) : hovered && Theme.animations ? Math.max(10, cornerRadius - 3) : cornerRadius
-    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .0002; velocityEpsilon: .005 }
+    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .002; velocityEpsilon: .005 }
     MotionValue { id: radiusMotion; target: root.radiusTarget }
     scale: Theme.springMotion ? scaleMotion.value : scaleTarget
     Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }

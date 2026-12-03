@@ -27,7 +27,7 @@ Rectangle {
         anchors.topMargin: 12
         height: 46
         opacity: root.eqData && root.eqData.mono === true ? 0.45 : 1.0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
+        Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: 150 } }
 
         Repeater {
             model: 9
@@ -88,7 +88,7 @@ Rectangle {
                     height: parent.height
                     clip: true
                     opacity: width > 0.5 ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                     Rectangle {
                         x: balanceSlider.value < 0 ? 0 : -height / 2
@@ -124,8 +124,8 @@ Rectangle {
                 border.width: 2
                 border.color: Theme.alpha(Theme.text, 0.25)
                 scale: balanceSlider.pressed ? 1.25 : (balanceSlider.hovered ? 1.12 : 1.0)
-                Behavior on color { ColorAnimation { duration: 150 } }
-                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                Behavior on color { enabled: Theme.animations; ColorAnimation { duration: 150 } }
+                Behavior on scale { enabled: Theme.animations; NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
             }
         }
     }

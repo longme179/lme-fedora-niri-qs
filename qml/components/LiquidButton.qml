@@ -31,7 +31,7 @@ Button {
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations || flat ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1
     readonly property real radiusTarget: flat ? cornerRadius : down ? Math.min(cornerRadius, 12) : hovered && Theme.animations ? Math.min(cornerRadius, Math.max(14, height / 2 - 4)) : cornerRadius
-    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .0002; velocityEpsilon: .005 }
+    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .002; velocityEpsilon: .005 }
     MotionValue { id: radiusMotion; target: root.radiusTarget }
     scale: Theme.springMotion ? scaleMotion.value : scaleTarget
     Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }

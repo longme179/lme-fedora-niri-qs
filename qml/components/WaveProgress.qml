@@ -43,35 +43,39 @@ Item {
         readonly property vector4d trackColor: Qt.vector4d(root.trackColor.r, root.trackColor.g, root.trackColor.b, root.trackColor.a)
         fragmentShader: Qt.resolvedUrl("shaders/wave-progress.frag.qsb")
     }
-    Canvas {
-        id: fallback
-        anchors.fill: parent; visible: root.software
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            const c = getContext("2d"); c.reset(); c.clearRect(0, 0, width, height);
-            const start = 4, end = Math.max(start, width - 4), head = start + root.ratio * (end - start), mid = height / 2;
-            const waveY = x => mid + root.currentAmp * Math.sin(2 * Math.PI * x / root.wavelength + root.phase);
-            c.lineCap = "round"; c.lineWidth = root.lineWidth;
-            c.strokeStyle = root.trackColor; c.beginPath(); c.moveTo(head, mid); c.lineTo(end, mid); c.stroke();
-            if (head > start) {
-                c.strokeStyle = root.fillColor; c.beginPath(); c.moveTo(start, waveY(start));
-                for (let x = start + 1.5; x < head; x += 1.5) c.lineTo(x, waveY(x));
-                c.lineTo(head, waveY(head)); c.stroke();
+    Loader {
+        anchors.fill: parent
+        active: root.software
+        visible: active
+        sourceComponent: Canvas {
+            id: fallback
+            onWidthChanged: if (root.software) requestPaint()
+            onHeightChanged: if (root.software) requestPaint()
+            onPaint: {
+                const c = getContext("2d"); c.reset(); c.clearRect(0, 0, width, height);
+                const start = 4, end = Math.max(start, width - 4), head = start + root.ratio * (end - start), mid = height / 2;
+                const waveY = x => mid + root.currentAmp * Math.sin(2 * Math.PI * x / root.wavelength + root.phase);
+                c.lineCap = "round"; c.lineWidth = root.lineWidth;
+                c.strokeStyle = root.trackColor; c.beginPath(); c.moveTo(head, mid); c.lineTo(end, mid); c.stroke();
+                if (head > start) {
+                    c.strokeStyle = root.fillColor; c.beginPath(); c.moveTo(start, waveY(start));
+                    for (let x = start + 1.5; x < head; x += 1.5) c.lineTo(x, waveY(x));
+                    c.lineTo(head, waveY(head)); c.stroke();
+                }
+                if (!root.indeterminate) {
+                    c.strokeStyle = root.fillColor; c.lineWidth = 3.5;
+                    c.beginPath(); c.moveTo(head, mid - 6); c.lineTo(head, mid + 6); c.stroke();
+                }
             }
-            if (!root.indeterminate) {
-                c.strokeStyle = root.fillColor; c.lineWidth = 3.5;
-                c.beginPath(); c.moveTo(head, mid - 6); c.lineTo(head, mid + 6); c.stroke();
+            Connections {
+                target: root
+                function onRatioChanged() { fallback.requestPaint(); }
+                function onIndeterminateChanged() { fallback.requestPaint(); }
+                function onPhaseChanged() { fallback.requestPaint(); }
+                function onCurrentAmpChanged() { fallback.requestPaint(); }
+                function onFillColorChanged() { fallback.requestPaint(); }
+                function onTrackColorChanged() { fallback.requestPaint(); }
             }
-        }
-        Connections {
-            target: root
-            function onRatioChanged() { if (root.software) fallback.requestPaint(); }
-            function onIndeterminateChanged() { if (root.software) fallback.requestPaint(); }
-            function onPhaseChanged() { if (root.software) fallback.requestPaint(); }
-            function onCurrentAmpChanged() { if (root.software) fallback.requestPaint(); }
-            function onFillColorChanged() { if (root.software) fallback.requestPaint(); }
-            function onTrackColorChanged() { if (root.software) fallback.requestPaint(); }
         }
     }
     FrameAnimation {

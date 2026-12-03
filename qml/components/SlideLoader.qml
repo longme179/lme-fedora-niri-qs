@@ -101,6 +101,13 @@ Loader {
     }
     function warmupShow() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); spring.snapTo(1); exitSpringX.snapTo(0); exitSpringY.snapTo(0); if (!Theme.springMotion) progress = 1; exitX = 0; exitY = 0; }
     function warmupPark() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); const park = exitToEdge ? edgeOffset() : {x:0,y:0}; spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y); if (!Theme.springMotion) progress = 0; exitX = park.x; exitY = park.y; travelEdge = -1; }
+    Binding {
+        target: root.layer
+        property: "enabled"
+        value: true
+        when: root.warmupActive && !elasticity.engaged
+        restoreMode: Binding.RestoreBindingOrValue
+    }
     function startControlWarmup(panelOpen, activityOpen) {
         if (controlWarmupDone || warmupActive || !controlWarmupPending) return;
         if (!Theme.animations) { controlWarmupPending = false; controlWarmupDone = true; return; }
@@ -108,9 +115,9 @@ Loader {
         // quiet park (or the all-closed signal) retries instead of dropping it.
         if (panelOpen || activityOpen) return;
         if (!mounted || !dormant || !item) return;
-        warmupActive = true; layer.enabled = true; opacity = 0; warmupShow();
+        warmupActive = true; opacity = 0; warmupShow();
     }
-    function finishControlWarmup() { if (!warmupActive) return; warmupFrames.frames = 0; warmupPark(); opacity = 1; layer.enabled = false; warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
+    function finishControlWarmup() { if (!warmupActive) return; warmupFrames.frames = 0; warmupPark(); opacity = 1; warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
     FrameAnimation { id: warmupFrames; running: root.warmupActive; property int frames: 0; onTriggered: { frames++; if (frames >= 3) root.finishControlWarmup(); } }
     // Idle-scene incubation pump: Quickshell only advances asynchronous incubation
     // on rendered frames, and a quiet shell renders none — so a dormant prewarm
@@ -149,7 +156,7 @@ Loader {
             // plays the full flight from the edge instead of continuing the
             // invisible open-position render, and retire the warm-up (the tree
             // is about to render live, a later invisible pass would be redundant).
-            if (warmupActive) { warmupPark(); opacity = 1; layer.enabled = false; warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
+            if (warmupActive) { warmupPark(); opacity = 1; warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
         }
         if (to === 1 && !mounted) {
             travelEdge = -1;

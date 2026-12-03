@@ -75,17 +75,22 @@ MouseArea {
         LockClockView { anchors.fill: parent }
     }
 
-    // ---- media card (below the raised clock; iNiR position) --------------------
-    LockMediaWidget {
+    // ---- media card (lazy-loaded only while media is active; avoids FBOs/quantizer when idle) ----
+    Loader {
         id: mediaWidget
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.verticalCenter
         anchors.topMargin: 64
-        visible: root.mediaActive && !root.showLoginView
-        player: ActivityState.player
-        title: ActivityState.display ? ActivityState.display.title : ""
-        artist: ActivityState.display ? (ActivityState.display.artist || "") : ""
-        artUrl: ActivityState.artwork
+        active: root.mediaActive
+        visible: active && !root.showLoginView
+        sourceComponent: Component {
+            LockMediaWidget {
+                player: ActivityState.player
+                title: ActivityState.display ? ActivityState.display.title : ""
+                artist: ActivityState.display ? (ActivityState.display.artist || "") : ""
+                artUrl: ActivityState.artwork
+            }
+        }
     }
 
     // The login view dims everything behind it (iNiR smoke overlay).

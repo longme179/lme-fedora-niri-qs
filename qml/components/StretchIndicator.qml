@@ -60,8 +60,6 @@ Rectangle {
         enabled: !!root.targetItem && root.targetItem.enabled
         hovered: !!root.targetItem && root.targetItem.hovered
         pressed: !!root.targetItem && root.targetItem.down
-        // Lift the optics during travel without adding a second geometric animation.
-        pressAmount: active && Theme.animations ? Math.max(pressed ? 1 : 0, root.moving ? .25 : 0) : 0
     }
     Behavior on leftEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: root.vertical ? 200 : root.forward ? 350 : 200; easing.type: Easing.OutExpo } }
     Behavior on rightEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: root.vertical ? 200 : root.forward ? 200 : 350; easing.type: Easing.OutExpo } }

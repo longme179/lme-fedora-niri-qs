@@ -215,6 +215,7 @@ GlassPanel {
                     EqualizerBands {
                         id: bands
                         Layout.fillWidth: true
+                        presented: root.presented
                         eqData: root.eqData
                         intro: root.introSliders
                         onBandMoved: (band, value) => EqualizerState.setBand(band, value)

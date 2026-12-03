@@ -15,21 +15,31 @@ def acknowledge(previous, request):
     return max(previous, value) if type(value) is int and 1 <= value <= MAX_SERIAL else previous
 
 
-def emit_snapshot(state, catalog_error, acknowledged, active, charging):
+def format_snapshot(state, catalog_error, acknowledged, active, charging):
     # snapshot() must finish its existing publication before owners are sampled.
     owners = sorted(set(active) | ({'chargeMode'} if charging else set()))
-    state = dict(state, catalogValidation={'error': catalog_error},
-                 actionPending={'acknowledged': acknowledged, 'active': owners})
-    print(json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(',', ':')), flush=True)
+    payload = dict(state, catalogValidation={'error': catalog_error},
+                   actionPending={'acknowledged': acknowledged, 'active': owners})
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
-def emit(backend, catalog_error):
+def emit_snapshot(state, catalog_error, acknowledged, active, charging):
+    print(format_snapshot(state, catalog_error, acknowledged, active, charging), flush=True)
+
+
+def emit(backend, catalog_error, *, force=True):
     """Publish one snapshot; a broken probe must not stop the shell."""
     try:
-        emit_snapshot(backend.snapshot(), catalog_error, backend.client_serial,
-                      backend.feature_jobs, backend.charge_job is not None)
+        line = format_snapshot(backend.snapshot(), catalog_error, backend.client_serial,
+                               backend.feature_jobs, backend.charge_job is not None)
+        if not force and getattr(backend, 'no_native_overlap', False) and line == getattr(backend, '_last_emitted_line', None):
+            return False
+        backend._last_emitted_line = line
+        print(line, flush=True)
+        return True
     except Exception as error:
         print(f"Snapshot failed: {type(error).__name__}: {error}", file=sys.stderr)
+        return False
 
 
 def handle_line(handle, line):

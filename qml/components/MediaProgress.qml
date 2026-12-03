@@ -11,6 +11,7 @@ import "../theme"
 ColumnLayout {
     id: root
     property MprisPlayer player
+    property bool presented: true
     property bool playing: ShellState.demo ? ActivityState.demoPlaying : !!(player && player.isPlaying)
     readonly property bool hasMedia: ShellState.demo || player !== null
     readonly property real duration: ShellState.demo ? 240 : player && player.lengthSupported && Number.isFinite(player.length) ? Math.max(0, player.length) : 0
@@ -30,6 +31,7 @@ ColumnLayout {
         WaveProgress {
             objectName: "mediaProgressWave"
             anchors.fill: parent
+            presented: root.presented
             value: root.duration > 0 ? (scrub.pressed ? scrub.value : root.position) / root.duration : 0
             indeterminate: !root.progressAvailable
             isPlaying: root.playing
@@ -88,7 +90,7 @@ ColumnLayout {
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true
-        running: root.visible && root.progressAvailable && (root.Window.window?.visible ?? false) && root.playing && (!Theme.mediaWave || !Theme.animations)
+        running: root.presented && root.visible && root.progressAvailable && (root.Window.window?.visible ?? false) && root.playing && (!Theme.mediaWave || !Theme.animations)
         onTriggered: if (root.player) root.player.positionChanged()
     }
 }

@@ -9,6 +9,7 @@ import "../theme"
 Item {
     id: root
     property bool playing: false
+    property bool presented: true
     property bool shapesEnabled: ShellState.preferences.mediaShapes !== false
     property real shapeScale: 1
     property real shapeOpacity: .09
@@ -16,9 +17,10 @@ Item {
     property string shapeStyle: "mixed"
     property real motionSpeed: 1
     property bool rotateShapes: true
-    readonly property bool animating: playing && visible && width > 0 && height > 0 && Theme.animations && shapesEnabled && (Window.window?.visible ?? false) && AmbientPower.ambientActive
+    property bool clipToBounds: true
+    readonly property bool animating: presented && playing && visible && width > 0 && height > 0 && Theme.animations && shapesEnabled && (Window.window?.visible ?? false) && AmbientPower.ambientActive
     objectName: "mediaAmbient"
-    clip: true
+    clip: clipToBounds
     Loader {
         id: layer
         anchors.fill: parent
@@ -39,18 +41,20 @@ Item {
                     opacity: root.shapeOpacity
             }
             Repeater { id: shapes; model: root.shapeCount; delegate: DriftingShape {} }
-            FrameAnimation {
+            // Drive ambient drift with a 30 Hz Timer instead of FrameAnimation: an active
+            // FrameAnimation forces Qt's threaded render loop to wake at full display VSync
+            // (120 Hz) even when skipping ticks, preventing VRR downclocking and C-states.
+            Timer {
+                interval: 33
+                repeat: true
                 running: root.animating
-                // Ambient drift moves at tens of pixels per second: a ~45 Hz update
-                // budget is visually identical while halving the always-on desktop
-                // surface's idle render cost (#92). Skipped ticks dirty nothing, so
-                // the scenegraph parks between processed frames.
-                property real carry: 0
+                property double lastTick: 0
+                onRunningChanged: if (running) lastTick = Date.now()
                 onTriggered: {
-                    carry += frameTime
-                    if (carry < 0.022) return
-                    const dt = Math.min(carry, .05) * root.motionSpeed
-                    carry = 0
+                    const now = Date.now();
+                    const elapsed = lastTick > 0 ? (now - lastTick) / 1000 : 0.033;
+                    lastTick = now;
+                    const dt = Math.min(Math.max(elapsed, 0.005), 0.05) * root.motionSpeed;
                     for (let i = 0; i < shapes.count; i++) {
                         const shape = shapes.itemAt(i) as DriftingShape;
                         if (!shape) continue;

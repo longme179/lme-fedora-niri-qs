@@ -9,8 +9,7 @@
 .pragma library
 
 var IGNORED = {"KeyboardLayoutsChanged": true, "KeyboardLayoutSwitched": true, "OverviewOpenedOrClosed": true,
-    "ConfigLoaded": true, "ScreenshotCaptured": true, "CastsChanged": true, "CastStartedOrChanged": true,
-    "CastStopped": true, "TouchpadToggled": true};
+    "ConfigLoaded": true, "ScreenshotCaptured": true, "TouchpadToggled": true};
 
 function isObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function isInt(value) { return typeof value === "number" && Number.isInteger(value); }
@@ -37,13 +36,13 @@ function compare(left, right) {
 }
 
 function initial() {
-    return {revision: 0, valid: false, streaming: false, workspaces: [], windows: [], buffer: ""};
+    return {revision: 0, workspacesRevision: 0, castsRevision: 0, valid: false, streaming: false, workspaces: [], windows: [], casts: [], buffer: ""};
 }
 
 // The mutators return a fresh object reference (sharing the mutated arrays) so QML var
 // property reassignment always notifies — bindings on cache.valid/streaming stay live.
 function connect(state) { state.streaming = true; return invalidate(state); }
-function close(state) { state.streaming = false; return invalidate(state); }
+function close(state) { state.streaming = false; state.casts = []; state.castsRevision += 1; return invalidate(state); }
 function invalidate(state) { state.valid = false; state.buffer = ""; return Object.assign({}, state); }
 
 function seed(state, snapshot) {
@@ -51,6 +50,7 @@ function seed(state, snapshot) {
     state.windows = (snapshot && snapshot.windows || []).slice();
     state.valid = snapshot && snapshot.available === true;
     state.revision += 1;
+    state.workspacesRevision += 1;
     return Object.assign({}, state);
 }
 
@@ -63,26 +63,36 @@ function snapshot(state) {
 function feed(state, data) {
     state.buffer += data;
     if (state.buffer.length > 8 * 1024 * 1024) return invalidate(state);
+    let mutated = false;
     let split = state.buffer.indexOf("\n");
     while (split >= 0) {
         const line = state.buffer.slice(0, split);
         state.buffer = state.buffer.slice(split + 1);
-        if (line.trim()) apply(state, line);
+        if (line.trim()) {
+            const changed = apply(state, line);
+            if (changed) mutated = true;
+        }
         split = state.buffer.indexOf("\n");
     }
-    return Object.assign({}, state);
+    return mutated ? Object.assign({}, state) : state;
+}
+
+// Fast path for SplitParser line-by-line delivery (avoids concat + indexOf + slice).
+function applyLine(state, line) {
+    if (!line || !line.trim()) return state;
+    return apply(state, line) ? Object.assign({}, state) : state;
 }
 
 function apply(state, line) {
     let event;
     try { event = JSON.parse(line); }
-    catch (error) { return invalidate(state); }
-    if (!isObject(event) || Object.keys(event).length !== 1) return invalidate(state);
+    catch (error) { invalidate(state); return true; }
+    if (!isObject(event) || Object.keys(event).length !== 1) { invalidate(state); return true; }
     const name = Object.keys(event)[0], payload = event[name];
-    if (IGNORED[name]) return state;
+    if (IGNORED[name]) return false;
     const handler = HANDLERS[name];
-    if (!handler || !isObject(payload) || !handler(state, payload)) return invalidate(state);
-    return state;
+    if (!handler || !isObject(payload) || !handler(state, payload)) { invalidate(state); return true; }
+    return true;
 }
 
 var HANDLERS = {
@@ -94,7 +104,7 @@ var HANDLERS = {
             return compare(String(a.output || ""), String(b.output || ""))
                 || (Number(a.idx || 0) - Number(b.idx || 0)) || (Number(a.id || 0) - Number(b.id || 0));
         });
-        state.revision += 1; return true;
+        state.revision += 1; state.workspacesRevision += 1; return true;
     },
     WorkspaceActivated: function (state, payload) {
         const ident = payload.id, focused = payload.focused;
@@ -105,7 +115,7 @@ var HANDLERS = {
             if (item.output === target.output) item.is_active = item.id === ident;
             if (focused) item.is_focused = item.id === ident;
         }
-        state.revision += 1; return true;
+        state.revision += 1; state.workspacesRevision += 1; return true;
     },
     WorkspaceActiveWindowChanged: function (state, payload) {
         const ident = payload.workspace_id, active = payload.active_window_id;
@@ -113,7 +123,7 @@ var HANDLERS = {
         const target = state.workspaces.find(function (item) { return item.id === ident; });
         if (target === undefined) return false;
         target.active_window_id = active === undefined ? null : active;
-        state.revision += 1; return true;
+        state.revision += 1; state.workspacesRevision += 1; return true;
     },
     WorkspaceUrgencyChanged: function (state, payload) {
         const ident = payload.id, urgent = payload.urgent;
@@ -121,7 +131,7 @@ var HANDLERS = {
         const target = state.workspaces.find(function (item) { return item.id === ident; });
         if (target === undefined) return false;
         target.is_urgent = urgent;
-        state.revision += 1; return true;
+        state.revision += 1; state.workspacesRevision += 1; return true;
     },
     WindowsChanged: function (state, payload) {
         const rows = payload.windows;
@@ -159,6 +169,14 @@ var HANDLERS = {
         target.focus_timestamp = payload.focus_timestamp;
         state.revision += 1; return true;
     },
+    WindowUrgencyChanged: function (state, payload) {
+        const ident = payload.id, urgent = payload.urgent;
+        if (!isInt(ident) || typeof urgent !== "boolean") return false;
+        const target = state.windows.find(function (item) { return item.id === ident; });
+        if (target === undefined) return false;
+        target.is_urgent = urgent;
+        state.revision += 1; return true;
+    },
     WindowLayoutsChanged: function (state, payload) {
         const changes = payload.changes;
         if (!Array.isArray(changes)) return false;
@@ -169,6 +187,22 @@ var HANDLERS = {
             target.layout = change[1];
         }
         state.revision += 1; return true;
+    },
+    CastsChanged: function (state, payload) {
+        const rows = payload.casts;
+        if (!Array.isArray(rows)) return false;
+        state.casts = rows;
+        state.castsRevision += 1; return true;
+    },
+    CastStartedOrChanged: function (state, payload) {
+        const cast = payload.cast;
+        if (!isObject(cast)) return false;
+        state.casts = state.casts.filter(function (c) { return c.stream_id !== cast.stream_id; }).concat([cast]);
+        state.castsRevision += 1; return true;
+    },
+    CastStopped: function (state, payload) {
+        state.casts = state.casts.filter(function (c) { return c.stream_id !== payload.stream_id; });
+        state.castsRevision += 1; return true;
     }
 };
 

@@ -65,16 +65,24 @@ QtObject {
         done(true, "Night Light refreshed");
     }
 
+    property Timer scheduleTimer: Timer {
+        interval: 60000; repeat: true
+        running: root.lastPreferences.nightLightEnabled === true && root.lastPreferences.nightLightMode !== "manual"
+        onTriggered: root.sync(root.lastPreferences, root.lastPlace)
+    }
+
     // The snapshot hook's entry point: NightLightState.sync(preferences, place).
     function sync(preferences, place) {
         lastPreferences = preferences || {};
         lastPlace = place || null;
         let active = false, start = "", end = "", scheduleError = "";
-        try {
-            const result = NightLightModel.desiredState(lastPreferences, place || null, new Date());
-            active = result[0]; start = result[1]; end = result[2];
-        } catch (schedule) {
-            if (lastPreferences.nightLightEnabled === true) scheduleError = String(schedule);
+        if (lastPreferences.nightLightEnabled === true) {
+            try {
+                const result = NightLightModel.desiredState(lastPreferences, place || null, new Date());
+                active = result[0]; start = result[1]; end = result[2];
+            } catch (schedule) {
+                scheduleError = String(schedule);
+            }
         }
         const temperature = lastPreferences.nightLightTemperature;
         const signature = active + "\u0000" + temperature;
@@ -138,11 +146,17 @@ QtObject {
         // running tracks the spawned command, not the QProcess state — close() clears it
         // synchronously like the backend's child = None.
         const running = wlsunset.command.length > 0;
-        section = {enabled: lastPreferences.nightLightEnabled === true,
+        const next = {enabled: lastPreferences.nightLightEnabled === true,
                    active: running && !error, running: running,
                    available: probeSettled ? probeAvailable : true,
                    temperature: lastPreferences.nightLightTemperature,
                    mode: lastPreferences.nightLightMode, start: start, end: end,
                    error: scheduleError || error};
+        if (section && section.enabled === next.enabled && section.active === next.active
+                && section.running === next.running && section.available === next.available
+                && section.temperature === next.temperature && section.mode === next.mode
+                && section.start === next.start && section.end === next.end && section.error === next.error)
+            return;
+        section = next;
     }
 }

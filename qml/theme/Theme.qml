@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../services"
+import "../services/NativeCache.js" as NativeCache
 
 QtObject {
     id: root
@@ -13,9 +14,9 @@ QtObject {
     readonly property bool batterySaver: ShellState.batterySaverActive; readonly property bool reducedTransparency: ShellState.preferences.reducedTransparency === true; readonly property bool liquidGlass: !batterySaver && !reducedTransparency && ShellState.preferences.surfaceStyle === "liquid"
     readonly property bool glassSelection: liquidGlass && ShellState.preferences.glassSelection !== false
     property var glassControls: ({})
-    readonly property var glass: Object.assign(Object.keys(glassControls).reduce((values, key) => {
+    readonly property var glass: NativeCache.stable("theme.glass", Object.assign(Object.keys(glassControls).reduce((values, key) => {
         values[key] = glassControls[key].default; return values;
-    }, {}), ShellState.preferences.liquidGlass || {})
+    }, {}), ShellState.preferences.liquidGlass || {}))
     property FileView glassFile: FileView {
         id: glassConfig
         property bool settled: false
@@ -44,14 +45,14 @@ QtObject {
         notificationFill:glassBase, notificationTitle:"#ffffff", notificationBody:"#e5ebf5", notificationAccent:glassAccent, notificationBorder:"#55ffffff"
     })
     property var custom: ({})
-    readonly property var overrides: ShellState.preferences.themeOverrides || ({})
-    readonly property var fonts: ShellState.preferences.fontOverrides || ({})
+    readonly property var overrides: NativeCache.stable("theme.overrides", ShellState.preferences.themeOverrides || ({}))
+    readonly property var fonts: NativeCache.stable("theme.fonts", ShellState.preferences.fontOverrides || ({}))
     property var catalog: ({colors: [], fonts: []})
     property var paletteCatalog: []
     property var paletteSchemes: []
-    readonly property var activePreset: paletteCatalog.find(p => p.id === ShellState.preferences.palettePreset) || ({})
-    readonly property var generated: ShellState.preferences.paletteSource === "wallpaper" ? ShellState.preferences.wallpaperPalette || ({})
-        : ShellState.preferences.paletteSource === "preset" ? activePreset.colors || ({}) : ({})
+    readonly property var activePreset: NativeCache.stable("theme.preset", paletteCatalog.find(p => p.id === ShellState.preferences.palettePreset) || ({}))
+    readonly property var generated: NativeCache.stable("theme.generated", ShellState.preferences.paletteSource === "wallpaper" ? ShellState.preferences.wallpaperPalette || ({})
+        : ShellState.preferences.paletteSource === "preset" ? activePreset.colors || ({}) : ({}))
     property FileView presetsFile: FileView {
         id: palettePresets
         property bool settled: false
@@ -66,11 +67,12 @@ QtObject {
         }
         onLoadFailed: { root.themeProblem("Palette catalog could not be read"); settled = true; }
     }
+    readonly property var solidBatteryKeys: ({background: true, panel: true, surface: true, primaryContainer: true,
+        secondaryContainer: true, tertiaryContainer: true, surfaceContainer: true, surfaceContainerHigh: true})
     function solid(color) { const value = Qt.color(color); return Qt.rgba(value.r, value.g, value.b, 1); }
     function colorFor(key, fallback) {
         const value = liquidGlass ? glassColors[key] || fallback : overrides[key] || generated[key] || fallback;
-        return batterySaver && (["background", "panel", "surface", "primaryContainer", "secondaryContainer", "tertiaryContainer",
-            "surfaceContainer", "surfaceContainerHigh"].includes(key) || key.endsWith("Fill")) ? solid(value) : value;
+        return batterySaver && (solidBatteryKeys[key] === true || key.endsWith("Fill")) ? solid(value) : value;
     }
     function tokenColor(key) { return root[key]; }
     function tokenTitle(key) { return key.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()); }
@@ -172,7 +174,7 @@ QtObject {
     readonly property int barWindowTopMargin: barBottom ? 0 : Math.max(0, barTopMargin - barShadowPad)
     readonly property int barWindowHeight: barBottom ? (barShadowPad + barHeight + barTopMargin) : (barTopMargin - barWindowTopMargin + barHeight + barShadowPad)
     readonly property int barBorderWidth: ShellState.preferences.barBorderWidth === undefined ? 1 : ShellState.preferences.barBorderWidth
-    readonly property var barCorners: ShellState.preferences.barCorners || ({topLeft: -1, topRight: -1, bottomLeft: -1, bottomRight: -1})
+    readonly property var barCorners: NativeCache.stable("theme.barCorners", ShellState.preferences.barCorners || ({topLeft: -1, topRight: -1, bottomLeft: -1, bottomRight: -1}))
     function islandStyle(zone) { return (ShellState.preferences.barIslandStyles || {})[zone] || {}; }
     function cornersFor(zone) { return zone ? islandStyle(zone).corners || ({topLeft: -1, topRight: -1, bottomLeft: -1, bottomRight: -1}) : barCorners; }
     function barCornerRadius(corner, height, zone) {

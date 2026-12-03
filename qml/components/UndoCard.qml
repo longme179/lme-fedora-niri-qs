@@ -44,6 +44,7 @@ GlassPanel {
         interval: 7000
         onTriggered: if (UndoState.pending) UndoState.settle()
     }
+    Component.onCompleted: if (UndoState.pending) expiry.restart()
     Connections {
         target: UndoState
         function onOffered(text) { expiry.restart() }

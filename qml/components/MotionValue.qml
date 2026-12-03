@@ -26,12 +26,18 @@ SpringMotion {
         easing.bezierCurve: root.morphCurve
     }
     onTargetChanged: morphMs > 0 ? morphRetarget(target) : retarget(target)
+    onEnabledChanged: if (morphMs > 0) {
+        if (!enabled) snapTo(target);
+        else { _running = false; morphRetarget(target); }
+    }
     function morphRetarget(v) {
-        morphAnimator.stop()
-        if (target !== v) target = v
-        morphAnimator.from = value
-        morphAnimator.to = v
-        morphAnimator.restart()
+        morphAnimator.stop();
+        if (target !== v) target = v;
+        if (!enabled || effectiveReducedMotion) { snapTo(v); return; }
+        if (Math.abs(value - v) <= positionEpsilon) { snapTo(v); return; }
+        morphAnimator.from = value;
+        morphAnimator.to = v;
+        morphAnimator.restart();
     }
     // Shadows SpringMotion.snapTo: same three writes, plus retiring a morph
     // flight mid-air (warm-up passes and dormant parks snap on purpose).

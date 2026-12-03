@@ -24,6 +24,7 @@ Variants {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         MediaAmbient {
             anchors.fill: parent
+            clipToBounds: false
             playing: true
             shapesEnabled: true
             shapeScale: Math.max(1, Math.min(4, Math.min(width, height) / 360)) * (ShellState.preferences.desktopShapeScale ?? 1)

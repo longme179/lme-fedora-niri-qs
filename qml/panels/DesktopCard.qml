@@ -70,7 +70,7 @@ GlassPanel {
             spacing: 6
             LabelText { text: Qt.formatDateTime(clock.date,"HH:mm"); font.pixelSize: Math.min(54,root.width*.15); font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             LabelText { text: Qt.formatDateTime(clock.date,"dddd, MMMM d"); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
-            SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible }
+            SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible && !LockState.screenLocked }
         }
     }
     Component { id: notesCard; QuickNotes {} }
@@ -80,9 +80,9 @@ GlassPanel {
             spacing: 10
             LabelText { text: ActivityState.track; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold }
             LabelText { text: ActivityState.artist; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
-            MediaProgress { player: ActivityState.player; playing: ActivityState.playing; Layout.fillWidth: true }
+            MediaProgress { player: ActivityState.player; playing: ActivityState.playing; presented: AmbientPower.ambientActive; Layout.fillWidth: true }
             MediaActions { player: ActivityState.player; Layout.fillWidth: true }
-            LyricsView { player: ActivityState.player; Layout.fillWidth: true }
+            LyricsView { player: ActivityState.player; presented: AmbientPower.ambientActive; Layout.fillWidth: true }
         }
     }
     Component {
@@ -113,8 +113,9 @@ GlassPanel {
             id: cal
             spacing: 6
             property int offset: 0
-            SystemClock { id: calClock; precision: SystemClock.Minutes; enabled: root.visible }
-            readonly property date today: calClock.date
+            SystemClock { id: calClock; precision: SystemClock.Minutes; enabled: root.visible && !LockState.screenLocked }
+            readonly property string dayKey: calClock.date.getFullYear() + "-" + calClock.date.getMonth() + "-" + calClock.date.getDate()
+            readonly property date today: { dayKey; return calClock.date; }
             readonly property date anchor: new Date(cal.today.getFullYear(), cal.today.getMonth() + cal.offset, 1)
             readonly property int days: new Date(cal.anchor.getFullYear(), cal.anchor.getMonth() + 1, 0).getDate()
             readonly property int lead: (cal.anchor.getDay() - Qt.locale().firstDayOfWeek + 7) % 7

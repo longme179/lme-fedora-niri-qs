@@ -24,6 +24,8 @@ PanelWindow {
     margins { top: (ShellState.preferences.osdMargin ?? 24); bottom: (ShellState.preferences.osdMargin ?? 24); left: (ShellState.preferences.osdMargin ?? 24); right: (ShellState.preferences.osdMargin ?? 24) }
     implicitWidth: vertical ? 90 : 280; implicitHeight: vertical ? 240 : 86
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
+    mask: open ? null : emptyMask
+    Region { id: emptyMask }
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-osd"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null

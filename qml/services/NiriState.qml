@@ -35,9 +35,14 @@ QtObject {
 
     property var cache: NiriModel.initial()
     property var section: ({available: false, workspaces: [], windows: []})
+    property var workspaces: []
+    property var casts: []
     property var lastRead: null       // the latest Workspaces/Windows read (serves while the stream is down)
     property var published: null
     property int publishedRevision: -1
+    property int publishedWorkspacesRevision: -1
+    property int publishedCastsRevision: -1
+    property bool publishQueued: false
     property bool streamWanted: false
     property bool acknowledged: false
     property bool reseeding: false
@@ -103,7 +108,20 @@ QtObject {
             reseedNow();  // the first fill does not wait for the poll tick
             return;
         }
-        cache = NiriModel.feed(cache, line + "\n");
+        const next = NiriModel.applyLine(cache, line);
+        if (next === cache) return;
+        cache = next;
+        schedulePublish();
+    }
+
+    function schedulePublish() {
+        if (publishQueued) return;
+        publishQueued = true;
+        Qt.callLater(flushPublish);
+    }
+
+    function flushPublish() {
+        publishQueued = false;
         publish();
     }
 
@@ -122,6 +140,10 @@ QtObject {
     // niri_state()` shape, with identity changing only when the revision or the serving
     // path moves so niri bindings stay quiet while nothing changed.
     function publish() {
+        if (cache.castsRevision !== publishedCastsRevision) {
+            publishedCastsRevision = cache.castsRevision;
+            casts = cache.casts || [];
+        }
         const fresh = NiriModel.snapshot(cache);
         const chosen = fresh || lastRead || {available: false, workspaces: [], windows: []};
         if (chosen === published) return;
@@ -129,5 +151,14 @@ QtObject {
         published = chosen;
         publishedRevision = fresh ? cache.revision : -1;
         section = chosen;
+        if (fresh) {
+            if (cache.workspacesRevision !== publishedWorkspacesRevision) {
+                publishedWorkspacesRevision = cache.workspacesRevision;
+                workspaces = chosen.workspaces || [];
+            }
+        } else {
+            publishedWorkspacesRevision = -1;
+            workspaces = chosen.workspaces || [];
+        }
     }
 }

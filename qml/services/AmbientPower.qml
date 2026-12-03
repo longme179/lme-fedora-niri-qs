@@ -28,12 +28,14 @@ QtObject {
     property bool ambientSuppressed: false
 
     readonly property bool ambientActive: !ShellState.batterySaverActive
+                                        && !LockState.screenLocked
                                         && !root.outputCovered
                                         && !root.ambientSuppressed
 
     // Human-readable cause, for logs and settings display.
     readonly property string state: root.ambientActive ? "active"
         : root.ambientSuppressed ? "suppressed"
+        : LockState.screenLocked ? "locked"
         : ShellState.batterySaverActive ? "battery"
         : "covered"
 
@@ -51,20 +53,44 @@ QtObject {
     }
 
     readonly property bool outputCovered: {
-        const wins = (NiriState.section && NiriState.section.windows) || [];
+        const section = NiriState.section || {};
+        const wins = section.windows || [];
+        const workspaces = section.workspaces || [];
         const screens = Quickshell.screens;
-        for (let i = 0; i < wins.length; i++) {
-            const size = root._windowSize(wins[i]);
-            if (!size) continue;
-            for (let s = 0; s < screens.length; s++) {
-                // NB: ShellScreen width/height match niri logical size at scale 1.0;
-                // on scaled outputs the ratio shrinks (benign: ambient may keep animating while hidden).
-                const w = screens[s].width ?? 0;
-                const h = screens[s].height ?? 0;
-                if (w <= 0 || h <= 0) continue;
-                if (size.width >= w * 0.98 && size.height >= h * 0.98) return true;
-            }
+        if (!screens || !screens.length || !wins.length) return false;
+        const barReserve = (ShellState.preferences.barHeight || 42) + (ShellState.preferences.barEdgeMargin ?? 6) + 18;
+        const activeWsByOutput = {};
+        for (let i = 0; i < workspaces.length; i++) {
+            const ws = workspaces[i];
+            if (ws && (ws.is_active || ws.is_focused)) activeWsByOutput[String(ws.output || "")] = ws.id;
         }
-        return false;
+        const displayOutputs = (DisplayState.section && DisplayState.section.outputs) || [];
+        let coveredCount = 0;
+        let validScreens = 0;
+        for (let s = 0; s < screens.length; s++) {
+            const scr = screens[s];
+            const outName = String(scr.name || "");
+            const disp = displayOutputs.find(o => o && o.name === outName);
+            const w = (disp && disp.logical && disp.logical.width) || scr.width || 0;
+            const h = (disp && disp.logical && disp.logical.height) || scr.height || 0;
+            if (w <= 0 || h <= 0) continue;
+            validScreens++;
+            const usableH = Math.max(1, h - barReserve);
+            const activeWsId = outName in activeWsByOutput ? activeWsByOutput[outName] : ("" in activeWsByOutput ? activeWsByOutput[""] : undefined);
+            let screenCovered = false;
+            let tiledWidth = 0;
+            for (let i = 0; i < wins.length; i++) {
+                const win = wins[i];
+                const size = root._windowSize(win);
+                if (!size) continue;
+                if (size.width >= w * 0.98 && size.height >= h * 0.98) { screenCovered = true; break; }
+                if (activeWsId !== undefined && win.workspace_id !== activeWsId) continue;
+                if (win.is_floating === true) continue;
+                if (size.height >= usableH * 0.90) tiledWidth += size.width;
+            }
+            if (!screenCovered && tiledWidth >= w * 0.94) screenCovered = true;
+            if (screenCovered) coveredCount++;
+        }
+        return validScreens > 0 && coveredCount === validScreens;
     }
 }

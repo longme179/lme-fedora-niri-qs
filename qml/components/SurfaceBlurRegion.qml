@@ -60,7 +60,7 @@ Region {
     readonly property bool active: bounds.width > 0 && bounds.height > 0
     readonly property var warps: elasticities.filter(effect => effect && effect.rendering && !effect.software)
     readonly property var contour: {
-        if (!active) return [];
+        if (!active || !warps.length || !surface) return [];
         const radii = ["topRightRadius", "bottomRightRadius", "bottomLeftRadius", "topLeftRadius"].map(name => plate && plate[name] >= 0 ? plate[name] : plate ? plate.radius : Theme.radius);
         return Jelly.outline(surface.width, surface.height, radii);
     }
@@ -80,7 +80,7 @@ Region {
         return {x: matrix[0] + point.x * matrix[2] + point.y * matrix[4], y: matrix[1] + point.x * matrix[3] + point.y * matrix[5]};
     }
     function rebuild() {
-        if (!dirty) return;
+        if (!dirty || !surface || !hostWindow) { dirty = false; return; }
         dirty = false;
         const matrices = [];
         let owner = surface;
@@ -99,22 +99,21 @@ Region {
     onDeformationChanged: invalidate()
     onRenderWindowChanged: invalidate()
     readonly property Connections frames: Connections {
-        target: root.renderWindow
+        target: root.active && root.warps.length > 0 ? root.renderWindow : null
         // All springs have advanced here; publish one matching mask before this frame's sync.
         function onAfterAnimating() { root.rebuild(); }
     }
     property int bandCapacity: 0
     onStripsChanged: {
-        if (!active || !warps.length) bandCapacity = 0;
-        else if (strips.length > bandCapacity) bandCapacity = Math.ceil(strips.length / 32) * 32;
+        if (strips.length > bandCapacity) bandCapacity = Math.ceil(strips.length / 16) * 16;
     }
     readonly property Instantiator bands: Instantiator {
-        active: root.active && root.warps.length > 0
-        // Numeric model changes rebuild delegates; reuse a bounded pool during flight.
+        active: root.bandCapacity > 0
+        // Retain a bounded Region pool across opens/closes instead of destroying/recreating every flight.
         model: root.bandCapacity
         delegate: Region {
             required property int index
-            readonly property var band: root.strips[index]
+            readonly property var band: root.active && root.warps.length > 0 ? root.strips[index] : null
             x: band ? band.x : 0; y: band ? band.y : 0
             width: band ? band.width : 0; height: band ? band.height : 0
         }

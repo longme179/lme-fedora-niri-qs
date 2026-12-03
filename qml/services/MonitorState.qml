@@ -45,7 +45,7 @@ QtObject {
     //    (CPU plan P2a): with `enabled` false (no System monitor surface open) those reads
     //    and row builds stop instead of re-reading /proc forever while nobody looks.
     property Timer summaryPoll: Timer {
-        interval: 2000; running: root.nativeMode; repeat: true
+        interval: 2000; running: root.nativeMode && !LockState.screenLocked; repeat: true
         onTriggered: { statView.reload(); memView.reload(); }
     }
     property Timer detailPoll: Timer {
@@ -87,16 +87,45 @@ QtObject {
         netView.reload();
     }
 
+    property var pendingCpu: undefined
+    property var pendingMem: null
+    property bool flushQueued: false
+
+    function scheduleSystemFlush() {
+        if (flushQueued) return;
+        flushQueued = true;
+        Qt.callLater(flushSystemFields);
+    }
+
+    function flushSystemFields() {
+        flushQueued = false;
+        const cpu = pendingCpu !== undefined ? pendingCpu : systemFields.cpu;
+        const mem = pendingMem;
+        pendingCpu = undefined;
+        pendingMem = null;
+        const memPct = mem ? mem.memoryPercent : systemFields.memoryPercent;
+        const memUsed = mem ? mem.memoryUsedGiB : systemFields.memoryUsedGiB;
+        const memTotal = mem ? mem.memoryTotalGiB : systemFields.memoryTotalGiB;
+        if (cpu === systemFields.cpu && memPct === systemFields.memoryPercent
+                && memUsed === systemFields.memoryUsedGiB && memTotal === systemFields.memoryTotalGiB)
+            return;
+        systemFields = {cpu: cpu, memoryPercent: memPct, memoryUsedGiB: memUsed, memoryTotalGiB: memTotal};
+    }
+
     function ingestStat(text) {
-        const parsed = parseStat(text, statTotals);
+        const parsed = parseStat(text, statTotals, enabled);
         statTotals = parsed.totals;
-        systemFields = Object.assign({}, systemFields, {cpu: parsed.cpu});
-        if (enabled) coreRows = parsed.cores;
-        monitorError = parsed.cores.length ? "" : "CPU statistics are unavailable.";
+        pendingCpu = parsed.cpu;
+        scheduleSystemFlush();
+        if (enabled) {
+            coreRows = parsed.cores;
+            monitorError = parsed.cores.length ? "" : "CPU statistics are unavailable.";
+        }
     }
 
     function ingestMem(text) {
-        systemFields = Object.assign({}, systemFields, parseMeminfo(text));
+        pendingMem = parseMeminfo(text);
+        scheduleSystemFlush();
     }
 
     function ingestNet(text) {
@@ -106,17 +135,28 @@ QtObject {
     }
 
     // Port of desktop_backend.py::cpu_memory + system_monitor.py core rows over one /proc/stat read.
-    function parseStat(text, previous) {
+    function parseStat(text, previous, includeCores) {
+        const wantCores = includeCores !== false;
         let aggregate = null;
         const cores = {}, rows = [];
-        for (const line of text.split("\n")) {
+        const lines = text.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line.startsWith("cpu")) {
+                if (aggregate !== null) break; // cpu lines are always at the top of /proc/stat
+                continue;
+            }
             const fields = line.trim().split(/\s+/);
             if (!fields.length || !fields[0].startsWith("cpu")) continue;
             const values = fields.slice(1, 9).map(value => Number(value));
             if (values.length < 8 || values.some(value => !Number.isFinite(value))) continue;
             const total = values.reduce((sum, value) => sum + value, 0);
             const idle = values[3] + values[4];
-            if (fields[0] === "cpu") { aggregate = [total, idle]; continue; }
+            if (fields[0] === "cpu") {
+                aggregate = [total, idle];
+                if (!wantCores) break;
+                continue;
+            }
             const name = fields[0].toUpperCase();
             const old = previous && previous.cores ? previous.cores[name] : null;
             rows.push({name: name, percent: percentBetween(total, idle, old)});
@@ -124,7 +164,7 @@ QtObject {
         }
         const oldAggregate = previous ? previous.total : null;
         return {cpu: aggregate ? percentBetween(aggregate[0], aggregate[1], oldAggregate) : null,
-                cores: rows, totals: {total: aggregate, cores: cores}};
+                cores: rows, totals: {total: aggregate, cores: wantCores ? cores : (previous ? previous.cores : {})}};
     }
 
     function percentBetween(total, idle, old) {
@@ -132,15 +172,21 @@ QtObject {
         return round1(Math.max(0, Math.min(100, 100 * (1 - (idle - old[1]) / (total - old[0])))));
     }
 
-    // Port of desktop_backend.py::cpu_memory's meminfo half.
+    // Port of desktop_backend.py::cpu_memory's meminfo half (early-exits once MemTotal + MemAvailable are found).
     function parseMeminfo(text) {
-        const data = {};
-        for (const line of text.split("\n")) {
-            const match = /^(\S+):\s+(\d+)/.exec(line);
-            if (match) data[match[1]] = Number(match[2]);
+        let total = 0, available = undefined;
+        const lines = text.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (line.startsWith("MemTotal:")) {
+                const m = /^MemTotal:\s+(\d+)/.exec(line);
+                if (m) total = Number(m[1]);
+            } else if (line.startsWith("MemAvailable:")) {
+                const m = /^MemAvailable:\s+(\d+)/.exec(line);
+                if (m) available = Number(m[1]);
+            }
+            if (total > 0 && available !== undefined) break;
         }
-        const total = data.MemTotal || 0;
-        const available = data.MemAvailable;
         if (total > 0 && available !== undefined) {
             const used = Math.max(0, total - available);
             return {memoryPercent: round1(100 * used / total),

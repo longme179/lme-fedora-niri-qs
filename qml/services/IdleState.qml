@@ -230,11 +230,19 @@ QtObject {
 
     function publish(profile) {
         const source = lastAcOnline ? "ac" : "battery";
+        const prof = profile || {};
         // running tracks the spawned command — close() clears it synchronously like the
         // backend's child = None (the QProcess property only flips on the actual exit).
-        section = {enabled: lastPreferences.idleEnabled === true, running: swayidle.command.length > 0,
-                   paused: paused, source: source, profile: profile || {},
+        const next = {enabled: lastPreferences.idleEnabled === true, running: swayidle.command.length > 0,
+                   paused: paused, source: source, profile: prof,
                    available: probeSettled ? probeMissing.length === 0 : true,
                    error: error};
+        if (section && section.enabled === next.enabled && section.running === next.running
+                && section.paused === next.paused && section.source === next.source
+                && section.available === next.available && section.error === next.error
+                && section.profile && section.profile.display === prof.display
+                && section.profile.lock === prof.lock && section.profile.suspend === prof.suspend)
+            return;
+        section = next;
     }
 }

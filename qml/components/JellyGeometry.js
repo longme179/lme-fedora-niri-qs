@@ -36,8 +36,8 @@ function outline(width, height, radii) {
         const r = Math.max(0, Math.min(limit, radii[i]));
         const cx = corners[i][0] ? width - r : r, cy = corners[i][1] ? height - r : r;
         const arc = [];
-        for (let k = 0; k <= 12; ++k) {
-            const angle = corners[i][2] + k / 12 * Math.PI / 2;
+        for (let k = 0; k <= 8; ++k) {
+            const angle = corners[i][2] + k / 8 * Math.PI / 2;
             arc.push({x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle)});
         }
         if (points.length) line(points, arc[0]);
@@ -49,8 +49,8 @@ function outline(width, height, radii) {
 
 function line(points, end) {
     const start = points[points.length - 1];
-    // Sample straight edges too: the mesh bends them between their endpoints.
-    for (let i = 1; i < 32; ++i) points.push({x: start.x + (end.x - start.x) * i / 32, y: start.y + (end.y - start.y) * i / 32});
+    // Sample straight edges to match the 16x16 deformation mesh.
+    for (let i = 1; i < 16; ++i) points.push({x: start.x + (end.x - start.x) * i / 16, y: start.y + (end.y - start.y) * i / 16});
 }
 
 function scanlines(points) {
@@ -88,9 +88,9 @@ function strips(points, width, height) {
     const spans = scanlines(points);
     const topHits = [], middleHits = [], bottomHits = [];
     let previous = [];
-    // Inset two-logical-pixel bands stay inside the antialiased silhouette.
-    for (let y = top; y < bottom; y += 2) {
-        const h = Math.min(2, bottom - y);
+    // Inset six-logical-pixel bands stay inside the antialiased silhouette with 3x fewer Region QObjects.
+    for (let y = top; y < bottom; y += 6) {
+        const h = Math.min(6, bottom - y);
         spans(y + .001, topHits);
         spans(y + h / 2, middleHits);
         spans(y + h - .001, bottomHits);

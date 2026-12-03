@@ -23,39 +23,57 @@ Item {
     readonly property bool animating: expand.running || release.running
     anchors.fill: parent
     Behavior on hoverAmount { NumberAnimation { duration: Theme.animationDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.effectsCurve } }
-    Rectangle { anchors.fill: parent; radius: root.radius; color: "transparent"; border.width: 1; border.color: Theme.alpha(root.ink, root.hoverAmount * .28) }
-    ShaderEffect {
-        visible: !root.software && root.rippleOpacity > 0
-        x: Math.max(0,root.clickX-rippleRadius); y: Math.max(0,root.clickY-rippleRadius)
-        width: Math.max(0,Math.min(root.width,root.clickX+rippleRadius)-x)
-        height: Math.max(0,Math.min(root.height,root.clickY+rippleRadius)-y)
-        property real widthPx: width
-        property real heightPx: height
-        property real rippleCenterX: root.clickX
-        property real rippleCenterY: root.clickY
-        property real rippleRadius: root.maxRadius * root.rippleProgress
-        property real rippleOpacity: root.rippleOpacity
-        property real offsetX: x
-        property real offsetY: y
-        property real parentWidth: root.width
-        property real parentHeight: root.height
-        property vector4d rippleCol: Qt.vector4d(root.ink.r,root.ink.g,root.ink.b,root.ink.a)
-        property vector4d cornerRadiiPx: Qt.vector4d(root.radius,root.radius,root.radius,root.radius)
-        fragmentShader: Qt.resolvedUrl("shaders/ripple.frag.qsb")
+    Rectangle { anchors.fill: parent; visible: root.hoverAmount > 0.001; radius: root.radius; color: "transparent"; border.width: 1; border.color: Theme.alpha(root.ink, root.hoverAmount * .28) }
+    Loader {
+        anchors.fill: parent
+        active: root.rippleOpacity > 0
+        visible: active
+        sourceComponent: root.software ? softwareRipple : gpuRipple
     }
-    Canvas {
-        id: fallback; anchors.fill: parent; visible: root.software
-        onPaint: {
-            const c=getContext("2d"); c.reset(); c.clearRect(0,0,width,height);
-            if (root.rippleOpacity<=0) return;
-            const r=Math.min(root.radius,width/2,height/2);
-            c.beginPath(); c.moveTo(r,0); c.lineTo(width-r,0); c.quadraticCurveTo(width,0,width,r);
-            c.lineTo(width,height-r); c.quadraticCurveTo(width,height,width-r,height);
-            c.lineTo(r,height); c.quadraticCurveTo(0,height,0,height-r); c.lineTo(0,r); c.quadraticCurveTo(0,0,r,0); c.closePath(); c.clip();
-            c.globalAlpha=root.rippleOpacity; c.fillStyle=root.ink;
-            c.beginPath(); c.arc(root.clickX,root.clickY,root.maxRadius*root.rippleProgress,0,Math.PI*2); c.fill();
+    Component {
+        id: gpuRipple
+        Item {
+            ShaderEffect {
+                x: Math.max(0, root.clickX - rippleRadius); y: Math.max(0, root.clickY - rippleRadius)
+                width: Math.max(0, Math.min(root.width, root.clickX + rippleRadius) - x)
+                height: Math.max(0, Math.min(root.height, root.clickY + rippleRadius) - y)
+                property real widthPx: width
+                property real heightPx: height
+                property real rippleCenterX: root.clickX
+                property real rippleCenterY: root.clickY
+                property real rippleRadius: root.maxRadius * root.rippleProgress
+                property real rippleOpacity: root.rippleOpacity
+                property real offsetX: x
+                property real offsetY: y
+                property real parentWidth: root.width
+                property real parentHeight: root.height
+                property vector4d rippleCol: Qt.vector4d(root.ink.r, root.ink.g, root.ink.b, root.ink.a)
+                property vector4d cornerRadiiPx: Qt.vector4d(root.radius, root.radius, root.radius, root.radius)
+                fragmentShader: Qt.resolvedUrl("shaders/ripple.frag.qsb")
+            }
         }
-        Connections { target: root; function onRippleProgressChanged() { if(root.software) fallback.requestPaint(); } function onRippleOpacityChanged() { if(root.software) fallback.requestPaint(); } function onRadiusChanged() { if(root.software) fallback.requestPaint(); } }
+    }
+    Component {
+        id: softwareRipple
+        Canvas {
+            id: fallback
+            onPaint: {
+                const c = getContext("2d"); c.reset(); c.clearRect(0, 0, width, height);
+                if (root.rippleOpacity <= 0) return;
+                const r = Math.min(root.radius, width / 2, height / 2);
+                c.beginPath(); c.moveTo(r, 0); c.lineTo(width - r, 0); c.quadraticCurveTo(width, 0, width, r);
+                c.lineTo(width, height - r); c.quadraticCurveTo(width, height, width - r, height);
+                c.lineTo(r, height); c.quadraticCurveTo(0, height, 0, height - r); c.lineTo(0, r); c.quadraticCurveTo(0, 0, r, 0); c.closePath(); c.clip();
+                c.globalAlpha = root.rippleOpacity; c.fillStyle = root.ink;
+                c.beginPath(); c.arc(root.clickX, root.clickY, root.maxRadius * root.rippleProgress, 0, Math.PI * 2); c.fill();
+            }
+            Connections {
+                target: root
+                function onRippleProgressChanged() { fallback.requestPaint(); }
+                function onRippleOpacityChanged() { fallback.requestPaint(); }
+                function onRadiusChanged() { fallback.requestPaint(); }
+            }
+        }
     }
     onPressedChanged: {
         if (!Theme.animations) return;

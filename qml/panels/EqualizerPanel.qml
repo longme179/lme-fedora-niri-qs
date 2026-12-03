@@ -17,6 +17,7 @@ GlassPanel {
     focus: true
     Keys.onEscapePressed: ShellState.closePanels()
 
+    property bool presented: false
     property int pageIndex: 0
     property real introHeader: 1
     property real introSliders: 1
@@ -30,14 +31,14 @@ GlassPanel {
     property real dynamicDim: dynamicOn ? 1.0 : 0.0
     Behavior on dynamicDim { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
-    onVisibleChanged: {
-        if (!visible)
+    onPresentedChanged: {
+        if (!presented)
             return;
         EqualizerState.refresh();
         playIntro();
     }
     Component.onCompleted: {
-        if (visible) {
+        if (presented) {
             EqualizerState.refresh();
             playIntro();
         }
@@ -214,6 +215,7 @@ GlassPanel {
                     EqualizerBands {
                         id: bands
                         Layout.fillWidth: true
+                        presented: root.presented
                         eqData: root.eqData
                         intro: root.introSliders
                         onBandMoved: (band, value) => EqualizerState.setBand(band, value)

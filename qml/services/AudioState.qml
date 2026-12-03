@@ -132,7 +132,15 @@ QtObject {
             finish(false, "Required command is unavailable: brightnessctl");
         }
         function dispatch(argv, value, done) {
-            if (current) { queue.push([argv, value, done]); return; }
+            if (current) {
+                // Coalesce rapid brightness drags/scrolls to latest-wins so backlog forks never pile up.
+                while (queue.length) {
+                    const dropped = queue.shift();
+                    dropped[2](true, "");
+                }
+                queue.push([argv, value, done]);
+                return;
+            }
             start(argv, value, done);
         }
         function start(argv, value, done) {

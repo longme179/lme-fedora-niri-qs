@@ -12,6 +12,7 @@ GlassPanel {
     id: root
     implicitWidth: 620
     implicitHeight: 710
+    property bool presented: false
     property string selectedId: ""
     property string previewImage: ""
     property bool activateAfterSearch: false
@@ -38,7 +39,8 @@ GlassPanel {
         if (history.currentIndex >= 0) selectedId = ClipboardState.entries[history.currentIndex].id;
         history.positionViewAtIndex(history.currentIndex, ListView.Contain);
     }
-    Component.onCompleted: { ClipboardState.search("", "all"); Qt.callLater(focusSearch); }
+    Component.onCompleted: if (presented) { ClipboardState.search("", "all"); Qt.callLater(focusSearch); }
+    onPresentedChanged: if (presented) { ClipboardState.search(search.text, ClipboardState.filter); Qt.callLater(focusSearch); }
     Connections {
         target: ClipboardState
         function onCopied() { ShellState.closePanels(); }
@@ -103,7 +105,8 @@ GlassPanel {
             ListView {
                 id: history
                 anchors.fill: parent; clip: true; spacing: 8
-                model: ClipboardState.entries
+                reuseItems: true; cacheBuffer: 300
+                model: root.presented ? ClipboardState.entries : []
                 currentIndex: count > 0 ? 0 : -1
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
@@ -123,7 +126,7 @@ GlassPanel {
                         Item {
                             visible: entry.modelData.kind === "image"
                             Layout.preferredWidth: 104; Layout.fillHeight: true
-                            SmartImage { anchors.fill: parent; source: entry.modelData.image; fillMode: Image.PreserveAspectFit }
+                            SmartImage { anchors.fill: parent; cache: false; source: entry.modelData.image; fillMode: Image.PreserveAspectFit }
                             MouseArea { objectName: "clipboardImage" + entry.index; anchors.fill: parent; onClicked: { root.previewImage = entry.modelData.image; previewBack.forceActiveFocus(); } }
                         }
                         AbstractButton {
@@ -163,7 +166,7 @@ GlassPanel {
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 28; spacing: 18
             LabelText { text: "Image preview"; font.pixelSize: 22; font.weight: Font.Bold; Layout.fillWidth: true }
-            SmartImage { Layout.fillWidth: true; Layout.fillHeight: true; source: root.previewImage; fillMode: Image.PreserveAspectFit }
+            SmartImage { Layout.fillWidth: true; Layout.fillHeight: true; cache: false; source: root.previewImage; fillMode: Image.PreserveAspectFit }
             RowLayout {
                 Layout.fillWidth: true
                 LiquidButton { id: previewBack; objectName: "clipboardPreviewBack"; text: "Back"; onClicked: { root.previewImage = ""; root.focusSearch(); } }

@@ -88,6 +88,12 @@ Singleton {
         send("eqRevert");
     }
 
+    property real pendingBalanceValue: 0
+    property Timer balanceSendTimer: Timer {
+        interval: 60
+        onTriggered: root.send("eqBalance", {value: root.pendingBalanceValue})
+    }
+
     function setBalance(value) {
         const clamped = Math.max(-1, Math.min(1, Number(value)));
         if (!Number.isFinite(clamped))
@@ -97,7 +103,8 @@ Singleton {
         eqData = next;
         savedEqData = Object.assign({}, next);
         lastLocalUpdate = Date.now();
-        send("eqBalance", {value: next.balance});
+        pendingBalanceValue = next.balance;
+        balanceSendTimer.restart();
     }
 
     function setFlag(name, value) {
@@ -123,6 +130,7 @@ Singleton {
     }
 
     function resetAudio() {
+        balanceSendTimer.stop();
         const next = Object.assign({}, eqData);
         next.balance = 0;
         next.mono = false;
@@ -242,7 +250,7 @@ Singleton {
         printErrors: false
         onLoaded: {
             let parsed = null;
-            try { parsed = root.validState(JSON.parse(String(text))); } catch (error) { parsed = null; }
+            try { parsed = root.validState(JSON.parse(text())); } catch (error) { parsed = null; }
             root.stateDocument = parsed || root.defaultState();
             root.documentSeen = true;
         }
@@ -271,7 +279,17 @@ Singleton {
             root.pumpTool();
         }
     }
-    property Timer toolWatchdog: Timer { onTriggered: { tool.timedOut = true; tool.reply = null; tool.running = false; root.toolBusy = false; root.pumpTool(); } }
+    property Timer toolWatchdog: Timer {
+        onTriggered: {
+            const done = tool.reply;
+            tool.timedOut = true;
+            tool.reply = null;
+            tool.running = false;
+            root.toolBusy = false;
+            if (done) done(false, "", true);
+            root.pumpTool();
+        }
+    }
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
         if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }
@@ -311,12 +329,35 @@ Singleton {
             pumpStore();
         }
     }
-    function persist(state, done) {
+    property var pendingPersistState: null
+    property var pendingPersistCallbacks: []
+    property Timer persistDebounce: Timer {
+        interval: 200
+        onTriggered: root.flushPersist()
+    }
+    function flushPersist() {
+        if (!pendingPersistState) return;
+        const state = pendingPersistState;
+        const callbacks = pendingPersistCallbacks;
+        pendingPersistState = null;
+        pendingPersistCallbacks = [];
+        storeQueue.push([state, ok => { for (let i = 0; i < callbacks.length; i++) callbacks[i](ok); }]);
+        pumpStore();
+    }
+    function persist(state, done, immediate) {
         stateDocument = state;
         documentSeen = true;
         if (storeWriter) return storeWriter(state, done);
-        storeQueue.push([state, done]);
-        pumpStore();
+        if (immediate) {
+            persistDebounce.stop();
+            pendingPersistState = state;
+            if (done) pendingPersistCallbacks.push(done);
+            flushPersist();
+            return;
+        }
+        pendingPersistState = state;
+        if (done) pendingPersistCallbacks.push(done);
+        persistDebounce.restart();
     }
     function pumpStore() {
         if (storeBusy || !storeQueue.length) return;
@@ -356,7 +397,7 @@ Singleton {
                     for (const key of ["balance", "mono", "swap", "dynamics", "dyneq"])
                         committed[key] = state[key];
                 then(true);
-            });
+            }, true);
         });
     }
 

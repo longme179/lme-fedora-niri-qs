@@ -6,6 +6,8 @@ import QtQuick.Layouts
 import "../components"
 import "../services"
 GlassPanel {
+    id: root
+    property bool presented: false
     property alias connectionPopup: wifi.connectionPopup
     implicitWidth: 560; implicitHeight: 760
     ColumnLayout {
@@ -19,7 +21,7 @@ GlassPanel {
             id: scroll; Layout.fillWidth: true; Layout.fillHeight: true
             contentWidth: width; contentHeight: wifi.implicitHeight + 16; clip: true
             boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
-            WifiWidget { id: wifi; width: scroll.width - 8 }
+            WifiWidget { id: wifi; presented: root.presented; width: scroll.width - 8 }
         }
     }
 }

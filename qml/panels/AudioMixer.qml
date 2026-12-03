@@ -13,7 +13,8 @@ Flickable {
     id: root
     contentWidth: width; contentHeight: content.implicitHeight + 16
     clip: true; boundsBehavior: Flickable.StopAtBounds
-    readonly property var nodes: ShellState.demo ? [] : Pipewire.nodes.values.filter(node => node.audio)
+    property bool presented: false
+    readonly property var nodes: !presented || ShellState.demo ? [] : Pipewire.nodes.values.filter(node => node.audio)
     readonly property var outputs: nodes.filter(node => !node.isStream && node.isSink)
     readonly property var inputs: nodes.filter(node => !node.isStream && !node.isSink)
     readonly property var streams: nodes.filter(node => node.isStream)
@@ -22,10 +23,10 @@ Flickable {
     readonly property bool audioBusy: ["audioDevicesRefresh", "audioPort", "audioProfile", "audioRoute", "bluetoothDevice"].some(action => ShellState.pendingActions[action])
     readonly property var extraStreams: (devices.streams || []).filter(entry => !streams.some(node => node.ready && String(node.properties["object.serial"]) === entry.serial))
     property bool initialized: false
-    function refreshDevices() { if (initialized && visible && deviceTools && ShellState.backendReady && !audioBusy) ShellState.run("audioDevicesRefresh"); }
-    Component.onCompleted: { initialized = true; refreshDevices(); }
+    function refreshDevices() { if (initialized && presented && deviceTools && ShellState.backendReady && !audioBusy) ShellState.run("audioDevicesRefresh"); }
+    Component.onCompleted: { initialized = true; if (presented) refreshDevices(); }
     onDeviceToolsChanged: if (deviceTools) refreshDevices()
-    onVisibleChanged: if (visible) refreshDevices()
+    onPresentedChanged: if (presented) refreshDevices()
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.refreshDevices(); } }
     PwObjectTracker { objects: root.nodes }
     ScrollBar.vertical: ScrollBar {}

@@ -79,7 +79,17 @@ QtObject {
             root.pumpTool();
         }
     }
-    property Timer toolWatchdog: Timer { onTriggered: { tool.timedOut = true; tool.reply = null; tool.running = false; root.toolBusy = false; root.pumpTool(); } }
+    property Timer toolWatchdog: Timer {
+        onTriggered: {
+            const done = tool.reply;
+            tool.timedOut = true;
+            tool.reply = null;
+            tool.running = false;
+            root.toolBusy = false;
+            if (done) done(false, "");
+            root.pumpTool();
+        }
+    }
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
         if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }
@@ -139,13 +149,18 @@ QtObject {
         stdout: SplitParser { onRead: line => root.noteWatcherOutput(line) }
         onExited: (code, status) => root.watcherDied("image", root.stoppingImage)
     }
+    property bool captureDirty: false
     function noteWatcherOutput(line) {
         const text = String(line || "").trim();
         if (!text) return;
         // The worker's post-commit announcement rides the same pipe; anything else is
         // the supervisor's or wl-paste's own error text and keeps the old error surface.
         const parsed = text.startsWith("{") ? parseReply(text) : null;
-        if (parsed && parsed.revision !== undefined) { eventDebounce.restart(); return; }
+        if (parsed && parsed.revision !== undefined) {
+            if (monitoring) eventDebounce.restart();
+            else captureDirty = true;
+            return;
+        }
         state = Object.assign({}, state, {error: text});
     }
     function wantedKinds() {
@@ -172,7 +187,7 @@ QtObject {
     }
     property Timer retryTimer: Timer { interval: 5000; onTriggered: root.syncWatchers() }
     property Timer poll: Timer {
-        interval: 2000
+        interval: 30000
         repeat: true
         running: root.monitoring && root.ready && !ShellState.demo && !ShellState.settingsApp
         onTriggered: root.refreshState()
@@ -186,9 +201,15 @@ QtObject {
     // signal needs a focused surface). The debounce coalesces copy bursts into one search.
     property Timer eventDebounce: Timer {
         interval: 250
-        onTriggered: if (root.ready && !ShellState.demo && !ShellState.settingsApp) root.runSearch()
+        onTriggered: if (root.monitoring && root.ready && !ShellState.demo && !ShellState.settingsApp) root.runSearch()
     }
-    onMonitoringChanged: if (monitoring && ready && !ShellState.demo && !ShellState.settingsApp) refreshState()
+    onMonitoringChanged: {
+        if (!monitoring) { eventDebounce.stop(); return; }
+        if (ready && !ShellState.demo && !ShellState.settingsApp) {
+            if (captureDirty) { captureDirty = false; runSearch(); }
+            else refreshState();
+        }
+    }
 
     // ---- state sync and search ---------------------------------------------------------
     function refreshState() {

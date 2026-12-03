@@ -65,7 +65,7 @@ SlideLoader {
             x: 16; y: 52; width: Math.max(0, parent.width - 32); height: Math.max(0, parent.height - 68); clip: true
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ActivityCard { id: card; width: Math.max(0, root.expandedWidth - 32) }
+            ActivityCard { id: card; presented: root.shown && !root.dormant; width: Math.max(0, root.expandedWidth - 32) }
         }
     }
 }

@@ -15,9 +15,12 @@ Item {
     property string query: ""
     property int order: 0
     readonly property var processes: {
+        if (!presented) return [];
         const needle = query.toLowerCase();
-        return (state.processes || []).filter(p => (p.name+" "+p.pid+" "+p.user).toLowerCase().includes(needle))
-            .sort((a,b) => order === 0 ? (b.cpu || 0)-(a.cpu || 0) || b.memoryBytes-a.memoryBytes : order === 1 ? b.memoryBytes-a.memoryBytes : a.name.localeCompare(b.name));
+        const list = (state.processes || []).filter(p => !needle || (p.name + " " + p.pid + " " + p.user).toLowerCase().includes(needle));
+        return list.sort((a, b) => order === 0 ? (b.cpu || 0) - (a.cpu || 0) || b.memoryBytes - a.memoryBytes
+            : order === 1 ? b.memoryBytes - a.memoryBytes
+            : (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     }
     function percent(value) { return value === null || value === undefined ? "—" : Number(value).toFixed(1)+"%"; }
     function bytes(value) { if (value === null || value === undefined) return "—"; return value >= 1048576 ? (value/1048576).toFixed(1)+" MiB" : (value/1024).toFixed(1)+" KiB"; }
@@ -73,27 +76,23 @@ Item {
             GridLayout {
                 Layout.fillWidth: true; columns: root.width >= 500 ? 2 : 1; columnSpacing: 12; rowSpacing: 12
                 Repeater {
-                    // The model is the formatted values, not fresh [{...}] objects: a var-list
-                    // of new objects re-runs setModel on every ShellState.system identity
-                    // change (each Wi-Fi signal tick rebuilds it), and VDM then rebuilds both
-                    // delegates through QMetaObjectBuilder — the multi-second GUI stall
-                    // measured live (s1-n10-b stall stacks). Strings compare by content, so
-                    // delegates rebuild only when a displayed number changes; title/key/color
-                    // are static per index instead of riding the model.
-                    model: [root.percent(ShellState.system.cpu), root.percent(ShellState.system.memoryPercent)]
+                    // Fixed numeric model keeps both HistoryChart delegates alive across ticks (zero VDM rebuilds).
+                    model: 2
                     delegate: Rectangle {
-                        id: card; required property var modelData; required property int index
-                        readonly property var meta: [{title:"CPU",key:"cpu",color:Theme.cyan},
-                                                    {title:"Memory",key:"memory",color:Theme.purple}][index]
-                        Layout.fillWidth: true; implicitHeight: chartBody.implicitHeight+28; radius: 20; color: Theme.surfaceContainer
+                        id: card; required property int index
+                        readonly property string titleText: index === 0 ? "CPU" : "Memory"
+                        readonly property string seriesKey: index === 0 ? "cpu" : "memory"
+                        readonly property color accentCol: index === 0 ? Theme.cyan : Theme.purple
+                        readonly property string valueText: index === 0 ? root.percent(ShellState.system.cpu) : root.percent(ShellState.system.memoryPercent)
+                        Layout.fillWidth: true; implicitHeight: chartBody.implicitHeight + 28; radius: 20; color: Theme.surfaceContainer
                         ColumnLayout {
                             id: chartBody; anchors.left: card.left; anchors.right: card.right; anchors.top: card.top; anchors.margins: 14; spacing: 8
                             RowLayout {
                                 Layout.fillWidth: true
-                                LabelText { text: card.meta.title; font.weight: Font.Bold; Layout.fillWidth: true }
-                                LabelText { text: card.modelData; color: card.meta.color; font.pixelSize: 20; font.weight: Font.Bold }
+                                LabelText { text: card.titleText; font.weight: Font.Bold; Layout.fillWidth: true }
+                                LabelText { text: card.valueText; color: card.accentCol; font.pixelSize: 20; font.weight: Font.Bold }
                             }
-                            HistoryChart { samples: root.samples; series: card.meta.key; lineColor: card.meta.color }
+                            HistoryChart { samples: root.samples; series: card.seriesKey; lineColor: card.accentCol }
                         }
                     }
                 }
@@ -102,11 +101,12 @@ Item {
             Flow {
                 Layout.fillWidth: true; spacing: 6
                 Repeater {
-                    model: root.state.cores || []
+                    model: (root.state.cores || []).length
                     delegate: Rectangle {
-                        id: core; required property var modelData
+                        id: core; required property int index
+                        readonly property var entry: (root.state.cores || [])[index] || ({name: "", percent: null})
                         width: 80; height: 38; radius: 12; color: Theme.surfaceContainerHigh
-                        LabelText { anchors.centerIn: parent; text: core.modelData.name+" "+(core.modelData.percent === null ? "—" : Math.round(core.modelData.percent)+"%"); font.pixelSize: 11 }
+                        LabelText { anchors.centerIn: parent; text: core.entry.name + " " + (core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"); font.pixelSize: 11 }
                     }
                 }
             }
@@ -116,8 +116,14 @@ Item {
                     id: networkBody; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 8
                     LabelText { text: "Network"; font.weight: Font.Bold }
                     Repeater {
-                        model: root.state.interfaces || []
-                        delegate: LabelText { required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; text: modelData.name+"   ↓ "+root.bytes(modelData.download)+"/s   ↑ "+root.bytes(modelData.upload)+"/s"; color: Theme.muted }
+                        model: (root.state.interfaces || []).length
+                        delegate: LabelText {
+                            required property int index
+                            readonly property var iface: (root.state.interfaces || [])[index] || ({name: "", download: null, upload: null})
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                            text: iface.name + "   ↓ " + root.bytes(iface.download) + "/s   ↑ " + root.bytes(iface.upload) + "/s"
+                            color: Theme.muted
+                        }
                     }
                     HistoryChart { series: "download"; samples: root.samples; lineColor: Theme.green; maximum: Math.max(1024,...root.samples.map(s=>s.download || 0)) }
                     LabelText { text: "Download · peak "+root.bytes(Math.max(0,...root.samples.map(s=>s.download || 0)))+"/s"; color: Theme.green; font.pixelSize: 11 }
@@ -137,6 +143,7 @@ Item {
             }
             ListView {
                 id: processList; objectName: "processList"; Layout.fillWidth: true; Layout.preferredHeight: 260; clip: true
+                reuseItems: true; cacheBuffer: 200
                 model: root.processes; spacing: 4; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
                 delegate: Rectangle {
                     id: row; required property var modelData

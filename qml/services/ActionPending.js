@@ -13,10 +13,29 @@ function sent(state, action) {
         pending: Object.assign({}, state.pending, {[action]: true})});
 }
 
+function sameKeys(a, b) {
+    const keysA = Object.keys(a), keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    for (let i = 0; i < keysA.length; i++) {
+        const k = keysA[i];
+        if (a[k] !== b[k]) return false;
+    }
+    return true;
+}
+
+function sameArray(a, b) {
+    if (a === b) return true;
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
 function received(state, metadata, result) {
     if (metadata === undefined && !state.negotiated) {
+        if (!result || result.pending || (!(result.action in state.local) && !(result.action in state.pending)))
+            return {state: state, invalid: false};
         const local = Object.assign({}, state.local), pending = Object.assign({}, state.pending);
-        if (result && !result.pending) { delete local[result.action]; delete pending[result.action]; }
+        delete local[result.action]; delete pending[result.action];
         return {state: Object.assign({}, state, {local, pending}), invalid: false};
     }
     if (!metadata || !Number.isSafeInteger(metadata.acknowledged)
@@ -32,7 +51,12 @@ function received(state, metadata, result) {
             local[action] = state.local[action]; pending[action] = true;
         }
     }
-    return {state: Object.assign({}, state, {local, pending, acknowledged: metadata.acknowledged,
+    if (state.negotiated && state.acknowledged === metadata.acknowledged
+            && sameArray(state.active, metadata.active)
+            && sameKeys(state.local, local) && sameKeys(state.pending, pending))
+        return {state: state, invalid: false};
+    const nextPending = sameKeys(state.pending, pending) ? state.pending : pending;
+    return {state: Object.assign({}, state, {local, pending: nextPending, acknowledged: metadata.acknowledged,
         active: metadata.active, negotiated: true}), invalid: false};
 }
 
@@ -40,6 +64,7 @@ function received(state, metadata, result) {
 // its acknowledged/active metadata must not be waited for — the mirror of the pre-negotiation
 // branch above (tests/test_native_wifi.py).
 function settled(state, action) {
+    if (!(action in state.local) && !(action in state.pending)) return state;
     const local = Object.assign({}, state.local), pending = Object.assign({}, state.pending);
     delete local[action]; delete pending[action];
     return Object.assign({}, state, {local, pending});

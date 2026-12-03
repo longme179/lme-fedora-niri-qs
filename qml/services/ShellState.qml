@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "ActionPending.js" as Pending
 import "SnapshotIdentity.js" as Identity
+import "NativeCache.js" as NativeCache
 
 QtObject {
     id: root
@@ -12,6 +13,8 @@ QtObject {
     // Development fixtures can simulate hardware while testing native services
     // on a private bus. The public demo/preview modes isolate both pathways.
     readonly property bool backendDemo: demo || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
+    readonly property bool abCompare: Quickshell.env("LME_SHELL_AB_COMPARE") === "1"
+    readonly property bool nativeSession: !demo && !settingsApp && !backendDemo
     property var snapshot: ({apps: [], niri: {available: false, windows: [], workspaces: []}, system: {}, preferences: {language: "en", animations: true, opacity: 0.90, accent: "#9580ff"}})
     readonly property var apps: NativeState.apps(snapshot.apps) // Q2: native app list in real sessions (qml/services/LauncherState.qml)
     readonly property var launcherUsage: NativeState.usage(snapshot.launcherUsage, preferences.launcherRanking !== false) // Q2: native history store
@@ -73,9 +76,17 @@ QtObject {
         else if (!enabled) wifiConsumers = wifiConsumers.filter(item => item !== consumer);
         const watching = wifiConsumers.length > 0;
         if (!backendDemo && !settingsApp) NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
-        if (backendReady && wasWatching !== watching) run("wifiWatch", {enabled: watching}); // backend keeps its A/B copy
+        const needBackendWifi = backendDemo || settingsApp || abCompare || !NetworkState.canRoute("wifiToggle", {}, {});
+        if (backendReady && needBackendWifi && wasWatching !== watching) run("wifiWatch", {enabled: watching});
     }
-    onBackendReadyChanged: if (backendReady && wifiConsumers.length) run("wifiWatch", {enabled: true})
+    onBackendReadyChanged: {
+        const needBackendWifi = backendDemo || settingsApp || abCompare || !NetworkState.canRoute("wifiToggle", {}, {});
+        if (backendReady && needBackendWifi && wifiConsumers.length) run("wifiWatch", {enabled: true});
+        if (backendReady && nativeSession) {
+            syncNativeServices();
+            checkPeripheralBatteries();
+        }
+    }
     property int restartDelay: 2000
     property var lastResult: null
     property var wifiResult: null
@@ -134,17 +145,18 @@ QtObject {
     function appIcon(icon) {
         if (!icon) return "";
         if (icon.startsWith("/")) return "file://" + icon;
-        return Quickshell.iconPath(icon, true);
+        return NativeCache.cachedAppIcon(icon, name => Quickshell.iconPath(name, true));
     }
     function workspacesFor(screen) {
+        if (!backendDemo && !settingsApp && NiriState.section.available) {
+            const list = NiriState.workspaces || [];
+            return !screen ? list : list.filter(w => !w.output || w.output === screen.name);
+        }
         return (niri.workspaces || []).filter(w => !screen || !w.output || w.output === screen.name)
             .slice().sort((a, b) => String(a.output || "").localeCompare(String(b.output || "")) || Number(a.idx) - Number(b.idx) || Number(a.id) - Number(b.id));
     }
     function windowIcon(window) {
-        const appId = String(window.app_id || "").toLowerCase();
-        const app = apps.find(item => item.id.replace(/\.desktop$/, "").toLowerCase() === appId)
-                 || apps.find(item => item.id.toLowerCase().includes(appId) && appId.length > 0);
-        return appIcon(app ? app.icon : window.app_id);
+        return NativeCache.cachedWindowIcon(window ? window.app_id : "", apps, appIcon);
     }
     function nativeOverview() {
         if (demo) { togglePanel("overview"); return; }
@@ -288,17 +300,85 @@ QtObject {
         // Write before notifying consumers, which can synchronously submit again.
         pendingActions = sent.pending;
     }
+    readonly property bool acOnline: (system.battery || {}).acOnline === true
+    readonly property var peripheralList: system.peripheralBatteries || []
+
+    function niriOutputNames() {
+        const ws = (!backendDemo && !settingsApp && NiriState.section.available)
+            ? (NiriState.workspaces || []) : ((niri || {}).workspaces || []);
+        const seen = {};
+        const out = [];
+        for (let i = 0; i < ws.length; i++) {
+            const name = ws[i] && ws[i].output;
+            if (name && !seen[name]) { seen[name] = true; out.push(name); }
+        }
+        return out;
+    }
+
+    function syncWallpaper() {
+        if (!nativeSession || !backendReady) return;
+        WallpaperState.sync(preferences, niriOutputNames(), batterySaverActive,
+            (key, value, token) => send("setting", {key: key, value: value, token: token}),
+            (action, payload) => run(action, payload));
+    }
+
+    function syncNightLight() {
+        if (!nativeSession || !backendReady) return;
+        NightLightState.sync(preferences, ((WeatherState.section || {}).location) || ((snapshot.weather || {}).location) || null);
+    }
+
+    function syncNativeServices() {
+        if (!nativeSession || !backendReady) return;
+        WeatherState.sync(preferences);
+        syncWallpaper();
+        syncNightLight();
+        IdleState.sync(preferences, acOnline);
+        if ((MirrorState.section || {}).active) MirrorState.recheck(preferences);
+    }
+
+    function checkPeripheralBatteries() {
+        if (demo || settingsApp || !backendReady) return;
+        const low = PeripheralBatteries.check(peripheralList, preferences.peripheralBatteryAlerts !== false,
+            preferences.peripheralBatteryThreshold);
+        if (low.length) Notifications.local("Device battery low", low.map(device => device.name + " · " + Math.round(device.percentage) + "%").join("\n"));
+    }
+
+    onPreferencesChanged: {
+        if (nativeSession && backendReady) syncNativeServices();
+        checkPeripheralBatteries();
+    }
+    onBatterySaverActiveChanged: if (nativeSession && backendReady) syncWallpaper()
+    onAcOnlineChanged: if (nativeSession && backendReady) IdleState.sync(preferences, acOnline)
+    onPeripheralListChanged: checkPeripheralBatteries()
+
+    property Connections nativeSyncLinks: Connections {
+        target: NiriState
+        function onWorkspacesChanged() { root.syncWallpaper(); }
+    }
+    property Connections weatherSyncLink: Connections {
+        target: WeatherState
+        function onSectionChanged() { root.syncNightLight(); }
+    }
+    property Connections mirrorScreenLink: Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.nativeSession && (MirrorState.section || {}).active) MirrorState.recheck(root.preferences);
+        }
+    }
+
     function accept(data) {
         try {
             const next = JSON.parse(data);
             if (!next.apps || !next.system || !next.niri) {
                 if (!snapshotWarning) { snapshotWarning = true; console.warn("Incomplete desktop backend snapshot; keeping the previous state."); statusMessage = "Desktop backend sent an incomplete snapshot. Check the shell log."; statusError = true; statusTimer.restart(); } return;
             }
+            if (next.notificationHistory === undefined && snapshot.notificationHistory !== undefined)
+                next.notificationHistory = snapshot.notificationHistory;
             snapshotWarning = false; const resultChanged = next.lastResult && JSON.stringify(next.lastResult) !== JSON.stringify(lastResult);
             const ownership = Pending.received(pendingState, next.actionPending, resultChanged ? next.lastResult : null);
             if (ownership.invalid) console.warn("Invalid desktop backend message: actionPending ownership");
             pendingState = ownership.state;
-            pendingActions = ownership.state.pending;
+            if (ownership.state.pending !== pendingActions) pendingActions = ownership.state.pending;
             const oldBrightness = system.brightness;
             // Keep delegate identities stable between polls, especially during a drag.
             if (Identity.keep(next, snapshot, "niri", niri, draggingWindow)) next.niri = niri;
@@ -308,40 +388,14 @@ QtObject {
             // Stable references keep bindings from re-evaluating every poll; the merged system caches in SystemMerge.js.
             if (Identity.keep(next, snapshot, "displays", snapshot.displays)) next.displays = snapshot.displays;
             snapshot = next;
-            // Q1/Q2/Q4 A/B window. The counters are a diagnostic: a throw in them must not take the
-            // state update down with it (#211 follow-up: the compare read a field of null and
-            // backendReady never turned true).
-            if (!demo && !settingsApp && !backendDemo) {
+            if (nativeSession && abCompare) {
                 try { NativeState.compareSections(next, system, apps, niri, draggingWindow); }
                 catch (error) { console.warn("A/B compare skipped:", error); }
-            }
-            // Q4 session-daemon sync at the backend's 2 s poll cadence (desktop_backend.py's
-            // state_snapshot loop owned wlsunset/swayidle and re-checked the mirror there —
-            // the native services now own them, driven from the snapshot hook with the
-            // resolved weather place and the merged AC state).
-            if (!demo && !settingsApp && !backendDemo) {
-                WeatherState.sync(preferences); // Q5: resolves the native weather place (ipwho.is detect) at the poll cadence
-            // Q5 leg 2: the native playlist scheduler (daemon ownership + deadline machine). The
-            // write/run closures keep WallpaperState ShellState-free; the backend stays the A/B
-            // window (spawned with --no-wallpaper) and still owns user-initiated saves.
-            WallpaperState.sync(preferences,
-                Array.from(new Set((next.niri.workspaces || []).map(item => item.output).filter(name => name))),
-                ((next.batterySaver || {}).active === true),
-                (key, value, token) => send("setting", {key: key, value: value, token: token}),
-                (action, payload) => run(action, payload));
-            NightLightState.sync(preferences, ((WeatherState.section || {}).location) || ((next.weather || {}).location) || null);
-                IdleState.sync(preferences, (system.battery || {}).acOnline === true);
-                MirrorState.recheck(preferences);
             }
             FeatureCatalog.validate(next.catalogValidation);
             const wasReady = backendReady;
             backendReady = true; restartDelay = 2000;
             if (statusError && statusMessage.indexOf("Desktop backend stopped") === 0) { statusMessage = ""; statusError = false; }
-            if (!demo && !settingsApp) {
-                const low = PeripheralBatteries.check(system.peripheralBatteries || [], preferences.peripheralBatteryAlerts !== false,
-                    preferences.peripheralBatteryThreshold);
-                if (low.length) Notifications.local("Device battery low", low.map(device => device.name + " · " + Math.round(device.percentage) + "%").join("\n"));
-            }
             if (!wasReady && stayAwake && !settingsApp) run("idleInhibit", {value: true});
             if (oldBrightness && next.system.brightness && oldBrightness.available && next.system.brightness.available
                     && oldBrightness.percent !== next.system.brightness.percent) {
@@ -374,6 +428,7 @@ QtObject {
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-weather"] : []) // Q5: WeatherState.qml owns weather; the backend section stays fetch-idle (A/B window)
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-wallpaper"] : []) // Q5 leg 2: WallpaperState.qml owns the scheduler; the backend keeps user saves (A/B window)
             .concat(!root.backendDemo && !root.settingsApp ? ["--no-system-probes"] : []) // CPU plan P3: NativeState/SystemMerge own audio/microphone/network/power profiles; the backend stops their fork+exec probes (idle CPU)
+            .concat(!root.backendDemo && !root.settingsApp && !root.abCompare ? ["--no-native-overlap"] : []) // Native services own battery/cpu/mem/bluetooth/privacy/apps/niri; keep backend to file-gap probes only
         stdinEnabled: true
         running: true
         stdout: SplitParser { onRead: data => root.accept(data) }

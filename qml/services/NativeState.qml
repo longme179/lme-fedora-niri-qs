@@ -12,6 +12,7 @@ import QtQuick
 import Quickshell
 import "SystemMerge.js" as SystemMerge
 import "PeripheralIdentity.js" as Peripheral
+import "NativeCache.js" as NativeCache
 
 QtObject {
     id: root
@@ -36,8 +37,6 @@ QtObject {
     // SystemMerge.sameSections failed by reference, and `system` changed identity — re-running
     // every ShellState.system-derived binding, including the Repeater models whose VDM rebuilds
     // were the multi-second GUI stalls of runs s1-n10-b/fix/fix2.
-    property var sectionCache: ({})
-    property var sectionsPrevious: null
     readonly property var baseSections: {
         if (backendDemo || settingsApp) return null;
         const bluetooth = BluetoothState.sectionFor(ShellState.preferences.bluetoothAdapter);
@@ -49,25 +48,16 @@ QtObject {
                 network: stable("network", NetworkState.state),
                 cpu: fields.cpu, memoryPercent: fields.memoryPercent,
                 memoryUsedGiB: fields.memoryUsedGiB, memoryTotalGiB: fields.memoryTotalGiB};
-        const previous = sectionsPrevious;
-        if (previous) {
-            let same = true;
-            for (const key in next) if (next[key] !== previous[key]) { same = false; break; }
-            if (same) return previous;
-        }
-        sectionsPrevious = next;   // stable() self-manages its cache entries; no wipe needed
-        return next;
+        return NativeCache.sameBase(next);
     }
 
     // Keeps the last value per key and returns it while the source value compares equal by
     // content, so equal-but-fresh section objects (AudioState/PowerState/BluetoothState build
-    // new objects per re-evaluation) don't ripple identity into baseSections. Bounded: the
-    // sections are small summaries; the scan lists ride NetworkState's own identity hold.
+    // new objects per re-evaluation) don't ripple identity into baseSections. Stored in
+    // NativeCache.js (non-reactive .pragma library) so reading/updating inside a binding never
+    // triggers QML binding loops.
     function stable(key, value) {
-        const previous = sectionCache[key];
-        if (previous !== undefined && JSON.stringify(previous) === JSON.stringify(value)) return previous;
-        sectionCache[key] = value;
-        return value;
+        return NativeCache.stable(key, value);
     }
 
     function merge(backend) {

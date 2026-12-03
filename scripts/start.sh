@@ -64,38 +64,18 @@ fi
 if "$demo"; then
     export LME_SHELL_DEMO=1
     if "$preview"; then export LME_SHELL_PREVIEW=1; fi
-elif "$restore_wallpaper"; then
-    if [[ -z "$wallpaper" ]] && command -v python3 >/dev/null; then
-        wallpaper="$(python3 - <<'PY'
-import json
-import os
-from pathlib import Path
-path = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "lme-shell/settings.json"
-try:
-    value = json.loads(path.read_text()).get("wallpaper", "")
-    if isinstance(value, str) and "\n" not in value and "\0" not in value:
-        print(value, end="")
-except (OSError, ValueError, AttributeError):
-    pass
-PY
-        )"
+elif command -v python3 >/dev/null; then
+    restore_args=(--restore-session)
+    if ! "$restore_wallpaper"; then
+        restore_args+=(--no-wallpaper)
+    elif [[ -n "$wallpaper" ]]; then
+        restore_args+=(--restore-wallpaper "$wallpaper")
     fi
-    if [[ -n "$wallpaper" ]]; then
-        if [[ ! -f "$wallpaper" ]]; then
-            printf 'Warning: saved wallpaper is unavailable: %s\n' "$wallpaper" >&2
-        elif ! command -v python3 >/dev/null; then
-            printf 'Warning: Python is unavailable; wallpaper restoration was skipped.\n' >&2
-        else
-            if ! python3 "$repo_dir/scripts/desktop_backend.py" --restore-wallpaper "$wallpaper"; then
-                printf 'Warning: wallpaper restoration failed; starting the shell anyway.\n' >&2
-            fi
-        fi
+    if ! python3 "$repo_dir/scripts/desktop_backend.py" "${restore_args[@]}"; then
+        printf 'Warning: session restoration failed; starting the shell anyway.\n' >&2
     fi
-fi
-if ! "$demo" && command -v python3 >/dev/null; then
-    if ! python3 "$repo_dir/scripts/desktop_backend.py" --restore-displays; then
-        printf 'Warning: confirmed display restoration failed; starting the shell anyway.\n' >&2
-    fi
+elif "$restore_wallpaper" && [[ -n "$wallpaper" ]]; then
+    printf 'Warning: Python is unavailable; wallpaper restoration was skipped.\n' >&2
 fi
 if ! "$demo"; then
     log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/lme-shell/log"

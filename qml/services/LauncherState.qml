@@ -9,6 +9,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "NativeCache.js" as NativeCache
 
 QtObject {
     id: root
@@ -45,30 +46,40 @@ QtObject {
         for (let index = 0; index < values.length; index++) {
             const entry = values[index];
             if (!entry.name || !entry.command || !entry.command.length) continue; // backend drops nameless/no-exec entries
-            apps.push({id: entry.id + ".desktop", name: entry.name, icon: entry.icon || "",
-                       terminal: entry.runInTerminal === true, genericName: entry.genericName || "",
-                       comment: entry.comment || "", keywords: Array.from(entry.keywords || [])});
+            const id = entry.id + ".desktop";
+            const genericName = entry.genericName || "";
+            const comment = entry.comment || "";
+            const keywords = Array.from(entry.keywords || []);
+            const nameLower = entry.name.toLowerCase();
+            const otherLower = [genericName, comment, id, keywords.join(" ")].join(" ").toLowerCase();
+            apps.push({id: id, name: entry.name, icon: entry.icon || "",
+                       terminal: entry.runInTerminal === true, genericName: genericName,
+                       comment: comment, keywords: keywords,
+                       _nameLower: nameLower, _otherLower: otherLower,
+                       _words: nameLower.split(/[^a-z0-9]+/).filter(Boolean)});
         }
-        apps.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id));
+        apps.sort((a, b) => (a._nameLower < b._nameLower ? -1 : a._nameLower > b._nameLower ? 1 : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
         return apps;
     }
 
-    // Port of launcher_history.py::snapshot — decayed scores over the validated store.
+    // Port of launcher_history.py::snapshot — decayed scores over the validated store, cached per (store, UTC day).
     function usage(rankingEnabled) {
         if (!nativeMode || rankingEnabled === false) return {};
         const now = Date.now() / 1000;
         const today = utcDay(now);
-        const scores = {};
-        for (const app in store) {
-            const item = store[app];
-            let weight = 0;
-            for (const day in item.days) {
-                const age = Math.max(0, Math.round((today - daySeconds(day)) / 86400));
-                weight += item.days[day] * Math.pow(0.5, age / halfLifeDays);
+        return NativeCache.cachedUsage(store, today, rankingEnabled !== false, () => {
+            const scores = {};
+            for (const app in store) {
+                const item = store[app];
+                let weight = 0;
+                for (const day in item.days) {
+                    const age = Math.max(0, Math.round((today - daySeconds(day)) / 86400));
+                    weight += item.days[day] * Math.pow(0.5, age / halfLifeDays);
+                }
+                scores[app] = {score: weight * launchSecondsPerEvent, last: Math.min(now, item.last)};
             }
-            scores[app] = {score: weight * launchSecondsPerEvent, last: Math.min(now, item.last)};
-        }
-        return scores;
+            return scores;
+        });
     }
 
     // Port of launcher_history.py::record — bounded, validated, atomic store update.

@@ -17,8 +17,8 @@ Loader {
     property bool compact: false
     property real titleBudget: 360
     readonly property var catalogEntry: BarRegistry.info(moduleId)
-    readonly property var battery: ShellState.system.battery || {}
-    readonly property var player: ShellState.demo ? null : Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
+    readonly property var battery: moduleId === "battery" ? (ShellState.system.battery || {}) : ({})
+    readonly property var player: moduleId === "media" && !ShellState.demo ? (Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null) : null
     readonly property bool available: moduleId === "launchpad" ? ShellState.preferences.launchpadEnabled !== false : moduleId === "privacy" ? ShellState.preferences.privacyIndicators !== false && PrivacyState.indicators.length > 0 : moduleId === "activity" ? ShellState.preferences.activityEnabled !== false : moduleId === "tray" ? !ShellState.demo && SystemTray.items.values.length > 0 : moduleId === "ime" ? ImeState.available : moduleId === "battery" ? battery.available === true : moduleId === "media" ? player !== null : true
     active: available && catalogEntry.enabled !== false
     visible: active
@@ -54,38 +54,64 @@ Loader {
             id: workspaceScroller
             implicitWidth: Math.min(workspaceRow.implicitWidth, root.compact ? 150 : 280)
             contentWidth: workspaceRow.implicitWidth; contentHeight: height
-            clip: true; flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+            clip: contentWidth > width; flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+            ListModel { id: wsModel }
+            readonly property var workspaceList: ShellState.workspacesFor(root.screenInfo)
+            function syncWorkspaces() {
+                const list = workspaceList || [];
+                const len = list.length;
+                while (wsModel.count > len) wsModel.remove(wsModel.count - 1);
+                for (let i = 0; i < len; i++) {
+                    const w = list[i];
+                    const wid = Number(w.id || 0);
+                    const idx = Number(w.idx || 0);
+                    const label = String(w.name || idx);
+                    const focused = w.is_focused === true;
+                    if (i < wsModel.count) {
+                        const row = wsModel.get(i);
+                        if (row.wsId !== wid) wsModel.setProperty(i, "wsId", wid);
+                        if (row.wsLabel !== label) wsModel.setProperty(i, "wsLabel", label);
+                        if (row.wsFocused !== focused) wsModel.setProperty(i, "wsFocused", focused);
+                    } else {
+                        wsModel.append({wsId: wid, wsLabel: label, wsFocused: focused});
+                    }
+                }
+            }
+            onWorkspaceListChanged: syncWorkspaces()
+            Component.onCompleted: syncWorkspaces()
             Row {
                 id: workspaceRow
                 height: 30; spacing: 4
                 Repeater {
-                    model: ShellState.workspacesFor(root.screenInfo)
+                    model: wsModel
                     delegate: LiquidButton {
                         id: workspace
-                        required property var modelData
-                        width: modelData.is_focused ? 42 : 34; height: 30; implicitHeight: 30
+                        required property real wsId
+                        required property string wsLabel
+                        required property bool wsFocused
+                        width: wsFocused ? 42 : 34; height: 30; implicitHeight: 30
                         // This nested viewport has no vertical overdraw; retain width/radius motion.
                         scale: 1
                         leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
                         Behavior on width { MotionAnimation {} }
-                        Accessible.name: "Workspace " + (modelData.name || modelData.idx)
-                        selected: modelData.is_focused
+                        Accessible.name: "Workspace " + wsLabel
+                        selected: wsFocused
                         selectionColor: Theme.workspaceActive
-                        palette.buttonText: modelData.is_focused ? Theme.workspaceText : Theme.barMuted
+                        palette.buttonText: wsFocused ? Theme.workspaceText : Theme.barMuted
                         background: Rectangle {
-                            radius: workspace.modelData.is_focused ? 12 : 15
-                            color: workspace.modelData.is_focused ? Theme.workspaceActive : workspace.hovered ? Theme.barHover : "transparent"
+                            radius: workspace.wsFocused ? 12 : 15
+                            color: workspace.wsFocused ? Theme.workspaceActive : workspace.hovered ? Theme.barHover : "transparent"
                             border.width: workspace.visualFocus ? 2 : 0; border.color: Theme.text
                             Behavior on color { ColorAnimation { duration: Theme.animationDuration } }
                             Behavior on radius { MotionAnimation {} }
                         }
                         contentItem: LabelText {
-                            text: workspace.modelData.name || workspace.modelData.idx
+                            text: workspace.wsLabel
                             color: workspace.palette.buttonText
                             font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight
                             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
                         }
-                        onClicked: if (!BarGestures.perform(root.moduleId, "left", root.screenInfo)) ShellState.run("workspace", {id: modelData.id})
+                        onClicked: if (!BarGestures.perform(root.moduleId, "left", root.screenInfo)) ShellState.run("workspace", {id: wsId})
                         onActiveFocusChanged: if (activeFocus) workspaceScroller.contentX = Math.max(0, Math.min(x, workspaceScroller.contentWidth - workspaceScroller.width))
                     }
                 }
@@ -113,8 +139,8 @@ Loader {
         LiquidButton {
             id: statusButton
             readonly property date now: clock.date
-            readonly property var audio: ShellState.system.audio || {}
-            readonly property var network: ShellState.system.network || {}
+            readonly property var audio: root.moduleId === "audio" ? (ShellState.system.audio || {}) : ({})
+            readonly property var network: root.moduleId === "network" ? (ShellState.system.network || {}) : ({})
             readonly property string caption: root.moduleId === "clock" ? Qt.locale("en_US").toString(now, root.compact ? "HH:mm" : "ddd, MMM d  ·  HH:mm")
                 : root.moduleId === "audio" ? audio.available ? audio.muted ? "Mute" : Math.round(audio.volume) + "%" : "—"
                 : root.moduleId === "network" ? network.connected ? network.ssid === "Ethernet" ? "Ethernet" : "Wi-Fi" : "Offline"
@@ -134,7 +160,7 @@ Loader {
                     id: content
                     anchors.centerIn: parent; spacing: 6
                     ShellIcon { visible: root.moduleId !== "clock"; name: BarRegistry.info(root.moduleId).icon; color: root.moduleId === "battery" && root.battery.percent < 20 ? Theme.red : Theme.barMuted; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter }
-                    LabelText { id: statusText; text: statusButton.caption; color: Theme.barText; width: Math.max(0, statusButton.width - (root.moduleId === "clock" ? 24 : 48)); elide: Text.ElideRight; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight; anchors.verticalCenter: parent.verticalCenter }
+                    LabelText { id: statusText; text: statusButton.caption; color: Theme.barText; width: Math.max(0, statusButton.width - (root.moduleId === "clock" ? 24 : 48)); elide: Text.ElideRight; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight; font.features: root.moduleId === "clock" || root.moduleId === "resources" || root.moduleId === "battery" || root.moduleId === "audio" ? ({ "tnum": 1 }) : ({}); anchors.verticalCenter: parent.verticalCenter }
                 }
             }
             SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.moduleId === "clock" }

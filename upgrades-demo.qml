@@ -34,10 +34,10 @@ ShellRoot {
         }
     }
     Component { id: settingsView; SettingsView { page: root.page; onCloseRequested: Qt.quit() } }
-    Component { id: launcher; Launcher {} }
-    Component { id: control; ControlCenter {} }
-    Component { id: wifi; WifiPanel {} }
-    Component { id: notifications; NotificationCenter {} }
+    Component { id: launcher; Launcher { presented: true } }
+    Component { id: control; ControlCenter { presented: true } }
+    Component { id: wifi; WifiPanel { presented: true } }
+    Component { id: notifications; NotificationCenter { presented: true } }
     Component { id: desktop; DesktopPreview {} }
     function find(item, name) {
         if (!item) return null;

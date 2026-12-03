@@ -17,28 +17,44 @@ ColumnLayout {
     property bool saving: false
     property string editingId: ""
     property string error: ""
+    property string draftName: ""
+    property string draftCommand: ""
+    property int draftKindIndex: 0
+    property int draftModeIndex: 0
+    property string draftCwd: ""
     readonly property var entries: ShellState.preferences.launchpadEntries || ({})
     readonly property var matches: Search.apps(filter.text,Object.keys(entries).map(id=>Object.assign({id:id},entries[id])))
     function edit(id) {
-        editingId=id; const entry=entries[id] || {name:"",command:"",kind:"command",terminal:false,cwd:""};
-        title.text=entry.name; command.text=entry.command; kind.currentIndex=entry.kind==="bash" ? 1 : 0;
-        mode.currentIndex=entry.terminal ? 1 : 0; folder.text=entry.cwd; editing=true;
+        editingId = id; const entry = entries[id] || {name: "", command: "", kind: "command", terminal: false, cwd: ""};
+        draftName = entry.name; draftCommand = entry.command; draftKindIndex = entry.kind === "bash" ? 1 : 0;
+        draftModeIndex = entry.terminal ? 1 : 0; draftCwd = entry.cwd; error = ""; editing = true;
     }
     function save() {
-        if(!title.text.trim() || !command.text.trim()) { error="Enter a name and command first.";return; }
-        const id=editingId || "task-"+Date.now()+"-"+Math.floor(Math.random()*100000);
-        saving=true; ShellState.run("setting",{key:"launchpadEntries",token:id,value:{name:title.text,command:command.text,kind:kind.currentIndex ? "bash" : "command",terminal:mode.currentIndex===1,cwd:folder.text}});
+        if (!draftName.trim() || !draftCommand.trim()) { error = "Enter a name and command first."; return; }
+        const id = editingId || "task-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+        saving = true; ShellState.run("setting", {key: "launchpadEntries", token: id, value: {name: draftName, command: draftCommand, kind: draftKindIndex ? "bash" : "command", terminal: draftModeIndex === 1, cwd: draftCwd}});
     }
     Connections {
         target: ShellState
         function onLastResultChanged() {
-            const result=ShellState.lastResult;
-            if(result && result.action==="setting" && !result.pending && root.saving) { root.saving=false; if(result.ok) { root.editing=false;root.error=""; } else root.error=result.message; }
+            const result = ShellState.lastResult;
+            if (result && result.action === "setting" && !result.pending && root.saving) { root.saving = false; if (result.ok) { root.editing = false; root.error = ""; } else root.error = result.message; }
         }
     }
-    FileDialog {
-        id: binary; title:"Choose a script or executable"
-        onAccepted: { const path=decodeURIComponent(selectedFile.toString().replace(/^file:\/\//,""));command.text='"'+path.replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'"';kind.currentIndex=0; }
+    Loader {
+        id: binaryLoader
+        active: false
+        onLoaded: (item as FileDialog).open()
+        sourceComponent: FileDialog {
+            title: "Choose a script or executable"
+            onAccepted: {
+                const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""));
+                root.draftCommand = '"' + path.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+                root.draftKindIndex = 0;
+                binaryLoader.active = false;
+            }
+            onRejected: binaryLoader.active = false
+        }
     }
     RowLayout {
         Layout.fillWidth:true
@@ -47,6 +63,7 @@ ColumnLayout {
     }
     ListView {
         id:list; Layout.fillWidth:true; Layout.preferredHeight:Math.min(280,Math.max(60,contentHeight)); clip:true
+        reuseItems:true; cacheBuffer:250
         model:root.matches; spacing:8; boundsBehavior:Flickable.StopAtBounds; ScrollBar.vertical:ScrollBar {}
         delegate: Rectangle {
             id:row; required property var modelData; width:list.width-8; height:100; radius:16; color:Theme.surface
@@ -65,36 +82,50 @@ ColumnLayout {
         }
     }
     LabelText { visible:!root.matches.length; text:"No commands yet. Add a binary command or paste a Bash script."; color:Theme.muted; wrapMode:Text.Wrap; Layout.fillWidth:true }
-    ColumnLayout {
-        visible:root.editing; Layout.fillWidth:true; spacing:10
-        LabelText { text:root.editingId ? "Edit command" : "New command"; font.weight:Font.Bold }
-        ExpressiveField { id:title; objectName:"launchpadName"; Layout.fillWidth:true; placeholderText:"Name"; maximumLength:80; Accessible.name:"Command name" }
-        RowLayout {
-            Layout.fillWidth:true
-            LiquidComboBox { id:kind; objectName:"launchpadKind"; model:["Executable + arguments","Bash script"]; Accessible.name:"Command type" }
-            LiquidComboBox { id:mode; objectName:"launchpadMode"; model:["Background","Terminal"]; Accessible.name:"Launch mode" }
-            LiquidButton { text:"Browse…"; onClicked:binary.open() }
-        }
-        Rectangle {
-            Layout.fillWidth:true; Layout.preferredHeight:150; radius:14; color:Theme.surface; border.color:Theme.border
-            ScrollView { anchors.fill:parent; anchors.margins:10; clip:true
-                TextArea { id:command; objectName:"launchpadCommand"; placeholderText:"Executable and arguments, or paste Bash here"; wrapMode:TextEdit.Wrap; color:Theme.text; font.family:Theme.fontFamily; selectByMouse:true; Accessible.name:"Command or Bash script" }
+    Loader {
+        active: root.editing
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: ColumnLayout {
+            spacing: 10
+            LabelText { text: root.editingId ? "Edit command" : "New command"; font.weight: Font.Bold }
+            ExpressiveField { id: title; objectName: "launchpadName"; Layout.fillWidth: true; placeholderText: "Name"; maximumLength: 80; text: root.draftName; onTextEdited: root.draftName = text; Accessible.name: "Command name" }
+            RowLayout {
+                Layout.fillWidth: true
+                LiquidComboBox { id: kind; objectName: "launchpadKind"; model: ["Executable + arguments", "Bash script"]; currentIndex: root.draftKindIndex; onActivated: root.draftKindIndex = currentIndex; Accessible.name: "Command type" }
+                LiquidComboBox { id: mode; objectName: "launchpadMode"; model: ["Background", "Terminal"]; currentIndex: root.draftModeIndex; onActivated: root.draftModeIndex = currentIndex; Accessible.name: "Launch mode" }
+                LiquidButton { text: "Browse…"; onClicked: binaryLoader.active = true }
             }
-        }
-        ExpressiveField { id:folder; Layout.fillWidth:true; placeholderText:"Working directory (empty = home)"; Accessible.name:"Working directory" }
-        LabelText { text:root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color:root.error ? Theme.red : Theme.muted; wrapMode:Text.Wrap; Layout.fillWidth:true; font.pixelSize:12 }
-        RowLayout {
-            LiquidButton { objectName:"launchpadSave"; text:"Save"; enabled:!ShellState.pendingActions.setting; onClicked:root.save() }
-            LiquidButton { text:"Cancel"; onClicked:root.editing=false }
-            Item { Layout.fillWidth:true }
-            LiquidButton { text:"Delete"; visible:!!root.editingId; enabled:!ShellState.pendingActions.setting; onClicked:{
-                const id = root.editingId;
-                const gone = root.entries[id] || null;
-                root.saving=true;
-                ShellState.run("setting",{key:"launchpadEntries",token:id,value:null});
-                if (gone) UndoState.offer("Removed " + (gone.name || "command"),
-                    () => ShellState.run("setting",{key:"launchpadEntries",token:id,value:gone}));
-            } }
+            Rectangle {
+                Layout.fillWidth: true; Layout.preferredHeight: 150; radius: 14; color: Theme.surface; border.color: Theme.border
+                ScrollView {
+                    anchors.fill: parent; anchors.margins: 10; clip: true
+                    TextArea {
+                        id: command; objectName: "launchpadCommand"; placeholderText: "Executable and arguments, or paste Bash here"
+                        wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fontFamily; selectByMouse: true
+                        text: root.draftCommand; onTextChanged: if (text !== root.draftCommand) root.draftCommand = text
+                        Accessible.name: "Command or Bash script"
+                    }
+                }
+            }
+            ExpressiveField { id: folder; Layout.fillWidth: true; placeholderText: "Working directory (empty = home)"; text: root.draftCwd; onTextEdited: root.draftCwd = text; Accessible.name: "Working directory" }
+            LabelText { text: root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color: root.error ? Theme.red : Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
+            RowLayout {
+                LiquidButton { objectName: "launchpadSave"; text: "Save"; enabled: !ShellState.pendingActions.setting; onClicked: root.save() }
+                LiquidButton { text: "Cancel"; onClicked: root.editing = false }
+                Item { Layout.fillWidth: true }
+                LiquidButton {
+                    text: "Delete"; visible: !!root.editingId; enabled: !ShellState.pendingActions.setting
+                    onClicked: {
+                        const id = root.editingId;
+                        const gone = root.entries[id] || null;
+                        root.saving = true;
+                        ShellState.run("setting", {key: "launchpadEntries", token: id, value: null});
+                        if (gone) UndoState.offer("Removed " + (gone.name || "command"),
+                            () => ShellState.run("setting", {key: "launchpadEntries", token: id, value: gone}));
+                    }
+                }
+            }
         }
     }
 }

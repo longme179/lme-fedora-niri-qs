@@ -19,34 +19,16 @@ layout(std140, binding = 0) uniform buf {
     vec4 bands2;
 };
 
-const float PI = 3.141592653589793;
+float triWave(float x) {
+    return abs(fract(x * 0.15915494) * 2.0 - 1.0) * 2.0 - 1.0;
+}
 
-float sdSegment(vec2 p, vec2 a, vec2 b) {
+float sdSegmentSq(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a;
     vec2 ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-    return length(pa - ba * h);
-}
-
-float getBandNorm(int idx) {
-    float val = 0.0;
-    if (idx == 0) val = bands0.x;
-    else if (idx == 1) val = bands0.y;
-    else if (idx == 2) val = bands0.z;
-    else if (idx == 3) val = bands0.w;
-    else if (idx == 4) val = bands1.x;
-    else if (idx == 5) val = bands1.y;
-    else if (idx == 6) val = bands1.z;
-    else if (idx == 7) val = bands1.w;
-    else if (idx == 8) val = bands2.x;
-    else if (idx == 9) val = bands2.y;
-    return 1.0 - clamp((val + 12.0) / 24.0, 0.0, 1.0);
-}
-
-vec2 getBandPoint(int idx, float topMargin, float availH) {
-    float px = (float(idx) + 0.5) * (itemSize.x / 10.0);
-    float py = topMargin + getBandNorm(idx) * availH;
-    return vec2(px, py);
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+    vec2 d = pa - ba * h;
+    return dot(d, d);
 }
 
 void main() {
@@ -60,63 +42,78 @@ void main() {
     float botMargin = bands2.w > 0.0 ? bands2.w : 30.0;
     float availH = max(itemSize.y - topMargin - botMargin, 1.0);
     float sc = scale > 0.0 ? scale : 1.0;
+    float invFade = 1.0 - fade;
+    float colStep = itemSize.x * 0.1;
 
-    vec4 accum = vec4(0.0);
+    // Precompute all 10 band coordinates once per fragment.
+    vec2 pts[10];
+    pts[0] = vec2(0.5 * colStep, topMargin + (1.0 - clamp((bands0.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[1] = vec2(1.5 * colStep, topMargin + (1.0 - clamp((bands0.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[2] = vec2(2.5 * colStep, topMargin + (1.0 - clamp((bands0.z + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[3] = vec2(3.5 * colStep, topMargin + (1.0 - clamp((bands0.w + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[4] = vec2(4.5 * colStep, topMargin + (1.0 - clamp((bands1.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[5] = vec2(5.5 * colStep, topMargin + (1.0 - clamp((bands1.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[6] = vec2(6.5 * colStep, topMargin + (1.0 - clamp((bands1.z + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[7] = vec2(7.5 * colStep, topMargin + (1.0 - clamp((bands1.w + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[8] = vec2(8.5 * colStep, topMargin + (1.0 - clamp((bands2.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
+    pts[9] = vec2(9.5 * colStep, topMargin + (1.0 - clamp((bands2.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
 
-    for (int s = 0; s < 4; ++s) {
-        float r = (s == 0 ? 9.0 : (s == 1 ? 4.5 : (s == 2 ? 2.25 : 1.1))) * sc;
-        float alpha = s == 0 ? 0.35 : (s == 1 ? 0.65 : (s == 2 ? 0.90 : 1.00));
-        vec3 strandCol = s == 3 ? vec3(1.0) : mix(accentColor.rgb, vec3(1.0), float(s) * 0.25);
+    // Two-pass lightning (outer arc + bright core) with 4 sub-segments and triangle-wave jitter.
+    float minDistSqOuter = 1e12;
+    float minDistSqCore = 1e12;
+    float padX = 36.0 * sc;
+    float padY = 36.0 * sc;
 
-        float minDist = 1e6;
-        int steps = s == 3 ? 6 : 8;
+    for (int i = 0; i < 9; ++i) {
+        if (float(i) > progress) break;
+        float fraction = clamp(progress - float(i), 0.0, 1.0);
+        if (fraction <= 0.0) break;
 
-        for (int i = 0; i < 9; ++i) {
-            if (float(i) > progress) break;
-            float fraction = clamp(progress - float(i), 0.0, 1.0);
-            if (fraction <= 0.0) break;
+        vec2 p1 = pts[i];
+        vec2 p2 = pts[i + 1];
+        if (p.x < min(p1.x, p2.x) - padX || p.x > max(p1.x, p2.x) + padX) continue;
+        if (p.y < min(p1.y, p2.y) - padY || p.y > max(p1.y, p2.y) + padY) continue;
 
-            vec2 p1 = getBandPoint(i, topMargin, availH);
-            vec2 p2 = getBandPoint(i + 1, topMargin, availH);
+        vec2 prevOuter = p1;
+        vec2 prevCore = p1;
+        for (int j = 1; j <= 4; ++j) {
+            float t = min(float(j) * 0.25, fraction);
+            vec2 c = mix(p1, p2, t);
+            float env = 4.0 * t * (1.0 - t); // cheap parabolic envelope matching sin(t*PI)
+            float fi = float(i);
+            float fj = float(j);
 
-            if (p.x < min(p1.x, p2.x) - 45.0 * sc || p.x > max(p1.x, p2.x) + 45.0 * sc) {
-                continue;
-            }
+            float wx = triWave(time * 3.0 + fi + fj) * 8.0 * sc * env;
+            float wy = triWave(time * 2.5 + fi - fj + 1.57) * 11.0 * sc * env;
+            float nx = triWave(time * 10.0 + fi + fj) * 9.0 * sc * env * invFade;
+            float ny = triWave(time * 8.0 - fi + fj + 1.57) * 11.0 * sc * env * invFade;
 
-            vec2 prevPt = p1;
+            vec2 currOuter = c + vec2(wx + nx, wy + ny);
+            vec2 currCore = c + vec2(nx * 0.35, ny * 0.35);
 
-            for (int j = 1; j <= 8; ++j) {
-                if (j > steps) break;
-                float t = float(j) / float(steps);
-                if (t > fraction) t = fraction;
+            minDistSqOuter = min(minDistSqOuter, sdSegmentSq(p, prevOuter, currOuter));
+            minDistSqCore = min(minDistSqCore, sdSegmentSq(p, prevCore, currCore));
 
-                vec2 c = mix(p1, p2, t);
-                float envelope = sin(t * PI);
-                float noiseAmpX = (s == 3 ? 1.0 : float(4 - s) * 4.0) * sc;
-                float noiseAmpY = (s == 3 ? 1.0 : float(4 - s) * 5.0) * sc;
-
-                float sepWaveX = (s < 2) ? sin(time * 3.0 + float(i + j + s)) * 9.0 * sc * envelope : 0.0;
-                float sepWaveY = (s < 2) ? cos(time * 2.5 + float(i - j - s)) * 13.5 * sc * envelope : 0.0;
-
-                float noiseX = sin(time * float(10 + s) + float(i + j)) * cos(time * 8.0 - float(i - j)) * noiseAmpX * envelope * (1.0 - fade);
-                float noiseY = cos(time * float(9 - s) + float(i - j)) * sin(time * 7.0 + float(i - j)) * noiseAmpY * envelope * (1.0 - fade);
-
-                vec2 currPt = c + vec2(sepWaveX + noiseX, sepWaveY + noiseY);
-
-                float d = sdSegment(p, prevPt, currPt);
-                minDist = min(minDist, d);
-
-                prevPt = currPt;
-                if (t >= fraction) break;
-            }
+            prevOuter = currOuter;
+            prevCore = currCore;
+            if (t >= fraction) break;
         }
-
-        float strokeA = clamp(r + 1.0 - minDist, 0.0, 1.0) * alpha;
-        vec4 layer = vec4(strandCol * strokeA, strokeA);
-
-        accum = layer + accum * (1.0 - layer.a);
     }
 
-    accum *= (1.0 - fade) * qt_Opacity;
-    fragColor = accum;
+    float dOuter = sqrt(minDistSqOuter);
+    float dCore = sqrt(minDistSqCore);
+
+    // Composite glow, mid-arc, and hot white core from the two distance fields.
+    vec4 accum = vec4(0.0);
+    float a0 = clamp(8.5 * sc + 1.0 - dOuter, 0.0, 1.0) * 0.35;
+    accum = vec4(accentColor.rgb * a0, a0);
+
+    float a1 = clamp(4.0 * sc + 1.0 - dOuter, 0.0, 1.0) * 0.65;
+    vec3 c1 = mix(accentColor.rgb, vec3(1.0), 0.35);
+    accum = vec4(c1 * a1, a1) + accum * (1.0 - a1);
+
+    float a2 = clamp(1.4 * sc + 1.0 - dCore, 0.0, 1.0);
+    accum = vec4(vec3(a2), a2) + accum * (1.0 - a2);
+
+    fragColor = accum * invFade * qt_Opacity;
 }

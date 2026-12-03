@@ -8,12 +8,16 @@ QtObject {
     property var alerts: ({})
 
     function check(devices, enabled, threshold) {
+        if (!devices || !devices.length) return [];
         const next = Object.assign({}, alerts);
+        let mutated = false;
         const low = [];
         const limit = Math.max(5, Math.min(50, Number(threshold) || 20));
         for (const device of devices) {
             if (!device.id || device.connected === false) continue;
-            const previous = next[device.id] || {warned: false};
+            const existed = device.id in next;
+            const previous = existed ? next[device.id] : {warned: false};
+            const beforeWarned = previous.warned;
             if (device.charging === true) previous.warned = false;
             const percent = device.percentage;
             if (typeof percent === "number" && Number.isFinite(percent) && percent >= 0 && percent <= 100) {
@@ -23,13 +27,17 @@ QtObject {
                     low.push(device);
                 }
             }
+            if (!existed || previous.warned !== beforeWarned) mutated = true;
             // Refresh insertion order, so old disconnected identities cannot grow the ledger indefinitely.
             delete next[device.id];
             next[device.id] = previous;
         }
         const keys = Object.keys(next);
-        for (const key of keys.slice(0, Math.max(0, keys.length - 128))) delete next[key];
-        alerts = next;
+        if (keys.length > 128) {
+            for (const key of keys.slice(0, keys.length - 128)) delete next[key];
+            mutated = true;
+        }
+        if (mutated) alerts = next;
         return low;
     }
 }

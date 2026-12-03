@@ -66,8 +66,10 @@ QtObject {
     }
 
     function focus(): void {
-        if (enabled)
+        if (enabled) {
             lockContext.shouldReFocus();
+            if (screenLocked) startFocusBurst();
+        }
     }
 
     // Fallback chain: release the QS lock, then hand over to the already-tested
@@ -150,18 +152,29 @@ QtObject {
         onTriggered: root.screenLocked = true
     }
 
-    // ---- focus keepalive (niri drops lock-surface focus after resume) --------
+    // ---- focus settle burst (niri can drop lock-surface focus right after lock/resume) ---
+    // Bounded 3-tick burst avoids waking the CPU every 2 s while locked overnight.
+    property int focusBurstRemaining: 0
+    function startFocusBurst(): void {
+        focusBurstRemaining = 3;
+        focusHeartbeat.restart();
+    }
     property Timer focusHeartbeat: Timer {
-        interval: 2000
+        interval: 1000
         repeat: true
-        running: root.screenLocked
-        onTriggered: lockContext.shouldReFocus()
+        running: root.screenLocked && root.focusBurstRemaining > 0
+        onTriggered: {
+            root.focusBurstRemaining = Math.max(0, root.focusBurstRemaining - 1);
+            lockContext.shouldReFocus();
+        }
     }
     property Connections screensWatch: Connections {
         target: Quickshell
         function onScreensChanged() {
-            if (root.screenLocked)
+            if (root.screenLocked) {
                 Qt.callLater(() => lockContext.shouldReFocus());
+                root.startFocusBurst();
+            }
         }
     }
 
@@ -214,7 +227,14 @@ QtObject {
     // reload tears the engine down mid-lock and must never downgrade the file to
     // "unlocked" on the way out, or the reloaded shell abandons a still-locked
     // compositor session to niri's dead-locker screen (2026-11-16 deploy incident).
-    onScreenLockedChanged: if (screenLocked) writeRecoveryState(true)
+    onScreenLockedChanged: {
+        if (screenLocked) {
+            writeRecoveryState(true);
+            startFocusBurst();
+        } else {
+            focusBurstRemaining = 0;
+        }
+    }
 
     // ---- native router (PowerMenu "lock"; the backend stays the A/B fallback) --
     readonly property var handledActions: ["lock"]

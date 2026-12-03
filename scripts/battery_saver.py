@@ -37,14 +37,38 @@ class BatterySaver:
         self.outputs = outputs
         self.read_brightness, self.set_brightness = read_brightness, set_brightness
         self.read_profile, self.profiles, self.set_profile = read_profile, profiles, set_profile
+        self._load_stamp = ()
+        self._load_state = None
+        self._load_error = None
 
-    def _load(self):
+    def _load(self, *, fresh=False):
+        try:
+            st = os.stat(self.path)
+            stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except FileNotFoundError:
+            self._load_stamp = None
+            self._load_state = None
+            self._load_error = None
+            return None
+        except OSError:
+            stamp = ()
+        if not fresh and stamp and stamp == self._load_stamp:
+            if self._load_error is not None:
+                raise ValueError(self._load_error)
+            return self._load_state
         try:
             state = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
+            self._load_stamp = None
+            self._load_state = None
+            self._load_error = None
             return None
         except (OSError, ValueError, UnicodeError) as exc:
-            raise ValueError("Battery-saver restore data cannot be read; keep the saved journal for recovery") from exc
+            msg = "Battery-saver restore data cannot be read; keep the saved journal for recovery"
+            self._load_stamp = stamp
+            self._load_state = None
+            self._load_error = msg
+            raise ValueError(msg) from exc
         try:
             if (not isinstance(state, dict) or type(state.get("version")) is not int or state["version"] != 1
                     or type(state.get("active")) is not bool
@@ -80,7 +104,14 @@ class BatterySaver:
             if not state["active"] and (pending["displays"] or pending["brightness"] or pending["profile"]):
                 raise ValueError()
         except (ValueError, KeyError, TypeError) as exc:
-            raise ValueError("Battery-saver restore data is invalid; keep the saved journal for recovery") from exc
+            msg = "Battery-saver restore data is invalid; keep the saved journal for recovery"
+            self._load_stamp = stamp
+            self._load_state = None
+            self._load_error = msg
+            raise ValueError(msg) from exc
+        self._load_stamp = stamp
+        self._load_state = state
+        self._load_error = None
         return state
 
     def snapshot(self):
@@ -124,7 +155,7 @@ class BatterySaver:
                     if time.monotonic() >= deadline:
                         raise ValueError("Battery saver is changing settings; wait for it to finish") from exc
                     time.sleep(.01)
-            state = self._load()
+            state = self._load(fresh=True)
             if state and state["active"] and not allow_active:
                 raise ValueError("Turn off Battery saver before changing display modes or the power profile")
             yield
@@ -136,7 +167,7 @@ class BatterySaver:
                 or not 1 <= brightness_target <= 100):
             raise ValueError("Battery-saver brightness must be between 1 and 100")
         with locked(self.path.with_suffix(".lock")):
-            state = self._load()
+            state = self._load(fresh=True)
             if enabled:
                 if not state or not state["active"]:
                     if preflight is not None:

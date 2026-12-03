@@ -44,7 +44,7 @@ GlassPanel {
         objectName: "notificationScroll"
         anchors { left: parent.left; right: parent.right; top: header.bottom; leftMargin: root.padding - 4; rightMargin: root.padding - 4; topMargin: 8 }
         height: Math.max(0, root.height - header.height - root.padding * 2 - 4)
-        clip: true; interactive: root.overflowing; boundsBehavior: Flickable.StopAtBounds
+        clip: root.overflowing; interactive: root.overflowing; boundsBehavior: Flickable.StopAtBounds
         contentWidth: width; contentHeight: message.implicitHeight + 8
         ScrollBar.vertical: ScrollBar {}
         Column {

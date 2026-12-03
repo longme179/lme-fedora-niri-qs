@@ -30,7 +30,7 @@ GlassPanel {
     function markTabRead() { if (presented && ControlRegistry.tabForIndex(currentTab).markRead) Notifications.markRead(); }
     onCurrentTabChanged: { editing = false; ShellState.controlTab = currentTab; markTabRead(); refreshControls(); }
     onPresentedChanged: if (presented) { markTabRead(); refreshControls(); }
-    Component.onCompleted: { initialized = true; if (presented) { markTabRead(); refreshControls(); } }
+    Component.onCompleted: { initialized = true; markTabRead(); refreshControls(); }
     Connections {
         target: ShellState
         function onControlTabChanged() { if (root.currentTab !== ShellState.controlTab) root.currentTab = ShellState.controlTab; }

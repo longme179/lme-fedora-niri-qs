@@ -42,7 +42,11 @@ ColumnLayout {
         onLoaded: (item as FolderDialog).open()
         sourceComponent: FolderDialog {
             title: "Choose a wallpaper folder"
-            onAccepted: { const url = selectedFolder.toString(); if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); } Qt.callLater(() => { folderChooserLoader.active = false; }); }
+            onAccepted: {
+                const url = selectedFolder.toString();
+                if (url.startsWith("file://")) { folder.text = decodeURIComponent(url.substring(7)); root.scan(folder.text); }
+                Qt.callLater(() => { folderChooserLoader.active = false; });
+            }
             onRejected: Qt.callLater(() => { folderChooserLoader.active = false; })
             onVisibleChanged: if (!visible) Qt.callLater(() => { folderChooserLoader.active = false; })
         }
@@ -55,7 +59,11 @@ ColumnLayout {
             title: "Choose a wallpaper"
             nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
             fileMode: FileDialog.OpenFile
-            onAccepted: { const url = selectedFile.toString(); if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7)); Qt.callLater(() => { chooserLoader.active = false; }); }
+            onAccepted: {
+                const url = selectedFile.toString();
+                if (url.startsWith("file://")) root.selectedPath = decodeURIComponent(url.substring(7));
+                Qt.callLater(() => { chooserLoader.active = false; });
+            }
             onRejected: Qt.callLater(() => { chooserLoader.active = false; })
             onVisibleChanged: if (!visible) Qt.callLater(() => { chooserLoader.active = false; })
         }

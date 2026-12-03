@@ -194,15 +194,19 @@ QtObject {
     property real captureStartedAt: 0
     signal captureSaved(real startedAt)
     function takeScreenshot(mode) {
-        if (!['screen', 'area'].includes(mode) || demo || authenticationActive || shooter.running) return;
+        if (!['screen', 'area', 'window'].includes(mode) || demo || authenticationActive || shooter.running) return;
         closePanels(); recordDelay.stop(); statusMessage=""; captureMode = mode; captureDeadline=Date.now()+3000; captureDelay.restart();
     }
     function launchFlameshot() {
         if (LockState.locked || demo || authenticationActive || shooter.running) return;
-        const mode = captureMode === "area" ? "gui" : "full";
         captureDeadline = Date.now() + 3000;
         captureStartedAt = Date.now();
-        shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec env XDG_CURRENT_DESKTOP=sway flameshot " + mode + " -p \"$HOME/Pictures/Screenshots\""];
+        if (captureMode === "window") {
+            shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec niri msg action screenshot-window --write-to-disk true --path \"$HOME/Pictures/Screenshots/window-$(date +%Y%m%d-%H%M%S).png\""];
+        } else {
+            const mode = captureMode === "area" ? "gui" : "full";
+            shooter.command = ["sh", "-c", "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec env XDG_CURRENT_DESKTOP=sway flameshot " + mode + " -p \"$HOME/Pictures/Screenshots\""];
+        }
         shooter.running = true;
     }
     property Timer captureDelay: Timer {
@@ -216,7 +220,7 @@ QtObject {
         onExited: exitCode => {
             root.captureDeadline = 0;
             if (exitCode !== 0) {
-                root.statusMessage = "Screenshot failed. Install Flameshot or check the shell log.";
+                root.statusMessage = captureMode === "window" ? "Window screenshot failed. Focus a window and try again." : "Screenshot failed. Install Flameshot or check the shell log.";
                 root.statusError = true; root.statusTimer.restart();
                 return;
             }

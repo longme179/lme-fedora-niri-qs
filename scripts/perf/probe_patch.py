@@ -117,9 +117,14 @@ edit("qml/services/qmldir", "singleton Heartbeat 1.0 Heartbeat.qml\n",
      "singleton Heartbeat 1.0 Heartbeat.qml\nsingleton Probe 1.0 Probe.qml\n",
      note="register the Probe singleton (needs the diagnostics commit)")
 
-# `after` lines are written relative to the matched line's own indentation.
-line("qml/services/ShellState.qml", "function closePanels() {", after=[
-    '    Probe.mark("closePanels", panelOpen ? "open" : "idle");'])
+edit_any("qml/services/ShellState.qml", [
+    ("    function closePanels() {\n",
+     '    function closePanels() {\n        Probe.mark("closePanels", panelOpen ? "open" : "idle");\n',
+     "baseline closePanels"),
+    ("    function closePanels(exceptProp) {\n",
+     '    function closePanels(exceptProp) {\n        Probe.mark("closePanels", panelOpen ? "open" : "idle");\n',
+     "branch closePanels"),
+], note="closePanels mark")
 line("qml/services/ShellState.qml", "function togglePanel(name, screen) {", after=[
     '    Probe.mark("togglePanel " + name, (screen ? "screen " : "") + "panelOpen=" + panelOpen',
     '              + " kind=" + panelKind + " activity=" + activityOpen + " catalog=" + !!FeatureCatalog.panel(name));'])

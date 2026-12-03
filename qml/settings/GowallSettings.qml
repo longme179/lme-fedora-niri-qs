@@ -32,7 +32,10 @@ SettingsCard {
         sourceComponent: FileDialog {
             title: "Choose images for gowall"; fileMode: FileDialog.OpenFiles
             nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"]
-            onAccepted: { root.paths = selectedFiles.map(url => decodeURIComponent(url.toString().replace(/^file:\/\//, ""))); Qt.callLater(() => { inputsLoader.active = false; }); }
+            onAccepted: {
+                root.paths = selectedFiles.map(url => decodeURIComponent(url.toString().replace(/^file:\/\//, "")));
+                Qt.callLater(() => { inputsLoader.active = false; });
+            }
             onRejected: Qt.callLater(() => { inputsLoader.active = false; })
             onVisibleChanged: if (!visible) Qt.callLater(() => { inputsLoader.active = false; })
         }
@@ -43,7 +46,10 @@ SettingsCard {
         onLoaded: (item as FileDialog).open()
         sourceComponent: FileDialog {
             title: "Save processed PNG"; fileMode: FileDialog.SaveFile; nameFilters: ["PNG image (*.png)"]; defaultSuffix: "png"
-            onAccepted: { ShellState.run("gowallSave", {path: root.preview.path, destination: decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))}); Qt.callLater(() => { saveDialogLoader.active = false; }); }
+            onAccepted: {
+                ShellState.run("gowallSave", {path: root.preview.path, destination: decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))});
+                Qt.callLater(() => { saveDialogLoader.active = false; });
+            }
             onRejected: Qt.callLater(() => { saveDialogLoader.active = false; })
             onVisibleChanged: if (!visible) Qt.callLater(() => { saveDialogLoader.active = false; })
         }

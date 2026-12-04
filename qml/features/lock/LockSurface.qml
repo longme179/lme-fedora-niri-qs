@@ -243,4 +243,13 @@ MouseArea {
             unlockFadeAnim.restart();
         }
     }
+    Connections {
+        target: LockState
+        function onSystemResumed() {
+            focusEnsureTimer.attempts = 0;
+            focusEnsureTimer.repeat = true;
+            focusEnsureTimer.restart();
+            Qt.callLater(() => root.forceFieldFocus());
+        }
+    }
 }

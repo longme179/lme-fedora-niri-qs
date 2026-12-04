@@ -48,6 +48,8 @@ QtObject {
                     active: LockState.screenLocked
                     sourceComponent: lockSurfaceComponent
                     onStatusChanged: {
+                        if (status !== Loader.Ready)
+                            LockState.surfaceReady = false;
                         if (status === Loader.Error) {
                             console.error("[LockMechanism] lock surface failed to load");
                             LockState.useFallbackLock();
@@ -57,6 +59,10 @@ QtObject {
                         if (item) {
                             item.forceActiveFocus();
                             fallbackTimer.stop();
+                            Qt.callLater(() => {
+                                if (LockState.screenLocked && surfaceLoader.item)
+                                    LockState.surfaceReady = true;
+                            });
                         }
                     }
                 }
@@ -92,8 +98,18 @@ QtObject {
     // ack must not linger from a previous engagement.
     property Connections loaderWatch: Connections {
         target: lockLoader
-        function onItemChanged() { if (!lockLoader.item) LockState.secure = false; }
-        function onActiveChanged() { if (!lockLoader.active) LockState.secure = false; }
+        function onItemChanged() {
+            if (!lockLoader.item) {
+                LockState.secure = false;
+                LockState.surfaceReady = false;
+            }
+        }
+        function onActiveChanged() {
+            if (!lockLoader.active) {
+                LockState.secure = false;
+                LockState.surfaceReady = false;
+            }
+        }
     }
 
     // Poweroff/Reboot after a locked authentication ride the regular backend

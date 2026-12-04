@@ -45,7 +45,7 @@ from display_control import DisplayControl, validate_layout, apply_layout, curre
 from display_actions import PreviewCapabilities, PlatformCapabilities, provide as provide_display, provide_platform
 from storage import acquire_exclusive, finite_number, fsync_directory, read_json, write_json
 from system_monitor import SystemMonitor
-from idle_control import IdleControl, DEFAULT_IDLE_PROFILES, validate_profiles, secure_lock, lock_ipc, prepare_sleep
+from idle_control import IdleControl, DEFAULT_IDLE_PROFILES, validate_profiles, secure_lock, lock_ipc, prepare_sleep, POST_SECURE_INPUT_SETTLE, wait_post_lock_settle
 from niri_keybinds import read_keybinds
 from niri_events import NiriStateCache, read_niri_state
 from night_light import NightLight, clock_minutes
@@ -1637,6 +1637,8 @@ class DesktopBackend:
         if action == "suspend" and self.preferences.values["idleLockBeforeSleep"]:
             return self.start_feature(action, lambda: self.lock_session(suspend=True))
         if action in {"suspend", "reboot", "poweroff"}:
+            if action == "suspend":
+                time.sleep(0.2)
             run("systemctl", action)
             return f"{action.capitalize()} requested"
         if action == "setting":
@@ -1666,11 +1668,15 @@ class DesktopBackend:
             if status != 'secure':
                 try: prepare_sleep()
                 except RuntimeError as exc: raise CommandError(str(exc)) from exc
+            else:
+                wait_post_lock_settle(duration=POST_SECURE_INPUT_SETTLE)
             self.runner.run("systemctl", "suspend", timeout=30)
             return "Suspend requested after locking"
         try: secure_lock()
         except RuntimeError as exc: raise CommandError(str(exc)) from exc
-        if suspend: self.runner.run("systemctl", "suspend", timeout=30)
+        if suspend:
+            wait_post_lock_settle(duration=0.35)
+            self.runner.run("systemctl", "suspend", timeout=30)
         return "Session locked" if not suspend else "Suspend requested after locking"
 
     def appearance_action(self, action, request):

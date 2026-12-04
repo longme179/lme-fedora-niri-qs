@@ -195,6 +195,29 @@ def quickshell_binary():
 # anyway — the handshake must decide secure-or-fallback inside that window, leaving
 # roughly a second for the swaylock fallback to engage.
 HANDSHAKE_BUDGET = 4.0
+POST_LOCK_SETTLE = 0.5
+POST_SECURE_INPUT_SETTLE = 0.25
+
+
+def wait_post_lock_settle(deadline=None, duration=POST_LOCK_SETTLE):
+    """Give the compositor/DRM/input stack a bounded settle window before suspend."""
+    delay = duration if deadline is None else min(duration, max(0.0, deadline - time.monotonic()))
+    if delay > 0.0:
+        time.sleep(delay)
+
+
+def wait_lock_ready(deadline):
+    """Poll lock_ipc('ready') briefly until the surface is loaded or budget expires.
+    Degrades cleanly if an older shell without ready() returns None."""
+    ready_deadline = min(deadline, time.monotonic() + 0.8)
+    state = lock_ipc('ready', timeout=0.5)
+    if state is None or state == 'ready':
+        return
+    while time.monotonic() < ready_deadline:
+        time.sleep(0.05)
+        state = lock_ipc('ready', timeout=0.5)
+        if state is None or state == 'ready':
+            return
 
 
 def lock_ipc(function, *args, timeout=3.0):
@@ -247,22 +270,34 @@ def prepare_sleep():
     if response is None:
         if have_swaylock: secure_lock(); return
         raise RuntimeError('Lock IPC was unavailable before sleep and no fallback could secure the session')
-    if response == 'secure': return
+    if response == 'secure':
+        wait_lock_ready(deadline)
+        wait_post_lock_settle(deadline, POST_SECURE_INPUT_SETTLE)
+        return
     # 'unlocked' = the demo/env gates keep the native lock inert → the swaylock path.
-    if response != 'unlocked' and wait_lock_status(('secure',), 20, deadline=deadline): return
+    if response != 'unlocked' and wait_lock_status(('secure',), 20, deadline=deadline):
+        wait_lock_ready(deadline)
+        wait_post_lock_settle(deadline, POST_LOCK_SETTLE)
+        return
     if have_swaylock:
         lock_ipc('deactivate', timeout=1.0)  # do not race a second ext-session-lock client against QS
         wait_lock_status(('unlocked',), 10, deadline=deadline)
         try:
-            secure_lock(); return
+            secure_lock()
+            wait_post_lock_settle(deadline, 0.35)
+            return
         except (OSError, RuntimeError):
             lock_ipc('prepareSleep', timeout=1.0)  # restore the QS lock request, keep waiting
     else:
         # Not inert, not secure, no fallback: raise swaylock's own guidance if absent.
-        secure_lock(); return
+        secure_lock()
+        wait_post_lock_settle(deadline, 0.35)
+        return
     # Past the budget this may already be running post-resume — confirming the
     # restored request (or failing loud) still beats returning silently.
-    if wait_lock_status(('secure',), 40, deadline=deadline + 2.0): return
+    if wait_lock_status(('secure',), 40, deadline=deadline + 2.0):
+        wait_post_lock_settle(deadline + 2.0, POST_LOCK_SETTLE)
+        return
     raise RuntimeError('Lock did not become secure before sleep')
 
 

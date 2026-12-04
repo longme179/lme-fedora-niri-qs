@@ -140,6 +140,16 @@ if command -v busctl >/dev/null 2>&1; then
     fi
 fi
 
+if [[ -r /proc/driver/nvidia/params ]]; then
+    dri_cards=(/dev/dri/card*)
+    if ((${#dri_cards[@]} >= 2)); then
+        printf 'INFO     Hybrid GPU detected (%d DRM cards with NVIDIA driver); see docs/TROUBLESHOOTING.md for niri render/ignore-drm-device tips\n' "${#dri_cards[@]}"
+    fi
+    if grep -qs 'EnableS0ixPowerManagement: 0' /proc/driver/nvidia/params; then
+        printf 'INFO     NVIDIA EnableS0ixPowerManagement=0; on s2idle laptops, test NVreg_EnableS0ixPowerManagement=1 if resume freezes (see docs/TROUBLESHOOTING.md)\n'
+    fi
+fi
+
 config_base="${XDG_CONFIG_HOME:-$HOME/.config}"
 if [[ -f "$config_base/quickshell/lme-shell/shell.qml" ]]; then
     printf 'OK       installed Quickshell entry point\n'

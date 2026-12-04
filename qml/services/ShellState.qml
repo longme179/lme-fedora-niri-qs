@@ -269,7 +269,7 @@ QtObject {
     function run(action, payload) {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
-        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
+        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
         if (!backendDemo && !settingsApp) {
             const owner = nativeOwner(action);
             if (owner) {

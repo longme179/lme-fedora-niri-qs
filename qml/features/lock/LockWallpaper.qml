@@ -50,8 +50,7 @@ Item {
         blurMax: 32
         blurMultiplier: 1.0
         autoPaddingEnabled: false
-        // Cache the static blurred wallpaper so password typing doesn't re-run a full-screen blur every frame.
-        layer.enabled: root.blurEnabled
+        // Omit layer.enabled so WlSessionLockSurface does not pin an extra GPU FBO texture across DRM/EGL suspend/resume cycles on hybrid/NVIDIA/AMD/Intel drivers.
         // Slight zoom hides the blurred edge sampling at the screen border.
         scale: root.blurEnabled ? 1.1 : 1
     }

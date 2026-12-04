@@ -210,11 +210,37 @@ or headless outputs may not support gamma even if the protocol is present.
 
 ## Lock or suspend fails
 
-Install `swaylock` for the shell's lock action and test it directly from a
+Install `swaylock` for the shell's fallback lock action and test it directly from a
 terminal. Suspend and system power operations use `systemctl` under the current
-desktop user's normal policy. Hardware wake-up behavior, NVIDIA suspend hooks,
-and firmware sleep states need testing on the actual Lenovo laptop; the project
-does not modify driver or power policy.
+desktop user's normal policy. The shell releases exclusive panel focus, waits for
+the native lock surface to load and settle before invoking `systemctl suspend`,
+and listens for `systemd-logind` `PrepareForSleep(false)` while locked (even when
+`swayidle` is disabled) to power displays back on and refocus lock input.
+
+### Lock screen freezes after suspend/resume on hybrid-GPU or `s2idle` laptops
+
+If waking from suspend leaves the lock screen frozen with an unresponsive pointer
+or keyboard (often accompanied by `niri::backend::tty: removing device` / `error
+creating DrmNode` or `NVRM: Attempting to remove device ... with non-zero usage
+count` in `journalctl -b -1`):
+
+1. **Recover without a hard reset:** Press `Ctrl+Alt+F3` to switch to a TTY,
+   log in, and run `niri msg action quit` (or restart your display session).
+2. **Pin the primary iGPU in `~/.config/niri/config.kdl` (hybrid laptops):**
+   If your laptop display is driven by the AMD/Intel iGPU (`/dev/dri/renderD128`)
+   and you do not need outputs wired directly to the NVIDIA dGPU (`/dev/dri/card0`),
+   prevent `niri` from holding open DRM file descriptors on the dGPU across sleep:
+   ```kdl
+   debug {
+       render-drm-device "/dev/dri/renderD128"
+       ignore-drm-device "/dev/dri/card0"
+   }
+   ```
+   Verify the exact card/render paths on your machine with `ls -l /dev/dri/by-path/`.
+3. **NVIDIA `s2idle` power management:** If your system uses `s2idle` and
+   `/proc/driver/nvidia/params` reports `EnableS0ixPowerManagement: 0`, test
+   `options nvidia NVreg_EnableS0ixPowerManagement=1` in `/etc/modprobe.d/` and
+   regenerate initramfs if needed.
 
 ## Niri rejects the integration fragment
 

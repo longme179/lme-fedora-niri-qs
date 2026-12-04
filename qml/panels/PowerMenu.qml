@@ -120,9 +120,10 @@ Item {
                         text: "Confirm " + root.pendingLabel.toLowerCase()
                         Layout.fillWidth: true
                         onClicked: {
-                            ShellState.run(root.pendingAction);
-                            ShellState.closePanels();
+                            const action = root.pendingAction;
                             root.pendingAction = "";
+                            ShellState.closePanels();
+                            ShellState.run(action);
                         }
                         palette.button: Theme.red
                         palette.buttonText: Theme.background

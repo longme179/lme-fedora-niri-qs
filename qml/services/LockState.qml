@@ -31,6 +31,8 @@ QtObject {
     property bool screenLocked: false
     readonly property bool locked: screenLocked
     property bool secure: false // mirrored from the mechanism's WlSessionLock
+    property bool surfaceReady: false
+    signal systemResumed()
     readonly property string status: {
         if (!enabled) return "unlocked";
         if (secure) return "secure";
@@ -50,6 +52,7 @@ QtObject {
             return;
         activateDelay.stop();
         recedeRelease.stop();
+        surfaceReady = false;
         screenLocked = false;
         writeRecoveryState(false); // an explicit cancel is a deliberate release
     }
@@ -78,6 +81,7 @@ QtObject {
         if (!screenLocked && !activateDelay.running)
             return;
         recedeRelease.stop();
+        surfaceReady = false;
         screenLocked = false;
         writeRecoveryState(false); // the fallback keeps its own state file (the v2 split)
         Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/idle_control.py"), "lock"]);
@@ -111,6 +115,7 @@ QtObject {
     function finishUnlock(): void {
         // Release before anything else, or the compositor keeps its own fallback
         // lock surface that cannot be interacted with (iNiR lesson).
+        surfaceReady = false;
         screenLocked = false;
         writeRecoveryState(false); // authenticated: the only unlock that persists
         lockContext.reset();
@@ -153,14 +158,14 @@ QtObject {
     }
 
     // ---- focus settle burst (niri can drop lock-surface focus right after lock/resume) ---
-    // Bounded 3-tick burst avoids waking the CPU every 2 s while locked overnight.
+    // Bounded 5-tick burst avoids waking the CPU while locked overnight.
     property int focusBurstRemaining: 0
     function startFocusBurst(): void {
-        focusBurstRemaining = 3;
+        focusBurstRemaining = 5;
         focusHeartbeat.restart();
     }
     property Timer focusHeartbeat: Timer {
-        interval: 1000
+        interval: 750
         repeat: true
         running: root.screenLocked && root.focusBurstRemaining > 0
         onTriggered: {
@@ -175,6 +180,34 @@ QtObject {
                 Qt.callLater(() => lockContext.shouldReFocus());
                 root.startFocusBurst();
             }
+        }
+    }
+
+    // ---- logind PrepareForSleep(false) resume recovery (independent of swayidle) ---
+    property bool sleepMonitorAvailable: true
+    function handleSystemResume(): void {
+        if (!enabled || !screenLocked)
+            return;
+        Quickshell.execDetached(["niri", "msg", "action", "power-on-monitors"]);
+        lockContext.shouldReFocus();
+        startFocusBurst();
+        systemResumed();
+    }
+    property Process sleepMonitor: Process {
+        running: root.screenLocked && root.enabled && root.wayland && root.sleepMonitorAvailable
+                 && Quickshell.env("LME_SHELL_SETTINGS") !== "1"
+        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1",
+                  "--object-path", "/org/freedesktop/login1"]
+        stdinEnabled: false
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.indexOf("PrepareForSleep") >= 0 && line.indexOf("(false,)") >= 0)
+                    root.handleSystemResume();
+            }
+        }
+        onExited: exitCode => {
+            if (exitCode !== 0 && root.screenLocked)
+                root.sleepMonitorAvailable = false;
         }
     }
 
@@ -232,6 +265,7 @@ QtObject {
             writeRecoveryState(true);
             startFocusBurst();
         } else {
+            surfaceReady = false;
             focusBurstRemaining = 0;
         }
     }
@@ -267,6 +301,11 @@ QtObject {
         /// Return the lock state ("secure", "locked", "activating" or "unlocked").
         function status(): string {
             return root.status;
+        }
+
+        /// Return "ready" once the compositor confirms the lock AND the surface loaded.
+        function ready(): string {
+            return root.secure && root.surfaceReady ? "ready" : root.status;
         }
 
         /// Refocus the lock surface input (called after logind resume).

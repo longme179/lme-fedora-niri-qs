@@ -93,10 +93,11 @@ QtObject {
         onUnlocked: targetAction => root.handleUnlocked(targetAction)
     }
 
-    // Power actions run through the mechanism (features/lock), which may talk to
-    // ShellState; a shared service must not (acyclic layering). The lock stays
-    // engaged while the machine powers down — no keyring, no release (iNiR).
+    // Power actions and idle-inhibit run through the mechanism (features/lock),
+    // which may talk to ShellState; a shared service must not (acyclic layering).
+    // The lock stays engaged while the machine powers down — no keyring, no release (iNiR).
     signal powerActionRequested(string action)
+    signal idleInhibitRequested()
     function handleUnlocked(targetAction): void {
         if (targetAction === LockContext.ActionEnum.Poweroff) {
             root.powerActionRequested("poweroff");
@@ -105,6 +106,10 @@ QtObject {
         if (targetAction === LockContext.ActionEnum.Reboot) {
             root.powerActionRequested("reboot");
             return;
+        }
+        if (lockContext.alsoInhibitIdle) {
+            lockContext.alsoInhibitIdle = false;
+            root.idleInhibitRequested();
         }
         // Unlock the keyring with the accepted password before the text clears,
         // then let the surfaces recede (250ms) before the lock releases (iNiR).
@@ -122,17 +127,27 @@ QtObject {
     }
 
     // The recede window: the unlock overlay fades while the session stays locked
-    // (iNiR recede; the +40ms grace matches the overlay's 300ms fade).
+    // (iNiR recede; +60ms = 310ms clears LockSurface's 300ms unlockFadeAnim).
     readonly property int recedeDuration: 250
     property Timer recedeRelease: Timer {
-        interval: root.recedeDuration + 40
+        interval: root.recedeDuration + 60
         onTriggered: root.finishUnlock()
     }
 
     property Process keyringProc: Process {
         onExited: (exitCode, exitStatus) => {
+            keyringWatchdog.stop();
             if (exitCode !== 0)
                 console.warn("[LockState] keyring unlock exited with", exitCode);
+        }
+    }
+    property Timer keyringWatchdog: Timer {
+        interval: 8000
+        onTriggered: {
+            if (keyringProc.running) {
+                console.warn("[LockState] keyring unlock timed out after 8s; stopping");
+                keyringProc.running = false;
+            }
         }
     }
     // The keyring opt-out (D3, Phase 3 PR2): LockMechanism — the feature side,
@@ -142,9 +157,10 @@ QtObject {
 
     function unlockKeyring(): void {
         // Engine fixtures drive handleUnlocked end-to-end; they must not run the
-        // real keyring script (it restarts the session's gnome-keyring-daemon).
+        // real keyring script (it unlocks the real session's gnome-keyring-daemon).
         if (!keyringEnabled || Quickshell.env("LME_SHELL_LOCK_KEYRING") === "0")
             return;
+        keyringWatchdog.restart();
         keyringProc.exec({
             environment: ({UNLOCK_PASSWORD: lockContext.currentText}),
             command: ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")]

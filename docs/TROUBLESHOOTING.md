@@ -219,26 +219,42 @@ and listens for `systemd-logind` `PrepareForSleep(false)` while locked (even whe
 
 ### Lock screen freezes after suspend/resume on hybrid-GPU or `s2idle` laptops
 
-If waking from suspend leaves the lock screen frozen with an unresponsive pointer
-or keyboard (often accompanied by `niri::backend::tty: removing device` / `error
-creating DrmNode` or `NVRM: Attempting to remove device ... with non-zero usage
-count` in `journalctl -b -1`):
+If waking from suspend leaves the lock screen or desktop frozen with an unresponsive
+pointer or keyboard (often accompanied by `niri::backend::tty: removing device` /
+`error creating DrmNode` or `NVRM: Attempting to remove device ... with non-zero
+usage count` in `journalctl -b -1` / `-b -2`):
 
 1. **Recover without a hard reset:** Press `Ctrl+Alt+F3` to switch to a TTY,
-   log in, and run `niri msg action quit` (or restart your display session).
-2. **Pin the primary iGPU in `~/.config/niri/config.kdl` (hybrid laptops):**
-   If your laptop display is driven by the AMD/Intel iGPU (`/dev/dri/renderD128`)
-   and you do not need outputs wired directly to the NVIDIA dGPU (`/dev/dri/card0`),
-   prevent `niri` from holding open DRM file descriptors on the dGPU across sleep:
+   log in, and run `niri msg action quit` (or restart your display session). If
+   a kernel DRM/modeset deadlock blocks VT switching, a hard reboot is required.
+2. **Pin the primary iGPU and ignore BOTH dGPU DRM nodes in `~/.config/niri/config.kdl`
+   (`niri#3993`, `niri 26.04+`):**
+   On hybrid AMD/Intel iGPU + NVIDIA dGPU laptops, `niri` continues holding
+   `/dev/nvidia*` file descriptors open unless **both** the dGPU `-card` and
+   `-render` devices are ignored. Use stable `/dev/dri/by-path/` symlinks (check
+   yours with `ls -l /dev/dri/by-path/`):
    ```kdl
    debug {
-       render-drm-device "/dev/dri/renderD128"
-       ignore-drm-device "/dev/dri/card0"
+       render-drm-device "/dev/dri/by-path/pci-0000:05:00.0-render"
+       ignore-drm-device "/dev/dri/by-path/pci-0000:01:00.0-card"
+       ignore-drm-device "/dev/dri/by-path/pci-0000:01:00.0-render"
+       force-disable-connectors-on-resume
    }
    ```
-   Verify the exact card/render paths on your machine with `ls -l /dev/dri/by-path/`.
-3. **NVIDIA `s2idle` power management:** If your system uses `s2idle` and
-   `/proc/driver/nvidia/params` reports `EnableS0ixPowerManagement: 0`, test
+   `force-disable-connectors-on-resume` (added in `niri 26.04`) forces a clean
+   modeset on resume. Validate with `niri validate` and restart `niri` for debug
+   DRM device changes to take effect. If you need a physical HDMI port wired
+   directly to the NVIDIA dGPU, comment out the two `ignore-drm-device` lines and
+   restart `niri` (laptop `eDP-1` and iGPU-wired USB-C DisplayPort remain active
+   either way).
+3. **NVIDIA open kernel modules on Linux `7.3.x` (`NVIDIA/open-gpu-kernel-modules#1507`,
+   `#1535`, `#1569`):**
+   `nvidia-open 620.73.04` on kernel `7.3.x` breaks Runtime D3 (`Runtime D3 status:
+   Disabled by default` in `/proc/driver/nvidia/gpus/*/power`) and can deadlock
+   DRM/modeset on `s2idle` resume when a compositor holds the dGPU open (`non-zero
+   usage count`). Upgrade `nvidia-open` to **`>= 620.85.02`** as soon as it is
+   available for your distribution. Also check `/proc/driver/nvidia/params`: if
+   `EnableS0ixPowerManagement: 0` on an `s2idle` laptop, test
    `options nvidia NVreg_EnableS0ixPowerManagement=1` in `/etc/modprobe.d/` and
    regenerate initramfs if needed.
 

@@ -37,14 +37,17 @@ Item {
             LabelText { text: "The panels shown here are the actual QML components."; font.pixelSize: 12; color: Theme.muted }
         }
     }
-    ActivityIsland { z: 2 }
+    ActivityIsland { id: activityIsland; z: 2 }
     SlideLoader {
         id: panelLoader
         objectName: "desktopPanel"
-        exitToEdge: true
         readonly property Item panel: item as Item
         readonly property bool centered: FeatureCatalog.panel(ShellState.panelKind)?.centered === true || ["launchpad", "launcher", "power", "overview", "settings"].includes(ShellState.panelKind)
-        direction: centered ? "up" : ShellState.panelKind === "tray" ? Theme.barBottom ? "up" : "down" : "right"
+        readonly property bool trayPanel: ShellState.panelKind === "tray"
+        exitToEdge: !centered && !trayPanel
+        exitEdge: trayPanel ? (Theme.barBottom ? "bottom" : "top") : centered ? "nearest" : "right"
+        localTravel: trayPanel ? 18 : 0
+        direction: centered ? "center" : trayPanel ? (Theme.barBottom ? "up" : "down") : "right"
         shown: ShellState.panelOpen && !ShellState.activityOpen
         content: FeatureCatalog.panel(ShellState.panelKind) ? FeatureCatalog.component(FeatureCatalog.panel(ShellState.panelKind).entry) : ShellState.panelKind === "launchpad" ? launchpad : ShellState.panelKind === "launcher" ? launcher : ShellState.panelKind === "control" ? control
                          : ShellState.panelKind === "wifi" ? wifi : ShellState.panelKind === "settings" ? settings : ShellState.panelKind === "tray" ? tray : ShellState.panelKind === "overview" ? overview : power
@@ -52,6 +55,15 @@ Item {
         height: panel ? Math.min(panel.implicitHeight, root.height - Theme.panelTopMargin - 16) : 600
         x: centered ? (root.width - width) / 2 : root.width - width - 14
         y: centered ? (root.height - height) / 2 : Theme.barBottom ? root.height - height - Theme.panelTopMargin : Theme.panelTopMargin
+        Connections {
+            target: ShellState
+            function onPanelWillSwapChanged() { if (panelLoader.shown) panelLoader.prepareSwap(); }
+            function onPanelSwapChanged() {
+                activityIsland.snapOut();
+                panelLoader.snapOut();
+                if (panelLoader.pendingSwap) Qt.callLater(() => panelLoader.finishSwap());
+            }
+        }
     }
     Component { id: launchpad; LaunchpadPanel {} }
     Component { id: launcher; Launcher {} }

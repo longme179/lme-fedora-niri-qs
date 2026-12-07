@@ -102,7 +102,7 @@ MouseArea {
         opacity: root.showLoginView ? 1 : 0
         Behavior on opacity {
             enabled: Theme.animations
-            NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.scaled(350); easing.type: Easing.OutCubic }
         }
     }
 
@@ -224,7 +224,7 @@ MouseArea {
             target: unlockOverlay
             property: "opacity"
             from: 0; to: 1
-            duration: 300
+            duration: Theme.animations ? root.recedeDuration : 0
             easing.type: Easing.InQuad
         }
     }
@@ -232,6 +232,7 @@ MouseArea {
         target: root.context
         function onLockedChanged() {
             if (root.context.locked) {
+                unlockOverlay.opacity = 0;
                 root.currentView = "clock";
                 Qt.callLater(() => root.forceActiveFocus());
             }
@@ -240,7 +241,8 @@ MouseArea {
             forceFieldFocus();
         }
         function onUnlocked(action) {
-            unlockFadeAnim.restart();
+            if (Theme.animations) unlockFadeAnim.restart();
+            else unlockOverlay.opacity = 1;
         }
     }
     Connections {

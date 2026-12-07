@@ -13,6 +13,6 @@ Rectangle {
     visible: shown || opacity > 0
     Behavior on opacity {
         enabled: Theme.animations
-        OpacityAnimator { duration: root.shown ? 220 : 150; easing.type: Easing.OutCubic }
+        OpacityAnimator { duration: root.shown ? Motion.scaled(220) : Motion.scaled(150); easing.type: Easing.OutCubic }
     }
 }

@@ -16,10 +16,12 @@ Popup {
     property real curveProgress: 0
     property real travelX: 0
     property real travelY: 0
+    property bool originFromBottom: false
     readonly property real progress: Theme.springMotion ? spring.value : curveProgress
+    readonly property real fadeWindow: Math.max(.05, Number(Theme.activeMotionPreset.fadeWindow) || .35)
     readonly property Item surface: background ? background.parent : contentItem ? contentItem.parent : null
     readonly property Region glassBlurRegion: SurfaceBlurRegion { surface: root.positioned ? root.background : null; popup: true }
-    opacity: positioned ? 1 : 0
+    opacity: !positioned ? 0 : Theme.animations ? Math.max(0, Math.min(1, progress / fadeWindow)) : 1
     popupType: Popup.Item
     MotionValue {
         id: spring; large: true; target: root.requested; enabled: root.mounted; positionEpsilon: .001
@@ -30,7 +32,17 @@ Popup {
         x: root.travelX * (1 - root.progress)
         y: root.travelY * (1 - root.progress)
     }
-    function attach() { if (surface && shift && !surface.transform.includes(shift)) surface.transform.push(shift); }
+    property Scale unfurl: Scale {
+        origin.x: root.surface ? root.surface.width / 2 : 0
+        origin.y: root.surface ? (root.originFromBottom ? root.surface.height : 0) : 0
+        xScale: Theme.animations ? Math.max(.5, .95 + .05 * root.progress) : 1
+        yScale: Theme.animations ? Math.max(.5, .95 + .05 * root.progress) : 1
+    }
+    function attach() {
+        if (!surface) return;
+        if (shift && !surface.transform.includes(shift)) surface.transform.push(shift);
+        if (unfurl && !surface.transform.includes(unfurl)) surface.transform.push(unfurl);
+    }
     onSurfaceChanged: attach()
     Component.onCompleted: attach()
     PopupElasticity {
@@ -49,16 +61,12 @@ Popup {
         opening = true;
         if (!mounted) {
             spring.snapTo(0); curveProgress = 0; mounted = true; positioned = false;
-            // Qt resolves popup placement after aboutToShow; hide until its entry is seeded.
+            // Qt resolves popup placement after aboutToShow; hide until its anchor unfurl is seeded.
             Qt.callLater(() => {
                 if (!root.mounted || !root.visible || !root.opening) return;
-                const origin = root.parent ? root.parent.mapToItem(null, root.x, root.y) : Qt.point(root.x, root.y);
-                const viewport = root.parent ? root.parent.Window.window : null;
-                const gaps = [origin.x, (viewport ? viewport.width : root.width) - origin.x - root.width,
-                    origin.y, (viewport ? viewport.height : root.height) - origin.y - root.height];
-                const edge = gaps.indexOf(Math.min(...gaps));
-                root.travelX = edge === 0 ? -(origin.x + root.width + 16) * 1.3 : edge === 1 ? (root.width + gaps[1] + 16) * 1.3 : 0;
-                root.travelY = edge === 2 ? -(origin.y + root.height + 16) * 1.3 : edge === 3 ? (root.height + gaps[3] + 16) * 1.3 : 0;
+                root.originFromBottom = root.y < 0;
+                root.travelX = 0;
+                root.travelY = root.originFromBottom ? 12 : -12;
                 root.positioned = true;
                 root.move(1);
             });
@@ -66,11 +74,11 @@ Popup {
     }
     onAboutToHide: { opening = false; move(0); }
     onClosed: { mounted = false; positioned = false; curve.stop(); spring.snapTo(0); curveProgress = 0; }
-    enter: Transition { PauseAnimation { duration: Theme.animations ? Math.round(160 / Theme.motionSpeed) : 0 } }
-    exit: Transition { PauseAnimation { duration: Theme.animations && root.positioned ? Math.round(200 / Theme.motionSpeed) : 0 } }
+    enter: Transition { PauseAnimation { duration: Motion.scaled(160) } }
+    exit: Transition { PauseAnimation { duration: root.positioned ? Theme.exitDuration : 0 } }
     NumberAnimation {
         id: curve; target: root; property: "curveProgress"
-        duration: root.requested ? Theme.slideDuration : Math.round(200 / Theme.motionSpeed)
+        duration: root.requested ? Theme.slideDuration : Theme.exitDuration
         easing.type: Easing.BezierSpline; easing.bezierCurve: root.requested ? Theme.effectsCurve : Theme.exitCurve
     }
     Connections {

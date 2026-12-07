@@ -23,7 +23,7 @@ IconButton {
         else {
             if (moduleId === "tray") {
                 const position = root.mapToItem(null, root.width, 0);
-                ShellState.trayAnchorX = position.x + (windowInfo ? Theme.barSideMargin : 0);
+                ShellState.trayAnchorX = position.x + (windowInfo ? Theme.barWindowSideMargin : 0);
             }
             ShellState.togglePanel(moduleId, screenInfo);
         }

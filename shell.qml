@@ -123,8 +123,8 @@ ShellRoot {
             if (!ShellState.liquidBlurEnabled) return Qt.rect(0, 0, w, h);
             const frames = [];
             function reserve(x, y, width, height, edge) {
-                const px = (edge < 2 ? width * .25 : 0) + 32;
-                const py = (edge >= 2 ? height * .25 : 0) + 32;
+                const px = edge < 0 ? Math.max(48, width * .12) : (edge < 2 ? width * .25 : 0) + 32;
+                const py = edge < 0 ? Math.max(48, height * .12) : (edge >= 2 ? height * .25 : 0) + 32;
                 frames.push({left: edge === 0 ? 0 : x - px, right: edge === 1 ? w : x + width + px,
                     top: edge === 2 ? 0 : y - py, bottom: edge === 3 ? h : y + height + py});
             }
@@ -135,7 +135,7 @@ ShellRoot {
                 reserve(x, Theme.barBottom ? h - activityIsland.edgeInset - height : activityIsland.edgeInset,
                     width, height, Theme.barBottom ? 3 : 2);
             }
-            if (panelLoader.mounted && !panelLoader.dormant) reserve(panelLoader.x, panelLoader.y, panelLoader.width, panelLoader.height, panelLoader.travelEdge);
+            if (panelLoader.mounted && !panelLoader.dormant) reserve(panelLoader.x, panelLoader.y, panelLoader.width, panelLoader.height, panelLoader.localReveal ? -1 : panelLoader.travelEdge);
             if (panelLoader.warmupActive && panelLoader.mounted && panelLoader.item) {
                 const cw = Math.min(panelLoader.item.implicitWidth || panelLoader.rememberedWidth || 400, w - 32), ch = Math.min(panelLoader.item.implicitHeight || panelLoader.rememberedHeight || 500, h - Theme.panelTopMargin - 16);
                 reserve(w - cw - 14, Theme.barBottom ? h - ch - Theme.panelTopMargin : Theme.panelTopMargin, cw, ch, 1);
@@ -187,10 +187,13 @@ ShellRoot {
             }
             SlideLoader {
                 id: panelLoader
-                exitToEdge: true
-                keepAlive: true
                 readonly property bool centered: FeatureCatalog.panel(ShellState.panelKind)?.centered === true || ["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind)
-                direction: centered ? "up" : ShellState.panelKind === "tray" ? Theme.barBottom ? "up" : "down" : "right"
+                readonly property bool trayPanel: ShellState.panelKind === "tray"
+                exitToEdge: !centered && !trayPanel
+                exitEdge: trayPanel ? (Theme.barBottom ? "bottom" : "top") : centered ? "nearest" : "right"
+                localTravel: trayPanel ? 18 : 0
+                keepAlive: true
+                direction: centered ? "center" : trayPanel ? (Theme.barBottom ? "up" : "down") : "right"
                 shown: ShellState.panelOpen && !ShellState.activityOpen
                 // One retained stage; the stack inside keeps every built panel (see PageHost).
                 // Load it synchronously: Quickshell only grants asynchronous incubation time
@@ -208,7 +211,12 @@ ShellRoot {
                 MouseArea { anchors.fill: parent; z: -1; onClicked: mouse => mouse.accepted = true }
                 Connections {
                     target: ShellState
-                    function onPanelSwapChanged() { activityIsland.snapOut(); panelLoader.snapOut(); }
+                    function onPanelWillSwapChanged() { if (panelLoader.shown) panelLoader.prepareSwap(); }
+                    function onPanelSwapChanged() {
+                        activityIsland.snapOut();
+                        panelLoader.snapOut();
+                        if (panelLoader.pendingSwap) Qt.callLater(() => panelLoader.finishSwap());
+                    }
                     function onPanelOpenChanged() {
                         if (ShellState.panelOpen) {
                             // The panel stage is hidden while the activity island is the

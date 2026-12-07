@@ -35,8 +35,8 @@ PanelWindow {
                 id: dialog
                 readonly property AuthenticationDialog contentDialog: item as AuthenticationDialog
                 shown: root.pending
-                exitToEdge: true
-                direction: "up"
+                exitToEdge: false
+                direction: "center"
                 width: Math.min(480, parent.width - 32)
                 height: contentDialog ? contentDialog.implicitHeight : 0
                 x: (parent.width - width) / 2

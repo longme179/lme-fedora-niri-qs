@@ -62,8 +62,10 @@ QtObject {
     property var pendingState: Pending.initial()
     property real trayAnchorX: -1
     readonly property bool panelOpen: catalogPanelOpen || launchpadOpen || launcherOpen || controlOpen || notificationsOpen || powerOpen || settingsOpen || trayOpen || overviewOpen || activityOpen || wifiOpen
-    // Bumped whenever an open panel is replaced by a different one; the shell
-    // retires the outgoing surface immediately (atomic swap).
+    // Two-phase atomic panel swap: panelWillSwap fires before geometry mutates
+    // (disabling resize behaviors), then panelSwap retires outgoing surfaces
+    // and launches the newcomer's entrance once state bindings settle.
+    property int panelWillSwap: 0
     property int panelSwap: 0
     property var panelScreen: null
     property string statusMessage: ""
@@ -130,12 +132,13 @@ QtObject {
             const wasOpen = isPanelOpen(name);
             const replacing = panelOpen && !wasOpen;
             if (wasOpen) { closePanels(); return; }
-            if (replacing) panelSwap++;
+            if (replacing) panelWillSwap++;
             if (screen) panelScreen = screen;
             panelKind = name; catalogPanelOpen = true;
             if (name === "notifications") { notificationsOpen = true; Notifications.markRead(); }
             closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
             if (name === "notifications") catalogPanelOpen = true;
+            if (replacing) panelSwap++;
             return;
         }
         const key = name + "Open";
@@ -143,12 +146,13 @@ QtObject {
         const wasOpen = root[key];
         const replacing = panelOpen && !wasOpen;
         if (wasOpen) { closePanels(); return; }
-        if (replacing) panelSwap++;
+        if (replacing) panelWillSwap++;
         if (screen) panelScreen = screen;
         if (name !== "activity") panelKind = name;
         root[key] = true;
         closePanels(key);
         if (notificationsOpen) Notifications.markRead();
+        if (replacing) panelSwap++;
     }
     function settingsPageAvailable(page) {
         return ["appearance", "elements", "topbar", "controlLayout", "display", "behavior"].includes(page)

@@ -29,7 +29,7 @@ LiquidButton {
     onClicked: {
         if (root.primaryAction()) return;
         const point = root.mapToItem(null, root.width / 2, 0);
-        ShellState.activityAnchorX = point.x + (windowInfo ? Theme.barSideMargin : 0);
+        ShellState.activityAnchorX = point.x + (windowInfo ? Theme.barWindowSideMargin : 0);
         ShellState.activityAnchorWidth = width;
         ShellState.togglePanel("activity", screenInfo);
     }

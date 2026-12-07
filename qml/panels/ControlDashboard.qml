@@ -180,7 +180,7 @@ Item {
     }
     Component {
         id: motionModule
-        Tile { label: "Motion"; iconName: "refresh"; detail: ShellState.batterySaverActive ? "Managed by Battery saver" : Theme.animations ? Theme.motionPreset[0].toUpperCase() + Theme.motionPreset.slice(1) + " · " + Theme.motionSpeed.toFixed(1) + "×" : "Reduced motion"; active: Theme.animations; enabled: !ShellState.batterySaverActive; onClicked: ShellState.run("setting", {key: "animations", value: !Theme.animations}) }
+        Tile { label: "Motion"; iconName: "refresh"; detail: ShellState.batterySaverActive ? "Managed by Battery saver" : Theme.animations ? (Theme.activeMotionPreset.label || Theme.motionPreset) + " · " + Theme.motionSpeed.toFixed(1) + "×" : "Reduced motion"; active: Theme.animations; enabled: !ShellState.batterySaverActive; onClicked: ShellState.run("setting", {key: "animations", value: !Theme.animations}) }
     }
     Component {
         id: batterySaverModule

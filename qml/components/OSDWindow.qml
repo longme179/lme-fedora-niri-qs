@@ -22,15 +22,23 @@ PanelWindow {
     anchors.left: position.endsWith("left")
     anchors.right: position.endsWith("right")
     readonly property int baseMargin: ShellState.preferences.osdMargin ?? 24
+    readonly property int flightPad: 20
+    readonly property int cardWidth: vertical ? 90 : 280
+    readonly property int cardHeight: vertical ? 240 : 86
+    readonly property int topGap: (!Theme.barBottom && position.startsWith("top") ? Theme.panelTopMargin : 0) + baseMargin
+    readonly property int bottomGap: (Theme.barBottom && position.startsWith("bottom") ? Theme.panelTopMargin : 0) + baseMargin
+    readonly property int topPad: position.startsWith("top") ? Math.min(flightPad, topGap) : flightPad
+    readonly property int bottomPad: position.startsWith("bottom") ? Math.min(flightPad, bottomGap) : flightPad
+    readonly property int leftPad: position.endsWith("left") ? Math.min(flightPad, baseMargin) : flightPad
+    readonly property int rightPad: position.endsWith("right") ? Math.min(flightPad, baseMargin) : flightPad
     margins {
-        top: (!Theme.barBottom && position.startsWith("top") ? Theme.panelTopMargin : 0) + baseMargin
-        bottom: (Theme.barBottom && position.startsWith("bottom") ? Theme.panelTopMargin : 0) + baseMargin
-        left: baseMargin; right: baseMargin
+        top: topGap - topPad
+        bottom: bottomGap - bottomPad
+        left: baseMargin - leftPad; right: baseMargin - rightPad
     }
-    implicitWidth: vertical ? 90 : 280; implicitHeight: vertical ? 240 : 86
+    implicitWidth: cardWidth + leftPad + rightPad; implicitHeight: cardHeight + topPad + bottomPad
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    mask: open ? null : emptyMask
-    Region { id: emptyMask }
+    mask: Region { item: root.open ? transition : null }
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-osd"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null
@@ -39,8 +47,11 @@ PanelWindow {
     Item {
         width: root.implicitWidth; height: root.implicitHeight
         SlideLoader {
-                id: transition; anchors.fill: parent; shown: root.open; direction: root.position.endsWith("right") ? "right" : root.position.startsWith("top") ? "down" : "up"
-                exitToEdge: true
+                id: transition; x: root.leftPad; y: root.topPad; width: root.cardWidth; height: root.cardHeight
+                shown: root.open
+                direction: root.position === "center" ? "center" : root.position.endsWith("left") ? "left" : root.position.endsWith("right") ? "right" : root.position.startsWith("top") ? "down" : "up"
+                exitToEdge: false
+                localTravel: 18
                 exitEdge: root.position.endsWith("left") ? "left" : root.position.endsWith("right") ? "right" : root.position.startsWith("top") ? "top" : "bottom"
                 content: GlassPanel {
                     anchors.fill: parent; radius: 28

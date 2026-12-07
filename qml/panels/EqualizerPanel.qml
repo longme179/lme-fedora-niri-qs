@@ -29,7 +29,7 @@ GlassPanel {
     readonly property var eqData: EqualizerState.eqData
     readonly property bool dynamicOn: eqData ? eqData.dyneq === true : false
     property real dynamicDim: dynamicOn ? 1.0 : 0.0
-    Behavior on dynamicDim { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    Behavior on dynamicDim { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutCubic } }
 
     onPresentedChanged: {
         if (!presented)
@@ -67,27 +67,27 @@ GlassPanel {
         id: introAnim
         running: false
         SequentialAnimation {
-            PauseAnimation { duration: 60 }
-            NumberAnimation { target: root; property: "introHeader"; from: 0; to: 1.0; duration: 710; easing.type: Easing.OutQuart }
+            PauseAnimation { duration: Motion.scaled(60) }
+            NumberAnimation { target: root; property: "introHeader"; from: 0; to: 1.0; duration: Motion.scaled(710); easing.type: Easing.OutQuart }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 180 }
-            NumberAnimation { target: root; property: "introSliders"; from: 0; to: 1.0; duration: 860; easing.type: Easing.OutExpo }
+            PauseAnimation { duration: Motion.scaled(180) }
+            NumberAnimation { target: root; property: "introSliders"; from: 0; to: 1.0; duration: Motion.scaled(860); easing.type: Easing.OutExpo }
         }
         SequentialAnimation {
-            PauseAnimation { duration: 300 }
-            NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+            PauseAnimation { duration: Motion.scaled(300) }
+            NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: Motion.scaled(810); easing.type: Easing.OutBack; easing.overshoot: 0.8 }
         }
     }
 
     SequentialAnimation {
         id: audioIntroAnim
         running: false
-        NumberAnimation { target: root; property: "introBalance"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
-        PauseAnimation { duration: 60 }
-        NumberAnimation { target: root; property: "introFlags"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
-        PauseAnimation { duration: 60 }
-        NumberAnimation { target: root; property: "introDynamics"; from: 0; to: 1.0; duration: 560; easing.type: Easing.OutQuart }
+        NumberAnimation { target: root; property: "introBalance"; from: 0; to: 1.0; duration: Motion.scaled(560); easing.type: Easing.OutQuart }
+        PauseAnimation { duration: Motion.scaled(60) }
+        NumberAnimation { target: root; property: "introFlags"; from: 0; to: 1.0; duration: Motion.scaled(560); easing.type: Easing.OutQuart }
+        PauseAnimation { duration: Motion.scaled(60) }
+        NumberAnimation { target: root; property: "introDynamics"; from: 0; to: 1.0; duration: Motion.scaled(560); easing.type: Easing.OutQuart }
     }
 
     ColumnLayout {
@@ -202,8 +202,8 @@ GlassPanel {
                 x: root.pageIndex === 0 ? 0 : -pager.width - 24
                 opacity: root.pageIndex === 0 ? 1.0 : 0.0
                 visible: opacity > 0.0
-                Behavior on x { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
-                Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on x { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(400); easing.type: Easing.OutQuart } }
+                Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     id: eqColumn
@@ -265,8 +265,8 @@ GlassPanel {
                 x: root.pageIndex === 1 ? 0 : pager.width + 24
                 opacity: root.pageIndex === 1 ? 1.0 : 0.0
                 visible: opacity > 0.0
-                Behavior on x { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
-                Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on x { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(400); easing.type: Easing.OutQuart } }
+                Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     id: audioColumn

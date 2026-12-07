@@ -67,7 +67,7 @@ ComboBox {
         height: 36
         leftPadding: 12
         rightPadding: 25
-        hoverEnabled: menu.opening && menu.progress === 1
+        hoverEnabled: menu.opening && menu.progress >= .98
         highlighted: root.highlightedIndex === index
         text: root.textAt(index)
         font: root.font

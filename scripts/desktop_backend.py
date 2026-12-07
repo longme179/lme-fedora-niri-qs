@@ -39,7 +39,7 @@ from charge_control import ChargeControl, HELPER_PATH, trusted_helper
 from weather import WeatherClient, location
 from weather_actions import WeatherCapabilities, provide as provide_weather
 from charge_actions import ChargeCapabilities, provide as provide_charge
-from desktop_features import (APPEARANCE_KEYS, DRACULA_PROFILE, DEFAULT_CONTROL_LAYOUT, DEFAULT_CONTROL_GRID, MOTION_DEFAULTS, THEME_DEFAULTS, PALETTE_DEFAULTS,
+from desktop_features import (APPEARANCE_KEYS, DRACULA_PROFILE, DEFAULT_CONTROL_LAYOUT, DEFAULT_CONTROL_GRID, MOTION_DEFAULTS, MOTION_PRESET_IDS, THEME_DEFAULTS, PALETTE_DEFAULTS,
                               appearance_profile, control_layout, control_grid, wallpaper_library, calculate, theme_overrides, theme_token, bar_corners, bar_island_styles, PALETTE_CATALOG, PALETTE_IDS, PALETTE_SCHEMES)
 from display_control import DisplayControl, validate_layout, apply_layout, current_layout
 from display_actions import PreviewCapabilities, PlatformCapabilities, provide as provide_display, provide_platform
@@ -321,7 +321,7 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
     if key == "recordingFps" and type(value) is int and value in (24,30,60,120): return value
     if key == "recordingBitrate" and type(value) is int and 1000 <= value <= 100000: return value
     if key == "recordingFolder" and isinstance(value,str) and 1<=len(value)<=4096 and not any(ord(c)<32 for c in value): return str(Path(value).expanduser().resolve())
-    if key == "motionPreset" and value in ("smooth", "expressive", "jelly", "jelly-v2"): return value
+    if key == "motionPreset" and isinstance(value, str) and value in MOTION_PRESET_IDS: return value
     if key == "motionSpeed" and finite_number(value) and .5 <= value <= 2: return float(value)
     if key == "motionBounce" and finite_number(value) and 0 <= value <= 1: return float(value)
     if key in {"popupBlur", "barBlur", "barPillShadow"} and type(value) is bool: return value

@@ -7,7 +7,7 @@ import "../services/NativeCache.js" as NativeCache
 
 QtObject {
     id: root
-    readonly property bool ready: glassConfig.settled && palettePresets.settled && tokenCatalog.settled && customPalette.settled
+    readonly property bool ready: glassConfig.settled && palettePresets.settled && motionPresetsConfig.settled && tokenCatalog.settled && customPalette.settled
     property string themeDiagnosticsText: ""
     function themeProblem(message, error) { const text = message + (error === undefined ? "" : ": " + String(error));
         if (themeDiagnosticsText.includes(text)) return; themeDiagnosticsText = themeDiagnosticsText ? themeDiagnosticsText + " · " + text : text; console.warn(text); }
@@ -207,26 +207,53 @@ QtObject {
     readonly property bool mediaWave: ShellState.preferences.mediaWave !== false
     readonly property bool shapeMorph: ShellState.preferences.shapeMorph !== false
     readonly property bool springMotion: ShellState.preferences.springMotion !== false
-    readonly property string motionPreset: ShellState.preferences.motionPreset || "expressive"
+    property string defaultMotionPreset: "expressive"
+    property var motionPresets: [
+        {id: "expressive", label: "Expressive", description: "Material-inspired spring slides with subtle, tunable overshoot.", supportsBounce: true, slideMs: 460, exitMs: 200, spatialCurve: [.38, 1, .22, 1, 1, 1], spatialOvershoot: .6, fastSpatialCurve: [.42, 1, .21, .9, 1, 1], fastSpatialOvershoot: .67, springStiffnessScale: 1, springDampingBase: .86, springDampingBounce: .22, exitStiffnessScale: 1, deformation: 0, elasticity: "none", travelMode: "edge", localTravelPx: 24, entryAxisScale: 1, entryCrossScale: 1, centeredScale: .94, fadeWindow: .35}
+    ]
+    property FileView motionPresetsFile: FileView {
+        id: motionPresetsConfig
+        property bool settled: false
+        path: Quickshell.shellPath("config/motion-presets.json")
+        onLoaded: {
+            try {
+                const data = JSON.parse(text());
+                if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.presets)) throw new Error("presets must be an array");
+                const valid = data.presets.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string" && entry.id.length > 0);
+                if (valid.length === 0) throw new Error("expected at least one motion preset");
+                root.motionPresets = valid;
+                if (typeof data.default === "string" && valid.some(entry => entry.id === data.default)) root.defaultMotionPreset = data.default;
+            } catch (error) { root.themeProblem("Motion presets could not be loaded", error); }
+            settled = true;
+        }
+        onLoadFailed: { root.themeProblem("Motion presets could not be read"); settled = true; }
+    }
+    readonly property string motionPreset: ShellState.preferences.motionPreset || defaultMotionPreset
+    readonly property var activeMotionPreset: NativeCache.stable("theme.motionPreset",
+        motionPresets.find(p => p.id === motionPreset) || motionPresets.find(p => p.id === defaultMotionPreset) || motionPresets[0] || ({}))
     readonly property real motionSpeed: ShellState.preferences.motionSpeed || 1
     readonly property real motionBounce: ShellState.preferences.motionBounce === undefined ? .35 : ShellState.preferences.motionBounce
+    readonly property real effectiveMotionBounce: activeMotionPreset.supportsBounce === false ? 0 : motionBounce
     readonly property int animationDuration: animations ? Math.round(190 / motionSpeed) : 0
-    readonly property int slideDuration: animations ? Math.round((["jelly", "jelly-v2"].includes(motionPreset) ? 600 : motionPreset === "smooth" ? 360 : 460) / motionSpeed) : 0
+    readonly property int slideDuration: animations ? Math.round((activeMotionPreset.slideMs || 460) / motionSpeed) : 0
+    readonly property int exitDuration: animations ? Math.round((activeMotionPreset.exitMs || 200) / motionSpeed) : 0
     // Spatial curves may overshoot; colors/opacity use monotonic effects easing.
-    readonly property var spatialCurve: motionPreset === "smooth" ? [.18, .8, .22, 1, 1, 1]
-        : ["jelly", "jelly-v2"].includes(motionPreset) ? [.32, 1 + .9 * motionBounce, .18, 1, 1, 1]
-        : [.38, 1 + .6 * motionBounce, .22, 1, 1, 1]
+    function motionCurve(base, overshoot) {
+        const c = Array.isArray(base) && base.length === 6 ? base : [.38, 1, .22, 1, 1, 1];
+        return [c[0], c[1] + (overshoot || 0) * effectiveMotionBounce, c[2], c[3], c[4], c[5]];
+    }
+    readonly property var spatialCurve: motionCurve(activeMotionPreset.spatialCurve, activeMotionPreset.spatialOvershoot)
     // Material expressive spatial/effects curves ported from DMS Anims.qml (MIT).
     // Copyright (c) 2025 Avenge Media LLC; notice: third_party/DankMaterialShell-LICENSE.
-    readonly property var fastSpatialCurve: motionPreset === "smooth" ? spatialCurve : [.42, 1 + .67 * motionBounce, .21, .9, 1, 1]
+    readonly property var fastSpatialCurve: motionCurve(activeMotionPreset.fastSpatialCurve, activeMotionPreset.fastSpatialOvershoot)
     readonly property var effectsCurve: [.34, .8, .34, 1, 1, 1]
     readonly property var exitCurve: [.3, 0, .8, .15, 1, 1]
-    readonly property real deformation: animations && ["jelly", "jelly-v2"].includes(motionPreset) ? .09 * motionBounce : 0
+    readonly property real deformation: animations ? (activeMotionPreset.deformation || 0) * effectiveMotionBounce : 0
     function springStiffness(large) {
-        return (large ? 560 : 880) * (["jelly", "jelly-v2"].includes(motionPreset) ? .8 : 1) * motionSpeed * motionSpeed;
+        return (large ? 560 : 880) * (activeMotionPreset.springStiffnessScale || 1) * motionSpeed * motionSpeed;
     }
     function springDamping(large) {
-        const ratio = motionPreset === "smooth" ? 1 : ["jelly", "jelly-v2"].includes(motionPreset) ? .72 - .25 * motionBounce : .86 - .22 * motionBounce;
+        const ratio = Math.max(.2, (activeMotionPreset.springDampingBase ?? 1) - (activeMotionPreset.springDampingBounce || 0) * effectiveMotionBounce);
         return 2 * Math.sqrt(springStiffness(large)) * ratio;
     }
     function alpha(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity * color.a); }

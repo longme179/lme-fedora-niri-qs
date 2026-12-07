@@ -44,14 +44,14 @@ Rectangle {
     onGeometryChanged: { forward = vertical ? geometry.y >= y : geometry.x >= x; Qt.callLater(() => initialized=true); Qt.callLater(() => placed = !!targetItem || placed); }
     visible: !!targetItem && Theme.animatedTabs && placed
     opacity: placed && targetItem ? 1 : 0
-    Behavior on opacity { enabled: Theme.animations; NumberAnimation { easing.type: Easing.OutExpo } }
+    Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutExpo } }
     x: Math.max(0, leftEdge); y: Math.max(0, topEdge)
     width: Math.max(0, Math.min(rightEdge - leftEdge, parent ? parent.width - x : rightEdge - leftEdge))
     height: Math.max(0, Math.min(bottomEdge - topEdge, parent ? parent.height - y : bottomEdge - topEdge))
     // Lift while moving: bounded magnify <= 0.16 plus the hover-channel glint in GlassMaterial.
     property real liftMagnify: root.moving && !root.legacyMotion ? 1.16 : 1
     scale: (targetItem ? targetItem.scale : 1) * liftMagnify
-    Behavior on liftMagnify { enabled: Theme.animations; NumberAnimation { duration: 200; easing.type: Easing.OutExpo } }
+    Behavior on liftMagnify { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(200); easing.type: Easing.OutExpo } }
     transformOrigin: targetItem ? targetItem.transformOrigin : Item.Center
     color: fill; radius: targetItem && targetItem.plate ? targetItem.plate.radius : Math.min(width,height)/2
     GlassMaterial {
@@ -61,8 +61,8 @@ Rectangle {
         hovered: !!root.targetItem && root.targetItem.hovered
         pressed: !!root.targetItem && root.targetItem.down
     }
-    Behavior on leftEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: root.vertical ? 200 : root.forward ? 350 : 200; easing.type: Easing.OutExpo } }
-    Behavior on rightEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: root.vertical ? 200 : root.forward ? 200 : 350; easing.type: Easing.OutExpo } }
-    Behavior on topEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: !root.vertical ? 200 : root.forward ? 350 : 200; easing.type: Easing.OutExpo } }
-    Behavior on bottomEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: !root.vertical ? 200 : root.forward ? 200 : 350; easing.type: Easing.OutExpo } }
+    Behavior on leftEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: Motion.scaled(root.vertical ? 200 : root.forward ? 350 : 200); easing.type: Easing.OutExpo } }
+    Behavior on rightEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: Motion.scaled(root.vertical ? 200 : root.forward ? 200 : 350); easing.type: Easing.OutExpo } }
+    Behavior on topEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: Motion.scaled(!root.vertical ? 200 : root.forward ? 350 : 200); easing.type: Easing.OutExpo } }
+    Behavior on bottomEdge { enabled: root.initialized && Theme.animations && !root.legacyMotion; NumberAnimation { duration: Motion.scaled(!root.vertical ? 200 : root.forward ? 200 : 350); easing.type: Easing.OutExpo } }
 }

@@ -23,7 +23,8 @@ SlideLoader {
     shown: expanded
     // Retain the built island across closes for instant animated reopens.
     keepAlive: true
-    exitToEdge: true
+    exitToEdge: false
+    localTravel: 12
     exitEdge: Theme.barBottom ? "bottom" : "top"
     animateResize: false
     direction: Theme.barBottom ? "up" : "down"

@@ -11,24 +11,28 @@ import "../theme"
 
 PanelWindow {
     id: root
+    readonly property int flightPad: 20
+    readonly property real cardWidth: transition.item ? (transition.item as Item).implicitWidth : 0
+    readonly property real cardHeight: transition.item ? (transition.item as Item).implicitHeight : 0
     screen: ShellState.panelScreen || Quickshell.screens[0]
     visible: transition.mounted && !ShellState.authenticationActive
     anchors { bottom: true }
-    margins { bottom: Theme.barBottom ? Theme.panelTopMargin + 16 : 24 }
-    implicitWidth: transition.item ? transition.item.implicitWidth : 0
-    implicitHeight: transition.item ? transition.item.implicitHeight : 0
+    margins { bottom: Math.max(0, (Theme.barBottom ? Theme.panelTopMargin + 16 : 24) - flightPad) }
+    implicitWidth: cardWidth > 0 ? cardWidth + flightPad * 2 : 0
+    implicitHeight: cardHeight > 0 ? cardHeight + flightPad * 2 : 0
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-undo"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null
     SurfaceBlurRegion { id: glassBlur; surface: transition.item as Item }
-    mask: Region { item: transition.mounted && UndoState.pending ? transition.item : null }
+    mask: Region { item: transition.mounted && UndoState.pending ? transition : null }
     SlideLoader {
         id: transition
         anchors.centerIn: parent
         shown: UndoState.pending
         direction: "up"
-        exitToEdge: true
+        exitToEdge: false
+        localTravel: 18
         exitEdge: "bottom"
         content: UndoCard {}
     }

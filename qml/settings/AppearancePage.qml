@@ -12,8 +12,17 @@ ColumnLayout {
         const version = (ShellState.snapshot.platform || {}).niriVersion;
         if (ShellState.backendReady && (!version || version === "Not checked")) ShellState.run("platformRefresh");
     }
+    property bool replayAfterPresetChange: false
     Component.onCompleted: root.refreshPlatform()
     Connections { target: ShellState; function onBackendReadyChanged() { root.refreshPlatform(); } }
+    Connections {
+        target: Theme
+        function onMotionPresetChanged() {
+            if (!root.replayAfterPresetChange) return;
+            root.replayAfterPresetChange = false;
+            motionPreview.replay();
+        }
+    }
     SettingsCard {
         visible: ShellState.batterySaverActive
         title: "Battery saver is on"
@@ -199,11 +208,26 @@ ColumnLayout {
             Layout.fillWidth: true
             LabelText { text: "Motion preset"; Layout.fillWidth: true }
             LiquidComboBox {
-                objectName: "motionPreset"; model: ["Smooth", "Expressive", "Jelly", "Jelly-v2"]
-                currentIndex: ["smooth", "expressive", "jelly", "jelly-v2"].indexOf(Theme.motionPreset)
+                objectName: "motionPreset"
+                model: Theme.motionPresets.map(preset => preset.label)
+                currentIndex: Math.max(0, Theme.motionPresets.findIndex(preset => preset.id === Theme.motionPreset))
                 Accessible.name: "Motion preset"
-                onActivated: ShellState.run("setting", {key: "motionPreset", value: ["smooth", "expressive", "jelly", "jelly-v2"][currentIndex]})
+                onActivated: index => {
+                    const preset = Theme.motionPresets[index];
+                    if (!preset) return;
+                    if (preset.id === Theme.motionPreset) {
+                        motionPreview.replay();
+                        return;
+                    }
+                    root.replayAfterPresetChange = true;
+                    ShellState.run("setting", {key: "motionPreset", value: preset.id});
+                }
             }
+        }
+        LabelText {
+            visible: !!Theme.activeMotionPreset.description
+            text: Theme.activeMotionPreset.description || ""
+            color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
         }
         LabelText { text: "Speed · " + Theme.motionSpeed.toFixed(1) + "×"; font.weight: Font.Bold }
         LiquidSlider {
@@ -215,7 +239,7 @@ ColumnLayout {
         Binding { target: speed; property: "value"; value: Theme.motionSpeed; when: !speed.pressed; restoreMode: Binding.RestoreNone }
         LabelText { text: "Bounce · " + Math.round(Theme.motionBounce * 100) + "%"; font.weight: Font.Bold }
         LiquidSlider {
-            id: bounce; objectName: "motionBounce"; Layout.fillWidth: true; from: 0; to: 1; stepSize: .05; enabled: Theme.motionPreset !== "smooth"
+            id: bounce; objectName: "motionBounce"; Layout.fillWidth: true; from: 0; to: 1; stepSize: .05; enabled: Theme.activeMotionPreset.supportsBounce !== false
             Accessible.name: "Animation bounce"
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "motionBounce", value: Math.round(value * 100) / 100})
             onMoved: if (!pressed) ShellState.run("setting", {key: "motionBounce", value: Math.round(value * 100) / 100})

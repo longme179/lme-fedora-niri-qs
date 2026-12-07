@@ -13,7 +13,7 @@ Item {
     property bool horizontal: false
     property real velocity: 0
     property bool bounded: false
-    readonly property bool engaged: Theme.motionPreset === "jelly-v2" && Theme.springMotion && Theme.animations && mounted && !!surface
+    readonly property bool engaged: Theme.activeMotionPreset.elasticity === "jelly-mesh" && Theme.springMotion && Theme.animations && mounted && !!surface
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property real strain: engaged ? Math.max(-.42, Math.min(.42, shape.value)) : 0
     readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(strain) > .0005)

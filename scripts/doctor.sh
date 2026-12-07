@@ -144,6 +144,21 @@ if [[ -r /proc/driver/nvidia/params ]]; then
     dri_cards=(/dev/dri/card*)
     if ((${#dri_cards[@]} >= 2)); then
         printf 'INFO     Hybrid GPU detected (%d DRM cards with NVIDIA driver); see docs/TROUBLESHOOTING.md for niri render/ignore-drm-device tips\n' "${#dri_cards[@]}"
+        if command -v pgrep >/dev/null 2>&1; then
+            niri_pid="$(pgrep -u "$(id -u)" -x niri 2>/dev/null | head -n 1 || true)"
+            if [[ -n "$niri_pid" && -d "/proc/$niri_pid/fd" ]]; then
+                niri_nv_fds="$(readlink /proc/"$niri_pid"/fd/* 2>/dev/null | grep -c '^/dev/nvidia' || true)"
+                if ((niri_nv_fds > 0)); then
+                    printf 'INFO     niri (pid %s) holds %d open /dev/nvidia* FDs on hybrid GPU; add ignore-drm-device for both dGPU -card and -render by-path nodes (niri#3993, see docs/TROUBLESHOOTING.md)\n' "$niri_pid" "$niri_nv_fds"
+                fi
+            fi
+        fi
+    fi
+    if [[ -r /proc/driver/nvidia/version ]] && [[ "$(uname -r)" == 7.3.* ]]; then
+        if grep -qs 'Open Kernel Module.*620\.73\.04' /proc/driver/nvidia/version &&
+            grep -qs 'Runtime D3 status:[[:space:]]*Disabled by default' /proc/driver/nvidia/gpus/*/power 2>/dev/null; then
+            printf 'INFO     nvidia-open 620.73.04 on Linux 7.3.x has broken Runtime D3 (NVIDIA#1507, fixed in 620.85.02); upgrade driver to avoid s2idle resume freezes\n'
+        fi
     fi
     if grep -qs 'EnableS0ixPowerManagement: 0' /proc/driver/nvidia/params; then
         printf 'INFO     NVIDIA EnableS0ixPowerManagement=0; on s2idle laptops, test NVreg_EnableS0ixPowerManagement=1 if resume freezes (see docs/TROUBLESHOOTING.md)\n'

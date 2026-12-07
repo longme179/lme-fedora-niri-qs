@@ -112,10 +112,12 @@ QtObject {
         }
     }
 
-    // Poweroff/Reboot after a locked authentication ride the regular backend
-    // actions (this side may reference ShellState; LockState itself may not).
+    // Poweroff/Reboot and Ctrl+Enter idle-inhibit after a locked authentication
+    // ride the regular backend actions (this side may reference ShellState;
+    // LockState itself may not).
     property Connections powerWatch: Connections {
         target: LockState
         function onPowerActionRequested(action) { ShellState.run(action); }
+        function onIdleInhibitRequested() { ShellState.run("idleInhibit", {value: true}); }
     }
 }

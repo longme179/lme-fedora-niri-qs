@@ -8,19 +8,29 @@
 # never prompts, so a caller bug cannot block the unlock path.
 
 set -euo pipefail
+trap 'unset UNLOCK_PASSWORD' EXIT
 
 if [[ -z "${UNLOCK_PASSWORD:-}" ]]; then
     printf 'keyring_unlock.sh: UNLOCK_PASSWORD is required\n' >&2
     exit 2
 fi
 
-locked_state=$(busctl --user get-property org.freedesktop.secrets \
-    /org/freedesktop/secrets/collection/login \
-    org.freedesktop.Secret.Collection Locked 2>/dev/null || true)
-if [[ "${locked_state}" == "b false" ]]; then
-    exit 0  # already unlocked
+if ! command -v gnome-keyring-daemon >/dev/null 2>&1; then
+    exit 0
 fi
 
-killall -q -u "$(whoami)" gnome-keyring-daemon || true
-eval "$(printf '%s' "${UNLOCK_PASSWORD}" | gnome-keyring-daemon --daemonize --login | sed -e 's/^/export /')"
-unset UNLOCK_PASSWORD
+if command -v busctl >/dev/null 2>&1; then
+    locked_state=$(busctl --user get-property org.freedesktop.secrets \
+        /org/freedesktop/secrets/collection/login \
+        org.freedesktop.Secret.Collection Locked 2>/dev/null || true)
+    if [[ "${locked_state}" == "b false" ]]; then
+        exit 0  # already unlocked
+    fi
+fi
+
+# Unlock an already-running daemon non-destructively (never kill systemd's
+# gnome-keyring-daemon.service or spawn a detached daemon inside a subshell
+# whose D-Bus/SSH exports would be discarded on exit).
+if command -v pgrep >/dev/null 2>&1 && pgrep -u "$(id -u)" -x gnome-keyring-daemon >/dev/null 2>&1; then
+    printf '%s' "${UNLOCK_PASSWORD}" | gnome-keyring-daemon --unlock >/dev/null 2>&1 || true
+fi

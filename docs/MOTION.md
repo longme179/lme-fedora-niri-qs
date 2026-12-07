@@ -1,9 +1,61 @@
 # Motion tokens and the animation factory
 
-How the shell standardizes movement: one token singleton, four curve roles,
-and factory components every new animation is born from. User-facing preset
-behavior (Smooth/Expressive/Jelly, speed, bounce) lives in
+How the shell standardizes movement: one token singleton, one data-driven
+preset registry, four curve roles, and factory components every new animation
+is born from. User-facing preset behavior (Smooth, Expressive, Jelly, Jelly-v2,
+Aperture, speed, bounce) lives in
 [CAPTURE_NIGHT_MOTION.md](CAPTURE_NIGHT_MOTION.md#motion-presets).
+
+## Single-registry motion profiles (`config/motion-presets.json`)
+
+All motion presets live in `config/motion-presets.json` (`version`, `default`,
+and `presets`). That file is the single source of truth for:
+
+- `scripts/desktop_features.py` (`MOTION_PRESETS`, `MOTION_PRESET_IDS`,
+  `MOTION_DEFAULTS["motionPreset"]`)
+- `scripts/desktop_backend.py` (preference validation against `MOTION_PRESET_IDS`)
+- `qml/theme/Theme.qml` (`motionPresets`, `activeMotionPreset`, `slideDuration`,
+  `exitDuration`, `spatialCurve`, `fastSpatialCurve`, `deformation`,
+  `springStiffness()`, `springDamping()`)
+- `qml/components/SlideLoader.qml` (`travelMode`, `localTravelPx`,
+  `entryAxisScale`, `entryCrossScale`, `centeredScale`, `fadeWindow`,
+  `exitStiffnessScale`)
+- `qml/components/PopupElasticity.qml` (`elasticity === "jelly-mesh"`)
+- `qml/settings/AppearancePage.qml` (preset dropdown, description, bounce
+  enablement via `supportsBounce`, and live preview replay) and
+  `qml/panels/ControlDashboard.qml` (active preset label).
+
+### Adding a new motion profile
+
+To add a new profile (in a fork or via an automated agent), append one object
+to `presets` in `config/motion-presets.json` with a unique `id` and the schema
+fields below — **no QML or Python edits are required**:
+
+| Field | Purpose |
+| --- | --- |
+| `id`, `label`, `description` | Stable preference ID, UI label, and Settings description |
+| `supportsBounce` | Enables the Bounce slider and overshoot/damping scaling |
+| `slideMs`, `exitMs` | Enter and exit durations (ms, scaled by `motionSpeed`) |
+| `spatialCurve`, `fastSpatialCurve` | 6-number Qt cubic Bezier curves (`[x1, y1, x2, y2, 1, 1]`) |
+| `spatialOvershoot`, `fastSpatialOvershoot` | Bounce multiplier added to `y1` of each spatial curve |
+| `springStiffnessScale`, `exitStiffnessScale` | Enter and exit spring stiffness multipliers |
+| `springDampingBase`, `springDampingBounce` | Spring damping ratio (`base - bounce * motionBounce`) |
+| `deformation` | Squash-and-stretch scale factor (multiplied by `motionBounce`) |
+| `elasticity` | `"none"` or `"jelly-mesh"` (enables GPU mesh shear in `PopupElasticity`) |
+| `travelMode` | `"edge"` (screen-edge drawer flight) or `"local"` (origin-anchored unfurl) |
+| `localTravelPx` | Local slide distance in pixels when `travelMode` is `"local"` or `exitToEdge` is false |
+| `entryAxisScale`, `entryCrossScale`, `centeredScale` | Edge-anchored and centered starting scales for local reveals |
+| `fadeWindow` | Fraction of `progress` (`(0, 1]`) over which local-reveal opacity reaches `1.0` |
+
+### The `Aperture` profile
+
+`Aperture` (`id: "aperture"`) uses an origin-anchored optical glass unfurl
+rather than long screen-edge flights (`travelMode: "local"`, `localTravelPx: 32`,
+`entryAxisScale: 0.86`, `entryCrossScale: 0.96`, `centeredScale: 0.92`,
+`fadeWindow: 0.35`, `slideMs: 380`, `exitMs: 170`, `springStiffnessScale: 1.25`,
+`exitStiffnessScale: 1.35`). It relies exclusively on 2D GPU `Translate`,
+`Scale`, and `opacity` transforms so `SurfaceBlurRegion` stays pixel-aligned at
+120 Hz in both Liquid Glass and Smoked modes with zero idle wakeups.
 
 ## The token singleton
 

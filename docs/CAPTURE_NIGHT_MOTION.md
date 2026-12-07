@@ -75,14 +75,20 @@ expires with a status message instead of hanging.
 
 Open **Settings → Appearance → Glass and motion**:
 
-- **Smooth** uses a monotonic eased slide, with no bounce/deformation.
-- **Expressive** uses a restrained spatial overshoot and smooth shape changes.
-- **Jelly** combines a bouncy spatial curve with subtle stretch/squash and
-  elastic press feedback.
+- **Smooth** uses critically damped slides with zero overshoot or deformation.
+- **Expressive** uses Material-inspired spring slides with subtle, tunable overshoot.
+- **Jelly** combines lively, low-damping springs with gentle squash-and-stretch
+  deformation.
+- **Jelly-v2** pairs Jelly physics with GPU mesh shear for elastic glass surfaces.
+- **Aperture** uses an origin-anchored optical unfurl (`travelMode: "local"`)
+  with taut springs, decoupled fast opacity, and a swift zero-overshoot exit.
 
-Speed ranges from 0.5–2×, and Bounce from 0–100%. **Replay preview** demonstrates
-the same SlideLoader used by shell panels and authentication dialogs. Motion
-settings are included in Appearance profiles. Old profiles keep their colors,
+Presets are defined declaratively in `config/motion-presets.json` (see
+[MOTION.md](MOTION.md#single-registry-motion-profiles-configmotion-presetsjson)).
+Speed ranges from 0.5–2×, and Bounce from 0–100% (disabled when a preset sets
+`supportsBounce: false`). Selecting a preset automatically replays the
+**Replay preview** (`SlideLoader`) used by shell panels and authentication dialogs.
+Motion settings are included in Appearance profiles. Old profiles keep their colors,
 opacity and density and receive the new motion defaults.
 
 Spatial animation is shared through `MotionAnimation` and Theme tokens. Color

@@ -27,7 +27,7 @@ QtObject {
     readonly property bool canPlay: ShellState.demo || !!(player && player.canTogglePlaying)
     readonly property bool canPrevious: ShellState.demo || !!(player && player.canGoPrevious)
     readonly property bool canNext: ShellState.demo || !!(player && player.canGoNext)
-    readonly property var recording: ShellState.system.recording || {active: false}
+    readonly property var recording: ShellState.recorder.active ? ShellState.recorder : (ShellState.system.recording || {active: false})
     readonly property bool timerActive: FocusTimer.running || FocusTimer.remaining !== FocusTimer.durations[FocusTimer.mode]
     readonly property bool stopwatchActive: FocusTimer.stopwatchRunning || FocusTimer.stopwatchElapsed > 0
     readonly property string kind: recording.active ? "recording" : timerActive ? "timer" : stopwatchActive ? "stopwatch" : hasMedia ? "media" : "idle"

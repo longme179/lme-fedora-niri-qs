@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-08 — Q6 Leg 2a: standalone storage ops, recording supervisor & session helpers
+
+- Extended `qml/services/StorageState.qml` with startup `--read --ensure` + `ensureWatched()`, `op(action, payload, done)` calling `scripts/prefs_store.py --op`, and native routing for `appearanceSave`, `appearanceApply`, `appearanceDelete`, `palettePreset`, `paletteReset`, `settingsExport`, and `settingsImport`.
+- Added `qml/services/RecordingState.qml` (registered in `qml/services/qmldir`) as a recording-scoped native supervisor spawning `scripts/screen_recording.py --run <json>` with `recordStart` preflight parity and `recordStop` stdin `"stop\n"` shutdown, with zero `ShellState` import.
+- Added `qml/services/SessionState.qml` (registered in `qml/services/qmldir`) to handle `suspend` (`scripts/idle_control.py suspend [--no-lock]`), `reboot`, `poweroff`, `logout`, `openSettings`, and `desktopEdit` (both live shell and `settingsApp` IPC) via queued one-shot `Process` / `Quickshell.execDetached`.
+- Wired `ShellState.qml` (`ShellState.recorder`, `nativeOwner`, `desktopEdit` in `settingsApp`, and `batterySaverActive`/`settingsApp` context), `qml/panels/RecorderWidget.qml`, and `qml/services/ActivityState.qml`. Next = **Q6 Leg 2b -> Q6 Leg 3**.
+
 ## 2026-12-08 — Q6 Leg 1: standalone `prefs_store.py` & native `"setting"` routing (D1(b))
 
 - Made `scripts/prefs_store.py` standalone (`Preferences`, `settings.lock` + atomic fsync, zero `desktop_backend` import) with `--read`, `--set`, and `--key`/`--value`/`--token` CLI modes.

@@ -45,5 +45,7 @@ singleton LyricsState 1.0 LyricsState.qml
 singleton WallpaperState 1.0 WallpaperState.qml
 singleton FileSearchState 1.0 FileSearchState.qml
 singleton StorageState 1.0 StorageState.qml
+singleton RecordingState 1.0 RecordingState.qml
+singleton SessionState 1.0 SessionState.qml
 singleton LockState 1.0 LockState.qml
 LockContext 1.0 LockContext.qml

@@ -8,7 +8,7 @@ import "../services"
 import "../theme"
 Rectangle {
     id: root
-    readonly property var recording: ShellState.snapshot.recorder || {active:false}
+    readonly property var recording: ShellState.recorder
     readonly property var outputs: Quickshell.screens.map(s=>s.name)
     implicitHeight: content.implicitHeight+28; radius: 20; color: Theme.cardFill
     visible: ShellState.preferences.recordingEnabled !== false

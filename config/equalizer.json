@@ -8,8 +8,7 @@
     "qml/components/EqualizerBands.qml",
     "qml/components/EqualizerPresets.qml",
     "qml/components/EqualizerBalance.qml",
-    "qml/components/EqualizerAudioControls.qml",
-    "scripts/equalizer_actions.py"
+    "qml/components/EqualizerAudioControls.qml"
   ],
   "settingsPage": {
     "key": "equalizer",
@@ -28,10 +27,6 @@
       "appearance": false,
       "default": false
     }
-  },
-  "backend": {
-    "entry": "scripts/equalizer_actions.py",
-    "factory": "provide"
   },
   "panel": {
     "id": "equalizer",

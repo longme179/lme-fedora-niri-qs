@@ -1,6 +1,6 @@
 // Role: AudioDeviceState.qml (audio layer, fan-in 1) — native audio device inventory and the
 // port/profile/route writes (QML-first plan Q3 final leg).
-// REL: scripts/audio_devices.py + scripts/audio_device_actions.py – the worker contracts this
+// REL: qml/services/AudioDeviceModel.js – the worker contracts this
 // ports (read/change/observed/confirm cadence, deadlines, message strings); qml/services/
 // AudioDeviceModel.js – the pure validation/selection helpers; qml/services/CommandRunner.qml –
 // the queued pactl/pw-dump/pw-metadata one-shots (argv allowlist by construction).
@@ -40,7 +40,7 @@ QtObject {
         });
     }
 
-    // scripts/audio_devices.py::read — info, the four list groups, then info again; the server
+    // Read sequence: info, the four list groups, then info again; the server
     // identity must hold across the whole read.
     function read(deadline, ok, fail) {
         const argvs = [["pactl", "--format=json", "info"], ["pactl", "--format=json", "list", "cards"],
@@ -78,7 +78,7 @@ QtObject {
         });
     }
 
-    // scripts/audio_devices.py::change — select, mutate, settle-wait, confirm on a fresh read.
+    // Change sequence: select, mutate, settle-wait, confirm on a fresh read.
     function change(action, request, deadline, initial, done) {
         let change;
         try { change = AudioDeviceModel.selection(initial, action, request); }
@@ -172,7 +172,7 @@ QtObject {
         done(false, message.slice(0, 400));
     }
 
-    // scripts/audio_device_actions.py::install — the observed model with the error attached, or
+    // Install the observed model with the error attached, or
     // the stale fallback when nothing was observed.
     function install(model, message) {
         if (model) section = message ? Object.assign({}, model, {error: String(message).slice(0, 400)}) : model;

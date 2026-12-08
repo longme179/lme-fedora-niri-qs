@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: FileSearchState.qml (launcher layer, fan-in 1) — Q5 native file search owner
 // and the fileOpen entry validation.
-// REL: scripts/file_search.py + file_search_actions.py + window_actions.py::file_open –
-// DEPRECATED(Q5->Q6); the messages and the section shape are frozen by
+// REL: scripts/file_search.py – messages and section shape frozen by
 // tests/test_native_search_visualizer.py.
 // INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings)
 // never spawn the worker — the backend keeps serving them.

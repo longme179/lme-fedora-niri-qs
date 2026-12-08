@@ -9,17 +9,17 @@
 ## 1. Header
 | Field | Value | Evidence |
 |---|---|---|
-| Current baseline | `main` post PR #220 (`71.5%` QML-side runtime); refresh graph with `python3 scripts/check_architecture.py` | `[verified]` `docs/STATE.md` |
+| Current baseline | Q6 complete (`80.8%` QML-side runtime: `27,143 QML/JS vs 6,433 Python`, `desktop_backend.py` retired); refresh graph with `python3 scripts/check_architecture.py` | `[verified]` `docs/STATE.md` |
 | Map date | 2026-12-08 | `[verified]` |
 | Static graph tooling | `scripts/check_architecture.py` (stdlib, literals-only imports/URLs, informational language-mix counter since Q0; source-size ceilings removed 2026-11-24) | `[verified]` `scripts/check_architecture.py` |
 | Greppable tags | `REL:`, `INVARIANT:`, `GOTCHA:` — `grep -rn 'REL:\|INVARIANT:\|GOTCHA:' qml scripts *.qml` | `[verified]` repo tags |
 
 ## 2. Overview
-`lme-fedora-niri-qs` is a Fedora + niri desktop shell: a Quickshell QML UI (`shell.qml`, `settings.qml`, `settings-demo.qml`) plus an unprivileged Python JSON-lines backend (`scripts/desktop_backend.py`) and domain/action modules. `[verified]`
+`lme-fedora-niri-qs` is a Fedora + niri desktop shell: a Quickshell QML UI (`shell.qml`, `settings.qml`, `settings-demo.qml`) with native QML/JS services (`qml/services/`) plus standalone one-shot Python CLI helpers (`prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`), recording-scoped `screen_recording.py`, and deliberate runtime helpers (`idle_control.py`, `charge_control.py`, `clipboard.py`, `file_search.py`). `[verified]`
 
-Main layers: root entries → `qml/{bar,panels,components,services,settings,theme,auth,features/lock}` (UI/service composition) → `scripts/` core infra (backend, action registry/providers, command runner, storage, `prefs_store.py`, catalog/schema, deploy/check gates) → `scripts/` domain families (audio/network/display/power/media/capture/personalization/palette sinks/etc.) → `scripts/perf/` (CPU/frame verdict harness) → `config/*.json` (feature index, descriptors, layout/theme/preferences/motion fragments) → `ci/` + `ci/unit/` (automated CI checks) + local `tests/` (untracked working set). `[verified]` `config/architecture.json`, `AGENTS.md`
+Main layers: root entries → `qml/{bar,panels,components,services,settings,theme,auth,features/lock}` (UI/service composition) → `scripts/` one-shot CLI & runtime helpers (`prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`, `screen_recording.py`, `palette_sinks.py`, `idle_control.py`, `charge_control.py`, `clipboard.py`, `file_search.py`, catalog/schema, deploy/check gates) → `scripts/perf/` (CPU/frame verdict harness) → `config/*.json` (feature index, descriptors, layout/theme/preferences/motion fragments) → `ci/` + `ci/unit/` (automated CI checks) + local `tests/` (untracked working set). `[verified]` `config/architecture.json`, `AGENTS.md`
 
-IPC boundary: QML `ShellState` spawns `desktop_backend.py` and exchanges JSON-lines requests/results over stdin/stdout; action dispatch uses `ActionRegistry`/providers with host-owned worker scheduling and completion publication. Since Q1, read-only state for audio/microphone/battery/power-profiles/bluetooth/network-summary is served natively (`AudioState`/`PowerState`/`BluetoothState.sectionFor`/`NetworkState` via `NativeState.merge` into `ShellState.system`, reference-stable through `SystemMerge.js`); since Q3 the write families route natively in real sessions through the family router in `ShellState.run` (`nativeOwner` fan-out to Network/Audio/Bluetooth/PowerState `canRoute`/`perform` with a context carrying the merged system, pending settled locally via `ActionPending.settled`): the six wifi action names (`NetworkState.perform`) plus the audio/backlight controls (`AudioState`, PwNodeAudioIface writes + brightnessctl Process), bluetooth radio/device writes (`BluetoothState`, adapter/device property writes) and chargeMode (`PowerState`, the pkexec helper argv) — with the registries as fallback (rfkill-blocked bluetooth enables use the backend's unblock path; no-native-backend sessions fall back for canonical errors); the backend still emits those sections and serves as fallback during the A/B window (`DEPRECATED(Q1->Q6)`/`DEPRECATED(Q3->Q6)` in `desktop_backend.py`). `[verified]` `qml/services/ShellState.qml:19,160-211`; `qml/services/NativeState.qml`; `scripts/desktop_backend.py:1122-1138`
+Runtime boundary: `ShellState.qml` routes actions natively to QML singletons (`AudioState`, `PowerState`, `BluetoothState`, `NetworkState`, `NetworkInventoryState`, `AudioDeviceState`, `WindowState`, `NiriState`, `KeybindsState`, `DisplayState`, `MirrorState`, `NightLightState`, `IdleState`, `WeatherState`, `WallpaperState`, `FileSearchState`, `EqualizerState`, `LockState`), `StorageState` (`scripts/prefs_store.py`), and one-shot owners (`MediaOpsState` -> `scripts/media_ops.py`, `PlatformState` -> `scripts/platform_ops.py`, `LocalOpsState` -> `scripts/local_ops.py`). In demo/preview/backendDemo modes, `ShellState.qml` uses pure JS `DemoSnapshot.js` with zero Python spawns. `[verified]` `qml/services/ShellState.qml`, `qml/services/NativeState.qml`, `qml/services/DemoSnapshot.js`
 
 Validation battery (read-only/isolated as used here): `python3 scripts/check_architecture.py`; `./scripts/check.sh`; `PYTHONPATH=scripts:tests python3 -m unittest discover -s tests -p 'test_*.py'` (AGENTS placeholder differs; `check.sh` uses `python3 -m unittest discover -s tests -v`); `./scripts/run-gates.sh --gates G0` (disposable XDG/Sway/D-Bus/qmllint). `[verified]` `AGENTS.md:60-72`, `scripts/check.sh`, `scripts/run-gates.sh:2-3,36-50,83`
 
@@ -40,23 +40,16 @@ mindmap
       components
       theme
       auth
-    PythonCore
-      desktop_backend
-      backend_actions
-      command_runner
-      storage
-      feature_catalog
-      settings_schema
+    PythonHelpers
+      prefs_store
+      media_ops
+      platform_ops
+      local_ops
+      screen_recording
+      palette_sinks
+      idle_charge_clipboard_search
       deploy_chain
       gates_checks
-    PythonDomains
-      audio_pipewire
-      network_wifi
-      display_niri
-      power_battery
-      capture_recording
-      clipboard_launcher
-      personalization
     Config
       features_json
       descriptors
@@ -79,22 +72,15 @@ mindmap
 flowchart LR
   ShellQML[shell_qml] -->|imports| Services[qml_services]
   ShellQML -->|bootstrap| FeatureBoot[FeatureBootstrap]
-  Services -->|JSONL stdin| Backend[desktop_backend]
-  Backend -->|snapshot result| Services
-  Backend -->|dispatch| ActionReg[backend_actions]
-  ActionReg -->|providers| DomainAct[domain_action_modules]
-  DomainAct -->|CLI D-Bus| ExtSvc[external_services]
-  Backend -->|uses| Runner[command_runner]
-  Backend -->|uses| Storage[storage]
-  Backend -->|catalog schema| Catalog[feature_catalog_schema]
-  Catalog -->|reads| Config[config_json]
-  Services -->|reads| Config
+  Services -->|one-shot CLI| OneShots[prefs_media_platform_local_ops]
+  Services -->|D-Bus Socket /proc| ExtSvc[external_services]
+  Services -->|reads| Config[config_json]
   Deploy[deploy_py] -->|stages| Niri[niri_integration]
   Deploy -->|runtime files| Runtime[runtime_state]
   Gates[check_run_gates] -->|runs| Tests[tests_migration]
   Gates -->|validates| Arch[architecture_policy]
 ```
-`[verified]` edges correspond to: `shell.qml:19`, `ShellState.qml:158,171,230`, `desktop_backend.py:553-554,1341-1342,1638`, `backend_actions.py`/providers, `command_runner.py`, `storage.py`, `feature_catalog.py`/`settings_schema.py`↔`config/*`, `deploy.py` chain, `check.sh`/`run-gates.sh`/`tests/migration_checks.py`.
+`[verified]` edges correspond to: `shell.qml`, `ShellState.qml`, `StorageState.qml`, `MediaOpsState.qml`, `PlatformState.qml`, `LocalOpsState.qml`, `feature_catalog.py`/`settings_schema.py`↔`config/*`, `deploy.py` chain, `check.sh`/`run-gates.sh`.
 
 ## 5. Module index (module-level)
 | Path/module | Role | Entrypoint(s) | Depends on | Depended by | Config/env involved | Evidence |
@@ -108,14 +94,12 @@ flowchart LR
 | `qml/features/lock/` | Native lock screen feature (Phase 1) | `LockMechanism.qml` (WlSessionLock ownership + fallback release, hosted by `shell.qml`), `LockSurface.qml` (clock/login view machine + input handling + focus machinery + smoke/unlock overlays), `LockWallpaper.qml` (blurred session wallpaper), `LockClockView.qml` (status row + weather + hint), `LockMediaWidget.qml` (MPRIS media card), `LockLoginView.qml` (password card + shake + power buttons); Phase 3: `qml/settings/LockPage.qml` + `config/lock.json` (blur/weather/media/keyring preferences) | services (LockState/LockContext/ShellState), components, theme | shell.qml composition host | lock IPC, PAM stacks, recovery state | `[verified]` `shell.qml` LockMechanism; iNiR port per THIRD_PARTY.md |
 | `qml/theme/` | Theme tokens/roles | `Theme.qml`, `qmldir` | services prefs/config | all QML | theme/palette/glass config | `[verified]` high fan-in; `Theme.qml` |
 | `qml/auth/` | Authentication agent/dialog/window | `AuthenticationAgent.qml` | services, components | shell live session | demo/session guards | `[verified]` `shell.qml:22` |
-| `scripts/` core backend | Request loop, snapshot, feature jobs, legacy routing | `desktop_backend.py` | action_pending, backend_actions, command_runner, storage, domain modules | QML ShellState, tests | `NIRI_SOCKET`, XDG, settings files | `[verified]` `desktop_backend.py:34,504,553,1172,1182,1341,1638,1679` |
-| `scripts/` action/registry | ActionSpec registry, provider resolution, pending protocol | `backend_actions.py`, `backend_providers.py`, `action_pending.py` | feature_catalog/provider modules | desktop_backend, action modules, tests | action IDs, contexts, sequence/pending | `[verified]` `backend_actions.py:13-75`; `action_pending.py` |
-| `scripts/` runtime infra | Command execution, managed processes, output/storage, standalone prefs | `command_runner.py`, `managed_command.py`, `command_output.py`, `storage.py`, `prefs_store.py` (standalone `Preferences`/schema, `--read`/`--set`/`--key`), `prefs_watcher.py` | stdlib, env, filesystem | backend, `StorageState.qml`, and domain modules | PATH, `LME_QS_BINARY`, XDG, tool whitelist | `[verified]` `command_runner.py`, `storage.py`, `prefs_store.py` |
-| `scripts/` catalog/schema | Feature catalog + settings schema/metadata | `feature_catalog.py`, `settings_schema.py`, `catalog_metadata.py` | `config/features.json`, descriptors, legacy prefs | backend, QML catalog, checks/tests | feature IDs, prefs keys, control-grid refs | `[verified]` `scripts/feature_catalog.py`, `settings_schema.py` |
+| `scripts/` runtime & one-shot helpers | One-shot CLI ops, standalone prefs, command execution, storage | `prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`, `prefs_watcher.py`, `command_runner.py`, `managed_command.py`, `command_output.py`, `storage.py` | stdlib, env, filesystem | `StorageState.qml`, `MediaOpsState.qml`, `PlatformState.qml`, `LocalOpsState.qml` | PATH, `LME_QS_BINARY`, XDG, tool whitelist | `[verified]` `prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py` |
+| `scripts/` catalog/schema | Feature catalog + settings schema/metadata | `feature_catalog.py`, `settings_schema.py`, `catalog_metadata.py` | `config/features.json`, descriptors, legacy prefs | QML catalog, checks/tests | feature IDs, prefs keys, control-grid refs | `[verified]` `scripts/feature_catalog.py`, `settings_schema.py` |
 | `scripts/` deploy chain | Plan/apply/rollback, runtime/files/niri stages | `deploy.py`, `deploy_*.py` | filesystem, niri config, runtime probes | `deploy.sh`, operator | XDG, `NIRI_*`, `WAYLAND_DISPLAY` | `[verified]` `deploy.py`, `deploy_state.py`, `deploy_niri.py` |
 | `scripts/` checks/gates | Architecture checks (ownership/cycles + informational language mix), fast checks, isolated gates | `check_architecture.py`, `check.sh`, `run-gates.sh` | `config/architecture.json` (incl. `toolingFiles` classification), local `tests/` | CI-local workflow, developers/agents | gate env isolation vars | `[verified]` `check_architecture.py`, `run-gates.sh` |
-| `scripts/` domain families | Audio, network/wifi, display/mirroring, power/battery, recording, clipboard, launcher, wallpaper/image/personalization, kitty palette sink | `*_actions.py`, `image_actions.py`, `clipboard_watch.py`, `screen_recording.py` + domain libs | command_runner/storage/backend_actions, external CLIs/D-Bus | backend, QML panels/services | domain config/env/XDG paths, service CLIs | `[verified]` `scripts/*_actions.py`, `image_actions.py`, `clipboard_watch.py` |
-| `scripts/` palette sink family | Managed kitty sink: render + managed-block edit + latest-wins sync + status + undo | `palette_sinks.py` (sync/validation/reload/undo/status), `sink_files.py` (`kitty.conf` include + backup), `palette_render.py` (21-key text + WCAG), `wallpaper_palette.py`/`appearance_actions.py` (`request_sync` hooks), `palette_actions.py` (`paletteSinkSync`/`paletteSinkUndo`) | `desktop_backend.py` (`configure`), `desktop_features.py` (`validate_palette` now lives here), `command_runner.py` (`kitty` allowlisted) | wallpaper writers + Settings "External app colors" | `~/.config/kitty/{kitty.conf,lme-palette.conf}`, `~/.local/state/lme-shell/sink-managed.json`, `paletteSinks` projection | `[verified]` `tests/test_palette_sinks.py`, `test_palette_sink_wiring.py` |
+| `scripts/` deliberate runtime helpers | Recording supervisor, clipboard, file search, idle/lock, charge helper | `screen_recording.py`, `clipboard.py`, `clipboard_watch.py`, `file_search.py`, `idle_control.py`, `charge_control.py` | external CLIs/D-Bus, `/proc` | `CaptureState`, `ClipboardState`, `FileSearchState`, `IdleState`, `PowerState` | domain config/env/XDG paths, service CLIs | `[verified]` `screen_recording.py`, `clipboard_watch.py`, `idle_control.py` |
+| `scripts/` palette sink family | Managed kitty sink: render + managed-block edit + latest-wins sync + status + undo | `palette_sinks.py` (sync/validation/reload/undo/status), `sink_files.py` (`kitty.conf` include + backup), `palette_render.py` (21-key text + WCAG), `desktop_features.py` (`validate_palette`) | `command_runner.py` (`kitty` allowlisted) | `media_ops.py` + Settings "External app colors" | `~/.config/kitty/{kitty.conf,lme-palette.conf}`, `~/.local/state/lme-shell/sink-managed.json`, `paletteSinks` projection | `[verified]` `tests/test_palette_sinks.py`, `test_palette_sink_wiring.py` |
 | `scripts/perf/` | CPU, thread, and frame-budget verdict harness | `run.py`, `analyze.py`, `sampler.py`, `probe_patch.py`, `sim.py` | `/proc` samplers, QML probe anchors, `ci/unit/test_perf_verdict.py` | developers, perf gates | `refresh_hz`, `probe_patch.py` QML anchors | `[verified]` `scripts/perf/analyze.py`, `probe_patch.py` |
 | `ci/` + `ci/unit/` | Clean-room CI checks (bash/python/repo-hygiene/qml-assets/deploy/qmllint) + unit tests | `ci/check_repo.sh`, `ci/check_qml_assets.sh`, `ci/fedora_qmllint.sh`, `ci/qml_ratchet.py`, `ci/unit/test_*.py` | stdlib, `ruff`, `shellcheck`, `qmllint` | GitHub Actions (`.github/workflows/`), pre-PR checks | `CI`, Fedora COPR / Qt6 qmllint | `[verified]` `docs/CI.md`, `ci/check_repo.sh` |
 | `tests/` (local-only) | Untracked unit/contract suites, helpers/fixtures, migration checks | `test_*.py`, fixtures, `migration_checks.py` | scripts modules, QML/native harness where gated | `check.sh`, `run-gates.sh`, developers | disposable session env for native/gates | `[verified]` `AGENTS.md`, `run-gates.sh` |
@@ -130,23 +114,15 @@ flowchart LR
 1. `shell.qml` — reads preview flag from env (`scripts/start.sh --preview` path) `[verified]`
 2. `shell.qml` — mounts `FeatureBootstrap` for catalog/bootstrap init `[verified]`
 3. `shell.qml` — mounts `AuthenticationAgent` only for live session (not demo) `[verified]`
-4. `shell.qml` — exposes IPC target `shell` (`toggle/close/restartBackend/...`) `[verified]`
-5. `qml/services/ShellState.qml` — creates long-lived backend `Process` (`scripts/desktop_backend.py`) `[verified]`
-6. `qml/services/ShellState.qml::run` — serializes JSON-lines requests to backend stdin `[verified]`
+4. `shell.qml` — exposes IPC target `shell` (`toggle/close/...`) `[verified]`
+5. `qml/services/ShellState.qml` — initializes `DemoSnapshot.js` in demo mode or `readyTimer` + native services in live mode `[verified]`
+6. `qml/services/StorageState.qml` + `PlatformState.qml` + `MediaOpsState.qml` + `LocalOpsState.qml` — run startup one-shot CLI reads `[verified]`
 7. `qml/services/FeatureCatalog.qml` + `qml/services/ControlRegistry.qml` — load `config/features.json` / `config/control-grid.json` for projections `[verified]`
-8. `scripts/desktop_backend.py::main` — constructs `ActionRegistry` and provider state/capabilities `[verified]`
-9. `scripts/desktop_backend.py::main/handle` — main selector loop reads stdin JSON-lines and dispatches via `action_pending.handle_line`/`handle` `[verified]`
 
-### (b) Action round-trip UI → backend → UI
+### (b) Action round-trip UI → native/one-shot → UI
 1. `qml/services/ShellState.qml::run` — UI/service calls `run(action, payload)` `[verified]`
-2. `qml/services/ShellState.qml::run` — writes JSON line `{action,...}` (includes client serial/pending handling) `[verified]`
-3. `scripts/desktop_backend.py::main` — selector loop receives stdin line; `action_pending.handle_line` parses/validates JSON `[verified]`
-4. `scripts/desktop_backend.py::handle` — acknowledges client serial, increments `result_sequence`, dispatches by context `[verified]`
-5. `scripts/backend_actions.py::ActionRegistry` — `dispatch`/`invoke_live` checks context, selects demo/live, starts worker via host `start_feature` when needed `[verified]`
-6. `scripts/desktop_backend.py::start_feature` — host admits worker jobs in `feature_jobs`/executor (worker admission owned by backend) `[verified]`
-7. `scripts/desktop_backend.py::finish_features` — completion/result publication builds `lastResult` (`ok,action,message,sequence`, optional `pending`) one completion at a time `[verified]`
-8. `scripts/desktop_backend.py::emit` — emits snapshot/result projection via `action_pending.emit/publish` `[verified]`
-9. `qml/services/ShellState.qml` — consumes `actionPending`/`lastResult`, reconciles ownership, updates status/UI state `[verified]`
+2. `qml/services/ShellState.qml::run` — in `backendDemo`, applies `DemoSnapshot.apply`; otherwise routes to `StorageState`, `nativeOwner(action)`, `MediaOpsState`, `PlatformState`, or `LocalOpsState` `[verified]`
+3. `qml/services/ShellState.qml::nativeDone` — settles `ActionPending.settled`, updates `lastResult` / `wifiResult`, triggers `PlatformState.probeSystem()` on `chargeMode`/`bluetoothToggle`, and surfaces status/errors `[verified]`
 
 ### (c) Feature catalog registration/loading
 1. `config/features.json` — canonical bundled feature index/descriptors `[verified]` `qml/services/FeatureCatalog.qml`, `scripts/feature_catalog.py`
@@ -173,13 +149,12 @@ flowchart LR
 1. `qml/services/ClipboardState.qml` — main-shell-scoped worker state/protocol; Settings/demo must not start capture worker `[verified]` header INVARIANT
 2. `scripts/clipboard.py` + `scripts/clipboard_watch.py` — spawned JSON-lines worker and `wl-paste` watcher; bounded local history; XDG state/config paths, `CLIPBOARD_STATE` guard `[verified]` `scripts/clipboard.py`, `scripts/clipboard_watch.py`
 3. Clipboard UI surfaces (`qml/bar/ClipboardButton.qml`, `qml/panels/ClipboardPanel.qml`, settings page) consume state and actions `[verified]`
-4. Image annotation/capture/recording uses `scripts/image_actions.py` / `scripts/screen_recording.py` / QML `CaptureState`, not the clipboard worker `[verified]` `docs/ARCHITECTURE.md` contract
+4. Image annotation/capture/recording uses `scripts/media_ops.py` / `scripts/screen_recording.py` / QML `CaptureState`, not the clipboard worker `[verified]` `docs/ARCHITECTURE.md` contract
 
 ## 7. "If you change X, check Y"
 | Change X | Check Y | Why | Evidence |
 |---|---|---|---|
-| JSON-lines protocol fields (`action,ok,message,sequence,pending`, `actionPending`/client serial) | `qml/services/ShellState.qml::run`, `scripts/action_pending.py::*`, `scripts/desktop_backend.py::handle/emit/finish_features`, provider result shapes | UI/backend ownership and completion delivery depend on stable envelope semantics | `[verified]` `ShellState.qml:158,171,182`; `desktop_backend.py:504,1182,1194,1209,1341-1342,1365,1679`; `backend_actions.py` |
-| Action ID strings / `ActionSpec` names | `scripts/*_actions.py::provide`, `backend_actions.py::ActionRegistry`, `desktop_backend.py` legacy routing, QML `ShellState.run(...)` callsites | String-keyed dispatch couples UI/providers/backend; static graph does not capture it | `[verified]` `wifi_actions.py`, `lock_actions.py`, `saver_actions.py`, panel REL tags |
+| Action ID strings / native router ownership | `qml/services/ShellState.qml::run`, `nativeOwner`, `PlatformState`/`MediaOpsState`/`LocalOpsState`, `DemoSnapshot.js`, QML `ShellState.run(...)` callsites | String-keyed dispatch couples UI and native/one-shot services; static graph does not capture it | `[verified]` `ShellState.qml`, `DemoSnapshot.js`, panel callsites |
 | Feature IDs / descriptor paths / catalog projections | `config/features.json`, descriptors, `scripts/feature_catalog.py`, `qml/services/FeatureCatalog.qml`, `check_architecture.py` ownership/policy | Registration, UI injection, schema discovery, and ownership checks share IDs/paths | `[verified]` `FeatureCatalog.qml:2`; `scripts/feature_catalog.py:121`; `config/architecture.json` |
 | Settings keys / preference metadata / defaults | `config/*` `"preferences"` blocks, `config/preferences-legacy.json`, `scripts/settings_schema.py`, `desktop_backend.py` Preferences, QML `ShellState.preferences.*` | Validation/defaults/portability and UI bindings must agree; schema bindings are Python-owned | `[verified]` `settings_schema.py` INVARIANT; `storage.py` semantics |
 | Control/grid/tab IDs and `legacyIndex` routing | `config/control-grid.json`, `qml/services/ControlRegistry.qml`, `qml/settings/SettingsView.qml`, panels/tabs, catalog projections | Layout, tab selection, and legacy routes are cross-file ID vocabularies | `[verified]` `ControlRegistry.qml:2-3,21-26`; `SettingsView.qml:3` |

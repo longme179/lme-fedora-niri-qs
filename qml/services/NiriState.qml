@@ -1,6 +1,6 @@
 // Role: NiriState.qml (shared layer) — native niri workspaces/windows section (Q4 session
 // families; plan §5 Q4: "niri IPC moves to Socket").
-// REL: scripts/niri_events.py – the cache this replaces; scripts/desktop_backend.py's event
+// REL: niri IPC event stream – the event
 // loop – the lifecycle this ports: subscribe once with the bare "EventStream" request, skip
 // the {"Ok":...} ack, then feed every line to NiriModel; a dropped or erroring stream backs
 // off 5 s (the backend's next_event_retry) and Workspaces/Windows reads reseed the cache at

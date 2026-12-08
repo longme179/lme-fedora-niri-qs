@@ -1,6 +1,6 @@
 // Role: PowerState.qml (power layer, fan-in 2) — native battery/AC, power profiles, UPower peripherals (plan Q1).
 // REL: Quickshell.Services.UPower::UPower – displayDevice/onBattery/devices; PowerProfiles – profile/hasPerformanceProfile.
-// INVARIANT: section shapes mirror scripts/desktop_backend.py::battery()/power_profile()/power_profiles()
+// INVARIANT: section shapes are frozen by tests/test_native_state.py.
 // and scripts/peripheral_battery.py::kernel_batteries (tests/test_native_state.py freezes them).
 // Known fidelity edges (A/B window catches both): without power-profiles-daemon PowerProfiles keeps its
 // default enum (the section reports "power-saver" where the backend reported null); UPower peripheral ids
@@ -81,11 +81,9 @@ QtObject {
     function round1(value) { return Math.round(value * 10) / 10; }
     function round2(value) { return Math.round(value * 100) / 100; }
 
-    // ---- Q3 write path: the router's charge leg (scripts/charge_actions.py +
-    // scripts/desktop_backend.py::set_charge). The sysfs charge state stays backend-fed
-    // (its discovery needs /sys/class/power_supply directory listing — no quickshell 0.3.2
-    // API), so admission reads the merged section through the router's context; the write
-    // goes through the same privileged helper the backend uses (plan §6 keeps it Python). ----
+    // ---- Q3 write path: the router's charge leg. The sysfs charge state comes from PlatformState,
+    // so admission reads the merged section through the router's context; the write
+    // goes through the privileged pkexec helper. ----
 
     readonly property var handledActions: ["chargeMode"]
     function handles(action) { return handledActions.includes(action); }
@@ -98,7 +96,7 @@ QtObject {
         return !!charging && charging.canSet === true;
     }
 
-    // Pure admission port of charge_actions.py + set_charge's prechecks: exact strings.
+    // Pure admission prechecks for chargeMode: exact strings.
     function chargeProblem(request, charging, busy) {
         if (busy) return "A charge-mode change is already running.";
         const limit = request && request.value;

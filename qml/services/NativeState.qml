@@ -24,10 +24,6 @@ QtObject {
     readonly property bool backendDemo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
         || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
-    // A/B drift bookkeeping for the Q1 window (removed with the backend sections at Q6).
-    property var abMismatches: ({})
-    property var abLastWarn: ({})
-
     // The backend-independent section set; null in every fixture mode so the native services
     // are never even referenced there (no service connections in demo/tests/Settings).
     // Identity-stable: every source section is now an object whose binding keeps its reference
@@ -67,21 +63,16 @@ QtObject {
 
     function passthrough(backend, base) { return {}; }
 
-    // Backend-fed transitional keys: rfkill block flags (no native API) and the Q2 file gaps —
-    // temperature and brightness need hwmon/backlight directory globs and the process table needs
-    // /proc/<pid> iteration, none of which quickshell 0.3.2 can do (no directory listing API); they
-    // stay backend-sourced until the Process machinery lands (DEPRECATED(Q2->Q6)). The Wi-Fi scan
-    // lists moved to NetworkState in Q3 (networks/saved ride in the native section). Pure
-    // function of (backend, base).
+    // PlatformState-fed hardware keys: rfkill block flags, temperature, brightness, and charging.
     function compose(backend, base) {
-        const bluetoothBackend = backend["bluetooth"] || {};
+        const rfkill = PlatformState.rfkill || {};
         return Object.assign({}, base, {
-            tempC: backend.tempC !== undefined ? backend.tempC : null,
-            brightness: backend.brightness !== undefined ? backend.brightness : {available: false, percent: null},
-            charging: backend.charging,
+            tempC: PlatformState.tempC,
+            brightness: PlatformState.brightness,
+            charging: PlatformState.charging,
             bluetooth: Object.assign({}, base.bluetooth, {
-                softBlocked: bluetoothBackend.softBlocked === true,
-                hardBlocked: bluetoothBackend.hardBlocked === true})
+                softBlocked: rfkill.softBlocked === true,
+                hardBlocked: rfkill.hardBlocked === true})
         });
     }
 
@@ -97,13 +88,11 @@ QtObject {
         return LauncherState.usage(rankingEnabled);
     }
 
-    // Q2 monitor section: native cores/interfaces/history over the backend's process table
-    // (kept backend-fed — /proc/<pid> iteration has no quickshell 0.3.2 counterpart).
+    // Q2 monitor section: native cores/interfaces/history over PlatformState's process table.
     function monitor(backendMonitor) {
         if (backendDemo || settingsApp) return backendMonitor || {};
-        const backend = backendMonitor || {};
         return Object.assign({}, MonitorState.section, {
-            processes: backend.processes || [], processCount: backend.processCount || 0});
+            processes: PlatformState.processes || [], processCount: PlatformState.processCount || 0});
     }
 
     // Q3 inventory families: the on-demand sections ride natively after their first dispatch;
@@ -194,110 +183,5 @@ QtObject {
         }
         return Object.values(result).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())
             || a.id.localeCompare(b.id));
-    }
-
-    // Q1 A/B window: compare the backend's still-emitted sections against the merged (native)
-    // view; count and warn on drift, rate-limited per section. Transitions are expected while
-    // the backend poll lags the event-driven values — the counters are the day-long signal.
-    // ShellState gates this to real sessions (not demo/backendDemo/settings).
-    function compareSections(backendSnapshot, native, nativeApps, nativeNiri, dragging) {
-        const backend = backendSnapshot && backendSnapshot.system !== undefined ? backendSnapshot.system : backendSnapshot;
-        const mismatches = {};
-        const pairs = [["audio", ["available", "volume", "muted"]],
-                       ["microphone", ["available", "volume", "muted"]],
-                       ["battery", ["available", "percent", "charging", "acOnline"]],
-                       ["powerProfile", null],
-                       ["bluetooth", ["available", "enabled", "adapter"]],
-                       ["network", ["available", "enabled", "connected", "wifiConnected", "ssid"]]];
-        for (const [section, fields] of pairs) {
-            if (!(section in (backend || {})) || !(section in (native || {}))) continue;
-            const left = backend[section], right = native[section];
-            // No sample on one side, nothing to compare: --no-system-probes sends null for the
-            // gated sections and a native model is null until it is up. Reading a field of that
-            // null threw on every snapshot and ShellState.accept() never reached backendReady
-            // (#211 follow-up).
-            if (left == null || right == null) continue;
-            // REL: strength is a cross-instant sample (the backend's nmcli poll vs the live
-            // Networking model) that jitters a few points on the same network — 65 vs 71
-            // observed live, all other fields equal — so it is banded by 8 like the Q2
-            // cpu/memoryPercent non-compare, keeping the counter a parity signal: the 0-1
-            // scale class of the Q1 hotfix and null-vs-number changes still mismatch.
-            const banded = section === "network"
-                && (typeof left.strength !== "number" || typeof right.strength !== "number"
-                    ? left.strength !== right.strength : Math.abs(left.strength - right.strength) > 8);
-            const differs = fields ? fields.some(field => left[field] !== right[field]) || banded
-                                   : left !== right;
-            if (!differs) continue;
-            mismatches[section] = 1;
-            abMismatches[section] = (abMismatches[section] || 0) + 1;
-            const now = Date.now();
-            if (!abLastWarn[section] || now - abLastWarn[section] > 30000) {
-                abLastWarn[section] = now;
-                console.warn("[Q1 A/B] " + section + " drift: backend " + JSON.stringify(left)
-                    + " vs native " + JSON.stringify(fields ? fields.map(field => right[field]) : right));
-            }
-        }
-        if (Array.isArray((backend || {}).peripheralBatteries) && Array.isArray(native.peripheralBatteries)
-                && backend.peripheralBatteries.length !== native.peripheralBatteries.length) {
-            // Counts only: UPower and the sysfs scan can legitimately expose different peripherals.
-            mismatches.peripheralBatteries = 1;
-            abMismatches.peripheralBatteries = (abMismatches.peripheralBatteries || 0) + 1;
-        }
-        // Q2 file families. memoryTotalGiB is stable (exact compare); cpu/memoryPercent sample at
-        // different instants so they are deliberately not compared. The apps count is expected to
-        // drift up: quickshell cannot filter OnlyShowIn/NotShowIn/TryExec (no such properties).
-        if (backend && backend.memoryTotalGiB !== undefined && native.memoryTotalGiB !== backend.memoryTotalGiB) {
-            mismatches.memoryTotalGiB = 1;
-            abMismatches.memoryTotalGiB = (abMismatches.memoryTotalGiB || 0) + 1;
-        }
-        const backendApps = backendSnapshot && Array.isArray(backendSnapshot.apps) ? backendSnapshot.apps : null;
-        if (backendApps && Array.isArray(nativeApps) && backendApps.length !== nativeApps.length) {
-            mismatches.apps = 1;
-            abMismatches.apps = (abMismatches.apps || 0) + 1;
-            const now = Date.now();
-            if (!abLastWarn.apps || now - abLastWarn.apps > 30000) {
-                abLastWarn.apps = now;
-                console.warn("[Q2 A/B] apps drift: backend " + backendApps.length + " vs native " + nativeApps.length
-                    + " (quickshell cannot filter OnlyShowIn/NotShowIn/TryExec)");
-            }
-        }
-        // Q3 wifi lists. Counts only: scan timing jitters the network list between the backend's
-        // last nmcli read and the live model, and saved profiles in hotspot (ap) mode are a known
-        // quickshell 0.3.2 gap — count drift is the day-long signal for the owner.
-        const backendNetwork = (backend || {}).network || {}, nativeNetwork = (native || {}).network || {};
-        for (const key of ["networks", "saved"]) {
-            const left = backendNetwork[key], right = nativeNetwork[key];
-            if (!Array.isArray(left) || !Array.isArray(right) || left.length === right.length) continue;
-            mismatches[key] = 1;
-            abMismatches[key] = (abMismatches[key] || 0) + 1;
-            const now = Date.now();
-            if (!abLastWarn[key] || now - abLastWarn[key] > 30000) {
-                abLastWarn[key] = now;
-                console.warn("[Q3 A/B] " + key + " drift: backend " + left.length + " vs native " + right.length
-                    + " (scan timing; hotspot-mode saved profiles are a known native edge)");
-            }
-        }
-        // Q4 niri lists. Counts only, and skipped while dragging (the pin freezes the native
-        // reference): the event-driven native section leads the backend's poll copy, so
-        // transient +/-1 windows during open/close bursts are the expected shape.
-        if (!dragging) {
-            const backendNiri = (backendSnapshot || {}).niri || null;
-            if (backendNiri && nativeNiri && backendNiri.available === true && nativeNiri.available === true) {
-                for (const key of ["windows", "workspaces"]) {
-                    const left = backendNiri[key], right = nativeNiri[key];
-                    if (!Array.isArray(left) || !Array.isArray(right) || left.length === right.length) continue;
-                    const label = key === "windows" ? "niriWindows" : "niriWorkspaces";
-                    mismatches[label] = 1;
-                    abMismatches[label] = (abMismatches[label] || 0) + 1;
-                    const now = Date.now();
-                    if (!abLastWarn[label] || now - abLastWarn[label] > 30000) {
-                        abLastWarn[label] = now;
-                        console.warn("[Q4 A/B] niri " + key + " drift: backend " + left.length + " vs native " + right.length
-                            + " (the native event stream leads the backend's poll copy)");
-                    }
-                }
-            }
-        }
-        return mismatches;
     }
 }

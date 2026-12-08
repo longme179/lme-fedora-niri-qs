@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "ActionPending.js" as Pending
-import "SnapshotIdentity.js" as Identity
+import "DemoSnapshot.js" as DemoSnapshot
 import "NativeCache.js" as NativeCache
 
 QtObject {
@@ -13,9 +13,8 @@ QtObject {
     // Development fixtures can simulate hardware while testing native services
     // on a private bus. The public demo/preview modes isolate both pathways.
     readonly property bool backendDemo: demo || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool abCompare: Quickshell.env("LME_SHELL_AB_COMPARE") === "1"
     readonly property bool nativeSession: !demo && !settingsApp && !backendDemo
-    property var snapshot: ({apps: [], niri: {available: false, windows: [], workspaces: []}, system: {}, preferences: {language: "en", animations: true, opacity: 0.90, accent: "#9580ff"}})
+    property var snapshot: backendDemo ? DemoSnapshot.initial() : ({})
     readonly property var apps: NativeState.apps(snapshot.apps) // Q2: native app list in real sessions (qml/services/LauncherState.qml)
     readonly property var launcherUsage: NativeState.usage(snapshot.launcherUsage, preferences.launcherRanking !== false) // Q2: native history store
     readonly property var audioDevices: NativeState.audioDevices(snapshot.audioDevices) // Q3: native audio device inventory (AudioDeviceState.qml)
@@ -85,26 +84,30 @@ QtObject {
     property var panelScreen: null
     property string statusMessage: ""
     property bool statusError: false
-    property bool backendReady: false
-    property var wifiConsumers: []
-    function watchWifi(consumer, enabled) {
-        const wasWatching = wifiConsumers.length > 0;
-        if (enabled && !wifiConsumers.includes(consumer)) wifiConsumers = [...wifiConsumers, consumer];
-        else if (!enabled) wifiConsumers = wifiConsumers.filter(item => item !== consumer);
-        const watching = wifiConsumers.length > 0;
-        if (!backendDemo && !settingsApp) NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
-        const needBackendWifi = backendDemo || settingsApp || abCompare || !NetworkState.canRoute("wifiToggle", {}, {});
-        if (backendReady && needBackendWifi && wasWatching !== watching) run("wifiWatch", {enabled: watching});
-    }
-    onBackendReadyChanged: {
-        const needBackendWifi = backendDemo || settingsApp || abCompare || !NetworkState.canRoute("wifiToggle", {}, {});
-        if (backendReady && needBackendWifi && wifiConsumers.length) run("wifiWatch", {enabled: true});
+    property bool readyFallback: false
+    readonly property bool backendReady: backendDemo || StorageState.values !== null || readyFallback
+    property Timer readyTimer: Timer { interval: 500; onTriggered: root.readyFallback = true }
+    Component.onCompleted: {
+        if (!backendDemo) readyTimer.start();
         if (backendReady && nativeSession) {
             syncNativeServices();
             checkPeripheralBatteries();
         }
     }
-    property int restartDelay: 2000
+    property var wifiConsumers: []
+    function watchWifi(consumer, enabled) {
+        if (enabled && !wifiConsumers.includes(consumer)) wifiConsumers = [...wifiConsumers, consumer];
+        else if (!enabled) wifiConsumers = wifiConsumers.filter(item => item !== consumer);
+        const watching = wifiConsumers.length > 0;
+        if (!backendDemo && !settingsApp) NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
+    }
+    onBackendReadyChanged: {
+        if (backendReady && stayAwake && !settingsApp) run("idleInhibit", {value: true});
+        if (backendReady && nativeSession) {
+            syncNativeServices();
+            checkPeripheralBatteries();
+        }
+    }
     property var lastResult: null
     property var wifiResult: null
     property string osdLabel: ""; property real osdValue: 0
@@ -269,11 +272,10 @@ QtObject {
         if (WallpaperState.handles(action)) return WallpaperState; // Q5 leg 2: daemon status/ensure + the playlist advance (user saves stay backend)
         if (FileSearchState.handles(action)) return FileSearchState; // Q5 leg 3: the search worker + fileOpen entry validation
         if (EqualizerState.handles(action)) return EqualizerState; // Q5 leg 3b: the eq staging machine + daemon runner + test tone
-        if (LockState.handles(action)) return LockState; // Phase 1 lock port: the native session lock; lock_actions.py stays the A/B fallback
+        if (LockState.handles(action)) return LockState; // Native session lock
         return null;
     }
-    // The inventory families' pending gates (scripts/audio_device_actions.py::prepare and
-    // scripts/wifi_actions.py::provide_connections::prepare): one audio operation at a time
+    // The inventory families' pending gates: one audio operation at a time
     // (bluetoothDevice included — a route may target its card), and the connection actions
     // block each other including refresh/plan (mutations also block wifi work below).
     function inventoryBusy(action) {
@@ -289,41 +291,64 @@ QtObject {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
         if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
-        if (!backendDemo) {
-            let owner = StorageState.handles(action) ? StorageState : (!settingsApp ? nativeOwner(action) : null);
-            if (!owner) {
-                if (MediaOpsState.handles(action)) owner = MediaOpsState;
-                else if (PlatformState.handles(action)) owner = PlatformState;
-                else if (LocalOpsState.handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear")) owner = LocalOpsState;
+        if (backendDemo) {
+            const applied = DemoSnapshot.apply(snapshot, action, payload);
+            snapshot = applied.snapshot;
+            lastResult = applied.result;
+            if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = applied.result;
+            if (applied.result.message && (!applied.result.ok || !routineActions.includes(action))) {
+                statusMessage = applied.result.message;
+                statusError = !applied.result.ok;
+                statusTimer.restart();
             }
-            if (owner) {
-                // The context carries the merged system (backend-fed transitional keys like
-                // the charging section and rfkill flags), the merged niri lists and the
-                // preferences (the session family's paths), and an interim-status emitter, so
-                // the services stay free of ShellState references (composition stays acyclic).
-                const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
-                if (owner.canRoute(action, payload || {}, context)) {
-                    // The backend's busy() contract: only a pending MUTATION blocks another
-                    // mutation — routine reads and the rapid window/workspace actions stay
-                    // dispatchable while one runs (Q4 scoped the Q3 approximation to the
-                    // incoming action).
-                    const busy = inventoryBusy(action) || (nativeMutationActions.includes(action) && nativeMutationActions.some(name => pendingActions[name]) ? "This operation is already running" : "");
-                    if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return; }
-                    let sent;
-                    try { sent = Pending.sent(pendingState, action); }
-                    catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return; }
-                    pendingState = sent;
-                    pendingActions = sent.pending;
-                    owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra), context);
-                    return;
-                }
+            return;
+        }
+        if (action === "controlsRefresh") {
+            PlatformState.probeSystem();
+            nativeDone(action, true, "");
+            return;
+        }
+        if (action === "refresh") {
+            StorageState.refresh();
+            PlatformState.refresh();
+            PlatformState.probeSystem();
+            nativeDone(action, true, "");
+            return;
+        }
+        if (action === "monitor") {
+            MonitorState.enabled = !!(payload && payload.enabled);
+            nativeDone(action, true, "");
+            return;
+        }
+        if (action === "wifiWatch") {
+            nativeDone(action, true, "");
+            return;
+        }
+        let owner = StorageState.handles(action) ? StorageState : (!settingsApp ? nativeOwner(action) : null);
+        if (!owner) {
+            if (MediaOpsState.handles(action)) owner = MediaOpsState;
+            else if (PlatformState.handles(action)) owner = PlatformState;
+            else if (LocalOpsState.handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear")) owner = LocalOpsState;
+        }
+        if (owner) {
+            const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
+            if (owner.canRoute(action, payload || {}, context)) {
+                const busy = inventoryBusy(action) || (nativeMutationActions.includes(action) && nativeMutationActions.some(name => pendingActions[name]) ? "This operation is already running" : "");
+                if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return; }
+                let sent;
+                try { sent = Pending.sent(pendingState, action); }
+                catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return; }
+                pendingState = sent;
+                pendingActions = sent.pending;
+                owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra), context);
+                return;
             }
         }
-        send(action, payload);
+        statusMessage = "Action unavailable: " + action;
+        statusError = true;
+        statusTimer.restart();
     }
-    // Settle a natively-served action: the backend never sees the request, so its metadata
-    // must not be waited for (ActionPending.settled) and the result surfaces like a backend
-    // result — routine actions stay toast-silent exactly like accept()'s result path.
+    // Settle a natively-served action: update Pending state and surface result/toast.
     readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
     function nativeDone(action, ok, message, extra) {
         pendingState = Pending.settled(pendingState, action);
@@ -331,21 +356,8 @@ QtObject {
         const result = Object.assign({action: action, ok: ok, message: message, pending: false}, extra || {});
         lastResult = result;
         if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
+        if (ok && (action === "chargeMode" || action === "bluetoothToggle")) PlatformState.probeSystem();
         if (message && (!ok || (!routineActions.includes(action) && (!settingsApp || action !== "setting")))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }
-    }
-    function send(action, payload) { // REL: scripts/desktop_backend.py::handle – sends {action,...} over stdin.
-        if (!backend.running || !backendReady) {
-            statusMessage = "Desktop backend is unavailable. Check the shell log.";
-            statusError = true; statusTimer.restart(); return;
-        }
-        let sent;
-        try { sent = Pending.sent(pendingState, action); }
-        catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return; }
-        const request = Object.assign({}, payload || {}, {action: action, clientSerial: sent.serial});
-        pendingState = sent;
-        backend.write(JSON.stringify(request) + "\n"); // Protocol: JSON-lines request; result carries ok/action/message/sequence/pending.
-        // Write before notifying consumers, which can synchronously submit again.
-        pendingActions = sent.pending;
     }
     readonly property bool acOnline: (system.battery || {}).acOnline === true
     readonly property var peripheralList: system.peripheralBatteries || []
@@ -413,84 +425,18 @@ QtObject {
         }
     }
 
-    function accept(data) {
-        try {
-            const next = JSON.parse(data);
-            if (!next.apps || !next.system || !next.niri) {
-                if (!snapshotWarning) { snapshotWarning = true; console.warn("Incomplete desktop backend snapshot; keeping the previous state."); statusMessage = "Desktop backend sent an incomplete snapshot. Check the shell log."; statusError = true; statusTimer.restart(); } return;
-            }
-            if (next.notificationHistory === undefined && snapshot.notificationHistory !== undefined)
-                next.notificationHistory = snapshot.notificationHistory;
-            snapshotWarning = false; const resultChanged = next.lastResult && JSON.stringify(next.lastResult) !== JSON.stringify(lastResult);
-            const ownership = Pending.received(pendingState, next.actionPending, resultChanged ? next.lastResult : null);
-            if (ownership.invalid) console.warn("Invalid desktop backend message: actionPending ownership");
-            pendingState = ownership.state;
-            if (ownership.state.pending !== pendingActions) pendingActions = ownership.state.pending;
-            const oldBrightness = system.brightness;
-            // Keep delegate identities stable between polls, especially during a drag.
-            if (Identity.keep(next, snapshot, "niri", niri, draggingWindow)) next.niri = niri;
-            if (Identity.keep(next, snapshot, "apps", apps)) next.apps = apps;
-            if (Identity.keep(next, snapshot, "launcherUsage", launcherUsage)) next.launcherUsage = launcherUsage;
-            if (Identity.keep(next, snapshot, "preferences", preferences)) next.preferences = preferences;
-            // Stable references keep bindings from re-evaluating every poll; the merged system caches in SystemMerge.js.
-            if (Identity.keep(next, snapshot, "displays", snapshot.displays)) next.displays = snapshot.displays;
-            snapshot = next;
-            if (nativeSession && abCompare) {
-                try { NativeState.compareSections(next, system, apps, niri, draggingWindow); }
-                catch (error) { console.warn("A/B compare skipped:", error); }
-            }
-            FeatureCatalog.validate(next.catalogValidation);
-            const wasReady = backendReady;
-            backendReady = true; restartDelay = 2000;
-            if (statusError && statusMessage.indexOf("Desktop backend stopped") === 0) { statusMessage = ""; statusError = false; }
-            if (!wasReady && stayAwake && !settingsApp) run("idleInhibit", {value: true});
-            if (oldBrightness && next.system.brightness && oldBrightness.available && next.system.brightness.available
-                    && oldBrightness.percent !== next.system.brightness.percent) {
-                osdLabel = "Brightness"; osdValue = next.system.brightness.percent;
-                osdOpen = true; osdTimer.restart(); OSDManager.show(osdLabel,osdValue);
-            }
-            if (resultChanged) {
-                lastResult = next.lastResult;
-                if (String(next.lastResult.action).startsWith("wifi") && next.lastResult.action !== "wifiWatch") wifiResult = next.lastResult;
-                if (next.lastResult.action === "nativeOverview" && !next.lastResult.ok) togglePanel("overview");
-                const routine = routineActions.includes(next.lastResult.action);
-                if (next.lastResult.message && (!next.lastResult.ok || !routine && (!settingsApp || next.lastResult.action !== "setting"))) {
-                    statusMessage = next.lastResult.message;
-                    statusError = !next.lastResult.ok; statusTimer.restart();
-                }
-            }
-        } catch (error) { console.warn("Invalid desktop backend message:", error); }
-    }
-    property Connections audioOsd: Connections { // Q1: volume/mute OSD follows native audio; brightness still tracks the backend poll.
+    property Connections audioOsd: Connections {
         target: AudioState
         function onOsd(volume, muted) {
             osdLabel = muted ? "Muted" : "Volume"; osdValue = muted ? 0 : volume;
             osdOpen = true; osdTimer.restart(); OSDManager.show(osdLabel, osdValue);
         }
-    }
-    property Process backend: Process { // REL: scripts/desktop_backend.py – long-lived Python backend (see Phase 3 map).
-        command: ["python3", "-u", Quickshell.shellPath("scripts/desktop_backend.py")]
-            .concat(root.backendDemo ? ["--demo"] : []).concat(root.settingsApp ? ["--settings"] : [])
-            .concat(!root.backendDemo && !root.settingsApp ? ["--no-session-daemons"] : []) // Q4: the native services own wlsunset/swayidle
-            .concat(!root.backendDemo && !root.settingsApp ? ["--no-weather"] : []) // Q5: WeatherState.qml owns weather; the backend section stays fetch-idle (A/B window)
-            .concat(!root.backendDemo && !root.settingsApp ? ["--no-wallpaper"] : []) // Q5 leg 2: WallpaperState.qml owns the scheduler; the backend keeps user saves (A/B window)
-            .concat(!root.backendDemo && !root.settingsApp ? ["--no-system-probes"] : []) // CPU plan P3: NativeState/SystemMerge own audio/microphone/network/power profiles; the backend stops their fork+exec probes (idle CPU)
-            .concat(!root.backendDemo && !root.settingsApp && !root.abCompare ? ["--no-native-overlap"] : []) // Native services own battery/cpu/mem/bluetooth/privacy/apps/niri; keep backend to file-gap probes only
-        stdinEnabled: true
-        running: true
-        stdout: SplitParser { onRead: data => root.accept(data) }
-        stderr: SplitParser { onRead: data => console.warn("Desktop backend:", data) }
-        onExited: exitCode => {
-            root.pendingState = Pending.initial();
-            root.pendingActions = ({});
-            root.backendReady = false;
-            if (root.wifiResult && root.wifiResult.pending) root.wifiResult = {ok: false, message: "Desktop backend stopped during the Wi-Fi operation. Retry after it reconnects."};
-            root.statusMessage = "Desktop backend stopped (" + exitCode + ").";
-            root.statusError = true; root.statusTimer.restart();
-            root.restartTimer.interval = root.restartDelay; root.restartTimer.restart(); root.restartDelay = Math.min(60000, root.restartDelay * 2);
+        function onBrightnessWritten(percent) {
+            PlatformState.brightness = {available: true, percent: percent};
+            osdLabel = "Brightness"; osdValue = percent;
+            osdOpen = true; osdTimer.restart(); OSDManager.show(osdLabel, osdValue);
         }
     }
-    property Timer restartTimer: Timer { interval: 2000; onTriggered: root.backend.running = true }
     property Process settingsProcess: Process {
         command: ["env", "LME_SHELL_ENTRY=" + Quickshell.shellPath("shell.qml"),
                   "bash", Quickshell.shellPath("scripts/settings.sh"), "--daemonize", "--page", root.settingsPage]

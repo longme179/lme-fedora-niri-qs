@@ -27,10 +27,9 @@ fixes/QoLs may improve behavior; characterize and report the changes.
 - `shell.qml`: live entry; `settings.qml`: standalone Settings entry.
 - `qml/bar`, `qml/panels`, `qml/settings`: current feature UI and legacy hosts.
 - `qml/components`, `qml/theme`, `qml/services`: shared controls/theme/service APIs.
-- `scripts/desktop_backend.py`: unprivileged JSON-lines backend; domain helpers
-  and shared runner/storage/content/catalog modules remain flat in `scripts/`.
+- `qml/services/`: native QML/JS state singletons, `ShellState.qml` router, and `DemoSnapshot.js` for demo/preview modes.
+- `scripts/`: standalone one-shot CLI helpers (`prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`, `screen_recording.py`, `palette_sinks.py`) and deliberate Python runtime helpers (`idle_control.py`, `charge_control.py`, `clipboard.py`, `file_search.py`).
 - `config/features.json`: versioned index; descriptors own feature registrations.
-- `scripts/backend_actions.py`: sync/worker registry; narrow capabilities and explicit host bindings; workers delegate existing scheduling/completion.
 - `ci/` + `ci/unit/`: automated CI checks (bash, python, repo hygiene, qml-assets, deploy dry-run, qmllint) and unit tests; `tests/` is the local-only untracked working set.
 - `docs/STATE.md`: current status; `docs/INDEX.md`: doc map; `docs/MIGRATION_LOG.md`: concise new milestones.
 

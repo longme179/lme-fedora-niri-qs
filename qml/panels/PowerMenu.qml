@@ -38,7 +38,7 @@ Item {
         Accessible.name: label
         onClicked: {
             if (actionName === "lock") {
-                ShellState.run("lock"); // REL: scripts/lock_actions.py::provide
+                ShellState.run("lock");
                 ShellState.closePanels();
             } else root.requestAction(actionName, label);
         }

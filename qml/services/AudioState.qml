@@ -5,12 +5,10 @@
 // A/B window validated the read side). Quickshell.Io::Process – brightnessctl with the
 // backend argv: quickshell 0.3.2 has no backlight service, so the write is a CLI call and
 // the read stays backend-fed (DEPRECATED(Q2->Q6) transitional key).
-// INVARIANT: section shapes mirror scripts/desktop_backend.py::audio() exactly (tests/
-// test_native_state.py); the Q3 write port mirrors scripts/audio_actions.py's controls —
-// messages, percentage bounds and the wpctl --limit 1.0 clamp included (tests/
-// test_native_controls.py). Demo fixtures live in NativeState.qml; this singleton is pure
-// native state + writes. Known native edge: an unbound default node cannot be served here
-// and falls back to the backend registry for its canonical errors.
+// INVARIANT: section shapes and control writes (volume/mute bounds and wpctl --limit 1.0
+// clamp) are frozen by tests/test_native_state.py and tests/test_native_controls.py.
+// Demo fixtures live in DemoSnapshot.js; this singleton is pure native state + writes.
+// Known native edge: an unbound default node cannot be served here.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -31,6 +29,7 @@ QtObject {
     // Fired on real volume/mute changes (native, event-driven) so the shell OSD no
     // longer waits for the backend poll; ShellState connects to this signal.
     signal osd(int volume, bool muted)
+    signal brightnessWritten(int percent)
     property var previous: null
     onStateChanged: {
         if (previous && previous.available && state.available
@@ -44,12 +43,12 @@ QtObject {
         return {available: true, volume: Math.round(node.audio.volume * 100), muted: node.audio.muted};
     }
 
-    // ---- Q3 write path: the router's audio leg (scripts/audio_actions.py's controls). ----
+    // ---- Q3 write path: the router's audio leg. ----
 
     readonly property var handledActions: ["volume", "mute", "micVolume", "micMute", "brightness"]
     function handles(action) { return handledActions.includes(action); }
 
-    // Port of scripts/desktop_backend.py::percentage(): bounds + round, or the exact error.
+    // Percentage bounds + round, or the canonical error.
     // round() is Python's ties-to-even (50.5 -> 50), not Math.round's half-up.
     function percent(value, minimum) {
         if (typeof value !== "number" || !isFinite(value) || value < minimum || value > 100)
@@ -87,7 +86,7 @@ QtObject {
             node.audio.muted = !node.audio.muted;
             return done(true, microphone ? "Microphone mute toggled" : "Mute toggled");
         }
-        if ("delta" in request) {  // volume only — audio_actions.py has no microphone delta
+        if ("delta" in request) {  // volume only — no microphone delta
             const delta = percent(request.delta, -100);
             if (typeof delta !== "number") return done(false, delta);
             node.audio.volume = clampVolume(node.audio.volume + delta / 100);
@@ -121,7 +120,7 @@ QtObject {
         onExited: code => {
             tool.settled = true; tool.watchdog.stop();
             if (timedOut) finish(false, "brightnessctl timed out");
-            else if (code === 0) finish(true, "Brightness " + current[1] + "%");
+            else if (code === 0) { root.brightnessWritten(current[1]); finish(true, "Brightness " + current[1] + "%"); }
             else {
                 const detail = String(stderr.text || stdout.text || "").trim().slice(0, 350);
                 finish(false, "brightnessctl failed (" + code + ")" + (detail ? ": " + detail : ""));

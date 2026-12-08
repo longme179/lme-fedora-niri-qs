@@ -4,7 +4,7 @@
 // ownership this ports: the AC/battery profile selection, the signature that restarts
 // the child only on change, the availability gate over the profile's required tools,
 // the exact swayidle argv (shlex-joined command strings — swayidle runs them through
-// sh -c) and the close-time power-on-monitors restore. scripts/idle_actions.py – the
+// sh -c) and the close-time power-on-monitors restore. Also handles
 // idleRefresh/idleInhibit messages. The lock/prepare-sleep/resume/client helpers stay
 // in idle_control.py (flock + ready-fd + PDEATHSIG + lock-IPC polling are outside
 // quickshell 0.3.2's API surface — the same infra-helper pattern as the pkexec charge

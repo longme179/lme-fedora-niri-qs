@@ -130,15 +130,6 @@ line("qml/services/ShellState.qml", "function togglePanel(name, screen) {", afte
     '              + " kind=" + panelKind + " activity=" + activityOpen + " catalog=" + !!FeatureCatalog.panel(name));'])
 line("qml/services/ShellState.qml", "function openSettingsPage(page) {", after=[
     '    Probe.mark("openSettingsPage " + page);'])
-line("qml/services/ShellState.qml", "function accept(data) {", after=[
-    '    Probe.mark("accept.in bytes=" + data.length); Heartbeat.mark("accept.in");',
-    "    const probeT0 = Probe.now();"],
-    note="mark at the head of the parse: a stall inside it names the snapshot size")
-edit("qml/services/ShellState.qml",
-     '        } catch (error) { console.warn("Invalid desktop backend message:", error); }\n    }\n',
-     '            Probe.mark("accept", (Probe.now() - probeT0).toFixed(2) + "ms bytes=" + data.length);\n'
-     '        } catch (error) { console.warn("Invalid desktop backend message:", error); }\n    }\n',
-     note="backend snapshot cost on the GUI thread")
 
 # ---- PageHost --------------------------------------------------------------------
 edit("qml/components/PageHost.qml",

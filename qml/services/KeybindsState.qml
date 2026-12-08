@@ -1,6 +1,6 @@
 // Role: KeybindsState.qml (shared layer) — native niri keybinding viewer (Q4 session
 // families).
-// REL: scripts/keybind_actions.py + scripts/niri_keybinds.py::read_keybinds – the action
+// REL: qml/services/KeybindsModel.js – the action
 // this ports: the preference path (niriConfigPath), then NIRI_CONFIG, then
 // XDG_CONFIG_HOME/niri/config.kdl; the traversal itself runs in KeybindsModel.js over a
 // FileView that reads one file at a time (reload() for a repeated path), bounded by the

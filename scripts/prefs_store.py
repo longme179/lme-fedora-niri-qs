@@ -51,13 +51,37 @@ from file_search import roots as search_roots
 from idle_control import DEFAULT_IDLE_PROFILES, validate_profiles
 from launchpad import entries as launchpad_entries
 from liquid_glass import DEFAULTS as GLASS_DEFAULTS, validate as validate_glass
-from night_light import clock_minutes
 from settings_schema import Schema as PreferenceSchema
 from settings_transfer import document, RETIRED_PERSISTENCE
 from storage import acquire_exclusive, finite_number, fsync_directory, write_json
 from wallpaper import DEFAULTS as WALLPAPER_DEFAULTS, validate as validate_wallpaper
 from wallpaper_palette import validate_palette
-from weather import location
+
+
+def clock_minutes(value: Any) -> int:
+    if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+        raise ValueError("Use a time in HH:MM format")
+    hour, minute = map(int, value.split(":"))
+    return hour * 60 + minute
+
+
+def location(value: Any) -> dict[str, Any]:
+    if value == {}:
+        return {}
+    if not isinstance(value, dict) or not {"name", "latitude", "longitude"} <= value.keys():
+        raise ValueError("A location needs a name, latitude and longitude.")
+    name, country = value["name"], value.get("country", "")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120 or not isinstance(country, str) or len(country) > 100:
+        raise ValueError("Invalid location name.")
+    for key, bound in [("latitude", 90), ("longitude", 180)]:
+        if type(value[key]) not in (int, float) or not math.isfinite(value[key]) or not -bound <= value[key] <= bound:
+            raise ValueError("Invalid location coordinates.")
+    return {
+        "name": name.strip(),
+        "country": country.strip(),
+        "latitude": round(value["latitude"], 6),
+        "longitude": round(value["longitude"], 6),
+    }
 
 
 BASE_BAR_MODULES = frozenset({

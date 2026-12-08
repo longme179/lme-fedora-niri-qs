@@ -13,7 +13,7 @@ and `presets`). That file is the single source of truth for:
 
 - `scripts/desktop_features.py` (`MOTION_PRESETS`, `MOTION_PRESET_IDS`,
   `MOTION_DEFAULTS["motionPreset"]`)
-- `scripts/desktop_backend.py` (preference validation against `MOTION_PRESET_IDS`)
+- `scripts/prefs_store.py` (preference validation against `MOTION_PRESET_IDS`)
 - `qml/theme/Theme.qml` (`motionPresets`, `activeMotionPreset`, `slideDuration`,
   `exitDuration`, `spatialCurve`, `fastSpatialCurve`, `deformation`,
   `springStiffness()`, `springDamping()`)

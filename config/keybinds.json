@@ -1,9 +1,6 @@
 {
   "id": "keybinds",
-  "sources": [
-    "scripts/niri_keybinds.py",
-    "scripts/keybind_actions.py"
-  ],
+  "sources": [],
   "settingsPage": {
     "key": "keybinds",
     "title": "Keyboard shortcuts",
@@ -21,9 +18,5 @@
       "appearance": false,
       "default": ""
     }
-  },
-  "backend": {
-    "entry": "scripts/keybind_actions.py",
-    "factory": "provide"
   }
 }

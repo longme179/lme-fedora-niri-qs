@@ -1,6 +1,6 @@
 // Role: KeybindsModel.js (shared layer) — niri keybinding section builder (Q4 session
 // families).
-// REL: scripts/niri_keybinds.py::read_keybinds – the traversal this ports as an explicit
+// REL: qml/services/KeybindsState.qml – KDL config traversal as an explicit
 // state machine so a QML FileView can drive it one file at a time: start()/nextRead()/
 // ingest()/ingestError()/finish() walk the include chain depth-first in document order
 // (an include's bindings land between the parent's binds around it, exactly like the

@@ -1,6 +1,6 @@
 // Role: AudioDeviceModel.js (audio layer) — bounded pactl JSON normalization, server-scoped
 // identities, request validation and change selection (Q3 inventory families).
-// REL: scripts/audio_inventory.py + scripts/audio_pipewire.py – the pure contracts this ports
+// REL: scripts/audio_pipewire.py – the pure contracts this ports
 // (same bounds, same error strings, same argv plans); qml/services/AudioDeviceState.qml – the
 // I/O orchestration over these helpers; qml/services/Digest.js – the server-id hash.
 // GOTCHA: identities are ids, never display labels; pactl output shapes vary by PipeWire
@@ -223,7 +223,7 @@ function applyRouteArgv(node, serial) {
             ["pw-metadata", "-n", "default", String(node), "target.node"]];
 }
 
-// Port of scripts/audio_devices.py::observed — the bounded read-back check for one change.
+// Bounded read-back check for one audio device change.
 function observed(data, change) {
     const kind = {cards: "card", sinks: "sink", sources: "source", streams: "stream"}[change.group];
     if (!Array.isArray(data) || data.length > 128) throw "Invalid audio read-back";

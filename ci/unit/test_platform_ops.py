@@ -49,6 +49,66 @@ class PlatformOpsTests(unittest.TestCase):
             self.assertIn("niriVersion", data["platform"])
             self.assertIsInstance(data["platform"]["popupBlurSupported"], bool)
             self.assertIn("active", data["batterySaver"])
+            self.assertIn("tempC", data)
+            self.assertIn("brightness", data)
+            self.assertIn("charging", data)
+            self.assertIn("rfkill", data)
+
+    def test_system_probe_reads_sysfs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sysfs = pathlib.Path(tmpdir) / "sys"
+            hwmon = sysfs / "class/hwmon/hwmon0"
+            hwmon.mkdir(parents=True)
+            (hwmon / "name").write_text("k10temp\n", encoding="utf-8")
+            (hwmon / "temp1_label").write_text("Tctl\n", encoding="utf-8")
+            (hwmon / "temp1_input").write_text("45200\n", encoding="utf-8")
+            bl = sysfs / "class/backlight/intel_backlight"
+            bl.mkdir(parents=True)
+            (bl / "brightness").write_text("50\n", encoding="utf-8")
+            (bl / "max_brightness").write_text("100\n", encoding="utf-8")
+            rfkill = sysfs / "class/rfkill/rfkill0"
+            rfkill.mkdir(parents=True)
+            (rfkill / "type").write_text("bluetooth\n", encoding="utf-8")
+            (rfkill / "soft").write_text("1\n", encoding="utf-8")
+            (rfkill / "hard").write_text("0\n", encoding="utf-8")
+            (sysfs / "class/power_supply").mkdir(parents=True)
+            (sysfs / "bus/platform/devices").mkdir(parents=True)
+
+            hw = platform_ops._HardwareAdapters(platform_ops.CommandRunner(), sysfs=sysfs)
+            probe = platform_ops._system_probe(hw)
+            self.assertEqual(probe["tempC"], 45.2)
+            self.assertEqual(probe["brightness"], {"available": True, "percent": 50})
+            self.assertEqual(probe["rfkill"], {"softBlocked": True, "hardBlocked": False})
+            self.assertFalse(probe["charging"]["available"])
+
+    def test_process_table_returns_list_and_count(self):
+        res = platform_ops.dispatch("processTable", {})
+        self.assertTrue(res["ok"])
+        self.assertIsInstance(res["processes"], list)
+        self.assertIsInstance(res["processCount"], int)
+        self.assertGreater(res["processCount"], 0)
+        first = res["processes"][0]
+        self.assertEqual(set(first.keys()), {"pid", "name", "user", "cpu", "memoryBytes"})
+
+    def test_power_profile_validation_and_set(self):
+        bad = self._run_cli("powerProfile", {"value": "turbo"})
+        self.assertEqual(bad.returncode, 1)
+        data = json.loads(bad.stdout.strip())
+        self.assertFalse(data["ok"])
+        self.assertIn("Invalid power profile", data["message"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_patch = {
+                "XDG_CONFIG_HOME": str(pathlib.Path(tmpdir) / "cfg"),
+                "XDG_STATE_HOME": str(pathlib.Path(tmpdir) / "state"),
+                "XDG_RUNTIME_DIR": str(pathlib.Path(tmpdir) / "run"),
+            }
+            with mock.patch.dict(os.environ, env_patch):
+                with mock.patch.object(platform_ops._HardwareAdapters, "set_profile", return_value="Power profile: balanced") as set_mock:
+                    res = platform_ops.dispatch("powerProfile", {"value": "balanced"})
+                    self.assertTrue(res["ok"])
+                    self.assertEqual(res["message"], "Power profile: balanced")
+                    set_mock.assert_called_once_with("balanced")
 
     def test_battery_saver_validation_and_toggle(self):
         bad = self._run_cli("batterySaver", {"enabled": "yes"})

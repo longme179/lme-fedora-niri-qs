@@ -4,9 +4,7 @@
     "qml/settings/WallpaperPlaylistSettings.qml",
     "qml/settings/AwwwSettings.qml",
     "scripts/wallpaper.py",
-    "scripts/wallpaper_actions.py",
     "scripts/wallpaper_palette.py",
-    "scripts/palette_actions.py",
     "scripts/sink_files.py",
     "scripts/palette_render.py",
     "scripts/palette_sinks.py"

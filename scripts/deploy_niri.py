@@ -83,7 +83,7 @@ def competing(node, repo):
 
 def fragment(repo, wrapper, config, blur, existing_blur):
     """Render the managed fragment from config/niri/lme-shell.kdl."""
-    from niri_keybinds import nodes
+    from deploy_niri_tree import nodes
     quote = lambda value: json.dumps(str(value), ensure_ascii=False)
     text = (repo/SOURCE).read_text()
     edits = []
@@ -123,7 +123,7 @@ def fragment(repo, wrapper, config, blur, existing_blur):
 
 def source_keys(repo, modifier):
     """Every bind key the source fragment owns (panels, media, lock, captures)."""
-    from niri_keybinds import nodes
+    from deploy_niri_tree import nodes
     text = (repo/SOURCE).read_text()
     keys = set()
     for node in nodes(text):
@@ -141,7 +141,7 @@ def plan(root, repo, config, wrapper, niri_version):
     skip = lambda p: p == managed or legacy_include(p, repo)
     documents = graph(root, skip)
     if not documents:
-        from niri_keybinds import nodes
+        from deploy_niri_tree import nodes
         documents[root.resolve()] = (root, BASE, nodes(BASE, positions=True))
     modifier = 'super'
     for _, _, document in documents.values():
@@ -175,7 +175,7 @@ def plan(root, repo, config, wrapper, niri_version):
         for actual, node, _ in managed_includes:
             # Offsets refer to originals; combine all insertions before rewriting.
             logical, text, _ = documents[actual]
-            from niri_keybinds import nodes
+            from deploy_niri_tree import nodes
             current = changes.get(actual, text.encode()).decode()
             for candidate in nodes(current, positions=True):
                 if not candidate['disabled'] and candidate['name'] == 'include' and candidate['args'] and included(logical, candidate) == managed:

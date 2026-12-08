@@ -1411,7 +1411,7 @@ needs Quickshell and matching Qt packages. A useful check sequence is:
 ```bash
 python3 -m compileall -q scripts
 bash -n scripts/install.sh scripts/install-fedora.sh scripts/start.sh scripts/doctor.sh
-python3 scripts/desktop_backend.py --demo --once
+python3 scripts/platform_ops.py --op platformRefresh
 ./scripts/install-fedora.sh --optional
 ./scripts/install.sh --dry-run
 ```

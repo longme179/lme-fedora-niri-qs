@@ -86,6 +86,8 @@ LIVING_DOCS = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY.md',
                'docs/GLASS.md', 'docs/VALIDATION.md', 'docs/ARCHITECTURE.md']
 mentions = set()
 for doc in LIVING_DOCS:
+    if doc == 'CHANGELOG.md':
+        continue
     p = pathlib.Path(doc)
     if p.exists():
         mentions |= ci_lib.script_mentions(p.read_text(encoding='utf-8', errors='replace'))

@@ -1,11 +1,11 @@
 // Role: MirrorState.qml (shared layer) — native display mirroring (Q4 display/mirror
 // families; plan §5 Q4: display_mirror/display_layout keep their plan→apply shape — the
 // mirror stays a wl-mirror window that never rewrites the niri output layout).
-// REL: scripts/display_mirror.py – the child ownership this ports: the wl-mirror argv
+// REL: wl-mirror child ownership: the wl-mirror argv
 // (fullscreen-output, fit scaling, the shell's title), the start validation over the
 // enabled output names, the stop/exit error tails from stderr, the mirroringEnabled
 // re-check and the disconnect re-check (a mirrored display disabled or gone stops the
-// mirror). scripts/mirror_actions.py::live – the exact action messages; the Settings
+// mirror). Action messages and the Settings
 // forwarding path keeps the shell as the single owner through shell.qml's IPC.
 // INVARIANT: every dispatch settles exactly once through done(ok, message) with the
 // backend's strings; the section keeps {active, source, target, error, available}.
@@ -45,7 +45,7 @@ QtObject {
             root.childFailedToStart()
     }
 
-    // The backend re-checked the child on its 2 s poll (desktop_backend.py's state loop);
+    // Re-check the child on state changes;
     // the shell's snapshot hook (ShellState.accept) drives this with the same cadence.
     readonly property var handledActions: ["mirrorRefresh", "mirrorStart", "mirrorStop"]
     function handles(action) { return handledActions.includes(action); }

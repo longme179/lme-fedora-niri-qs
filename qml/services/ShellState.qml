@@ -29,6 +29,7 @@ QtObject {
     readonly property var system: NativeState.merge(snapshot.system || {}) // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
+    readonly property var recorder: (!backendDemo && !settingsApp) ? RecordingState.state : (snapshot.recorder || {active: false})
     readonly property var preferences: (!backendDemo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
     readonly property bool batterySaverActive: (snapshot.batterySaver || {}).active === true; readonly property bool reducedTransparency: preferences.reducedTransparency === true
     readonly property string shellName: preferences.shellName || "LME Shell"
@@ -254,6 +255,8 @@ QtObject {
         if (WallpaperState.handles(action)) return WallpaperState; // Q5 leg 2: daemon status/ensure + the playlist advance (user saves stay backend)
         if (FileSearchState.handles(action)) return FileSearchState; // Q5 leg 3: the search worker + fileOpen entry validation
         if (EqualizerState.handles(action)) return EqualizerState; // Q5 leg 3b: the eq staging machine + daemon runner + test tone
+        if (RecordingState.handles(action)) return RecordingState; // Q6 leg 2a: recording-scoped supervisor
+        if (SessionState.handles(action)) return SessionState; // Q6 leg 2a: session/power/settings helpers
         if (LockState.handles(action)) return LockState; // Phase 1 lock port: the native session lock; lock_actions.py stays the A/B fallback
         return null;
     }
@@ -275,13 +278,15 @@ QtObject {
         // The built-in Polkit agent also closes panels for requests from apps.
         if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
         if (!backendDemo) {
-            const owner = (!backendDemo && StorageState.handles(action)) ? StorageState : ((!backendDemo && !settingsApp) ? nativeOwner(action) : null);
+            const owner = (!backendDemo && StorageState.handles(action)) ? StorageState
+                : (!backendDemo && settingsApp && action === "desktopEdit") ? SessionState
+                : ((!backendDemo && !settingsApp) ? nativeOwner(action) : null);
             if (owner) {
                 // The context carries the merged system (backend-fed transitional keys like
                 // the charging section and rfkill flags), the merged niri lists and the
                 // preferences (the session family's paths), and an interim-status emitter, so
                 // the services stay free of ShellState references (composition stays acyclic).
-                const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
+                const context = {system: system, niri: niri, preferences: preferences, batterySaverActive: batterySaverActive, settingsApp: settingsApp, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
                 if (owner.canRoute(action, payload || {}, context)) {
                     // The backend's busy() contract: only a pending MUTATION blocks another
                     // mutation — routine reads and the rapid window/workspace actions stay

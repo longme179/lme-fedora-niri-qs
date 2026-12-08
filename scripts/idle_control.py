@@ -312,11 +312,33 @@ def resume():
     lock_ipc('focus')
 
 
+def suspend_session(lock_before_sleep=True):
+    """Lock the session (via native handshake or swaylock fallback) and suspend, or suspend directly."""
+    if not lock_before_sleep:
+        time.sleep(0.2)
+        subprocess.run(['systemctl', 'suspend'], check=True, timeout=30)
+        return 'Suspend requested'
+    status = lock_ipc('status')
+    if status is not None:
+        if status != 'secure':
+            prepare_sleep()
+        else:
+            wait_post_lock_settle(duration=POST_SECURE_INPUT_SETTLE)
+        subprocess.run(['systemctl', 'suspend'], check=True, timeout=30)
+        return 'Suspend requested after locking'
+    secure_lock()
+    wait_post_lock_settle(duration=0.35)
+    subprocess.run(['systemctl', 'suspend'], check=True, timeout=30)
+    return 'Suspend requested after locking'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['lock', 'sleep', 'prepare-sleep', 'resume', 'client', 'probe'])
+    parser.add_argument('action', choices=['lock', 'sleep', 'prepare-sleep', 'resume', 'suspend', 'client', 'probe'])
     parser.add_argument('--parent', type=int)
+    parser.add_argument('--no-lock', action='store_true')
     args, command = parser.parse_known_args()
+    if args.no_lock and args.action != 'suspend': parser.error('--no-lock can only be used with suspend')
     if args.action not in ('client', 'probe') and command: parser.error('Unexpected arguments: ' + ' '.join(command))
     try:
         if args.action == 'probe':
@@ -336,6 +358,7 @@ def main():
         if args.action == 'lock': native_lock()
         if args.action == 'prepare-sleep': prepare_sleep()
         if args.action == 'resume': resume()
+        if args.action == 'suspend': print(suspend_session(lock_before_sleep=not args.no_lock))
         if args.action == 'sleep': subprocess.run(['systemctl', 'suspend'], check=True, timeout=30)
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:

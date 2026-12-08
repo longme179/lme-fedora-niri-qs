@@ -16,7 +16,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import prefs_store  # noqa: E402
 import storage  # noqa: E402
 from command_runner import CommandError  # noqa: E402
-from desktop_features import THEME_SCHEMA  # noqa: E402
+from desktop_features import DRACULA_PROFILE, PALETTE_CATALOG, THEME_SCHEMA  # noqa: E402
 from settings_transfer import RETIRED_PERSISTENCE  # noqa: E402
 
 
@@ -288,6 +288,134 @@ class PrefsStoreTests(unittest.TestCase):
                 body["message"],
                 "settings.json could not be read; it was left unchanged. Repair it before changing settings.",
             )
+
+    def test_read_ensure_creates_missing_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            nested_dir = pathlib.Path(tmpdir) / "nested"
+            settings_path = nested_dir / "settings.json"
+
+            res = self._run_cli("--path", str(settings_path), "--read", "--ensure")
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["preferences"], prefs_store.DEFAULT_PREFERENCES)
+            self.assertEqual(settings_path.read_text(encoding="utf-8"), "{}\n")
+            self.assertEqual(stat.S_IMODE(nested_dir.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(settings_path.stat().st_mode), 0o600)
+
+            existing = json.dumps({"fontSize": 18})
+            settings_path.write_text(existing, encoding="utf-8")
+            res = self._run_cli("--path", str(settings_path), "--read", "--ensure")
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertEqual(body["preferences"]["fontSize"], 18)
+            self.assertEqual(settings_path.read_text(encoding="utf-8"), existing)
+
+    def test_cli_ops(self):
+        preset = next(p for p in PALETTE_CATALOG if p["id"] != "dracula")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings_path = pathlib.Path(tmpdir) / "settings.json"
+            export_path = pathlib.Path(tmpdir) / "exported.json"
+
+            # Set custom accent then save profile
+            res = self._run_cli("--path", str(settings_path), "--key", "accent", "--value", '"#123456"')
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "appearanceSave",
+                "--payload", json.dumps({"name": "Ocean"}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["message"], "Appearance profile saved")
+            self.assertTrue(any(p["name"] == "Ocean" for p in body["preferences"]["appearanceProfiles"]))
+
+            # palettePreset updates palette & accent
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "palettePreset",
+                "--payload", json.dumps({"id": preset["id"]}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["preferences"]["palettePreset"], preset["id"])
+            self.assertEqual(body["preferences"]["paletteSource"], "preset")
+            self.assertEqual(body["preferences"]["accent"], preset["colors"]["accent"].lower())
+
+            # paletteReset restores Dracula
+            res = self._run_cli("--path", str(settings_path), "--op", "paletteReset")
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["preferences"]["paletteSource"], "dracula")
+            self.assertEqual(body["preferences"]["accent"], DRACULA_PROFILE["accent"])
+
+            # appearanceApply restores Ocean's accent
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "appearanceApply",
+                "--payload", json.dumps({"name": "Ocean"}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["message"], "Appearance profile applied")
+            self.assertEqual(body["preferences"]["accent"], "#123456")
+
+            # settingsExport & settingsImport
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "settingsExport",
+                "--payload", json.dumps({"path": str(export_path), "kind": "preset"}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            self.assertTrue(export_path.is_file())
+
+            res = self._run_cli("--path", str(settings_path), "--key", "fontSize", "--value", "19")
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "settingsImport",
+                "--payload", json.dumps({"path": str(export_path)}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertIn("Imported settings. Previous settings:", body["message"])
+            self.assertEqual(body["preferences"]["fontSize"], prefs_store.DEFAULT_PREFERENCES["fontSize"])
+
+            # appearanceDelete removes Ocean, rejects Dracula
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "appearanceDelete",
+                "--payload", json.dumps({"name": "Ocean"}),
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            body = json.loads(res.stdout)
+            self.assertTrue(body["ok"])
+            self.assertEqual(body["message"], "Appearance profile deleted")
+            self.assertFalse(any(p["name"] == "Ocean" for p in body["preferences"]["appearanceProfiles"]))
+
+            res = self._run_cli(
+                "--path", str(settings_path), "--op", "appearanceDelete",
+                "--payload", json.dumps({"name": "Dracula"}),
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertFalse(json.loads(res.stdout)["ok"])
+
+            # Unknown op exits 1
+            res = self._run_cli("--path", str(settings_path), "--op", "notAnOp")
+            self.assertEqual(res.returncode, 1)
+            self.assertFalse(json.loads(res.stdout)["ok"])
+
+    def test_palette_op_ignores_kitty_sink_errors(self):
+        preset = next(p for p in PALETTE_CATALOG if p["id"] != "dracula")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings_path = pathlib.Path(tmpdir) / "settings.json"
+            prefs = prefs_store.Preferences(settings_path)
+            prefs.update({"paletteSinkKitty": True})
+            with mock.patch("palette_sinks.run_apply_now", side_effect=RuntimeError("kitty missing")):
+                msg = prefs_store._run_op(prefs, "palettePreset", {"id": preset["id"]})
+            self.assertIn("palette applied", msg)
+            self.assertEqual(prefs.values["palettePreset"], preset["id"])
 
 
 if __name__ == "__main__":

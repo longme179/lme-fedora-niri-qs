@@ -1,10 +1,10 @@
 # Q6 proposal — storage, settings coordination, backend retirement
 
-**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> post-PR #220 (`71.5%` QML-side) · **Status:** Owner-approved **D1(b)** + **D2 split** (2026-12-08); **Leg 1 (`D1(b)`) complete**, next = Leg 2.
+**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> post-PR #220 (`71.5%` QML-side) · **Status:** Owner-approved **D1(b)** + **D2 split** (2026-12-08); **Leg 1 (`D1(b)`) + Leg 2a complete**, next = **Q6 Leg 2b -> Q6 Leg 3**.
 
 ## Status & Owner Decisions (2026-12-08)
 
-- **Baseline shift since #138:** Runtime share is now **71.5% QML-side**; **Leg 1 (`D1(b)`) is complete** (`scripts/prefs_store.py` standalone `Preferences`/schema + `StorageState.qml` native `"setting"` routing in `ShellState.qml`). New backend/runtime dependencies added since #138: Kitty palette sink (B3-1, `scripts/palette_sinks.py`), `scripts/prefs_watcher.py`, `scripts/start.sh --restore-session`, `scripts/idle_control.py` suspend settle, and `config/motion-presets.json`.
+- **Baseline shift since #138:** Runtime share is now **71.5% QML-side**; **Leg 1 (`D1(b)`) and Leg 2a are complete** (`scripts/prefs_store.py` standalone `Preferences`/schema + `StorageState.qml` `--read --ensure`/`--op` routing, `RecordingState.qml` supervisor over `scripts/screen_recording.py --run`, and `SessionState.qml` over `scripts/idle_control.py` & system commands). New backend/runtime dependencies added since #138: Kitty palette sink (B3-1, `scripts/palette_sinks.py`), `scripts/prefs_watcher.py`, `scripts/start.sh --restore-session`, `scripts/idle_control.py` suspend settle, and `config/motion-presets.json`.
 - **D1(b) approved:** Keep `scripts/prefs_store.py` as a standalone single-writer (`settings.lock` + atomic fsync; remove `desktop_backend` import). Both `shell.qml` and `settings.qml` read via `FileView(watchChanges: true)` and write via `StorageState.qml -> scripts/prefs_store.py`. Do **not** use `Quickshell.IpcHandler` (D1(a)), which breaks standalone `settings.qml`.
 - **D2 split approved:** Use one-shot Python helpers for `--restore-session`, wallpaper scan, gowall, Material palette, and Kitty palette sink (`scripts/palette_sinks.py`), and a **recording-scoped supervisor process** for `scripts/screen_recording.py` (spawned via QML `Process` only while recording, exiting after remux).
 

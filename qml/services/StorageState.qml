@@ -125,8 +125,13 @@ QtObject {
         try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
     }
 
+    readonly property var handledActions: [
+        "setting", "appearanceSave", "appearanceApply", "appearanceDelete",
+        "palettePreset", "paletteReset", "settingsExport", "settingsImport"
+    ]
+
     function refresh(done) {
-        runTool(baseArgs.concat(["--read"]), 8, (ok, text) => {
+        runTool(baseArgs.concat(["--read", "--ensure"]), 8, (ok, text) => {
             const parsed = parseReply(text);
             if (!ok || !parsed || parsed.ok !== true) {
                 if (done) done(false, parsed && parsed.message
@@ -139,6 +144,7 @@ QtObject {
             if (parsed.preferences && typeof parsed.preferences === "object") {
                 publishValues(parsed.preferences);
             }
+            ensureWatched();
             if (done) done(true, parsed.message || "");
         });
     }
@@ -183,16 +189,40 @@ QtObject {
         });
     }
 
+    function op(action, payload, done) {
+        runTool(baseArgs.concat(["--op", String(action), "--payload", JSON.stringify(payload || {})]), 8, (ok, text) => {
+            const parsed = parseReply(text);
+            if (!ok || !parsed || parsed.ok !== true) {
+                if (done) done(false, parsed && parsed.message
+                    ? parsed.message : "Settings operation failed. Check the session and local storage.");
+                return;
+            }
+            if (parsed.preferences && typeof parsed.preferences === "object") {
+                publishValues(parsed.preferences);
+            }
+            ensureWatched();
+            if (done) done(true, parsed.message || "");
+        });
+    }
+
     function handles(action) {
-        return action === "setting";
+        return handledActions.indexOf(action) >= 0;
     }
 
     function canRoute(action, payload, context) {
-        return !inert && action === "setting";
+        return !inert && handles(action);
     }
 
     function perform(action, request, done, context) {
         const req = request || {};
+        if (action !== "setting") {
+            if (!handles(action)) {
+                if (done) done(false, "Unknown settings action");
+                return;
+            }
+            op(action, req, done);
+            return;
+        }
         const key = req.key;
         if (typeof key !== "string" || key === "wallpaper") {
             if (done) done(false, "Use the wallpaper action to change wallpaper");

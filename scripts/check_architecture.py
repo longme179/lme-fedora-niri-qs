@@ -3,9 +3,9 @@
 
 Callers: scripts/check.sh, scripts/check-architecture.sh, run-gates/G0 workflows (evidence: orchestration scripts).
 Reads: config/architecture.json, config/features.json, source files under qml/scripts/tests/config/root entries.
-INVARIANT: nonblank-line size count includes comments (source-size ratchet constrains this doc pass); literals-only import/URL scan.
+INVARIANT: literals-only import/URL scan.
 INVARIANT: language_mix counts total lines with wc -l parity and never affects the exit code (informational Q0 metric).
-REL: config/architecture.json::largeFiles,legacyEdges,cycleEdges,toolingFiles – policy source of truth.
+REL: config/architecture.json::legacyFeatures,sharedFiles,hosts,legacyEdges,cycleEdges,toolingFiles – policy source of truth.
 """
 import ast
 import json
@@ -194,7 +194,7 @@ if __name__ == '__main__':
     try: problems = check(root)
     except (OSError, ValueError, SyntaxError) as error: problems = [str(error)]
     for problem in problems: print('Architecture: '+problem, file=sys.stderr)
-    if not problems: print('Architecture: dependency, cycle and source-size checks passed')
+    if not problems: print('Architecture: ownership, dependency and cycle checks passed')
     try: print(mix_line(language_mix(root)))
     except (OSError, ValueError) as error: print('Architecture: language mix unavailable: '+str(error))
     sys.exit(bool(problems))

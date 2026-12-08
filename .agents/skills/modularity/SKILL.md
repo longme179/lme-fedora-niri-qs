@@ -2,9 +2,8 @@
 name: modularity
 description: >
   Apply Vlad Khononov's Balanced Coupling model pragmatically to LME Shell alongside
-  Ponytail: module boundaries, shared infrastructure, small refactors, extensibility
-  and an aggregate 400-500 MB shell memory target. Use during shell development;
-  read the deeper upstream review/design references only when the task needs them.
+  Ponytail: module boundaries, shared infrastructure, small refactors, extensibility,
+  and aggregate PSS awareness. Use during shell development.
 license: CC-BY-NC-SA-4.0
 ---
 
@@ -51,32 +50,24 @@ Use available tools and plain rg/Python instead of requiring Claude-only tools.
 
 ## Memory is a whole-shell budget
 
-Aim for <=400 MB in steady use and <=500 MB during ordinary interactive use.
-These are engineering targets, not a new OS limit or a guarantee for every workload.
-Count the main Quickshell, Python backend, owned persistent workers and standalone
-Settings/backends while open. Count all LME instances, not only the main PID tree.
-Prefer aggregate PSS from /proc/PID/smaps_rollup to avoid double-counting shared Qt
-pages; if only summed RSS is available, label that limitation. Do not quietly omit
-helper processes. Report heavy temporary editor/recording/upscale job peaks
-separately from the steady-state total, with their scope stated explicitly.
-Use existing runtime sanity samples when available; no continuous profiler or
-new monitoring process. Separate-instance RSS samples do not prove this budget.
+Hard numeric memory caps were lifted by owner order on 2026-11-24; retained pages
+and panels are preferred over rebuilds. Monitor aggregate PSS via
+`scripts/memory_report.py` with explicit PID ownership (main Quickshell, Python
+backend, owned persistent workers, and standalone Settings/backends while open)
+instead of enforcing numeric targets. Prefer aggregate PSS from
+`/proc/PID/smaps_rollup` to avoid double-counting shared Qt pages; if only summed
+RSS is available, label that limitation. Do not quietly omit helper processes.
+Report heavy temporary editor/recording/upscale job peaks separately from the
+steady-state total, with their scope stated explicitly.
 
 Reuse shared models, images, backdrop textures and existing worker pools. When
 authorized, load expensive UI on demand, bound caches and release unused resources.
-Do not add a backend/process/timer per widget for architectural separation. Never
-change A6 polling/cache/power policy, feature behavior or visuals in a refactor
-merely to chase this target. If the target is missed, identify measured owners and
-propose the smallest scoped correction; do not claim a saving without evidence.
+Do not add a backend/process/timer per widget for architectural separation. Do not
+add unmeasured polling; event-driven wake reductions require measured before/after
+wake rates. Do not change feature behavior or visuals in a refactor merely to
+chase memory savings; identify measured owners and propose the smallest scoped
+correction without claiming a saving without evidence.
 
-## Optional depth
-
-- [Balanced Coupling reference](upstream/skills/balanced-coupling/SKILL.md): model details.
-- [Review](upstream/skills/review/SKILL.md): for a requested coupling audit of a specific area.
-- [Design](upstream/skills/design/SKILL.md): when a new boundary or contract is actually needed.
-- [Document](upstream/skills/document/SKILL.md): only for explicitly requested formal reports;
-  its [HTML template](upstream/skills/document/assets/template.html) is bundled unchanged.
-
-Load only the references needed by the current task. Keep findings brief and
-concrete: what changes together, which boundary helps, its runtime/memory cost,
-and what is deliberately left alone. End with what remains unverified, as Ponytail requires.
+Keep findings brief and concrete: what changes together, which boundary helps,
+its runtime/memory cost, and what is deliberately left alone. End with what
+remains unverified, as Ponytail requires.

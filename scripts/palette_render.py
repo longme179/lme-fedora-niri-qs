@@ -1,6 +1,6 @@
 """Palette derivation, WCAG contrast enforcement and kitty palette text: pure functions, no I/O."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/palette_sinks.py (caller) + scripts/sink_files.py (writes the text); qml/theme/Theme.qml mix/readableOn; tests/test_palette_render.py; docs/WORKSPACE_MAP.md
+# REL: scripts/palette_sinks.py (caller) + scripts/sink_files.py (writes the text); qml/theme/Theme.qml mix/readableOn; docs/WORKSPACE_MAP.md
 import colorsys
 import re
 from desktop_features import validate_palette

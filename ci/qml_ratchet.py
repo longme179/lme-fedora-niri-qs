@@ -69,6 +69,27 @@ def fingerprint(category: str, relpath: str, message: str) -> str:
     return f"{category}|{relpath}|{normalized(message)}"
 
 
+def extract_warnings(report) -> list[dict]:
+    """Normalize qmllint --json output across Qt 6.11+ dict and legacy list schemas."""
+    if isinstance(report, list):
+        if not all(isinstance(entry, dict) for entry in report):
+            raise ValueError("unexpected qmllint --json list entry (expected objects)")
+        return report
+    if isinstance(report, dict) and isinstance(report.get("files"), list):
+        warnings = []
+        for file_entry in report["files"]:
+            if not isinstance(file_entry, dict):
+                raise ValueError("unexpected qmllint --json file entry (expected object)")
+            file_warnings = file_entry.get("warnings")
+            if file_warnings is None:
+                continue
+            if not isinstance(file_warnings, list) or not all(isinstance(w, dict) for w in file_warnings):
+                raise ValueError("unexpected qmllint --json warnings field (expected list of objects)")
+            warnings.extend(file_warnings)
+        return warnings
+    raise ValueError(f"unexpected qmllint --json report shape: {type(report).__name__}")
+
+
 def scan(root: Path, binary: str, imports: str) -> dict:
     """One qmllint --json pass over every shipped QML file."""
     files = sorted(str(p.relative_to(root)) for p in root.glob("qml/**/*.qml"))
@@ -78,13 +99,16 @@ def scan(root: Path, binary: str, imports: str) -> dict:
     findings = Counter()
     categories = Counter()
     for relpath in files:
-        done = subprocess.run([binary, "--json", "-I", imports, str(root / relpath)],
+        done = subprocess.run([binary, "--json", "-", "-I", imports, str(root / relpath)],
                                capture_output=True, text=True, timeout=120)
+        if not done.stdout.strip():
+            raise SystemExit(f"qmllint --json produced empty stdout for {relpath}: {done.stderr[:200]}")
         try:
-            report = json.loads(done.stdout or "[]")
-        except ValueError:
-            raise SystemExit(f"qmllint --json produced no JSON for {relpath}: {(done.stderr or done.stdout)[:200]}")
-        for entry in report if isinstance(report, list) else []:
+            report = json.loads(done.stdout)
+            entries = extract_warnings(report)
+        except ValueError as err:
+            raise SystemExit(f"qmllint --json produced invalid JSON for {relpath}: {err}: {(done.stderr or done.stdout)[:200]}")
+        for entry in entries:
             category = (entry.get("type") or "").lower() or "unknown"
             message = entry.get("message") or ""
             findings[fingerprint(category, relpath, message)] += 1

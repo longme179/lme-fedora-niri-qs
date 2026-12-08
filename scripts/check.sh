@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Role: fast repo checks (architecture/catalog, unittest discovery, bash syntax, demo JSON). REL: tests/, migration gates.
+# Role: fast repo checks (architecture/catalog, unittest discovery, bash syntax, demo JSON). REL: ci/unit/.
 set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd -- "$repo_dir"
@@ -8,6 +8,7 @@ cd -- "$repo_dir"
 export PYTHONPATH="$repo_dir/scripts${PYTHONPATH:+:$PYTHONPATH}"
 ./scripts/check-architecture.sh
 python3 scripts/feature_catalog.py --check
+python3 -m unittest discover -s ci/unit -v
 # tests/ is a local-only working set (untracked since the 2026-11-13 policy): run it where
 # it exists, skip with a note on fresh clones.
 if [ -d tests ]; then

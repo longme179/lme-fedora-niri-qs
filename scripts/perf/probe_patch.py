@@ -443,6 +443,27 @@ line("qml/panels/Launcher.qml", "if (event.key === Qt.Key_Escape) { ShellState.c
 CALL = re.compile(r"Qt\.callLater\(")
 
 
+def _strip_js_line_comment(line: str) -> str:
+    """Return line up to any unquoted // comment, respecting string escapes."""
+    quote = None
+    escaped = False
+    for i, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if quote is not None:
+            if ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        elif ch == "/" and i + 1 < len(line) and line[i + 1] == "/":
+            return line[:i]
+    return line
+
+
 def wrap_deferred(tree: Path, check: bool) -> None:
     marker = json.loads((tree / MARKER).read_text())
     table = marker.get("defer_sites")
@@ -454,7 +475,7 @@ def wrap_deferred(tree: Path, check: bool) -> None:
             wrapped = len(re.findall(r'Probe\.defer\("[^"]+#\d+", ', src))
             if wrapped != want:
                 sys.exit(f"PROBE PATCH CHECK FAILED: {rel}: {wrapped} wrapped sites, table says {want}")
-            if CALL.search(src):
+            if any(CALL.search(_strip_js_line_comment(ln)) for ln in src.splitlines()):
                 sys.exit(f"PROBE PATCH CHECK FAILED: {rel}: a bare Qt.callLater remains")
         return
     table = {}
@@ -465,14 +486,11 @@ def wrap_deferred(tree: Path, check: bool) -> None:
         lines = path.read_text().split("\n")
         counter = 0
         for index, text in enumerate(lines):
-            if "Qt.callLater(" not in text:
+            if "Qt.callLater(" not in _strip_js_line_comment(text):
                 continue
             counter_before = counter
             line = text
-            while "Qt.callLater(" in line:
-                at = line.index("Qt.callLater(")
-                if "//" in line[:at]:
-                    break  # the rest of the line is a comment
+            while "Qt.callLater(" in _strip_js_line_comment(line):
                 counter += 1
                 line = line.replace("Qt.callLater(", f'Probe.defer("{Path(rel).stem}#{counter}", ', 1)
             if counter != counter_before:

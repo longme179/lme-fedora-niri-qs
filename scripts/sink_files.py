@@ -1,6 +1,6 @@
 """Safe file primitives for the kitty palette sink: one owned file and one managed block."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/palette_sinks.py (caller) + scripts/palette_render.py (content); tests/test_sink_files.py; docs/WORKSPACE_MAP.md
+# REL: scripts/palette_sinks.py (caller) + scripts/palette_render.py (content); docs/WORKSPACE_MAP.md
 import hashlib
 import json
 import os

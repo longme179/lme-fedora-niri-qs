@@ -138,5 +138,50 @@ class TestQt5Refusal(unittest.TestCase):
             self.assertEqual(ratchet.qmllint_version("/usr/lib64/qt6/bin/qmllint"), "6.11.2")
 
 
+class TestExtractWarningsAndScan(unittest.TestCase):
+    def test_qt6_dict_schema_zero_warnings(self):
+        report = {"files": [{"filename": "qml/bar/Bar.qml", "success": True, "warnings": []}], "revision": 3}
+        self.assertEqual(ratchet.extract_warnings(report), [])
+
+    def test_qt6_dict_schema_multiple_warnings(self):
+        report = {
+            "files": [
+                {"filename": "qml/a.qml", "warnings": [{"type": "info", "message": "w1"}, {"type": "warning", "message": "w2"}]},
+                {"filename": "qml/b.qml", "warnings": [{"type": "info", "message": "w3"}]},
+            ],
+            "revision": 3,
+        }
+        self.assertEqual(len(ratchet.extract_warnings(report)), 3)
+
+    def test_legacy_list_schema_fallback(self):
+        report = [{"type": "info", "message": "legacy"}]
+        self.assertEqual(ratchet.extract_warnings(report), report)
+
+    def test_unexpected_shape_raises(self):
+        with self.assertRaises(ValueError):
+            ratchet.extract_warnings({"unexpected": True})
+
+    def test_scan_passes_dash_after_json_and_extracts_findings(self):
+        import subprocess
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="qml-scan-"))
+        (tmp / "shell.qml").write_text("import QtQuick\nItem {}\n")
+        seen_cmds = []
+
+        def fake_run(cmd, **kwargs):
+            seen_cmds.append(cmd)
+            if "--version" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout="qmllint 6.11.2\n", stderr="")
+            payload = json.dumps({"files": [{"filename": "shell.qml", "warnings": [{"type": "info", "message": "Unqualified at line 2"}]}]})
+            return subprocess.CompletedProcess(cmd, 0, stdout=payload, stderr="")
+
+        with unittest.mock.patch.object(subprocess, "run", side_effect=fake_run):
+            result = ratchet.scan(tmp, "/usr/lib64/qt6/bin/qmllint", "/usr/lib64/qt6/qml")
+        self.assertTrue(seen_cmds)
+        scan_cmd = seen_cmds[0]
+        self.assertEqual(scan_cmd[:4], ["/usr/lib64/qt6/bin/qmllint", "--json", "-", "-I"])
+        self.assertEqual(result["categories"], {"info": 1})
+        self.assertEqual(sum(result["findings"].values()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

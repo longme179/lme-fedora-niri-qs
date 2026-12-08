@@ -47,9 +47,9 @@ for f in tracked:
         hits.append((f, found))
 assert not hits, f'secret signatures found: {hits}'
 
-# 4. Hardcoded personal home paths in code surfaces.
+# 4. Hardcoded personal home paths in code surfaces and top-level markdown docs.
 for f in tracked:
-    if not f.startswith(('scripts/', 'qml/', 'config/')):
+    if not (f.startswith(('scripts/', 'qml/', 'config/')) or ('/' not in f and f.endswith('.md'))):
         continue
     text = pathlib.Path(f).read_text(encoding='utf-8', errors='replace')
     for m in re.finditer(r'/home/[A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_.-]+', text):
@@ -79,6 +79,7 @@ print(f'OK: requirements valid ({len(required)} required packages, no drift)')
 # The curated list below is the honest boundary; it is a limit, recorded in
 # docs/CI.md.
 LIVING_DOCS = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY.md',
+               'docs/INDEX.md', 'docs/WORKSPACE_MAP.md',
                'docs/STATE.md', 'docs/INSTALL.md', 'docs/DEPLOYMENT.md',
                'docs/CONFIGURATION.md', 'docs/TROUBLESHOOTING.md',
                'docs/RELEASE_CHECKLIST.md', 'docs/CI.md', 'docs/MOTION.md',
@@ -91,5 +92,35 @@ for doc in LIVING_DOCS:
 missing = {m for m in mentions if not pathlib.Path(m).exists()}
 assert not missing, f'stale script references (mentioned but absent): {sorted(missing)}'
 print(f'OK: {len(mentions)} documented script references all exist')
+
+# 7. docs/STATE.md budget check.
+state_path = pathlib.Path('docs/STATE.md')
+if state_path.exists():
+    budget_errors = ci_lib.check_state_budget(state_path.read_text(encoding='utf-8', errors='replace'))
+    assert not budget_errors, f'docs/STATE.md budget exceeded: {budget_errors}'
+    print('OK: docs/STATE.md within budget')
+
+# 8. Relative markdown links in living docs resolve.
+broken_links = []
+for doc in LIVING_DOCS:
+    if doc == 'CHANGELOG.md':
+        continue
+    p = pathlib.Path(doc)
+    if not p.exists():
+        continue
+    for target in sorted(ci_lib.markdown_relative_links(p.read_text(encoding='utf-8', errors='replace'))):
+        if not (p.parent / target).exists():
+            broken_links.append((doc, target))
+assert not broken_links, f'broken relative markdown links: {broken_links}'
+print('OK: living doc relative links resolve')
+
+# 9. Concrete file paths in REL:/INVARIANT:/GOTCHA: tags exist on disk.
+tag_refs = set()
+for f in tracked:
+    if f.endswith(('.qml', '.js', '.py', '.sh')):
+        tag_refs |= ci_lib.code_tag_path_refs(pathlib.Path(f).read_text(encoding='utf-8', errors='replace'))
+missing_refs = sorted(ref for ref in tag_refs if not pathlib.Path(ref).exists())
+assert not missing_refs, f'stale REL/INVARIANT/GOTCHA path refs: {missing_refs}'
+print(f'OK: {len(tag_refs)} code tag path references all exist')
 EOF
 echo "repo-hygiene: PASS"

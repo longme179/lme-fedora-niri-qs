@@ -1296,7 +1296,7 @@ that need extra rows. Updated 480 px and 900 px views were rendered and inspecte
 Live Fedora speaker/mic/backlight and power-profile cycling still need the
 owner's check; screenshots use demo data and software-rendered Sway with
 Quickshell 0.3.2 / Qt 6.8.2. No RAM, GPU or 120 Hz benchmark was performed.
-See [the scoped cleanup review](CODE_REVIEW.md) for what changed and what stayed
+See [the scoped cleanup review](archive/reviews/CODE_REVIEW.md) for what changed and what stayed
 outside this pass.
 
 ## Editable Control Center and clipboard ownership — 2026-10-13
@@ -1329,7 +1329,7 @@ These checks use Quickshell 0.3.2 / Qt 6.8.2 on private software-rendered Sway.
 Live niri edge-drag behavior, hardware toggles and 120 Hz GPU motion still need
 the owner's session. Detailed cards remain below the quick-control canvas,
 with their existing visibility, order and size settings. See
-[the review and manual checklist](CODE_REVIEW.md).
+[the review and manual checklist](archive/reviews/CODE_REVIEW.md).
 
 ## Noninteractive Matugen generation — 2026-10-13
 
@@ -1505,9 +1505,10 @@ Six additional dialog tests exercise the actual QML window under headless
 Wayland using virtual keyboard input: masked entry, failure/retry and Enter
 success, Escape cancellation, Tab/Space on Cancel, account changes, a new
 conversation clearing old input, and visible (non-password) challenges.
-These use a simulated conversation in `authentication-demo.qml` and verify
-that response text does not appear in its logs. The backend cancellation test
-confirms that pending charging clears and the actual threshold remains unchanged.
+These historically used a simulated conversation in a standalone auth demo
+(since removed; native lock/auth flows are now tested via `LockState`/Polkit fixtures)
+and verified that response text does not appear in its logs. The backend cancellation
+test confirms that pending charging clears and the actual threshold remains unchanged.
 
 To repeat all checks inside a **private Wayland test session** with `wtype` and
 Quickshell installed:
@@ -1517,10 +1518,9 @@ LME_TEST_AUTHENTICATION_UI=1 ./scripts/check.sh
 ```
 
 Without that environment variable, the six GUI tests are skipped; ordinary
-backend checks remain usable without a compositor. For a manual isolated dialog
-preview, run `quickshell -p authentication-demo.qml`. It accepts only the dummy
-response `test-only`; do not enter a real password into a demo. It never starts
-an authentication agent or performs a privileged operation.
+backend checks remain usable without a compositor. Do not enter a real password
+into any test fixture; test fixtures never start an authentication agent or
+perform a privileged operation.
 
 The target laptop still needs verification of actual Polkit/PAM authentication,
 successful helper execution, and its firmware's charging read-back. Check

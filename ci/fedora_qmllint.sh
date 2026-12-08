@@ -28,8 +28,10 @@ set -euo pipefail
 # (under /usr/lib64/qt6/bin, off PATH in a minimal container); fall back to
 # PATH only if that package is absent - and assert Qt 6 either way.
 QMLLINT=""
-if RPM_BIN="$(rpm -ql qt6-qtdeclarative-devel 2>/dev/null | grep -m1 'bin/qmllint$')"; then
-  [ -n "$RPM_BIN" ] && [ -x "$RPM_BIN" ] && QMLLINT="$RPM_BIN"
+RPM_FILES="$(rpm -ql qt6-qtdeclarative-devel 2>/dev/null || true)"
+RPM_BIN="$(grep -m1 'bin/qmllint$' <<<"$RPM_FILES" || true)"
+if [ -n "$RPM_BIN" ] && [ -x "$RPM_BIN" ]; then
+  QMLLINT="$RPM_BIN"
 fi
 if [ -z "$QMLLINT" ]; then
   if command -v qmllint >/dev/null 2>&1; then

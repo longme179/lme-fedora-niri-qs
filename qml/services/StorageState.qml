@@ -1,15 +1,14 @@
 // Role: StorageState.qml (Q6 leg 1) — the shell's single-writer preferences surface.
-// REL: scripts/prefs_store.py (the locked, validated one-shot write — the SAME Preferences
-//      semantics the backend runs, reused until leg 2 re-homes them and leg 3 retires the
-//      backend); qml/services/WeatherState.qml (the first native consumer: weatherSelect);
+// REL: scripts/prefs_store.py::Preferences (the standalone locked, validated one-shot store);
+//      qml/services/WeatherState.qml (native consumer: weatherSelect);
+//      qml/services/ShellState.qml (native "setting" routing + preferences projection);
 //      qml/services/EqualizerState.qml + ClipboardState.qml (the FileView + queued-tool
 //      pattern this mirrors).
-// The settings document reads through a FileView with watchChanges — the shell stays current
-// with the backend's own writes through the A/B window — and every native write is a one-shot
-// prefs_store run, so the settings.lock flock, the reload-under-lock merge and the fsync are
-// exactly the backend's path: the two writers coordinate on the lock until the sweep.
-// INVARIANT: demo/preview and Settings-in-demo never persist — callers gate that (WeatherState's
-// storageWriter default); this service is the dumb queued writer, like clipboard.py's role.
+// Both shell.qml and standalone settings.qml read settings.json through a FileView with
+// watchChanges (merged over defaults from the initial --read) and write via one-shot
+// prefs_store.py runs, so settings.lock flock, reload-under-lock merge, and atomic fsync
+// are shared across both processes.
+// INVARIANT: demo/preview and Settings-in-demo never persist (inert gates --read and routing).
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -18,9 +17,15 @@ import Quickshell.Io
 
 QtObject {
     id: root
+    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
+        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
     property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
     property var toolQueue: []
     property bool toolBusy: false
+    property var defaults: null
+    property string lastValuesJson: ""
+    property bool documentSeen: false
     property var values: null  // the watched document; null until the first successful load
     signal applied(var values)  // the applied payload (not the whole document)
     readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME")
@@ -28,15 +33,39 @@ QtObject {
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/prefs_store.py"),
                                      "--path", settingsPath]
 
+    Component.onCompleted: if (!inert) refresh()
+
+    function publishValues(next) {
+        if (!next || typeof next !== "object") return;
+        const json = JSON.stringify(next);
+        if (json === lastValuesJson) return;
+        lastValuesJson = json;
+        root.values = next;
+    }
+
+    function ensureWatched() {
+        if (!documentSeen) {
+            documentReader.path = "";
+            documentReader.path = root.settingsPath;
+        }
+    }
+
     property FileView documentReader: FileView {
         path: root.settingsPath
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) root.documentSeen = false;
+        }
         onLoaded: {
+            root.documentSeen = true;
+            if (root.defaults === null) return;
             let parsed = null;
             try { parsed = JSON.parse(text()); } catch (error) { parsed = null; }
-            if (parsed && typeof parsed === "object") root.values = parsed;
+            if (parsed && typeof parsed === "object") {
+                root.publishValues(Object.assign({}, root.defaults, parsed));
+            }
         }
     }
 
@@ -96,6 +125,24 @@ QtObject {
         try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
     }
 
+    function refresh(done) {
+        runTool(baseArgs.concat(["--read"]), 8, (ok, text) => {
+            const parsed = parseReply(text);
+            if (!ok || !parsed || parsed.ok !== true) {
+                if (done) done(false, parsed && parsed.message
+                    ? parsed.message : "Settings could not be read. Check the session and local storage.");
+                return;
+            }
+            if (parsed.defaults && typeof parsed.defaults === "object") {
+                root.defaults = parsed.defaults;
+            }
+            if (parsed.preferences && typeof parsed.preferences === "object") {
+                publishValues(parsed.preferences);
+            }
+            if (done) done(true, parsed.message || "");
+        });
+    }
+
     function apply(values, done) {
         runTool(baseArgs.concat(["--set", JSON.stringify(values || {})]), 8, (ok, text) => {
             const parsed = parseReply(text);
@@ -104,8 +151,57 @@ QtObject {
                     ? parsed.message : "Settings could not be written. Check the session and local storage.");
                 return;
             }
+            if (parsed.preferences && typeof parsed.preferences === "object") {
+                publishValues(parsed.preferences);
+            }
+            ensureWatched();
             if (done) done(true, parsed.message || "Settings updated");
             applied(values);
         });
+    }
+
+    function set(key, value, token, done) {
+        let argv = baseArgs.concat(["--key", String(key), "--value", JSON.stringify(value === undefined ? null : value)]);
+        if (token !== undefined) {
+            argv = argv.concat(["--token", String(token)]);
+        }
+        runTool(argv, 8, (ok, text) => {
+            const parsed = parseReply(text);
+            if (!ok || !parsed || parsed.ok !== true) {
+                if (done) done(false, parsed && parsed.message
+                    ? parsed.message : "Settings could not be written. Check the session and local storage.");
+                return;
+            }
+            if (parsed.preferences && typeof parsed.preferences === "object") {
+                publishValues(parsed.preferences);
+            }
+            ensureWatched();
+            if (done) done(true, parsed.message || "Preferences saved");
+            const delta = {};
+            delta[String(key)] = value;
+            applied(delta);
+        });
+    }
+
+    function handles(action) {
+        return action === "setting";
+    }
+
+    function canRoute(action, payload, context) {
+        return !inert && action === "setting";
+    }
+
+    function perform(action, request, done, context) {
+        const req = request || {};
+        const key = req.key;
+        if (typeof key !== "string" || key === "wallpaper") {
+            if (done) done(false, "Use the wallpaper action to change wallpaper");
+            return;
+        }
+        if ("token" in req && req.token !== undefined && typeof req.token !== "string") {
+            if (done) done(false, "Invalid theme token");
+            return;
+        }
+        set(key, req.value, ("token" in req) ? req.token : undefined, done);
     }
 }

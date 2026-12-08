@@ -7,14 +7,15 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 ## Current baseline
 
 - `main` post PR #220: **71.5% QML-side runtime**; all Q1–Q5 families own their native flows,
-  with Q6 leg 1 (`StorageState.qml` + `scripts/prefs_store.py`) partially landed.
+  and **Q6 Leg 1 (`D1(b)` standalone `scripts/prefs_store.py` + `StorageState.qml` `"setting"` routing)**
+  is complete. Next = **Q6 Leg 2** (storage/settings documents & feature/widget metadata).
 - **PR #216**: zero-idle CPU & UI polish (`PageHost`/`PanelStage` retained pages, `MediaAmbient` idle fix).
 - **PR #217**: suspend/lock hardening (`LockState`, `qml/features/lock/`, `prepare-sleep`/`resume` handshake).
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`chore/ai-agent-friendliness-and-ci-hygiene`)**: CI hygiene gates,
-  `docs/INDEX.md`, `STATE.md` slimming, `docs/archive/` triage, and `AGENTS.md`/`WORKSPACE_MAP.md` sync.
+- **Current branch (`feat/q6-leg1-standalone-prefs-store`)**: Q6 Leg 1 (`D1(b)` standalone
+  `scripts/prefs_store.py` + `StorageState.qml` native `"setting"` routing in shell & Settings).
 
 ## Approved next phase: Q6 (retiring `desktop_backend.py`)
 

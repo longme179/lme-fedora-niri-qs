@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-08 — Q6 Leg 1: standalone `prefs_store.py` & native `"setting"` routing (D1(b))
+
+- Made `scripts/prefs_store.py` standalone (`Preferences`, `settings.lock` + atomic fsync, zero `desktop_backend` import) with `--read`, `--set`, and `--key`/`--value`/`--token` CLI modes.
+- Upgraded `qml/services/StorageState.qml` with startup one-shot `--read` (`defaults` + `publishValues`), `defaults`-gated `FileView.onLoaded`, `refresh()`, `set()`, and native action-router methods (`handles`/`canRoute`/`perform` for `"setting"`).
+- Wired `qml/services/ShellState.qml` to project `StorageState.values` into `preferences` (outside `backendDemo`), route `"setting"` natively in both live shell and standalone Settings, match `accept()` Settings-app toast silence in `nativeDone()`, and route `syncWallpaper()` through `run("setting", ...)`.
+
 ## 2026-12-08 — AI-agent friendliness & CI hygiene
 
 - Archived 34 historical plans and reviews into `docs/archive/plans/` and `docs/archive/reviews/`, deleted orphan `CHANGES_SUMMARY.md`, and created `docs/INDEX.md` as the top-level doc map.

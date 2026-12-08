@@ -1,7 +1,7 @@
 // Role: LauncherState.qml (launcher layer, fan-in 3) — native app list, launch history store, app launch (plan Q2).
 // REL: Quickshell.DesktopEntries – applications/byId/execute(); Quickshell.Io.FileView – launcher.json store.
 // INVARIANT: the apps list and usage scores mirror the backend's apps/launcherUsage sections
-// (scripts/desktop_backend.py::Applications.scan + scripts/launcher_history.py; tests/test_native_files.py
+// (scripts/launcher_history.py; tests/test_native_files.py
 // freezes the shapes and decay). Known fidelity edges (A/B window catches both): quickshell exposes no
 // OnlyShowIn/NotShowIn/TryExec, so the native list can be a small superset of the backend's; Exec field
 // codes are stripped rather than expanded; ids keep the backend's ".desktop" suffix for history continuity.
@@ -108,7 +108,7 @@ QtObject {
             return;
         }
         if (entry.runInTerminal === true) {
-            // Same wrap as window_actions.py::launch: the configured terminal plus the entry command.
+            // Wrap with the configured terminal plus the entry command.
             terminalProcess.command = [ShellState.preferences.terminal || "kitty", "-e"].concat(Array.from(entry.command));
             terminalProcess.startDetached();
         } else {

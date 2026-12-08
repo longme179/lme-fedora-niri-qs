@@ -122,27 +122,16 @@ until recovery/reconnect. See [the F3 contract](archive/plans/F3_PENDING_OWNERSH
 duplicate those rules in Python. Example: `"actionPresentation":{"launchpadRun":{"success":"status","error":"status"}}`.
 
 ```python
-# Implemented interface in scripts/backend_actions.py; callbacks are Python, not JSON.
-ActionSpec(name, contexts, live, demo, execution="sync", complete=None, presentation=None, prepare=None)
-# Pilot provider scripts/launchpad_actions.py; injected narrow capabilities:
-ActionSpec("launchpadRun", contexts={"shell", "settings"},
-           live=run_saved_entry, demo=lambda request: None, execution="sync")
-# run_saved_entry uses current preferences + the existing Launchpad controller.
+# Legacy Python ActionSpec note (retired in Q6 Leg 3; action dispatch now lives in QML ShellState.qml):
+# ActionSpec(name, contexts, live, demo, execution="sync", complete=None, presentation=None, prepare=None)
+# Example: launchpadRun runs via LocalOpsState.qml -> scripts/local_ops.py.
 ```
 
 Each domain exports action specs and its public state projection; the composition
 root binds required services. It must not pass the entire `DesktopBackend` object.
 The composition root resolves bundled descriptor references; registration must not
-execute commands. The bounded ownership pilot declares
-`"backend":{"entry":"scripts/night_light_actions.py","factory":"provide"}`
-for Night Light, Idle and Keybinds. The controller batch adds Weather, Battery
-Saver and Mirroring through the same interface. WeatherClient retains async
-work, Saver its existing prepared worker/journal, and the main shell its mirror
-child. Their UI/bootstrap and context/withdrawal policy stay unchanged.
-`provide(capabilities)` returns specs and a state callback; the host still
-constructs narrow capabilities. Other providers,
-including Launchpad, retain their explicit bindings. See PROVIDER_OWNERSHIP_PLAN.md
-and CONTROLLER_PROVIDERS_PLAN.md.
+execute commands. Native QML services (`NightLightState.qml`, `IdleState.qml`,
+`KeybindsState.qml`, `WeatherState.qml`, `MirrorState.qml`) own those domains directly.
 The Python reader validates canonical flat scripts/ sources and named synchronous
 top-level factories without importing them. The root resolves all references
 before publishing a valid catalog, reusing already imported modules. Duplicate
@@ -268,12 +257,12 @@ Demo uses `ClipboardState.demoEntries` and must not capture or copy the real cli
 
 | Concern | Today: exact existing files that adding/removing this slice requires reviewing/editing | Proposed steady-state owner |
 | --- | --- | --- |
-| Bar identity/defaults/rendering | `qml/bar/BarRegistry.qml`, `BarModule.qml`, `BarGestures.qml`, `scripts/desktop_backend.py` (`BAR_MODULES`, layout/gesture validation) | Descriptor + shared renderer/gesture projection |
+| Bar identity/defaults/rendering | `qml/bar/BarRegistry.qml`, `BarModule.qml`, `BarGestures.qml` | Descriptor + shared renderer/gesture projection |
 | Popup/worker startup and routes | `shell.qml` (start, component, dispatch), `qml/services/ShellState.qml` (flags, close, allowed names) | Descriptor panel/worker ownership; existing host/ClipboardState service |
 | Page identity/loading/CLI | `qml/settings/SettingsRegistry.qml`, `SettingsView.qml`, `qmldir`, `qml/services/ShellState.qml`, `scripts/settings.sh` | Descriptor + existing SettingsRegistry API and generic CLI catalog reader |
 | Implementation | `qml/panels/ClipboardPanel.qml`, `qml/settings/ClipboardPage.qml`, `qml/services/ClipboardState.qml`, `scripts/clipboard.py`, `qml/services/qmldir` | Same files initially; exported service/type entries remain local mechanical declarations |
-| Defaults/range/export | `scripts/desktop_backend.py`, `scripts/clipboard.py`, `scripts/settings_transfer.py`, `ClipboardPage.qml` | Descriptor schema; existing Preferences writer/worker read adapter |
-| Shared content imports blocking deletion | `desktop_backend.py` imports `clipboard.MAX_TEXT`; `screen_capture.py` imports `clipboard.image_type` | A7 shared content helper, not a Clipboard dependency |
+| Defaults/range/export | `scripts/prefs_store.py`, `scripts/clipboard.py`, `scripts/settings_transfer.py`, `ClipboardPage.qml` | Descriptor schema; existing Preferences writer/worker read adapter |
+| Shared content helpers | `scripts/content_types.py`, `scripts/clipboard.py` | Shared content helper, not a Clipboard dependency |
 | Shortcut/docs/tests | `config/niri/lme-shell.kdl`; `README.md`, `docs/CLIPBOARD_ACTIVITY.md`, `CONFIGURATION.md`; `tests/test_clipboard.py`, `test_local_qml.py`, `test_settings.py`, `test_capture_night.py`, `test_image_annotation_ui.py` | Feature-owned docs/tests; unchanged public `shell toggle clipboard` and optional niri example |
 
 This table describes integration edits, not a requirement to delete shared files when

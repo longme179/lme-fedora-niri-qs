@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-08 — Q6 COMPLETE (Leg 3: `desktop_backend.py` daemon retired, 80.8% QML-side)
+
+- Retired the long-lived `scripts/desktop_backend.py` daemon + 43 superseded Python modules, `qml/services/SnapshotIdentity.js`, and `abCompare`/`compareSections()`, moving runtime share from `71.5%` to **80.8% QML-side** (`27,143 QML/JS vs 6,433 Python`, `-4,327` runtime Python lines; T1's `85%` target predated post-Q5 additions like Kitty sinks `+571L`, `bluetooth_agent`, and `idle_control`/`prefs_store`/`*_ops` one-shots).
+- Added pure JS `qml/services/DemoSnapshot.js` (`initial()`, `apply()`) for interactive demo/preview/backendDemo modes without spawning Python.
+- Wired final hardware probes (`systemProbe`, `processTable`, `powerProfile`, and `platformRefresh` hardware fields) into `qml/services/PlatformState.qml`, `AudioState.qml` (`brightnessWritten` signal), `MonitorState.qml`, `NativeState.qml`, and `ShellState.qml` (`readyFallback` + 500ms `readyTimer`, direct `controlsRefresh`/`refresh`/`monitor`/`wifiWatch` handling, and `chargeMode`/`bluetoothToggle` post-action re-probe).
+- Removed obsolete `ShellState.snapshot.catalogValidation` from `qml/services/FeatureCatalog.qml`, cleaned all stale `REL:`/`INVARIANT:`/`GOTCHA:` references across `qml/`, and synced `LIVING_DOCS`.
+
 ## 2026-12-08 — Q6 Leg 2b: remaining one-shot services (`MediaOpsState`, `PlatformState`, `LocalOpsState`)
 
 - Added QML one-shot singletons `qml/services/MediaOpsState.qml`, `qml/services/PlatformState.qml`, and `qml/services/LocalOpsState.qml` (registered in `qml/services/qmldir`, zero `ShellState` imports) backed by `scripts/media_ops.py`, `scripts/platform_ops.py`, and `scripts/local_ops.py`.

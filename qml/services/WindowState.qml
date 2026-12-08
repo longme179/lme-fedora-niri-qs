@@ -1,12 +1,12 @@
 // Role: WindowState.qml (shared layer) — compositor window/workspace actions (Q4 session
 // families; plan §5 Q4 family 5).
-// REL: scripts/window_actions.py – the four live handlers this ports: focusWindow and
+// REL: NiriIpc + CommandRunner – the four live handlers: focusWindow and
 // nativeOverview as one-shot `niri msg action` argv (command_runner.py's timeout/output
 // contract through CommandRunner), moveWindow and workspace through NiriIpc's action
-// round-trip with the backend's validation order — moveWindow refreshes before checking,
-// workspace checks the merged lists first and refreshes only on a miss. `launch` already
-// routes through LauncherState (Q2); `fileOpen` stays on the backend until the Q5 search
-// entries own its validation. desktop_backend.py::identifier is the ID contract.
+// round-trip with validation — moveWindow refreshes before checking,
+// workspace checks the merged lists first and refreshes only on a miss. `launch`
+// routes through LauncherState; `fileOpen` routes through FileSearchState.
+// Identifier validation requires a non-negative numeric ID.
 // INVARIANT: every dispatch settles exactly once through done(ok, message) with the
 // backend's exact strings; the actions queue through the shared runners (no busy gate —
 // the backend serialized them the same way, so rapid workspace switches never block).
@@ -35,7 +35,7 @@ QtObject {
         } catch (error) { done(false, String(error)); }
     }
 
-    // desktop_backend.py::identifier — a non-negative numeric ID.
+    // Non-negative numeric ID validation.
     function identifier(value) {
         if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
             throw "A non-negative numeric ID is required";
@@ -81,7 +81,7 @@ QtObject {
             (ok, error) => done(ok, ok ? "Workspace focused" : error));
     }
 
-    // desktop_backend.py::refresh_action_niri — a fresh Workspaces/Windows read pair; an
+    // Fresh Workspaces/Windows read pair; an
     // unavailable read yields the empty model so the membership checks fail exactly like
     // the backend's `niri_state()` fallback.
     function refresh(ok) {

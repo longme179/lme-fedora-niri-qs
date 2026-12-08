@@ -47,10 +47,10 @@ the target niri socket. Check:
 ```bash
 niri msg --json outputs
 niri msg --json workspaces
-python3 scripts/desktop_backend.py --once
+python3 scripts/platform_ops.py --op platformRefresh
 ```
 
-The backend's JSON includes tool availability and a result message. Missing
+The platform probe JSON includes compositor version and hardware availability. Missing
 tools produce unavailable controls. Demo mode intentionally shows sample data
 and does not execute desktop actions.
 

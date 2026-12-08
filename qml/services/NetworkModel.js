@@ -1,7 +1,6 @@
 // Role: NetworkModel.js (wifi layer) — bounded, secret-free nmcli normalization and the shared
 // error mapping (Q3 inventory families).
-// REL: scripts/network_inventory.py + scripts/desktop_backend.py::split_nmcli + scripts/
-// network_profiles.py::safe_error – the pure contracts this ports (same bounds, same error
+// REL: qml/services/NetworkInventoryState.qml – the pure contracts (same bounds, same error
 // strings); qml/services/NetworkInventoryState.qml – the I/O orchestration; qml/services/
 // Digest.js – the server identity hash.
 // GOTCHA: nmcli terse/multiline formatting varies by version — parse defensively, identifiers
@@ -21,7 +20,7 @@ var LIST_FIELDS = "UUID,TYPE,NAME,DEVICE,STATE,ACTIVE-PATH,SLAVE";
 var TYPES = {vpn: "vpn", wireguard: "wireguard", "802-3-ethernet": "ethernet", ethernet: "ethernet",
     "802-11-wireless": "wifi", wifi: "wifi"};
 
-// Port of scripts/desktop_backend.py::split_nmcli — escape-aware ':' split.
+// Escape-aware ':' split for nmcli terse output.
 function splitNmcli(line) {
     const fields = [];
     let current = "", escaped = false;
@@ -42,7 +41,7 @@ function lines(raw) {
     return split;
 }
 
-// Port of scripts/network_profiles.py::safe_error — the user-facing failure mapping.
+// User-facing failure mapping (safe_error).
 function safeError(error) {
     const value = String(error).toLowerCase();
     if (value.indexOf("secret") >= 0 || value.indexOf("password") >= 0 || value.indexOf("authentication") >= 0)

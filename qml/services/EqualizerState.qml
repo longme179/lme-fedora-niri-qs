@@ -217,7 +217,7 @@ Singleton {
     }
 
     // ---- Q5 leg 3b: the native action surface -----------------------------------------
-    // REL: scripts/equalizer_actions.py::provide – DEPRECATED(Q5->Q6); the staging semantics
+    // Staging semantics and preset persistence for the equalizer.
     // (pending/committed views, push's commit_bands rule, the revert view) and the messages
     // are frozen by tests/test_native_equalizer.py. The eq_state document reads through a
     // FileView and writes through scripts/json_store.py (quickshell 0.3.2 has no file-write

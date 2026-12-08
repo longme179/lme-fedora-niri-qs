@@ -1,6 +1,6 @@
 // Role: NetworkInventoryState.qml (wifi layer, fan-in 1) — native saved connections, device
 // inventory and the connect/disconnect/hotspot flows (QML-first plan Q3 final leg).
-// REL: scripts/network_profiles.py + scripts/wifi_actions.py::provide_connections – the
+// REL: qml/services/NetworkModel.js – the
 // worker contracts this ports (read/inspect/change/cancel cadence, deadlines, message
 // strings, the operation projection and lastRequest hint); qml/services/NetworkModel.js +
 // NetworkPlans.js – the pure helpers; qml/services/CommandRunner.qml – the queued nmcli/
@@ -54,7 +54,7 @@ QtObject {
         }, error => failed(error, null, done));
     }
 
-    // ---- scripts/network_profiles.py::read — identity, radio, devices, listing, details ----
+    // ---- Read: identity, radio, devices, listing, details ----
 
     function command(deadline, argv, mutation, ok, fail) {
         const remaining = deadline - Date.now();
@@ -113,7 +113,7 @@ QtObject {
         }, fail);
     }
 
-    // scripts/network_profiles.py::inspect — refresh, the hotspot warning plan, and the
+    // Inspect: refresh, the hotspot warning plan, and the
     // detached system editor. Non-mutations (refresh/hotspotPlan) carry no activation record,
     // so their dispatch settles through done() directly — settleDone(record) alone would
     // drop it and leave pendingActions stuck (the busy gate then deadlocks the family).
@@ -133,7 +133,7 @@ QtObject {
         if (record) settleDone(record, true, message); else done(true, message);
     }
 
-    // scripts/network_profiles.py::change — select, mutate, confirm on a fresh read.
+    // Change: select, mutate, confirm on a fresh read.
     function change(action, request, deadline, model, done) {
         let plan;
         try { plan = NetworkPlans.planChange(action, request, model); }
@@ -185,7 +185,7 @@ QtObject {
         settleDone(activation, true, message);
     }
 
-    // scripts/network_profiles.py::stop_attempt — bring down only the activations this flow
+    // Stop attempt: bring down only the activations this flow
     // created (not siblings, not pre-existing ones).
     function stopAttempt(model, profile, device, before, deadline, ok, fail) {
         const targets = NetworkPlans.activeFor(model, profile, device)
@@ -199,7 +199,7 @@ QtObject {
         step(0);
     }
 
-    // scripts/wifi_actions.py::provide_connections::cancel — only a live activation of the
+    // Cancel: only a live activation of the
     // two cancellable actions; the finished guard mirrors the backend's worker-done window.
     function cancel(done) {
         if (!activation || ["networkConnect", "networkHotspotStart"].indexOf(activation.action) < 0)
@@ -252,7 +252,7 @@ QtObject {
         if (activation) settleDone(activation, false, message); else done(false, message);
     }
 
-    // scripts/wifi_actions.py::provide_connections::install — the observed model (or the
+    // Install the observed model (or the
     // unavailable fallback) with the error attached; mutations leave the selection hint.
     function install(model, error, hint) {
         const previous = section && section.lastRequest ? section.lastRequest : null;

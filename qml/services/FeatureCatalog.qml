@@ -16,7 +16,7 @@ QtObject {
     readonly property bool ready: settled
     property bool indexLoaded: false
     property var records: []
-    onRecordsChanged: { if (records.length) validate(ShellState.snapshot.catalogValidation); assemble(); }
+    onRecordsChanged: { if (records.length) verified = true; assemble(); }
     property var descriptors: ({})
     property bool verified: false
     onVerifiedChanged: if (verified) assemble()

@@ -6,34 +6,33 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 
 ## Current baseline
 
-- `main` post PR #220: **71.5% QML-side runtime**; all Q1–Q5 families own their native flows,
-  **Q6 Leg 1 (`D1(b)` standalone `scripts/prefs_store.py` + `StorageState.qml`)** and **Q6 Leg 2
-  (2a capture/recording/catalog + 2b one-shot `MediaOpsState`/`PlatformState`/`LocalOpsState`)** are
-  complete. **ONLY Q6 Leg 3 (retiring `desktop_backend.py` & ~45 fallback `.py` files)** remains.
+- **Q6 COMPLETE (80.8% QML-side, `desktop_backend.py` daemon retired):** QML services own all
+  live state and action routing (`ShellState.qml` + native QML singletons + `DemoSnapshot.js`
+  for demo/preview modes), backed by standalone one-shot Python CLI helpers (`prefs_store.py`,
+  `media_ops.py`, `platform_ops.py`, `local_ops.py`) and recording-scoped `screen_recording.py`.
+  Runtime mix: `27,143 QML/JS vs 6,433 Python` (`-4,327` runtime Python lines vs `71.5%` pre-Q6;
+  T1's `85%` target predated post-Q5 additions such as Kitty sinks `+571L`, `bluetooth_agent`,
+  and `idle_control`/`prefs_store`/`*_ops` one-shots).
 - **PR #216**: zero-idle CPU & UI polish (`PageHost`/`PanelStage` retained pages, `MediaAmbient` idle fix).
 - **PR #217**: suspend/lock hardening (`LockState`, `qml/features/lock/`, `prepare-sleep`/`resume` handshake).
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`feat/q6-leg2b-remaining-one-shots`)**: Q6 Leg 2b — remaining one-shot
-  services (`MediaOpsState.qml`, `PlatformState.qml`, `LocalOpsState.qml` + `media_ops.py`,
-  `platform_ops.py`, `local_ops.py`) and live `ShellState.*` UI projections; only Q6 Leg 3 remains.
+- **Current branch (`feat/q6-leg3-retire-desktop-backend`)**: Q6 Leg 3 — retired `desktop_backend.py`
+  daemon, `SnapshotIdentity.js`, and `abCompare`/`compareSections()`, wired `DemoSnapshot.js` and
+  final `PlatformState` hardware probes (`systemProbe`, `processTable`, `powerProfile`).
 
-## Approved next phase: Q6 (retiring `desktop_backend.py`)
+## Completed Q6 architecture
 
 Owner-approved decisions (2026-12-08; see [Q6_RETIREMENT_PROPOSAL.md](Q6_RETIREMENT_PROPOSAL.md)):
-- **D1(b) — standalone preferences writer:** Keep `scripts/prefs_store.py` (`settings.lock` + atomic
-  fsync; remove `desktop_backend` import). Both `shell.qml` and `settings.qml` read via
-  `FileView(watchChanges: true)` and write via `StorageState.qml -> scripts/prefs_store.py`. Do NOT
-  use `Quickshell.IpcHandler` D1(a), which breaks standalone `settings.qml`.
+- **D1(b) — standalone preferences writer:** `scripts/prefs_store.py` (`settings.lock` + atomic
+  fsync). Both `shell.qml` and `settings.qml` read via `FileView(watchChanges: true)` and write
+  via `StorageState.qml -> scripts/prefs_store.py`.
 - **D2 split — one-shots vs. recording supervisor:** One-shot Python helpers for `--restore-session`,
-  wallpaper scan, gowall, Material palette, and Kitty palette sink (`scripts/palette_sinks.py`);
-  **recording-scoped supervisor process** for `scripts/screen_recording.py` (spawned via QML
-  `Process` only while recording, exits after remux).
-- **Pre-Q6 freeze rules:**
-  - Do NOT reorganize `qml/` or `scripts/` directory trees before Q6 Leg 3 deletes fallback Python files.
-  - Do NOT bulk-unwrap semicolon-packed QML lines: 20 QML files have exact substring anchors in
-    `scripts/perf/probe_patch.py`.
+  wallpaper scan, gowall, Material palette, Kitty palette sink (`scripts/palette_sinks.py`), and
+  hardware probes (`scripts/platform_ops.py`); **recording-scoped supervisor** for
+  `scripts/screen_recording.py` (spawned via QML `Process` only while recording, exits after remux).
+- **Probe anchors:** 20 QML files keep exact substring anchors in `scripts/perf/probe_patch.py`.
 
 ## Active compatibility & exceptions
 

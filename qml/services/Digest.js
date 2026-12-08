@@ -1,7 +1,7 @@
 // Role: Digest.js (shared layer, fan-in 2) — SHA-256 and Python json.dumps parity (Q3 inventory families).
 // REL: qml/services/AudioDeviceModel.js + NetworkModel.js – server ids and the hotspot plan token
-// hash the exact byte strings scripts/audio_inventory.py::server_id and
-// scripts/network_plans.py::hotspot_plan hash, so ids written by either world intercompare
+// Hash the exact byte strings for audio server_id and
+// network hotspot_plan, so ids stay consistent across helpers.
 // during the A/B window. Pure functions, no Quickshell dependencies.
 // GOTCHA: V4 has no crypto and JSON.stringify's separators differ from json.dumps — the
 // formatting is reproduced by hand (", " / ": ", ensure_ascii escapes, sort_keys for dicts).

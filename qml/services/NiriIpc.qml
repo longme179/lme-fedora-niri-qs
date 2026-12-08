@@ -1,6 +1,6 @@
 // Role: NiriIpc.qml (shared layer) — niri IPC request/response client (Q4 session families;
 // plan §5 Q4: "niri IPC moves to Socket").
-// REL: scripts/desktop_backend.py::niri_action – the exact protocol this ports: a fresh
+// REL: niri IPC socket protocol — a fresh
 // connection per request, {"Action": ...} + newline with compact JSON, one reply line capped
 // at 1 MiB, the 3 s timeout surfacing as the TimeoutError string, and the error strings.
 // Workspaces/Windows read requests reuse the same round-trip (the backend used two `niri
@@ -51,7 +51,7 @@ QtObject {
         onTriggered: if (client) root.failed(client, "timed out")
     }
 
-    // The action round-trip: done(ok, errorMessage) — scripts/window_actions.py's
+    // The action round-trip: done(ok, errorMessage) — error strings frozen by tests.
     // capabilities.niri_action consumers only need the outcome, the reply payload is "Handled".
     function act(action, done) {
         request(JSON.stringify({Action: action}) + "\n", (ok, value, error) => done(ok, error));

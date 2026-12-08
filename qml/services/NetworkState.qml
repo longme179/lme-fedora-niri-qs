@@ -1,7 +1,7 @@
 // Role: NetworkState.qml (network layer, fan-in 2) — native network summary, Wi-Fi lists and actions (plan Q1/Q3).
 // REL: Quickshell.Networking::Networking – devices/wifiEnabled/backend; NetworkDevice.disconnect;
 // WifiNetwork.signalStrength/.security/.nmSettings/.connect/.connectWithPsk; NMSettings.uuid/.id/.forget.
-// INVARIANT: section shape mirrors scripts/desktop_backend.py::network() exactly (both summary and Wi-Fi
+// INVARIANT: section shape is frozen by tests/test_native_state.py (both summary and Wi-Fi
 // lists, actions and messages). The scan lists
 // populate only while a Wi-Fi consumer is watching — the scanner runs while the panel is open (A6). The
 // native item keeps the backend's bssid key as "" (quickshell exposes no BSSID): connect matches by ssid,
@@ -148,7 +148,7 @@ QtObject {
         return escaped.length - 2 * percents;
     }
 
-    // Port of wifi_actions.py's request validation: the shared password bounds (length <= 128,
+    // Request validation: the shared password bounds (length <= 128,
     // no CR/LF/NUL) and the wifiConnect-only WPA/WPA2 rule (8-63 UTF-8 bytes or 64 hex digits;
     // WPA3/SAE exempt). Returns "" when acceptable.
     function passwordProblem(password, security, forConnect) {

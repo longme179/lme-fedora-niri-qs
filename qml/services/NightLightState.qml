@@ -1,11 +1,11 @@
 // Role: NightLightState.qml (shared layer) — native Night Light (Q4 night-light/idle
 // families; plan §5 Q4).
-// REL: scripts/night_light.py::NightLight – the wlsunset ownership this ports: the
+// REL: qml/services/NightLightModel.js – the wlsunset ownership: the
 // signature (wanted, temperature) that restarts the child only on change, the argv
 // (-T temperature+1, -t temperature, the fixed 06:00/18:00 so manual mode never leaves a
 // midnight gap), the exit/stderr error surfaces and the section shape. The sync is driven
 // by the shell's snapshot hook (ShellState.accept) at the backend's 2 s poll cadence with
-// the resolved weather place; scripts/night_light_actions.py::live's retry path maps to
+// the resolved weather place; the retry path maps to
 // the nightLightRefresh action (signature invalidation + resync).
 // INVARIANT: the section keeps {enabled, active, running, available, temperature, mode,
 // start, end, error}; an exited child is never respawned until the signature changes
@@ -58,7 +58,7 @@ QtObject {
     function perform(action, request, done, context) {
         if (request && "retry" in request && typeof request.retry !== "boolean")
             return done(false, "Night Light retry must be boolean");
-        // night_light_actions.py::live — invalidate so the next sync restarts the child,
+        // Invalidate so the next sync restarts the child,
         // then resync immediately (the backend waited for its 2 s poll).
         signature = "";
         sync(context && context.preferences ? context.preferences : lastPreferences, lastPlace);

@@ -1,5 +1,5 @@
 // Role: NiriModel.js (shared layer) — niri workspace/window state machine (Q4 session families).
-// REL: scripts/niri_events.py – the event cache this ports verbatim: the IGNORED set, the
+// REL: niri IPC event cache – the IGNORED set, the
 // bounded 8 MiB buffer, one-key event objects, and every handler's validation rules (an
 // unknown/malformed/out-of-order event invalidates the cache instead of corrupting it).
 // INVARIANT: seed() is the only path to valid=true (events are deltas over an authoritative
@@ -14,7 +14,7 @@ var IGNORED = {"KeyboardLayoutsChanged": true, "KeyboardLayoutSwitched": true, "
 function isObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function isInt(value) { return typeof value === "number" && Number.isInteger(value); }
 
-// scripts/niri_events.py::read_niri_state's normalization: both reads must be arrays of
+// Workspaces/Windows normalization: both reads must be arrays of
 // objects or the state is unavailable; workspaces sort by (output, idx, id) with codepoint
 // ordering like Python's tuple key (localeCompare would reorder DP-1/eDP-1 differently).
 function fromReads(workspaces, windows) {

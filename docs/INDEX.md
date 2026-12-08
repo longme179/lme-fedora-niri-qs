@@ -7,7 +7,7 @@
 - [CI.md](CI.md) — Automated CI workflows, qmllint scope, debt ratchet, and known limits.
 
 ## Active Migration
-- [Q6_RETIREMENT_PROPOSAL.md](Q6_RETIREMENT_PROPOSAL.md) — Approved D1(b) + D2 split plan for retiring `desktop_backend.py`.
+- [Q6_RETIREMENT_PROPOSAL.md](Q6_RETIREMENT_PROPOSAL.md) — Completed D1(b) + D2 split plan for retiring `desktop_backend.py` (Q6 complete).
 - [QML_FIRST_MIGRATION_PLAN.md](QML_FIRST_MIGRATION_PLAN.md) — Multi-phase QML-first migration roadmap and target metrics.
 - [MIGRATION_LOG.md](MIGRATION_LOG.md) — Reverse-chronological milestone summaries (Q0–Q5, Q6 leg 1, perf, CI).
 

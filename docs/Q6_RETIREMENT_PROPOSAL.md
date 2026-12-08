@@ -1,6 +1,6 @@
 # Q6 proposal — storage, settings coordination, backend retirement
 
-**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> post-PR #220 (`71.5%` QML-side) · **Status:** Owner-approved **D1(b)** + **D2 split** (2026-12-08); **Legs 1 & 2 complete** (Leg 2b remaining one-shots landed), **ONLY Leg 3 (retiring `desktop_backend.py` & ~45 fallback `.py` files) remains**.
+**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> Q6 Leg 3 (**80.8% QML-side**, `27,143 QML/JS vs 6,433 Python`) · **Status:** **Q6 COMPLETE** (`desktop_backend.py` daemon + 43 fallback modules retired, `-4,327` runtime Python lines vs `71.5%` pre-Q6; T1's `85%` target predated post-Q5 additions like Kitty sinks `+571L`, `bluetooth_agent`, and `idle_control`/`prefs_store`/`*_ops` one-shots; **D1(b)** + **D2 split** landed across Legs 1–3).
 
 ## Status & Owner Decisions (2026-12-08)
 

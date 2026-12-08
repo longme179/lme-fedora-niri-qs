@@ -1,6 +1,6 @@
 // Role: KeybindsKdl.js (shared layer) — niri KDL tokenizer and node parser (Q4 session
 // families).
-// REL: scripts/niri_keybinds.py – tokens()/nodes() ported verbatim: the token classes
+// REL: qml/services/KeybindsModel.js – tokens()/nodes(): the token classes
 // (space, line, continuation, comment, block, disabled, raw, string, mark, word) with line
 // numbers, raw strings (r#"..."#), block comments, KDL braced Unicode escapes decoded to
 // JSON escapes, type annotations skipped by value, disabled (/-) nodes and the 32-level

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: WeatherState.qml (weather layer, fan-in 1) — Q5 native weather client; Q6 leg 1: select.
-// REL: scripts/weather.py::WeatherClient – DEPRECATED(Q5->Q6); the section shape (available/
+// REL: qml/services/WeatherModel.js – native weather client; the section shape (available/
 // configured/automatic/location/loading/stale/error/search) and the scheduling constants
 // (geo 3600/120, forecast 900/120, keep-last-good) are frozen by tests/test_native_weather_lyrics.py.
 // INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings) never

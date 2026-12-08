@@ -1,11 +1,8 @@
 // Role: MonitorState.qml (systemMonitor layer, fan-in 2) — native /proc sampling for cpu, memory and
 // the monitor panel (plan Q2). REL: Quickshell.Io.FileView – /proc/stat, /proc/meminfo, /proc/net/dev.
-// INVARIANT: the section shapes mirror scripts/desktop_backend.py::cpu_memory() and scripts/system_monitor.py
-// (tests/test_native_files.py freezes the math). Cadence stays 2 s — the backend --interval default
-// (no A6 change). Known fidelity edges: /proc/<pid> iteration and the hwmon/thermal globs have no
-// quickshell 0.3.2 counterpart (no directory listing API), so the process table and temperature stay
-// backend-fed through NativeState (DEPRECATED(Q2->Q6)); monitor cores use the always-on 2 s stat
-// windows, so the first sample after reopening the panel is fresh rather than interval-averaged.
+// INVARIANT: the section shapes are frozen by tests/test_native_files.py. Cadence stays 2 s. Process table and temperature come from PlatformState.
+// Monitor cores use the always-on 2 s stat windows, so the first sample after reopening the
+// panel is fresh rather than interval-averaged.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -98,6 +95,7 @@ QtObject {
         netInterval = elapsed;
         pushHistory(elapsed > 0 ? elapsed : 0);
         netView.reload();
+        if (enabled) PlatformState.probeProcesses();
     }
 
     property var pendingCpu: undefined
@@ -163,7 +161,7 @@ QtObject {
         if (enabled) interfaceRows = parsed.interfaces;
     }
 
-    // Port of desktop_backend.py::cpu_memory + system_monitor.py core rows over one /proc/stat read.
+    // Parse /proc/stat aggregate CPU and per-core rows.
     function parseStat(text, previous, includeCores) {
         const wantCores = includeCores !== false;
         let aggregate = null;
@@ -201,7 +199,7 @@ QtObject {
         return round1(Math.max(0, Math.min(100, 100 * (1 - (idle - old[1]) / (total - old[0])))));
     }
 
-    // Port of desktop_backend.py::cpu_memory's meminfo half (early-exits once MemTotal + MemAvailable are found).
+    // Parse /proc/meminfo (early-exits once MemTotal + MemAvailable are found).
     function parseMeminfo(text) {
         let total = 0, available = undefined;
         const lines = text.split("\n");

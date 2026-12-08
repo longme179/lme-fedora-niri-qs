@@ -22,14 +22,32 @@ QtObject {
     property var platform: ({niriVersion: "Checking…", popupBlurSupported: false})
     property var batterySaver: ({active: false, busy: false, error: "", warnings: []})
     property var displays: ({outputs: [], preview: {}})
+    property var tempC: null
+    property var brightness: ({available: false, percent: null})
+    property var charging: null
+    property var rfkill: ({softBlocked: false, hardBlocked: false})
+    property var processes: []
+    property int processCount: 0
     property bool ready: false
 
     readonly property string scriptPath: Quickshell.shellPath("scripts/platform_ops.py")
     readonly property var handledActions: [
-        "platformRefresh", "displayApply", "displayConfirm", "displayRevert", "batterySaver", "glassBlurApply"
+        "platformRefresh", "displayApply", "displayConfirm", "displayRevert", "batterySaver", "glassBlurApply", "powerProfile"
     ]
 
-    Component.onCompleted: if (!inert) perform("platformRefresh", {}, null, null)
+    Component.onCompleted: refresh()
+
+    function refresh() {
+        if (!inert) perform("platformRefresh", {}, null, null);
+    }
+
+    function probeSystem() {
+        if (!inert) perform("systemProbe", {}, null, null);
+    }
+
+    function probeProcesses() {
+        if (!inert) perform("processTable", {}, null, null);
+    }
 
     property Process tool: Process {
         id: platformTool
@@ -109,6 +127,12 @@ QtObject {
                 if (parsed.platform !== undefined) root.platform = parsed.platform;
                 if (parsed.batterySaver !== undefined) root.batterySaver = parsed.batterySaver;
                 if (parsed.displays !== undefined) root.displays = parsed.displays;
+                if (parsed.tempC !== undefined) root.tempC = parsed.tempC;
+                if (parsed.brightness !== undefined) root.brightness = parsed.brightness;
+                if (parsed.charging !== undefined) root.charging = parsed.charging;
+                if (parsed.rfkill !== undefined) root.rfkill = parsed.rfkill;
+                if (parsed.processes !== undefined) root.processes = parsed.processes;
+                if (parsed.processCount !== undefined) root.processCount = parsed.processCount;
             }
             if (!ok || !parsed || parsed.ok !== true) {
                 if (action === "batterySaver" && (!parsed || parsed.batterySaver === undefined)) {

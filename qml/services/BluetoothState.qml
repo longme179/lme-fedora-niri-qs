@@ -1,9 +1,9 @@
-// Role: BluetoothState.qml (bluetooth layer, fan-in 3) — pairing agent host + native adapter/device state (plan Q1)
-// and the Q3 device/radio writes (scripts/audio_actions.py's bluetooth handlers).
+// Role: BluetoothState.qml (bluetooth layer, fan-in 3) — pairing agent host + native adapter/device state
+// and device/radio writes.
 // Shared component/helper; keep API stable for wide QML reuse.
 // REL: Quickshell.Bluetooth::Bluetooth – defaultAdapter/adapters/devices; BluetoothAdapter.enabled/.dbusPath;
-// BluetoothDevice.paired/.connected/.battery. INVARIANT: sectionFor() mirrors scripts/desktop_backend.py::bluetooth()
-// (tests/test_native_state.py); rfkill soft/hard-block flags have no native API and stay backend-fed until Q6.
+// BluetoothDevice.paired/.connected/.battery. INVARIANT: sectionFor() shape is frozen by
+// tests/test_native_state.py; rfkill soft/hard-block flags come from PlatformState.
 // GOTCHA: this singleton is created while the merged-system binding evaluates — never read that merged
 // property from here (binding loop); preferences/demo/settingsApp reads are safe (different properties).
 pragma Singleton
@@ -101,23 +101,20 @@ Singleton {
         }
     }
 
-    // ---- Q3 write path: the router's bluetooth leg (scripts/audio_actions.py's
-    // bluetoothToggle/bluetoothDevice over scripts/desktop_backend.py::set_bluetooth).
-    // Pairing stays with the agent above. INVARIANT: the user-facing strings are the
-    // backend's exact contract (tests/test_native_controls.py). ----
+    // ---- Q3 write path: the router's bluetooth leg (bluetoothToggle/bluetoothDevice).
+    // Pairing stays with the agent above. INVARIANT: the user-facing strings are frozen by
+    // tests/test_native_controls.py. ----
 
     readonly property var handledActions: ["bluetoothToggle", "bluetoothDevice"]
     function handles(action) { return handledActions.includes(action); }
 
-    // Pure admission for the router: enabling through an rfkill block falls back to the
-    // backend registry (it can unblock rfkill and retry — quickshell has no rfkill API);
-    // turning the radio off always routes natively. Unknown flags (backend not ready yet)
-    // route natively — the write confirmation catches a real block.
+    // Pure admission for the router: enabling through an rfkill block is blocked unless
+    // unblocked; turning the radio off always routes natively.
     function toggleRoutes(enabled, softBlocked, hardBlocked) {
         return enabled || !(softBlocked === true || hardBlocked === true);
     }
 
-    // Port of scripts/audio_actions.py::bluetooth_device's validation: the org.bluez path
+    // Validation for bluetoothDevice: the org.bluez path
     // shape, a boolean state and membership in the live device set (all adapters — a
     // superset of the backend's selected-adapter section; the UI only offers those).
     function deviceProblem(request, paths) {

@@ -28,7 +28,8 @@ Singleton {
             (ok, text, error) => done(ok, ok ? String(text).trim() : error));
     }
 
-    readonly property bool active: consumers > 0 || ShellState.preferences.imeIndicator !== false
+    property bool imeIndicatorEnabled: false
+    readonly property bool active: consumers > 0 || imeIndicatorEnabled
     readonly property var fcitxItem: findItem(SystemTray.items.values)
     readonly property bool available: fcitxItem !== null
     readonly property string trayIdentity: trayIdentityOf(fcitxItem)
@@ -50,16 +51,6 @@ Singleton {
     }
 
     onCurrentIMLabelChanged: root.observeIM()
-
-    Connections {
-        target: ShellState
-        function onLastResultChanged() {
-            if (ShellState.lastResult && ShellState.lastResult.action === "inputMethod" && ShellState.lastResult.ok) {
-                const name = String(ShellState.lastResult.message || "").trim();
-                if (name !== "") root.currentIM = name;
-            }
-        }
-    }
 
     function findItem(items) {
         return items ? items.find(item => item && item.id === "Fcitx") : null;
@@ -92,7 +83,7 @@ Singleton {
         if (lastIMLabel === label)
             return;
         lastIMLabel = label;
-        if (ShellState.preferences.imeIndicator !== false) {
+        if (imeIndicatorEnabled) {
             OSDManager.show("Input method", 0, label);
         }
     }
@@ -100,7 +91,12 @@ Singleton {
     function resolve() {
         if (!active || !available)
             return;
-        ShellState.run("inputMethod");
+        perform("inputMethod", {}, (ok, message) => {
+            if (ok) {
+                const name = String(message || "").trim();
+                if (name !== "") root.currentIM = name;
+            }
+        });
     }
 
     Component.onCompleted: {

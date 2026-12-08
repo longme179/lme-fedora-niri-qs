@@ -20,8 +20,10 @@ Singleton {
     property string error: ""
     property bool failed: false
     property bool restartOnExit: false
-    readonly property string adapter: ShellState.preferences.bluetoothAdapter || nativeAdapterPath
-    readonly property bool wanted: consumers.length > 0 && !ShellState.demo && !ShellState.settingsApp && ShellState.preferences.bluetoothPairing !== false
+    property string preferredAdapter: ""
+    property bool pairingAllowed: true
+    readonly property string adapter: preferredAdapter || nativeAdapterPath
+    readonly property bool wanted: consumers.length > 0 && pairingAllowed
     readonly property var request: state.request || {}
     onWantedChanged: {
         if (wanted) { failed = false; if (stopDeadline.running && agent.running) restartOnExit = true; else start(); }

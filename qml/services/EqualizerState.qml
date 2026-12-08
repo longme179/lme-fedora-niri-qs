@@ -33,9 +33,13 @@ Singleton {
         loadStatus = "";
     }
 
+    property bool backendReady: false
+    property bool animationsEnabled: true
+    signal actionRequested(string action, var payload)
+
     function send(action, payload) {
-        if (ShellState.backendReady)
-            ShellState.run(action, payload);
+        if (backendReady)
+            actionRequested(action, payload || ({}));
     }
 
     function refresh() {
@@ -181,38 +185,34 @@ Singleton {
 
     function triggerLightning() {
         // Theme.animations without importing the theme singleton (services stay theme-free).
-        if (!ShellState.batterySaverActive && ShellState.preferences.animations !== false)
+        if (animationsEnabled)
             lightningAnim.restart();
     }
 
-    Connections {
-        target: ShellState
-        function onLastResultChanged() {
-            const result = ShellState.lastResult;
-            if (!result)
-                return;
-            if (result.action === "eqGet") {
-                if (!result.ok) {
-                    loadStatus = String(result.message || "Equalizer is unavailable");
-                    return;
-                }
-                // Our own writes can still be in flight; let them settle first.
-                if (Date.now() - lastLocalUpdate < 2000)
-                    return;
-                hydrate(result.message);
-                return;
-            }
-            if (!["eqApply", "eqRevert", "eqPreset", "eqSetBand", "eqBalance", "eqMono",
-                  "eqSwap", "eqDyneq", "eqDynamics", "eqReset", "eqStart"].includes(result.action))
-                return;
+    function handleResult(result) {
+        if (!result)
+            return;
+        if (result.action === "eqGet") {
             if (!result.ok) {
-                loadStatus = String(result.message || "Equalizer change failed");
-                // The backend keeps its last accepted state; re-read it as the truth.
-                lastLocalUpdate = 0;
-                refresh();
-            } else {
-                loadStatus = "";
+                loadStatus = String(result.message || "Equalizer is unavailable");
+                return;
             }
+            // Our own writes can still be in flight; let them settle first.
+            if (Date.now() - lastLocalUpdate < 2000)
+                return;
+            hydrate(result.message);
+            return;
+        }
+        if (!["eqApply", "eqRevert", "eqPreset", "eqSetBand", "eqBalance", "eqMono",
+              "eqSwap", "eqDyneq", "eqDynamics", "eqReset", "eqStart"].includes(result.action))
+            return;
+        if (!result.ok) {
+            loadStatus = String(result.message || "Equalizer change failed");
+            // The backend keeps its last accepted state; re-read it as the truth.
+            lastLocalUpdate = 0;
+            refresh();
+        } else {
+            loadStatus = "";
         }
     }
 

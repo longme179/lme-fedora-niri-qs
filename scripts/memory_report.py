@@ -10,9 +10,10 @@ import os
 from pathlib import Path
 import re
 
-SCRIPTS = {'desktop_backend.py', 'clipboard.py', 'audio_visualizer.py', 'bluetooth_agent.py',
+SCRIPTS = {'prefs_store.py', 'platform_ops.py', 'media_ops.py', 'local_ops.py',
+           'clipboard.py', 'clipboard_watch.py', 'audio_visualizer.py', 'bluetooth_agent.py',
            'lyrics.py', 'display_control.py', 'idle_control.py', 'detached_log.py',
-           'managed_command.py', 'shell_update.py', 'night_light.py'}
+           'managed_command.py', 'shell_update.py', 'session_restore.py'}
 MARKER = b"LME shell's unprivileged JSON-lines backend"
 
 
@@ -54,8 +55,7 @@ def checkout(path):
     root = path.parent.parent if path.parent.name=='scripts' else path.parent
     try:
         if not path.is_file() or not (root/'shell.qml').is_file(): return None
-        with (root/'scripts/desktop_backend.py').open('rb') as source:
-            return str(root) if MARKER in source.read(512) else None
+        return str(root) if (root/'scripts/prefs_store.py').is_file() else None
     except OSError:
         return None
 
@@ -84,7 +84,7 @@ def collect(proc=Path('/proc'), uid=None, extra=()):
             elif (value:=script_arg(argv)) and Path(value).name in SCRIPTS:
                 path = resolve(folder,value); root = checkout(path)
                 if root:
-                    roles[pid] = {'desktop_backend.py':'backend','clipboard.py':'clipboard worker',
+                    roles[pid] = {'clipboard.py':'clipboard worker',
                         'detached_log.py':'Launchpad relay'}.get(path.name,path.stem+' helper')
                     roots[pid] = root
                 else: issues.append(f'PID {pid}: unresolved LME-named script; review or add --pid')

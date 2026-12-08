@@ -1,9 +1,6 @@
 {
   "id": "nightLight",
-  "sources": [
-    "scripts/night_light.py",
-    "scripts/night_light_actions.py"
-  ],
+  "sources": [],
   "settingsPage": {
     "key": "nightLight",
     "title": "Night Light",
@@ -51,9 +48,5 @@
       "appearance": false,
       "default": "07:00"
     }
-  },
-  "backend": {
-    "entry": "scripts/night_light_actions.py",
-    "factory": "provide"
   }
 }

@@ -19,12 +19,24 @@ fi
 for script in ./*.sh scripts/*.sh; do
     bash -n "$script"
 done
-python3 scripts/desktop_backend.py --demo --once | python3 -c '
+python3 scripts/prefs_store.py --read | python3 -c '
 import json, sys
-state = json.load(sys.stdin)
-assert state["apps"] and state["niri"]["workspaces"]
-assert state["preferences"]["language"] == "en"
-print("Demo backend snapshot: valid")
+prefs = json.load(sys.stdin)
+assert prefs["ok"] and prefs["preferences"]["language"] == "en"
+print("Prefs store read: valid")
+'
+python3 scripts/platform_ops.py --op platformRefresh | python3 -c '
+import json, sys
+res = json.load(sys.stdin)
+assert res["ok"] and "platform" in res and "batterySaver" in res
+assert "brightness" in res and "charging" in res and "rfkill" in res
+print("Platform ops refresh: valid")
+'
+python3 scripts/local_ops.py --op calculate --payload '{"query":"2+2"}' | python3 -c '
+import json, sys
+res = json.load(sys.stdin)
+assert res["ok"] and res["message"] == "4"
+print("Local ops calculate: valid")
 '
 printf 'Backend tests and Bash syntax checks passed.\n'
 printf 'For GUI checks, use scripts/start.sh --preview in a Wayland session.\n'

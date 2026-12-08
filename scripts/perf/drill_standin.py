@@ -158,7 +158,7 @@ def build(name):
     (tree / "qml/services").mkdir(parents=True)
     (tree / "qml/services/Probe.qml").write_text("pragma Singleton\nimport QtQuick\nItem {}\n")
     for repo in (deployed, tree):
-        (repo / "scripts/desktop_backend.py").write_text("import sys\nsys.exit(0)\n")
+        (repo / "scripts/session_restore.py").write_text("import sys\nsys.exit(0)\n")
     (home / ".config/quickshell/lme-shell").symlink_to(deployed)
     (home / ".config/lme-shell/settings.json").write_text('{"wallpaper": "", "theme": "dark"}\n')
     (home / ".config/niri/config.kdl").write_text("input {\n}\n")

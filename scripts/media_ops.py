@@ -7,15 +7,17 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
+import tempfile
 from types import SimpleNamespace
+from urllib.parse import unquote, urlsplit
 import uuid
 
 from command_runner import CommandRunner
-from content_types import image_path
+from content_types import image_path, image_type
 from desktop_features import validate_palette, wallpaper_library
-import image_actions
 from image_utilities import ImageUtilities
 from launchpad import Launchpad
 import palette_sinks
@@ -233,10 +235,56 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg or "Gowall setup started"}
 
     if op == "imageOpen":
-        msg = image_actions.open_image(runner, payload.get("path"))
+        msg = open_image(runner, payload.get("path"))
         return {"ok": True, "message": msg}
 
     raise ValueError(f"Unsupported operation: {op}")
+
+
+def _pictures_directory() -> Path:
+    home = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config")) / "user-dirs.dirs"
+    try:
+        match = re.search(r'^XDG_PICTURES_DIR="([^"\n]+)"', config.read_text(), re.M)
+        if match:
+            value = match[1].replace("$HOME", str(home))
+            if Path(value).is_absolute() and "\x00" not in value:
+                return Path(value)
+    except OSError:
+        pass
+    return home / "Pictures"
+
+
+def open_image(runner: CommandRunner, value: object) -> str:
+    if not isinstance(value, str) or not value or len(value) > 4096:
+        raise ValueError("Choose a local image")
+    url = urlsplit(value)
+    if url.scheme:
+        if url.scheme != "file" or url.netloc not in ("", "localhost") or url.query or url.fragment:
+            raise ValueError("Choose a local image")
+        value = unquote(url.path)
+    if not Path(value).is_absolute() or any(ord(c) < 32 for c in value):
+        raise ValueError("Choose a local image")
+    image = Path(value).resolve(strict=True)
+    if not image.is_file() or image.stat().st_uid != os.getuid():
+        raise ValueError("Choose an image owned by your user")
+    if image.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError("Image exceeds 64 MiB")
+    with image.open("rb") as source:
+        suffix = image_type(source.read(24))[1]
+        source.seek(0)
+        folder = _pictures_directory() / "Screenshots"
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        # The viewer needs a stable path outside the clipboard cache; keep a private copy.
+        with tempfile.NamedTemporaryFile(dir=folder, prefix="Annotation-", suffix="." + suffix, delete=False) as output:
+            target = Path(output.name)
+            try:
+                shutil.copyfileobj(source, output)
+            except OSError:
+                target.unlink(missing_ok=True)
+                raise
+    runner.spawn([runner.executable("xdg-open"), str(target)])
+    return "Opened image · copy saved at " + str(target)
 
 
 def main(argv: list[str] | None = None) -> int:

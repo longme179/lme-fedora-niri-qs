@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import argparse
+from itertools import islice
 import json
 import math
+import os
 from pathlib import Path
+import pwd
 import re
 import shlex
 import time
 
 from battery_saver import BatterySaver, brightness_state
+from charge_control import ChargeControl
 from command_runner import CommandError, CommandRunner
 from display_control import DisplayControl
 import liquid_glass
@@ -138,6 +142,104 @@ class _HardwareAdapters:
             self.runner.run("powerprofilesctl", "set", value, timeout=30)
         return f"Power profile: {value}"
 
+    def _read_temp_sensor(self, sensor: Path) -> float | None:
+        raw = _read_sysfs(sensor)
+        if raw is None:
+            return None
+        try:
+            value = float(raw) / 1000
+            if math.isfinite(value) and -20 <= value <= 150:
+                return round(value, 1)
+        except ValueError:
+            pass
+        return None
+
+    def read_temperature(self) -> float | None:
+        """Read CPU temperature in Celsius from hwmon or thermal_zone sysfs."""
+        candidates: list[Path] = []
+        for directory in sorted((self.sysfs / "class/hwmon").glob("hwmon*")):
+            name = _read_sysfs(directory / "name")
+            if name not in {"k10temp", "zenpower", "coretemp"}:
+                continue
+            for sensor in sorted(directory.glob("temp*_input")):
+                label = _read_sysfs(sensor.with_name(sensor.name.replace("_input", "_label")))
+                if not label or label in {"Tctl", "Tdie", "Package id 0"}:
+                    candidates.append(sensor)
+        for directory in sorted((self.sysfs / "class/thermal").glob("thermal_zone*")):
+            if _read_sysfs(directory / "type") in {"x86_pkg_temp", "cpu-thermal", "acpitz"}:
+                candidates.append(directory / "temp")
+        for sensor in candidates:
+            value = self._read_temp_sensor(sensor)
+            if value is not None:
+                return value
+        return None
+
+    def read_brightness_percent(self) -> dict:
+        """Read current backlight brightness percentage."""
+        raw = self.read_brightness()
+        if raw is not None and raw.get("maximum", 0) > 0:
+            return {"available": True, "percent": round(raw["current"] * 100 / raw["maximum"])}
+        return {"available": False, "percent": None}
+
+    def read_rfkill(self) -> dict:
+        """Read Bluetooth rfkill soft/hard block state from sysfs."""
+        soft = False
+        hard = False
+        for path in sorted((self.sysfs / "class/rfkill").glob("rfkill*")):
+            if _read_sysfs(path / "type") == "bluetooth":
+                soft = soft or (_read_sysfs(path / "soft") == "1")
+                hard = hard or (_read_sysfs(path / "hard") == "1")
+        return {"softBlocked": soft, "hardBlocked": hard}
+
+
+def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
+    """Read top processes by memory/PID from /proc/<pid>/stat."""
+    page_size = os.sysconf("SC_PAGE_SIZE")
+    users: dict[int, str] = {}
+    processes: list[dict] = []
+    try:
+        directories = list(islice((p for p in proc.iterdir() if p.name.isdigit()), 4096))
+    except OSError:
+        directories = []
+    for directory in directories:
+        line = _read_sysfs(directory / "stat") or ""
+        start, end = line.find("("), line.rfind(")")
+        if start < 0 or end < start:
+            continue
+        try:
+            fields = line[end + 1:].split()
+            rss = max(0, int(fields[21])) * page_size
+            uid = directory.stat().st_uid
+            if uid not in users:
+                try:
+                    users[uid] = pwd.getpwuid(uid).pw_name
+                except KeyError:
+                    users[uid] = str(uid)
+            if rss:
+                processes.append({
+                    "pid": int(directory.name),
+                    "name": line[start + 1:end],
+                    "user": users[uid],
+                    "cpu": None,
+                    "memoryBytes": rss,
+                })
+        except (OSError, ValueError, IndexError):
+            continue
+    processes.sort(key=lambda p: (-p["memoryBytes"], p["pid"]))
+    total = len(processes)
+    if total > 120:
+        processes = processes[:120]
+    return processes, total
+
+
+def _system_probe(hw: _HardwareAdapters) -> dict:
+    return {
+        "tempC": hw.read_temperature(),
+        "brightness": hw.read_brightness_percent(),
+        "charging": ChargeControl(hw.sysfs).state(),
+        "rfkill": hw.read_rfkill(),
+    }
+
 
 def _make_saver(runner: CommandRunner, prefs: Preferences, ctrl: DisplayControl) -> BatterySaver:
     hw = _HardwareAdapters(runner)
@@ -165,13 +267,35 @@ def dispatch(op: str, payload: dict) -> dict:
             "niriVersion": version,
             "popupBlurSupported": bool(release and tuple(map(int, release.groups())) >= (26, 4)),
         }
+        hw = _HardwareAdapters(runner)
         saver = _make_saver(runner, prefs, ctrl)
         return {
             "ok": True,
             "message": "Compositor version checked",
             "platform": platform,
             "batterySaver": saver.snapshot(),
+            **_system_probe(hw),
         }
+
+    if op == "systemProbe":
+        hw = _HardwareAdapters(runner)
+        return {"ok": True, **_system_probe(hw)}
+
+    if op == "processTable":
+        processes, total = _read_process_table()
+        return {"ok": True, "processes": processes, "processCount": total}
+
+    if op == "powerProfile":
+        value = payload.get("value")
+        if value not in POWER_PROFILES:
+            raise ValueError("Invalid power profile")
+        saver = _make_saver(runner, prefs, ctrl)
+        if saver.snapshot().get("busy"):
+            raise ValueError("Wait for Battery saver to finish")
+        hw = _HardwareAdapters(runner)
+        with saver.guard():
+            msg = hw.set_profile(value)
+        return {"ok": True, "message": msg}
 
     if op == "displayApply":
         saver = _make_saver(runner, prefs, ctrl)

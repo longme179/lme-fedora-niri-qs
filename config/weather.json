@@ -24,9 +24,7 @@
     }
   },
   "sources": [
-    "qml/panels/WeatherWidget.qml",
-    "scripts/weather.py",
-    "scripts/weather_actions.py"
+    "qml/panels/WeatherWidget.qml"
   ],
   "settingsPage": {
     "key": "weather",
@@ -36,9 +34,5 @@
     "keywords": "location city automatic ip forecast celsius fahrenheit temperature",
     "entry": "qml/settings/WeatherPage.qml",
     "after": "utilities"
-  },
-  "backend": {
-    "entry": "scripts/weather_actions.py",
-    "factory": "provide"
   }
 }

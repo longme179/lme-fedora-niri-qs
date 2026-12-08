@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from backend_actions import ActionSpec
 
 CONTROLS = json.loads((Path(__file__).resolve().parents[1]/'config/liquid-glass.json').read_text())
 DEFAULTS = {key: item['default'] for key, item in CONTROLS.items()}
@@ -96,9 +95,3 @@ def apply_blur(folder, values):
     finally:
         if os.path.exists(temporary): os.unlink(temporary)
     return f'Saved {path}. Deploy includes it automatically; manual users include it after lme-shell.kdl, then validate. Included files reload when applied. This changes compositor-wide blur.'
-
-
-def provide_blur(folder, values):
-    def apply(request):
-        return apply_blur(folder(), values())
-    return (ActionSpec('glassBlurApply', {'shell','settings'}, apply, lambda request:None),), lambda:{}

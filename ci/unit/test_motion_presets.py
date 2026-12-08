@@ -7,8 +7,8 @@ import unittest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-import desktop_backend  # noqa: E402
 import desktop_features  # noqa: E402
+import prefs_store  # noqa: E402
 
 REQUIRED_FIELDS = {
     "id",
@@ -98,11 +98,11 @@ class MotionPresetsTests(unittest.TestCase):
 
     def test_backend_validates_registry_ids_and_rejects_unknown(self):
         for preset_id in desktop_features.MOTION_PRESET_IDS:
-            self.assertEqual(desktop_backend._validate_legacy_preference("motionPreset", preset_id), preset_id)
-        self.assertEqual(desktop_backend.validate_preference("motionPreset", "aperture"), "aperture")
+            self.assertEqual(prefs_store._validate_legacy_preference("motionPreset", preset_id), preset_id)
+        self.assertEqual(prefs_store.validate_preference("motionPreset", "aperture"), "aperture")
         for bad in ("unknown-preset", "", None, 123, "Aperture"):
             with self.assertRaises(ValueError):
-                desktop_backend.validate_preference("motionPreset", bad)
+                prefs_store.validate_preference("motionPreset", bad)
 
 
 if __name__ == "__main__":

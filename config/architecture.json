@@ -1,9 +1,6 @@
 {
  "version": 1,
  "legacyFeatures": {
-  "localContent": [
-   "scripts/local_content_actions.py"
-  ],
   "activity": [
    "qml/bar/ActivityButton.qml",
    "qml/panels/ActivityIsland.qml",
@@ -28,8 +25,7 @@
   "audio": [
    "qml/panels/AudioMixer.qml",
    "qml/services/VisualizerState.qml",
-   "scripts/audio_visualizer.py",
-   "scripts/audio_actions.py"
+   "scripts/audio_visualizer.py"
   ],
   "bluetooth": [
    "qml/panels/DeviceControls.qml",
@@ -38,40 +34,27 @@
   ],
   "peripherals": [
    "qml/panels/PeripheralBatteryList.qml",
-   "qml/services/PeripheralBatteries.qml",
-   "scripts/peripheral_battery.py"
+   "qml/services/PeripheralBatteries.qml"
   ],
   "charging": [
    "qml/panels/ChargingWidget.qml",
-   "scripts/charge_control.py",
-   "scripts/charge_actions.py"
-  ],
-  "battery": [
-   "scripts/battery_info.py"
-  ],
-  "capture": [
-   "scripts/image_actions.py"
+   "scripts/charge_control.py"
   ],
   "recording": [
    "qml/panels/RecorderWidget.qml",
-   "scripts/screen_recording.py",
-   "scripts/recording_actions.py"
+   "scripts/screen_recording.py"
   ],
   "display": [
    "qml/settings/DisplayPage.qml",
-   "scripts/display_control.py",
-   "scripts/display_actions.py"
+   "scripts/display_control.py"
   ],
   "launcher": [
    "qml/panels/Launcher.qml",
    "qml/services/LauncherSearch.js",
    "scripts/file_search.py",
-   "scripts/launcher_history.py",
-   "scripts/window_actions.py",
-   "scripts/file_search_actions.py"
+   "scripts/launcher_history.py"
   ],
   "equalizer": [
-   "scripts/equalizer_actions.py",
    "scripts/json_store.py"
   ],
   "lyrics": [
@@ -81,22 +64,18 @@
    "qml/panels/Overview.qml"
   ],
   "power": [
-   "qml/panels/PowerMenu.qml",
-   "scripts/lock_actions.py"
+   "qml/panels/PowerMenu.qml"
   ],
   "privacy": [
-   "qml/services/PrivacyState.qml",
-   "scripts/privacy.py"
+   "qml/services/PrivacyState.qml"
   ],
   "systemMonitor": [
-   "qml/panels/SystemMonitor.qml",
-   "scripts/system_monitor.py"
+   "qml/panels/SystemMonitor.qml"
   ],
   "appearance": [
    "qml/settings/AppearancePage.qml",
    "qml/settings/ElementsPage.qml",
-   "qml/settings/LiquidGlassSettings.qml",
-   "scripts/appearance_actions.py"
+   "qml/settings/LiquidGlassSettings.qml"
   ],
   "behavior": [
    "qml/settings/BehaviorPage.qml"
@@ -109,14 +88,11 @@
   ],
   "imageUtilities": [
    "qml/settings/GowallSettings.qml",
-   "scripts/image_utilities.py",
-   "scripts/gowall_actions.py"
+   "scripts/image_utilities.py"
   ],
   "wifi": [
    "qml/panels/WifiPanel.qml",
-   "qml/panels/WifiWidget.qml",
-   "scripts/wifi_actions.py",
-   "scripts/wifi_auth.py"
+   "qml/panels/WifiWidget.qml"
   ],
   "authentication": [
    "qml/auth/AuthenticationAgent.qml",
@@ -133,11 +109,7 @@
   "scripts/sink_files.py",
   "scripts/palette_render.py",
   "scripts/palette_sinks.py",
-  "scripts/action_pending.py",
-  "scripts/prefs_watcher.py",
   "scripts/catalog_metadata.py",
-  "scripts/backend_actions.py",
-  "scripts/backend_providers.py",
   "scripts/settings_schema.py",
   "scripts/command_runner.py",
   "scripts/command_output.py",
@@ -146,7 +118,6 @@
   "scripts/peripheral_values.py",
   "scripts/prefs_store.py",
   "scripts/storage.py",
-  "scripts/niri_events.py",
   "scripts/desktop_features.py",
   "scripts/feature_catalog.py",
   "scripts/settings_transfer.py",
@@ -163,11 +134,11 @@
   "qml/settings/SettingsRegistry.qml"
  ],
  "hosts": [
+  "scripts/session_restore.py",
   "scripts/media_ops.py",
   "scripts/platform_ops.py",
   "scripts/local_ops.py",
   "scripts/memory_workload.py",
-  "scripts/desktop_backend.py",
   "scripts/memory_report.py",
   "qml/bar/BarModule.qml",
   "qml/bar/BarGroup.qml",
@@ -222,7 +193,6 @@
   "scripts/deploy_state.py",
   "scripts/feature_catalog.py",
   "scripts/memory_report.py",
-  "scripts/niri_keybinds.py",
   "scripts/regen_equalizer_test_tone.py",
   "scripts/perf/prepare.py",
   "scripts/perf/probe_patch.py",

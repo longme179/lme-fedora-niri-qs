@@ -6,7 +6,11 @@ GOTCHA: refuses ambiguous/mismatched core/node identity to avoid routing the wro
 """
 import re
 
-from audio_inventory import integer
+
+def integer(value, maximum=2**32 - 1):
+    if type(value) is not int or not 0 <= value <= maximum:
+        raise ValueError("Invalid audio object index")
+    return value
 
 
 def route_plan(info,objects,stream_serial,sink_serial):

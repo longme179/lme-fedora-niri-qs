@@ -1,8 +1,7 @@
 {
   "id": "idle",
   "sources": [
-    "scripts/idle_control.py",
-    "scripts/idle_actions.py"
+    "scripts/idle_control.py"
   ],
   "settingsPage": {
     "key": "idle",
@@ -35,9 +34,5 @@
       "appearance": false,
       "default": true
     }
-  },
-  "backend": {
-    "entry": "scripts/idle_actions.py",
-    "factory": "provide"
   }
 }

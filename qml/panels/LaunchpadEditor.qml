@@ -70,7 +70,7 @@ ColumnLayout {
         model:root.matches; spacing:8; boundsBehavior:Flickable.StopAtBounds; ScrollBar.vertical:ScrollBar {}
         delegate: Rectangle {
             id:row; required property var modelData; width:list.width-8; height:100; radius:16; color:Theme.surface
-            readonly property var job:(ShellState.snapshot.launchpadJobs || {})[modelData.id] || ({})
+            readonly property var job:(ShellState.launchpadJobs || {})[modelData.id] || ({})
             ColumnLayout {
                 anchors.fill:parent; anchors.margins:10; spacing:5
                 RowLayout {

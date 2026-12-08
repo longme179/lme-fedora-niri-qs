@@ -9,7 +9,7 @@ ColumnLayout {
     id: root
     spacing: 20
     function refreshPlatform() {
-        const version = (ShellState.snapshot.platform || {}).niriVersion;
+        const version = (ShellState.platform || {}).niriVersion;
         if (ShellState.backendReady && (!version || version === "Not checked")) ShellState.run("platformRefresh");
     }
     property bool replayAfterPresetChange: false
@@ -194,7 +194,7 @@ ColumnLayout {
                 : "Full-screen compositor blur for Island and shell panels. Requires niri 26.04+ and the popup-blur config fragment."
         }
         PreferenceSwitch { title: "Blur behind the bar"; detail: "Blur through the bar's glass, following each island and its corners. Uses the same niri 26.04+ config fragment."; preference: "barBlur" }
-        LabelText { text: "Compositor: "+((ShellState.snapshot.platform || {}).niriVersion || "Checking…"); color: Theme.muted; font.pixelSize: 12 }
+        LabelText { text: "Compositor: "+((ShellState.platform || {}).niriVersion || "Checking…"); color: Theme.muted; font.pixelSize: 12 }
         PreferenceSwitch { title: "Animations"; detail: "Disable to remove spatial motion and press deformation"; preference: "animations" }
         PreferenceSwitch { title: "Geometric shape morph"; detail: "Icon buttons morph rounded polygons on hover and press"; preference: "shapeMorph" }
         PreferenceSwitch { title: "Moving tab indicator"; detail: "Stretch the selected tab between choices"; preference: "animatedTabs" }

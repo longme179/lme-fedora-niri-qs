@@ -59,7 +59,7 @@ GlassPanel {
             IconButton { iconName: "settings"; tooltip: "Shell settings"; onClicked: ShellState.togglePanel("settings") }
             IconButton { glyph: "×"; tooltip: "Close control center"; onClicked: ShellState.closePanels() }
         }
-        LabelText { visible: !!(ShellState.snapshot.idle || {}).error; text: (ShellState.snapshot.idle || {}).error || ""; textFormat: Text.PlainText; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
+        LabelText { visible: !!(ShellState.idle || {}).error; text: (ShellState.idle || {}).error || ""; textFormat: Text.PlainText; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
         RowLayout {
             Layout.fillWidth: true
             LiquidComboBox {

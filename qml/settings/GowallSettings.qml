@@ -16,7 +16,7 @@ SettingsCard {
     property var paths:[]
     property int selectedImage:0
     readonly property string currentWallpaper:(ShellState.preferences.wallpaperOutputs || {})[ShellState.preferences.wallpaperPlaylistOutput] || ShellState.preferences.wallpaper || ""
-    readonly property var result:ShellState.snapshot.imageUtilities || {themes:[],images:[],colors:[]}
+    readonly property var result:ShellState.imageUtilities || {themes:[],images:[],colors:[]}
     readonly property bool busy:Object.keys(ShellState.pendingActions).some(key=>key.startsWith("gowall"))
     readonly property var operations:["palette","upscale","extract","brightness","contrast","saturation","grayscale","invert","pixelate","resize"]
     readonly property string operation:operations[operationBox.currentIndex]

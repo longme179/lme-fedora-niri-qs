@@ -1,6 +1,6 @@
 # Q6 proposal — storage, settings coordination, backend retirement
 
-**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> post-PR #220 (`71.5%` QML-side) · **Status:** Owner-approved **D1(b)** + **D2 split** (2026-12-08); **Leg 1 (`D1(b)`) complete**, next = Leg 2.
+**Date:** 2026-11-13 (updated 2026-12-08) · **Baseline:** `main` at #138 (Q5 closed) -> post-PR #220 (`71.5%` QML-side) · **Status:** Owner-approved **D1(b)** + **D2 split** (2026-12-08); **Legs 1 & 2 complete** (Leg 2b remaining one-shots landed), **ONLY Leg 3 (retiring `desktop_backend.py` & ~45 fallback `.py` files) remains**.
 
 ## Status & Owner Decisions (2026-12-08)
 

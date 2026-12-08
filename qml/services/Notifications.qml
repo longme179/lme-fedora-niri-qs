@@ -121,9 +121,14 @@ Singleton {
     onQuietScheduleKeyChanged: { now = Date.now(); armBoundaryTimer(); }
 
     function restoreHistory() {
-        if (!root.enabled || root.historyLoaded || !ShellState.backendReady) return;
+        if (!root.enabled || root.historyLoaded) return;
+        if (ShellState.backendDemo) {
+            if (!ShellState.backendReady) return;
+        } else if (!LocalOpsState.historyLoaded) {
+            return;
+        }
         root.historyLoaded = true;
-        const restored = (ShellState.snapshot.notificationHistory || []).filter(e => !root.history.some(liveEntry => String(liveEntry.id) === String(e.id))).map(e => Object.assign({}, e, {id: String(e.id).startsWith("saved-") ? e.id : "saved-" + e.timestamp + "-" + e.id, active: false, popup: false, actions: []}));
+        const restored = (ShellState.notificationHistory || []).filter(e => !root.history.some(liveEntry => String(liveEntry.id) === String(e.id))).map(e => Object.assign({}, e, {id: String(e.id).startsWith("saved-") ? e.id : "saved-" + e.timestamp + "-" + e.id, active: false, popup: false, actions: []}));
         if (restored.length) root.history = [...root.history, ...restored].slice(0, 200);
         persistedFingerprint = persistedProjection();
     }
@@ -131,6 +136,11 @@ Singleton {
     Component.onCompleted: {
         restoreHistory();
         armBoundaryTimer();
+    }
+
+    Connections {
+        target: LocalOpsState
+        function onHistoryLoadedChanged() { root.restoreHistory(); }
     }
 
     Connections {

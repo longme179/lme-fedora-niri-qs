@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-08 — Q6 Leg 2b: remaining one-shot services (`MediaOpsState`, `PlatformState`, `LocalOpsState`)
+
+- Added QML one-shot singletons `qml/services/MediaOpsState.qml`, `qml/services/PlatformState.qml`, and `qml/services/LocalOpsState.qml` (registered in `qml/services/qmldir`, zero `ShellState` imports) backed by `scripts/media_ops.py`, `scripts/platform_ops.py`, and `scripts/local_ops.py`.
+- Wired `qml/services/ShellState.qml` to expose live-projected properties (`platform`, `batterySaver`, `wallpaperLibrary`, `palettePreview`, `paletteSinks`, `imageUtilities`, `wallpaperTransitions`, `launchpadJobs`, `notificationHistory`, plus pending `displays.preview`), route all 27 one-shot actions outside `backendDemo` (respecting `settingsApp`), and merge optional `extra` fields in `nativeDone()`.
+- Updated UI `ShellState.snapshot.*` projections to `ShellState.*` across `ControlDashboard.qml`, `ControlCenter.qml`, `LaunchpadEditor.qml`, `AppearancePage.qml`, `BehaviorPage.qml`, `LiquidGlassSettings.qml`, `WallpaperPage.qml` (with lazy `MediaOpsState.refreshSinks()`), `GowallSettings.qml`, `AwwwSettings.qml`, and `Notifications.qml`, leaving ONLY Q6 Leg 3 (retiring `desktop_backend.py` & ~45 fallback `.py` files) remaining.
+
 ## 2026-12-08 — Q6 Leg 1: standalone `prefs_store.py` & native `"setting"` routing (D1(b))
 
 - Made `scripts/prefs_store.py` standalone (`Preferences`, `settings.lock` + atomic fsync, zero `desktop_backend` import) with `--read`, `--set`, and `--key`/`--value`/`--token` CLI modes.

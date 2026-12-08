@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Standalone one-shot CLI for platform, display, battery-saver, and glass-blur actions."""
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+import shlex
+import time
+
+from battery_saver import BatterySaver, brightness_state
+from command_runner import CommandError, CommandRunner
+from display_control import DisplayControl
+import liquid_glass
+from prefs_store import Preferences
+
+POWER_PROFILE_SERVICES = (
+    ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles"),
+    ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles"),
+)
+POWER_PROFILES = {"power-saver", "balanced", "performance"}
+
+
+def _try_run(runner: CommandRunner, name: str, *args: str) -> str | None:
+    if not runner.available(name):
+        return None
+    try:
+        return runner.run(name, *args)
+    except CommandError:
+        return None
+
+
+def _read_sysfs(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+
+
+class _HardwareAdapters:
+    """Brightness and power-profile adapters matching desktop_backend without importing it."""
+
+    def __init__(self, runner: CommandRunner, sysfs: Path = Path("/sys")) -> None:
+        self.runner = runner
+        self.sysfs = sysfs
+        self.power_profile_provider: tuple[str, ...] | None = None
+
+    def read_brightness(self) -> dict | None:
+        devices = list((self.sysfs / "class/backlight").glob("*"))
+        if len(devices) == 1:
+            device = devices[0]
+            try:
+                current = int(_read_sysfs(device / "brightness") or "")
+                maximum = int(_read_sysfs(device / "max_brightness") or "")
+                if maximum > 0 and 0 <= current <= maximum:
+                    return {"device": device.name, "current": current, "maximum": maximum}
+            except ValueError:
+                pass
+        elif len(devices) == 0:
+            return None
+        output = _try_run(self.runner, "brightnessctl", "--class=backlight", "-m")
+        for line in (output or "").splitlines():
+            fields = line.split(",")
+            try:
+                if len(fields) == 5 and fields[1] == "backlight":
+                    return brightness_state(
+                        {"device": fields[0], "current": int(fields[2]), "maximum": int(fields[4])}
+                    )
+            except ValueError:
+                continue
+        return None
+
+    def restore_brightness(self, value: dict) -> None:
+        value = brightness_state(value)
+        device = value["device"]
+        if device in (".", "..") or "/" in device or not (self.sysfs / "class/backlight" / device).is_dir():
+            raise ValueError("The saved backlight is no longer available")
+        maximum = _read_sysfs(self.sysfs / "class/backlight" / device / "max_brightness")
+        if maximum != str(value["maximum"]):
+            raise ValueError("The backlight range changed; restoration was not applied")
+        self.runner.run("brightnessctl", "--class=backlight", "--device", device, "set", str(value["current"]))
+
+    def _read_profile_from(self, provider: tuple[str, ...]) -> str | None:
+        if provider[0] == "dbus":
+            output = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "ActiveProfile")
+            if output is None:
+                return None
+            try:
+                fields = shlex.split(output)
+            except ValueError:
+                return None
+            if len(fields) != 2 or fields[0] != "s":
+                return None
+            value = fields[1]
+        else:
+            value = _try_run(self.runner, "powerprofilesctl", "get")
+        return value if value in POWER_PROFILES else None
+
+    def read_profile(self) -> str | None:
+        candidates = [("dbus", *service) for service in POWER_PROFILE_SERVICES] + [("cli",)]
+        if self.power_profile_provider in candidates:
+            candidates.remove(self.power_profile_provider)
+            candidates.insert(0, self.power_profile_provider)
+        for provider in candidates:
+            value = self._read_profile_from(provider)
+            if value is not None:
+                self.power_profile_provider = provider
+                return value
+        self.power_profile_provider = None
+        return None
+
+    def profiles(self) -> list[str]:
+        provider = self.power_profile_provider
+        if provider is None:
+            return []
+        if provider[0] == "dbus":
+            raw = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "Profiles") or ""
+            advertised = re.findall(r'"Profile"\s+s\s+"([^"]+)"', raw)
+        else:
+            raw = _try_run(self.runner, "powerprofilesctl", "list") or ""
+            advertised = re.findall(r"^\s*\*?\s*(power-saver|balanced|performance):", raw, re.MULTILINE)
+        order = ["power-saver", "balanced", "performance"]
+        return [profile for profile in order if profile in advertised] if advertised else order
+
+    def set_profile(self, value: str) -> str:
+        if value not in POWER_PROFILES:
+            raise ValueError("Invalid power profile")
+        current = self.read_profile()
+        provider = self.power_profile_provider
+        if current is None or provider is None:
+            raise CommandError("No compatible power-profile service is available")
+        if provider[0] == "dbus":
+            self.runner.run("busctl", "--system", "set-property", *provider[1:], "ActiveProfile", "s", value, timeout=30)
+        else:
+            self.runner.run("powerprofilesctl", "set", value, timeout=30)
+        return f"Power profile: {value}"
+
+
+def _make_saver(runner: CommandRunner, prefs: Preferences, ctrl: DisplayControl) -> BatterySaver:
+    hw = _HardwareAdapters(runner)
+    return BatterySaver(
+        runner,
+        prefs.path.parent / "battery-saver.json",
+        outputs=ctrl.outputs,
+        read_brightness=hw.read_brightness,
+        set_brightness=hw.restore_brightness,
+        read_profile=hw.read_profile,
+        profiles=hw.profiles,
+        set_profile=hw.set_profile,
+    )
+
+
+def dispatch(op: str, payload: dict) -> dict:
+    runner = CommandRunner()
+    prefs = Preferences()
+    ctrl = DisplayControl(runner)
+
+    if op == "platformRefresh":
+        version = _try_run(runner, "niri", "--version") or "Unavailable"
+        release = re.search(r"\b(\d{2})\.(\d{2})\b", version)
+        platform = {
+            "niriVersion": version,
+            "popupBlurSupported": bool(release and tuple(map(int, release.groups())) >= (26, 4)),
+        }
+        saver = _make_saver(runner, prefs, ctrl)
+        return {
+            "ok": True,
+            "message": "Compositor version checked",
+            "platform": platform,
+            "batterySaver": saver.snapshot(),
+        }
+
+    if op == "displayApply":
+        saver = _make_saver(runner, prefs, ctrl)
+        if saver.snapshot().get("busy"):
+            raise ValueError("Wait for Battery saver to finish")
+        with saver.guard():
+            ctrl.start(payload.get("layout"))
+        return {
+            "ok": True,
+            "message": "Display preview requested; confirm within 20 seconds",
+            "displays": ctrl.snapshot(),
+        }
+
+    if op in ("displayConfirm", "displayRevert"):
+        keep = op == "displayConfirm"
+        layout = ctrl.decide(payload.get("token"), keep)
+        if keep:
+            prefs.set("displayLayout", layout)
+        return {
+            "ok": True,
+            "message": "Display layout saved" if keep else "Restoring displays",
+            "displays": ctrl.snapshot(),
+        }
+
+    if op == "batterySaver":
+        enabled = payload.get("enabled")
+        if type(enabled) is not bool:
+            raise ValueError("Battery saver must be enabled or disabled")
+        saver = _make_saver(runner, prefs, ctrl)
+
+        def preflight(target_enabled: bool, state: dict | None) -> None:
+            if target_enabled and not (state or {}).get("active"):
+                preview = ctrl.snapshot()["preview"]
+                deadline = preview.get("deadline", time.time())
+                if type(deadline) not in (int, float) or not math.isfinite(deadline):
+                    raise ValueError("The display preview has an invalid deadline")
+                if preview.get("status") in {"applying", "pending", "reverting"} and time.time() < deadline + 5:
+                    raise ValueError("Confirm or revert the display preview before enabling Battery saver")
+
+        state = saver.toggle(
+            enabled,
+            brightness_target=prefs.values["batterySaverBrightness"],
+            preflight=preflight,
+        )
+        if state["error"]:
+            raise ValueError(state["error"])
+        if state["active"] and state["warnings"]:
+            msg = "Battery saver enabled with limitations; see Settings → Behavior"
+        else:
+            msg = "Battery saver " + ("enabled" if state["active"] else "disabled; previous settings restored")
+        return {"ok": True, "message": msg, "batterySaver": state}
+
+    if op == "glassBlurApply":
+        msg = liquid_glass.apply_blur(prefs.path.parent, prefs.values["liquidGlass"])
+        return {"ok": True, "message": msg}
+
+    raise ValueError(f"Unsupported operation: {op}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Platform one-shot operations")
+    parser.add_argument("--op", required=True)
+    parser.add_argument("--payload", default="{}")
+    try:
+        args = parser.parse_args(argv)
+        payload = json.loads(args.payload)
+        if not isinstance(payload, dict):
+            raise ValueError("Payload must be a JSON object")
+        result = dispatch(args.op, payload)
+        print(json.dumps(result, ensure_ascii=False), flush=True)
+        return 0
+    except Exception as exc:
+        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

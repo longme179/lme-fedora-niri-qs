@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Standalone one-shot CLI for local content, notes, notifications, and launcher actions."""
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+
+from command_runner import CommandRunner
+from content_types import MAX_TEXT
+from desktop_features import calculate
+from launcher_history import LauncherHistory
+from launchpad import Launchpad
+from prefs_store import Preferences
+import storage
+
+
+def valid_notifications(value: object) -> list[dict]:
+    if not isinstance(value, list):
+        return []
+    result = []
+    for item in value[:200]:
+        if not isinstance(item, dict) or item.get("transient"):
+            continue
+        if (
+            not all(isinstance(item.get(k), str) for k in ("id", "appName", "summary", "body"))
+            or type(item.get("timestamp")) not in (int, float)
+            or not math.isfinite(item["timestamp"])
+            or type(item.get("urgency")) is not int
+        ):
+            continue
+        image_path = item.get("imagePath")
+        valid_image = (
+            image_path
+            if isinstance(image_path, str)
+            and len(image_path) <= 4096
+            and image_path.startswith(("/", "file://"))
+            and not any(ord(c) < 32 for c in image_path)
+            else ""
+        )
+        result.append(
+            {
+                "id": item["id"][:128],
+                "appName": item["appName"][:256],
+                "summary": item["summary"][:512],
+                "body": item["body"][:4096],
+                "appIcon": str(item.get("appIcon") or "")[:512],
+                "imagePath": valid_image,
+                "timestamp": item["timestamp"],
+                "urgency": max(0, min(2, item["urgency"])),
+                "actions": [],
+                "active": False,
+                "popup": False,
+                "transient": False,
+            }
+        )
+    return result
+
+
+def _prepare_notes() -> str:
+    path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "lme-shell/notes.txt"
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("Notes path must be a regular file")
+    descriptor = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    os.close(descriptor)
+    path.chmod(0o600)
+    return "Notes storage ready"
+
+
+def _notification_history_path() -> Path:
+    return Preferences().path.parent / "notification-history.json"
+
+
+def dispatch(op: str, payload: dict) -> dict:
+    if op == "calculate":
+        query = payload.get("query")
+        result = calculate(query)
+        return {"ok": True, "message": result, "query": query}
+
+    if op == "copyText":
+        text = payload.get("text")
+        if not isinstance(text, str) or len(text.encode()) > MAX_TEXT:
+            raise ValueError("Invalid copy text")
+        CommandRunner().run("wl-copy", "--type", "text/plain;charset=utf-8", input=text)
+        return {"ok": True, "message": "Copied"}
+
+    if op == "notesInit":
+        return {"ok": True, "message": _prepare_notes()}
+
+    if op == "notificationSave":
+        entries = payload.get("entries")
+        if not isinstance(entries, list):
+            raise ValueError("Invalid notification history")
+        history = valid_notifications(entries)
+        storage.write_json(_notification_history_path(), history)
+        return {"ok": True, "message": ""}
+
+    if op == "notificationLoad":
+        raw = storage.read_json(_notification_history_path(), [])
+        return {"ok": True, "notificationHistory": valid_notifications(raw)}
+
+    if op == "launchpadRun":
+        prefs = Preferences()
+        if not prefs.values["launchpadEnabled"]:
+            raise ValueError("Launchpad is disabled")
+        lp = Launchpad()
+        key = payload.get("id")
+        lp.run(key, prefs.values["launchpadEntries"], prefs.values["terminal"], payload.get("mode"))
+        job = lp.snapshot().get(key, {})
+        return {"ok": True, "message": "Launchpad command started", "job": job}
+
+    if op == "launcherHistoryClear":
+        LauncherHistory().clear()
+        return {"ok": True, "message": "Launcher usage history cleared"}
+
+    raise ValueError(f"Unsupported operation: {op}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Local one-shot operations")
+    parser.add_argument("--op", required=True)
+    parser.add_argument("--payload", default="{}")
+    try:
+        args = parser.parse_args(argv)
+        payload = json.loads(args.payload)
+        if not isinstance(payload, dict):
+            raise ValueError("Payload must be a JSON object")
+        result = dispatch(args.op, payload)
+        print(json.dumps(result, ensure_ascii=False), flush=True)
+        return 0
+    except Exception as exc:
+        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

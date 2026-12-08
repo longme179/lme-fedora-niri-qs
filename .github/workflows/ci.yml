@@ -1,13 +1,11 @@
 # Static, hygiene and read-only contract checks for every PR and main push.
 #
-# WHY THIS SHAPE: the repository's own check scripts (scripts/check.sh,
-# scripts/run-gates.sh) are intentionally NOT invoked here. check.sh runs the
-# local-only tests/ working set when present and reports a skip otherwise
-# (see CHANGELOG "The repository no longer ships the test suite"), and
-# run-gates.sh needs a private Wayland/D-Bus session. Calling them in CI
-# would produce a green check that proves nothing - exactly the fake-green
-# pattern this pipeline is built to avoid. Every check below is rebuilt from
-# the repository's real contracts instead.
+# WHY THIS SHAPE: scripts/check.sh also probes the optional local-only tests/
+# directory and runs a live demo backend snapshot, while scripts/run-gates.sh
+# needs a private Wayland/D-Bus session. Calling them directly in CI would
+# either skip the local-only suite or fail without a compositor. Every check
+# below runs the repository's real, reproducible contracts instead (including
+# architecture and feature catalog checks alongside ci/unit).
 #
 # Ubuntu runner = tools that exist on stock Ubuntu (bash/shellcheck/python).
 # Fedora-dependent checks live in fedora.yml.
@@ -38,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./ci/check_python.sh
+      - run: ./scripts/check-architecture.sh
+      - run: python3 scripts/feature_catalog.py --check
   repo-hygiene:
     runs-on: ubuntu-latest
     steps:

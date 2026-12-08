@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Run migration checks only inside a disposable compositor/session.
-# REL: tests/migration_checks.py – gate flags/cases; uses isolated XDG/Sway/D-Bus (AGENTS.md).
+# REL: scripts/check.sh, ci/unit/ (clean clones); optional local migration_checks.py – gate flags/cases; uses isolated XDG/Sway/D-Bus (AGENTS.md).
 set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if [[ "${1:-}" != --inside ]]; then
+    if [[ ! -f "$repo_dir/tests/migration_checks.py" ]]; then
+        printf 'Local-only tests/migration_checks.py absent on clean clone — run ./scripts/check.sh and ./ci/check_*.sh instead.\n'
+        exit 0
+    fi
     output=""; env_file=""; pointer_dir=""; gates=G0,G1,G2,G3,G4,G5,G6; startup_runs=0
     while (($#)); do
         case "$1" in
@@ -80,4 +84,8 @@ done
 [[ -n "${SWAYSOCK:-}" ]] || { printf 'Private Sway did not start\n' >&2; exit 2; }
 cd -- "$repo_dir"
 export PYTHONPATH="$repo_dir/tests:$repo_dir/scripts${PYTHONPATH:+:$PYTHONPATH}"
+if [[ ! -f "$repo_dir/tests/migration_checks.py" ]]; then
+    printf 'Local-only tests/migration_checks.py absent on clean clone — run ./scripts/check.sh and ./ci/check_*.sh instead.\n'
+    exit 0
+fi
 python3 "$repo_dir/tests/migration_checks.py"

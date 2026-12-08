@@ -50,9 +50,6 @@
    "scripts/battery_info.py"
   ],
   "capture": [
-   "qml/panels/ScreenshotEditor.qml",
-   "scripts/screen_capture.py",
-   "scripts/capture_actions.py",
    "scripts/image_actions.py"
   ],
   "recording": [
@@ -75,8 +72,7 @@
   ],
   "equalizer": [
    "scripts/equalizer_actions.py",
-   "scripts/json_store.py",
-   "scripts/regen_equalizer_test_tone.py"
+   "scripts/json_store.py"
   ],
   "lyrics": [
    "scripts/lyrics.py"
@@ -183,19 +179,16 @@
   "qml/panels/UndoToast.qml",
   "qml/settings/SettingsApplication.qml",
   "qml/settings/SettingsView.qml",
-  "authentication-demo.qml",
-  "capture-demo.qml",
-  "native-features-demo.qml",
   "settings-demo.qml",
   "settings.qml",
   "shell.qml",
-  "upgrades-demo.qml",
   "scripts/deploy.py",
   "scripts/deploy_files.py",
   "scripts/deploy_runtime.py",
   "scripts/deploy_state.py",
   "scripts/deploy_niri.py",
   "scripts/deploy_niri_tree.py",
+  "scripts/regen_equalizer_test_tone.py",
   "scripts/perf/prepare.py",
   "scripts/perf/probe_patch.py",
   "scripts/perf/probe/Probe.qml",
@@ -211,7 +204,6 @@
   "scripts/perf/sim.py",
   "scripts/perf/analyze.py",
   "scripts/perf/run.py",
-  "scripts/perf/README.md",
   "scripts/perf/eyes.py",
   "scripts/perf/eyes_patch_repo.py",
   "scripts/perf/selftest.py"
@@ -228,6 +220,7 @@
   "scripts/feature_catalog.py",
   "scripts/memory_report.py",
   "scripts/niri_keybinds.py",
+  "scripts/regen_equalizer_test_tone.py",
   "scripts/perf/prepare.py",
   "scripts/perf/probe_patch.py",
   "scripts/perf/standin.py",

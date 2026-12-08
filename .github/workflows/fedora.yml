@@ -47,7 +47,8 @@ jobs:
           # Fedora 44 host, where /usr/bin/qmllint exists only because extra
           # tooling packages are installed). Locate the real binary and expose
           # its directory to every following step via GITHUB_PATH.
-          if QMLLINT_BIN="$(rpm -ql qt6-qtdeclarative-devel | grep -m1 'bin/qmllint$')"; then
+          RPM_FILES="$(rpm -ql qt6-qtdeclarative-devel)"
+          if QMLLINT_BIN="$(grep -m1 'bin/qmllint$' <<<"$RPM_FILES")"; then
             [ -x "$QMLLINT_BIN" ] || { echo "FATAL: $QMLLINT_BIN is not executable"; exit 3; }
           else
             echo 'FATAL: qmllint not found in qt6-qtdeclarative-devel'; exit 3

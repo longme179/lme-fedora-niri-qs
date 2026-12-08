@@ -88,3 +88,73 @@ def script_mentions(text):
     """Names of scripts/*.sh|*.py referenced in a document, used to catch
     stale documentation that points at removed files."""
     return set(re.findall(r"\bscripts/[A-Za-z0-9._-]+\.(?:sh|py)\b", text))
+
+
+def check_state_budget(text, max_lines=150, max_bytes=12288, max_line_chars=400):
+    """Return human-readable budget violations for docs/STATE.md."""
+    errors = []
+    lines = text.splitlines()
+    if len(lines) > max_lines:
+        errors.append(f"line count {len(lines)} exceeds budget {max_lines}")
+    byte_size = len(text.encode("utf-8"))
+    if byte_size > max_bytes:
+        errors.append(f"byte size {byte_size} exceeds budget {max_bytes}")
+    for i, line in enumerate(lines, 1):
+        if len(line) > max_line_chars:
+            errors.append(f"line {i} length {len(line)} exceeds budget {max_line_chars}")
+    return errors
+
+
+_MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def markdown_relative_links(text):
+    """Extract relative markdown link targets, ignoring fenced code blocks,
+    external URLs, anchors, and angle-bracketed links, with #fragments stripped."""
+    links = set()
+    in_fence = False
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        for match in _MD_LINK_RE.finditer(line):
+            raw = match.group(1).strip()
+            if not raw or raw.startswith("<"):
+                continue
+            target = raw.split()[0]
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = target.split("#", 1)[0]
+            if target:
+                links.add(target)
+    return links
+
+
+_CODE_TAG_PREFIX_RE = re.compile(
+    r"(?<![A-Za-z0-9_./-])((?:qml|scripts|config|ci|docs|assets)/[^\s,;()\[\]'\"]+)"
+)
+
+
+def code_tag_path_refs(text):
+    """Extract concrete repo file paths from lines carrying REL:, INVARIANT:,
+    or GOTCHA: tags, stripping ::symbol / :line suffixes and trailing punctuation."""
+    refs = set()
+    for line in text.splitlines():
+        if not ("REL:" in line or "INVARIANT:" in line or "GOTCHA:" in line):
+            continue
+        for match in _CODE_TAG_PREFIX_RE.finditer(line):
+            token = match.group(1)
+            if any(ch in token for ch in "*<>{}"):
+                continue
+            token = token.rstrip(".,;:!?\"')")
+            token = token.split("::", 1)[0]
+            token = re.sub(r":\d+(?:-\d+)?$", "", token)
+            if not token or token.endswith("/"):
+                continue
+            basename = token.rsplit("/", 1)[-1]
+            if re.search(r"\.[A-Za-z0-9]+$", basename):
+                refs.add(token)
+    return refs

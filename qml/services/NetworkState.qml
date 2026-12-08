@@ -1,8 +1,8 @@
 // Role: NetworkState.qml (network layer, fan-in 2) — native network summary, Wi-Fi lists and actions (plan Q1/Q3).
 // REL: Quickshell.Networking::Networking – devices/wifiEnabled/backend; NetworkDevice.disconnect;
 // WifiNetwork.signalStrength/.security/.nmSettings/.connect/.connectWithPsk; NMSettings.uuid/.id/.forget.
-// INVARIANT: section shape mirrors scripts/desktop_backend.py::network() exactly (tests/test_native_state.py
-// freezes the summary; tests/test_native_wifi.py freezes the lists, actions and messages). The scan lists
+// INVARIANT: section shape mirrors scripts/desktop_backend.py::network() exactly (both summary and Wi-Fi
+// lists, actions and messages). The scan lists
 // populate only while a Wi-Fi consumer is watching — the scanner runs while the panel is open (A6). The
 // native item keeps the backend's bssid key as "" (quickshell exposes no BSSID): connect matches by ssid,
 // saved operations by uuid. wifiScan re-arms the scanner (RequestScan is rate-limited ~10 s by quickshell).

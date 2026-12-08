@@ -1,6 +1,6 @@
 """Kitty palette sink orchestration: async latest-wins sync, reload, undo and status."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/desktop_backend.py (configure) + scripts/palette_actions.py (apply/undo/status) + scripts/wallpaper_palette.py, appearance_actions.py (request_sync hooks); qml/settings/WallpaperPage.qml; tests/test_palette_sinks.py; docs/WORKSPACE_MAP.md
+# REL: scripts/desktop_backend.py (configure) + scripts/palette_actions.py (apply/undo/status) + scripts/wallpaper_palette.py, appearance_actions.py (request_sync hooks); qml/settings/WallpaperPage.qml; docs/WORKSPACE_MAP.md
 import copy
 import hashlib
 import os

@@ -90,5 +90,45 @@ class TestScriptMentions(unittest.TestCase):
                          {'scripts/check.sh', 'scripts/deploy.py', 'scripts/run-gates.sh'})
 
 
+class TestStateBudget(unittest.TestCase):
+    def test_within_budget_passes(self):
+        self.assertEqual(ci_lib.check_state_budget('line 1\nline 2\n'), [])
+
+    def test_exceeds_lines_bytes_and_line_chars(self):
+        long_line = 'x' * 401
+        text = '\n'.join([long_line] + ['ok'] * 150)
+        errors = ci_lib.check_state_budget(text, max_lines=150, max_bytes=100, max_line_chars=400)
+        self.assertEqual(len(errors), 3)
+
+
+class TestMarkdownRelativeLinks(unittest.TestCase):
+    def test_filters_external_anchors_angles_and_fences(self):
+        doc = (
+            'See [Arch](docs/ARCHITECTURE.md#cycles) and [CI](CI.md).\n'
+            'Ignore [web](https://example.com), [mail](mailto:a@b.c), '
+            '[sec](#top), [raw](<docs/ignored.md>).\n'
+            '```\n[fenced](docs/nope.md)\n```\n'
+            'After [End](README.md).\n'
+        )
+        self.assertEqual(
+            ci_lib.markdown_relative_links(doc),
+            {'docs/ARCHITECTURE.md', 'CI.md', 'README.md'},
+        )
+
+
+class TestCodeTagPathRefs(unittest.TestCase):
+    def test_extracts_concrete_paths_and_ignores_globs_and_dirs(self):
+        src = (
+            '# REL: scripts/check.sh, config/architecture.json::legacyEdges, qml/bar/Bar.qml:42.\n'
+            '// INVARIANT: docs/CI.md and assets/icon.svg\n'
+            '// GOTCHA: ignore qml/*.qml, docs/<name>.md, scripts/{a}.py, qml/services/\n'
+            '# normal comment mentioning scripts/not_a_tag.py\n'
+        )
+        self.assertEqual(
+            ci_lib.code_tag_path_refs(src),
+            {'scripts/check.sh', 'config/architecture.json', 'qml/bar/Bar.qml', 'docs/CI.md', 'assets/icon.svg'},
+        )
+
+
 if __name__ == '__main__':
     unittest.main()

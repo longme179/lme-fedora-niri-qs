@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Role: doctor.sh (unclassified) — orchestration/helper script; see phase1-graph.md.
+# Role: doctor.sh (unclassified) — orchestration/helper script; see docs/WORKSPACE_MAP.md.
 set -uo pipefail
 
 required_failures=0

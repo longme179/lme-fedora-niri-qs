@@ -35,9 +35,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Node.js runtime
+        run: |
+          command -v node >/dev/null || { echo 'FATAL: node missing'; exit 3; }
+          node --version
       - run: ./ci/check_python.sh
       - run: ./scripts/check-architecture.sh
       - run: python3 scripts/feature_catalog.py --check
+  pr-integrity:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 ci/check_pr_integrity.py --base "origin/${GITHUB_BASE_REF}"
   repo-hygiene:
     runs-on: ubuntu-latest
     steps:

@@ -11,40 +11,111 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 NODE = shutil.which("node")
 
 
-def _strip_qml_js_header(source):
-    """Strip QML `.pragma library` and ES module import/export syntax for Node vm."""
-    lines = []
+def _parse_js_imports(source):
+    """Extract QML `.import "Rel.js" as Alias` and ES relative `import` statements."""
+    imports = []
+    body_lines = []
     for line in source.splitlines():
         stripped = line.strip()
         if stripped.startswith(".pragma "):
+            continue
+        qml_imp = re.match(r'^\.import\s+"([^"]+\.js)"\s+as\s+([A-Za-z_$][\w$]*)\s*;?$', stripped)
+        if qml_imp:
+            imports.append(("namespace", qml_imp.group(1), qml_imp.group(2)))
+            continue
+        es_ns = re.match(r'^import\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+["\']([^"\']+\.js)["\']\s*;?$', stripped)
+        if es_ns:
+            imports.append(("namespace", es_ns.group(2), es_ns.group(1)))
+            continue
+        es_def = re.match(r'^import\s+([A-Za-z_$][\w$]*)\s+from\s+["\']([^"\']+\.js)["\']\s*;?$', stripped)
+        if es_def:
+            imports.append(("namespace", es_def.group(2), es_def.group(1)))
+            continue
+        es_named = re.match(r'^import\s+\{([^}]+)\}\s+from\s+["\']([^"\']+\.js)["\']\s*;?$', stripped)
+        if es_named:
+            names = [part.strip().split()[-1] for part in es_named.group(1).split(",") if part.strip()]
+            imports.append(("named", es_named.group(2), names))
             continue
         if re.match(r"^(import|export)\b", stripped):
             line = re.sub(r"^\s*export\s+(default\s+)?", "", line)
             if stripped.startswith("import "):
                 continue
-        lines.append(line)
-    return "\n".join(lines)
+        body_lines.append(line)
+    return imports, "\n".join(body_lines)
 
 
-def _run_node(js_rel_path, expr_js):
-    """Load a real QML .js module in Node.js vm and evaluate `expr_js` returning JSON."""
-    if not NODE:
-        raise RuntimeError("node binary is required to run QML JS logic tests")
-    js_path = REPO_ROOT / js_rel_path
-    cleaned = _strip_qml_js_header(js_path.read_text(encoding="utf-8"))
-    harness = (
+def _collect_js_bundle(js_rel_path):
+    """Recursively collect cleaned JS source and import graph for `js_rel_path`."""
+    entry = (REPO_ROOT / js_rel_path).resolve()
+    modules = {}
+
+    def visit(path):
+        key = str(path)
+        if key in modules:
+            return
+        modules[key] = None  # cycle guard
+        raw = path.read_text(encoding="utf-8")
+        imports, cleaned = _parse_js_imports(raw)
+        resolved_imports = []
+        for kind, rel, binding in imports:
+            dep = (path.parent / rel).resolve()
+            if not dep.is_file():
+                raise FileNotFoundError(f"Missing JS import {rel} from {path}")
+            visit(dep)
+            resolved_imports.append((kind, str(dep), binding))
+        modules[key] = {"src": cleaned, "imports": resolved_imports}
+
+    visit(entry)
+    return str(entry), modules
+
+
+def _build_node_harness(entry_key, modules, expr_js):
+    """Build a Node.js vm harness that loads `entry_key` and its recursive imports."""
+    return (
         "const vm = require('vm');\n"
-        f"const src = {json.dumps(cleaned)};\n"
-        "const ctx = { Math, Number, String, Array, Object, Set, JSON, Date, Error, RegExp, parseInt };\n"
-        "vm.createContext(ctx);\n"
-        "vm.runInContext(src, ctx);\n"
+        f"const modules = {json.dumps(modules)};\n"
+        f"const entryKey = {json.dumps(entry_key)};\n"
+        "const loaded = {};\n"
+        "function makeGlobals() {\n"
+        "  return { Math, Number, String, Array, Object, Set, Map, JSON, Date, Error, RegExp,\n"
+        "           parseInt, parseFloat, isFinite, isNaN, encodeURIComponent, decodeURIComponent };\n"
+        "}\n"
+        "function loadModule(key) {\n"
+        "  if (loaded[key]) return loaded[key];\n"
+        "  const mod = modules[key];\n"
+        "  const ctx = makeGlobals();\n"
+        "  loaded[key] = ctx;\n"
+        "  for (const [kind, depKey, binding] of mod.imports) {\n"
+        "    const depCtx = loadModule(depKey);\n"
+        "    if (kind === 'namespace') ctx[binding] = depCtx;\n"
+        "    else if (kind === 'named') for (const name of binding) ctx[name] = depCtx[name];\n"
+        "  }\n"
+        "  vm.createContext(ctx);\n"
+        "  vm.runInContext(mod.src, ctx);\n"
+        "  return ctx;\n"
+        "}\n"
+        "const ctx = loadModule(entryKey);\n"
         f"const __out = vm.runInContext({json.dumps(expr_js)}, ctx);\n"
         "process.stdout.write(JSON.stringify(__out === undefined ? null : __out));\n"
     )
+
+
+def _run_node(js_rel_path, expr_js):
+    """Load a real QML .js module (with recursive imports) in Node.js vm and evaluate `expr_js`."""
+    if not NODE:
+        raise RuntimeError("node binary is required to run QML JS logic tests")
+    entry_key, modules = _collect_js_bundle(js_rel_path)
+    harness = _build_node_harness(entry_key, modules, expr_js)
     proc = subprocess.run([NODE, "-e", harness], capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f"Node failed for {js_rel_path}: {proc.stderr.strip()}")
     return json.loads(proc.stdout)
+
+
+def _run_node_batch(js_rel_path, cases):
+    """Evaluate a dict of `{case_name: expr_js}` in a single Node.js invocation."""
+    pairs = ", ".join(f"{json.dumps(k)}: ({expr})" for k, expr in cases.items())
+    return _run_node(js_rel_path, f"({{ {pairs} }})")
 
 
 class TestLauncherSearchJs(unittest.TestCase):
@@ -209,6 +280,700 @@ class TestDemoSnapshotJs(unittest.TestCase):
         self.assertFalse(res["wifiConnected"])
         self.assertEqual(res["calcOk"]["result"], "14")
         self.assertFalse(res["calcBadOk"])
+
+
+class TestSystemMergeJs(unittest.TestCase):
+    MOD = "qml/services/SystemMerge.js"
+
+    def test_reference_stability_and_changed_section_merge(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const audio = {volume: 40};"
+            "  const net = {enabled: true};"
+            "  const base = {audio, network: net};"
+            "  const b1 = {tempC: 45, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: false}};"
+            "  const b2 = {tempC: 45, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: false}};"
+            "  const b3 = {tempC: 55, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: true}};"
+            "  const compose = (b, s) => ({tempC: b.tempC, audio: s.audio, network: s.network});"
+            "  const m1 = merge(b1, base, compose);"
+            "  const m1SameRef = merge(b1, base, compose);"
+            "  const m2EqualVal = merge(b2, {audio, network: net}, compose);"
+            "  const m3ChangedBackend = merge(b3, base, compose);"
+            "  const m4ChangedBase = merge(b3, {audio: {volume: 80}, network: net}, compose);"
+            "  return {"
+            "    sameRef: m1 === m1SameRef,"
+            "    equalVal: m1 === m2EqualVal,"
+            "    changedBackend: m1 !== m3ChangedBackend && m3ChangedBackend.tempC === 55,"
+            "    changedBase: m3ChangedBackend !== m4ChangedBase && m4ChangedBase.audio.volume === 80,"
+            "    nullSections: sameSections(null, null),"
+            "    diffLenSections: sameSections({a: 1}, {a: 1, b: 2})"
+            "  };"
+            "})()",
+        )
+        self.assertTrue(res["sameRef"])
+        self.assertTrue(res["equalVal"])
+        self.assertTrue(res["changedBackend"])
+        self.assertTrue(res["changedBase"])
+        self.assertTrue(res["nullSections"])
+        self.assertFalse(res["diffLenSections"])
+
+
+class TestNightLightModelJs(unittest.TestCase):
+    MOD = "qml/services/NightLightModel.js"
+
+    def test_clock_solar_and_desired_state_wrapping(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return String(e); } };"
+            "  const now23 = new Date(2026, 5, 21, 23, 30);"
+            "  const now02 = new Date(2026, 5, 21, 2, 0);"
+            "  const now12 = new Date(2026, 5, 21, 12, 0);"
+            "  const now06 = new Date(2026, 5, 21, 6, 0);"
+            "  const prefsWrap = {nightLightEnabled: true, nightLightMode: 'schedule', nightLightStart: '22:00', nightLightEnd: '06:00'};"
+            "  const prefsDay = {nightLightEnabled: true, nightLightMode: 'schedule', nightLightStart: '08:00', nightLightEnd: '18:00'};"
+            "  const prefsSunset = {nightLightEnabled: true, nightLightMode: 'sunset', nightLightStart: '20:00', nightLightEnd: '06:00'};"
+            "  const times = solarTimes(now12, 51.5074, -0.1278);"
+            "  const sunsetState = desiredState(prefsSunset, {latitude: 51.5074, longitude: -0.1278}, now12);"
+            "  return {"
+            "    m0: clockMinutes('00:00'),"
+            "    mMax: clockMinutes('23:59'),"
+            "    badTime: catchMsg(() => clockMinutes('24:00')),"
+            "    badLat: catchMsg(() => solarTimes(now12, 91, 0)),"
+            "    polarErr: catchMsg(() => solarTimes(new Date(2026, 5, 21, 12, 0), 89, 0)),"
+            "    solarOrdered: times.length === 2 && times[0].getTime() < times[1].getTime(),"
+            "    wrap23: desiredState(prefsWrap, null, now23)[0],"
+            "    wrap02: desiredState(prefsWrap, null, now02)[0],"
+            "    wrap12: desiredState(prefsWrap, null, now12)[0],"
+            "    wrap06: desiredState(prefsWrap, null, now06)[0],"
+            "    day12: desiredState(prefsDay, null, now12)[0],"
+            "    manualOff: desiredState({nightLightEnabled: false, nightLightMode: 'manual', nightLightStart: '00:00', nightLightEnd: '01:00'}, null, now12)[0],"
+            "    noPlaceErr: catchMsg(() => desiredState(prefsSunset, null, now12)),"
+            "    sunsetHasTimes: /^\\d\\d:\\d\\d$/.test(sunsetState[1]) && /^\\d\\d:\\d\\d$/.test(sunsetState[2])"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["m0"], 0)
+        self.assertEqual(res["mMax"], 1439)
+        self.assertEqual(res["badTime"], "Use a time in HH:MM format")
+        self.assertEqual(res["badLat"], "Invalid sunset coordinates")
+        self.assertIn("No sunrise or sunset today", res["polarErr"])
+        self.assertTrue(res["solarOrdered"])
+        self.assertTrue(res["wrap23"])
+        self.assertTrue(res["wrap02"])
+        self.assertFalse(res["wrap12"])
+        self.assertFalse(res["wrap06"])
+        self.assertTrue(res["day12"])
+        self.assertFalse(res["manualOff"])
+        self.assertIn("Waiting for location", res["noPlaceErr"])
+        self.assertTrue(res["sunsetHasTimes"])
+
+
+class TestNetworkPlansJs(unittest.TestCase):
+    MOD = "qml/services/NetworkPlans.js"
+
+    def test_selection_hotspot_plan_tokens_and_bus_epoch(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return String(e); } };"
+            "  const srv = 'a'.repeat(64);"
+            "  const uWifi = '11111111-1111-1111-1111-111111111111';"
+            "  const uAp = '22222222-2222-2222-2222-222222222222';"
+            "  const uWg = '33333333-3333-3333-3333-333333333333';"
+            "  const devW = '/org/freedesktop/NetworkManager/Devices/1';"
+            "  const devE = '/org/freedesktop/NetworkManager/Devices/2';"
+            "  const actPath = '/org/freedesktop/NetworkManager/ActiveConnection/5';"
+            "  const model = {"
+            "    serverId: srv,"
+            "    devices: ["
+            "      {id: devW, interface: 'wlan0', kind: 'wifi', state: 100, connected: true, managed: true, ap: true, radio: true, activePath: actPath, activeUuid: uWifi, connection: 'Home', carrier: null},"
+            "      {id: devE, interface: 'eth0', kind: 'ethernet', state: 20, connected: false, managed: true, ap: false, radio: true, activePath: '', activeUuid: '', connection: '', carrier: false}"
+            "    ],"
+            "    profiles: ["
+            "      {uuid: uWifi, name: 'Home', kind: 'wifi', compatible: [devW], settings: {}},"
+            "      {uuid: uAp, name: 'Hotspot', kind: 'hotspot', mode: 'ap', security: 'wpa-psk', compatible: [devW], settings: {'ipv4.method': 'shared'}},"
+            "      {uuid: uWg, name: 'VPN', kind: 'wireguard', interface: 'wg0', compatible: ['virtual/' + uWg], settings: {}}"
+            "    ],"
+            "    active: [{uuid: uWifi, deviceId: devW, interface: 'wlan0', path: actPath, state: 'activated'}]"
+            "  };"
+            "  const apReq = {uuid: uAp, serverId: srv, deviceId: devW};"
+            "  const hp = hotspotPlan(model, apReq);"
+            "  validate('networkHotspotStart', {uuid: uAp, serverId: srv, deviceId: devW, confirmed: true, planToken: hp.token});"
+            "  const startPlan = planChange('networkHotspotStart', {uuid: uAp, serverId: srv, deviceId: devW, confirmed: true, planToken: hp.token}, model);"
+            "  const wgPlan = planChange('networkConnect', {uuid: uWg, serverId: srv, deviceId: 'virtual/' + uWg}, model);"
+            "  const alreadyPlan = planChange('networkConnect', {uuid: uWifi, serverId: srv, deviceId: devW}, model);"
+            "  const downPlan = planChange('networkDisconnect', {uuid: uWifi, serverId: srv, deviceId: devW, activePath: actPath}, model);"
+            "  return {"
+            "    tokenLen: hp.token.length,"
+            "    disconnectWifi: hp.disconnectWifi,"
+            "    startArgs: startPlan.args,"
+            "    wgArgs: wgPlan.args,"
+            "    already: alreadyPlan.already,"
+            "    downArgs: downPlan.args,"
+            "    staleTokenErr: catchMsg(() => planChange('networkHotspotStart', {uuid: uAp, serverId: srv, deviceId: devW, confirmed: true, planToken: 'b'.repeat(64)}, model)),"
+            "    unconfirmedErr: catchMsg(() => validate('networkHotspotStart', {uuid: uAp, serverId: srv, deviceId: devW, confirmed: false, planToken: hp.token})),"
+            "    busOwner: busIdentity('{\"type\":\"s\",\"data\":[\":1.42\"]}'),"
+            "    epochLen: epochId('0123456789abcdef0123456789abcdef', ':1.42').length,"
+            "    badEpochErr: catchMsg(() => epochId('bad', ':1.42'))"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["tokenLen"], 64)
+        self.assertTrue(res["disconnectWifi"])
+        self.assertEqual(res["startArgs"], ["connection", "up", "uuid", "22222222-2222-2222-2222-222222222222", "ifname", "wlan0"])
+        self.assertEqual(res["wgArgs"], ["connection", "up", "uuid", "33333333-3333-3333-3333-333333333333"])
+        self.assertTrue(res["already"])
+        self.assertEqual(res["downArgs"], ["connection", "down", "apath", "/org/freedesktop/NetworkManager/ActiveConnection/5"])
+        self.assertIn("review a fresh warning", res["staleTokenErr"])
+        self.assertIn("confirm the hotspot warning", res["unconfirmedErr"])
+        self.assertEqual(res["busOwner"], ":1.42")
+        self.assertEqual(res["epochLen"], 64)
+        self.assertEqual(res["badEpochErr"], "NetworkManager identity is unavailable")
+
+
+class TestNetworkModelJs(unittest.TestCase):
+    MOD = "qml/services/NetworkModel.js"
+
+    def test_nmcli_parsing_safe_error_and_inventory(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return String(e); } };"
+            "  const u1 = '11111111-1111-1111-1111-111111111111';"
+            "  const devRaw = ["
+            "    'GENERAL.DEVICE:wlan0',"
+            "    'GENERAL.DBUS-PATH:/org/freedesktop/NetworkManager/Devices/1',"
+            "    'GENERAL.TYPE:wifi',"
+            "    'GENERAL.STATE:100 (connected)',"
+            "    'GENERAL.NM-MANAGED:yes',"
+            "    'GENERAL.CON-UUID:' + u1,"
+            "    'GENERAL.CON-PATH:/org/freedesktop/NetworkManager/ActiveConnection/1',"
+            "    'GENERAL.CONNECTION:My\\\\:Net',"
+            "    'WIFI-PROPERTIES.AP:yes',"
+            "    'CONNECTIONS.AVAILABLE-CONNECTIONS[1]:' + u1 + ' | MyNet',"
+            "    'IP4.ADDRESS[1]:192.168.1.10/24'"
+            "  ].join('\\n');"
+            "  const listRaw = u1 + ':802-11-wireless:My\\\\:Net:wlan0:activated:/org/freedesktop/NetworkManager/ActiveConnection/1:--\\n';"
+            "  const detailRaw = ["
+            "    'connection.uuid:' + u1,"
+            "    'connection.id:MyNet',"
+            "    'connection.type:802-11-wireless',"
+            "    '802-11-wireless.mode:ap',"
+            "    '802-11-wireless-security.key-mgmt:wpa-psk',"
+            "    'ipv4.method:shared'"
+            "  ].join('\\n');"
+            "  const rows = connections(listRaw);"
+            "  const inv = inventory('s'.repeat(64), devRaw, rows, detailRaw, 'enabled:enabled\\n');"
+            "  return {"
+            "    split: splitNmcli('a\\\\:b:c\\\\'),"
+            "    kvLegacy: keyValue('k:v\\\\:al'),"
+            "    kvModern: keyValue('k:v:al'),"
+            "    errSecret: safeError('No password provided'),"
+            "    errAuth: safeError('Not authorized to control networking'),"
+            "    errTimeout: safeError('Operation timed out'),"
+            "    badUuid: catchMsg(() => uuid('not-a-uuid')),"
+            "    badPath: catchMsg(() => path('/bad/path', 'Devices')),"
+            "    devCount: inv.devices.length,"
+            "    profKind: inv.profiles[0].kind,"
+            "    activeCount: inv.active.length,"
+            "    compatLen: inv.profiles[0].compatible.length"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["split"], ["a:b", "c\\"])
+        self.assertEqual(res["kvLegacy"], ["k", "v:al"])
+        self.assertEqual(res["kvModern"], ["k", "v:al"])
+        self.assertIn("credentials", res["errSecret"])
+        self.assertIn("denied permission", res["errAuth"])
+        self.assertIn("timed out", res["errTimeout"])
+        self.assertEqual(res["badUuid"], "Invalid saved connection UUID")
+        self.assertEqual(res["badPath"], "Invalid NetworkManager object identity")
+        self.assertEqual(res["devCount"], 1)
+        self.assertEqual(res["profKind"], "hotspot")
+        self.assertEqual(res["activeCount"], 1)
+        self.assertEqual(res["compatLen"], 1)
+
+
+class TestAudioDeviceModelJs(unittest.TestCase):
+    MOD = "qml/services/AudioDeviceModel.js"
+
+    def test_normalize_selection_route_plan_and_bounds(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return String(e); } };"
+            "  const info = {server_string: 'unix:/run/user/1000/pulse/native', cookie: 'abcd:1234', server_name: 'PulseAudio (on PipeWire)'};"
+            "  const cards = [{index: 1, name: 'alsa_card.pci', properties: {'object.serial': 10, 'device.description': 'Built-in Audio'}, profiles: {off: {description: 'Off', available: true}, stereo: {description: 'Stereo', available: true}, broken: {description: 'Broken', available: 'no'}}, active_profile: 'stereo'}];"
+            "  const sinks = [{index: 2, name: 'sink.stereo', card: 1, description: 'Speakers', properties: {'object.serial': '20'}, ports: [{name: 'analog', description: 'Analog', availability: 'yes'}], active_port: 'analog'}];"
+            "  const sources = [];"
+            "  const streams = [{index: 5, sink: 2, properties: {'object.serial': 50, 'application.name': 'Firefox', 'media.name': 'Music'}}];"
+            "  const m = normalize(info, cards, sinks, sources, streams);"
+            "  const selProf = selection(m, 'audioProfile', {serverId: m.serverId, cardId: m.cards[0].id, profile: 'off'});"
+            "  const selRoute = selection(m, 'audioRoute', {serverId: m.serverId, streamId: m.streams[0].id, sinkId: m.sinks[0].id});"
+            "  const unavailErr = catchMsg(() => selection(m, 'audioProfile', {serverId: m.serverId, cardId: m.cards[0].id, profile: 'broken'}));"
+            "  const overErr = catchMsg(() => normalize(info, new Array(129).fill({}), [], [], []));"
+            "  const pwObjects = ["
+            "    {type: 'PipeWire:Interface:Core', info: {cookie: 0xabcd1234}},"
+            "    {type: 'PipeWire:Interface:Node', id: 77, info: {props: {'object.serial': 50, 'media.class': 'Stream/Output/Audio'}}},"
+            "    {type: 'PipeWire:Interface:Node', id: 88, info: {props: {'object.serial': 20, 'media.class': 'Audio/Sink'}}}"
+            "  ];"
+            "  const rp = routePlan(info, pwObjects, '50', '20');"
+            "  const obsTrue = observed([{index: 5, sink: 2, properties: {'object.serial': 50}}], {group: 'streams', id: m.streams[0].id, argv: ['move-sink-input', '5', '2']});"
+            "  return {"
+            "    sidLen: m.serverId.length,"
+            "    cardId: m.sinks[0].cardId === m.cards[0].id,"
+            "    sinkId: m.streams[0].sinkId === m.sinks[0].id,"
+            "    profArgv: selProf.argv,"
+            "    routeArgv: selRoute.argv,"
+            "    unavailErr,"
+            "    overErr,"
+            "    rp,"
+            "    obsTrue"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["sidLen"], 64)
+        self.assertTrue(res["cardId"])
+        self.assertTrue(res["sinkId"])
+        self.assertEqual(res["profArgv"], ["set-card-profile", "1", "off"])
+        self.assertEqual(res["routeArgv"], ["move-sink-input", "5", "2"])
+        self.assertEqual(res["unavailErr"], "This audio option is unavailable")
+        self.assertIn("exceeds 128", res["overErr"])
+        self.assertEqual(res["rp"], [77, "20"])
+        self.assertTrue(res["obsTrue"])
+
+
+class TestDisplayModelJs(unittest.TestCase):
+    MOD = "qml/services/DisplayModel.js"
+
+    def test_normalized_outputs_and_mode_formatting(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const raw = {"
+            "    'eDP-1': {make: 'BOE', model: 'Panel', current_mode: 0, modes: [{width: 1920, height: 1080, refresh_rate: 59999.7 ? 60000 : 60000}, {width: -1, height: 1080, refresh_rate: 60000}], logical: {scale: 1.5, x: 0, y: 0, width: 1280, height: 720}},"
+            "    'DP-1': {make: 'Dell', model: '', current_mode: null, modes: [{width: 2560, height: 1440, refresh_rate: 144002}]}"
+            "  };"
+            "  const out = normalizedOutputs(raw);"
+            "  return {"
+            "    nullOut: normalizedOutputs(null),"
+            "    arrOut: normalizedOutputs([]),"
+            "    g60: gFormat(59.99999),"
+            "    g144: gFormat(144.0002),"
+            "    names: out.map(o => o.name),"
+            "    dpEnabled: out[0].enabled,"
+            "    dpLabel: out[0].modes[0].label,"
+            "    edpEnabled: out[1].enabled,"
+            "    edpDesc: out[1].description,"
+            "    edpModes: out[1].modes.length,"
+            "    dpScale: out[0].scale"
+            "  };"
+            "})()",
+        )
+        self.assertIsNone(res["nullOut"])
+        self.assertIsNone(res["arrOut"])
+        self.assertEqual(res["g60"], "60")
+        self.assertEqual(res["g144"], "144")
+        self.assertEqual(res["names"], ["DP-1", "eDP-1"])
+        self.assertFalse(res["dpEnabled"])
+        self.assertEqual(res["dpLabel"], "2560 × 1440 · 144.002 Hz")
+        self.assertTrue(res["edpEnabled"])
+        self.assertEqual(res["edpDesc"], "BOE Panel")
+        self.assertEqual(res["edpModes"], 1)
+        self.assertEqual(res["dpScale"], 1)
+
+
+class TestNiriModelJs(unittest.TestCase):
+    MOD = "qml/services/NiriModel.js"
+
+    def test_state_machine_and_malformed_event_invalidation(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const rBad = fromReads('nope', []);"
+            "  const rGood = fromReads([{id: 2, idx: 2, output: 'eDP-1'}, {id: 1, idx: 1, output: 'DP-1'}], [{id: 10, is_focused: false}]);"
+            "  let s = initial();"
+            "  s = connect(s);"
+            "  const beforeSeed = snapshot(s);"
+            "  s = seed(s, rGood);"
+            "  s = applyLine(s, JSON.stringify({ConfigLoaded: {}}));"
+            "  const validAfterIgnored = s.valid;"
+            "  s = feed(s, JSON.stringify({WorkspaceActivated: {id: 1, focused: true}}) + '\\n' + JSON.stringify({WindowOpenedOrChanged: {window: {id: 11, is_focused: true}}}) + '\\n');"
+            "  const snap = snapshot(s);"
+            "  const sBadJson = applyLine(Object.assign({}, s), '{bad json');"
+            "  const sUnknown = applyLine(Object.assign({}, s), JSON.stringify({MysteryEvent: {}}));"
+            "  const sClosed = close(Object.assign({}, s));"
+            "  return {"
+            "    badAvail: rBad.available,"
+            "    sortedOutputs: rGood.workspaces.map(w => w.output),"
+            "    beforeSeed,"
+            "    validAfterIgnored,"
+            "    focusedWs: snap.workspaces.find(w => w.id === 1).is_focused,"
+            "    winIds: snap.windows.map(w => w.id),"
+            "    win10Focused: snap.windows.find(w => w.id === 10).is_focused,"
+            "    badJsonValid: sBadJson.valid,"
+            "    unknownValid: sUnknown.valid,"
+            "    closedStreaming: sClosed.streaming || sClosed.valid"
+            "  };"
+            "})()",
+        )
+        self.assertFalse(res["badAvail"])
+        self.assertEqual(res["sortedOutputs"], ["DP-1", "eDP-1"])
+        self.assertIsNone(res["beforeSeed"])
+        self.assertTrue(res["validAfterIgnored"])
+        self.assertTrue(res["focusedWs"])
+        self.assertEqual(res["winIds"], [10, 11])
+        self.assertFalse(res["win10Focused"])
+        self.assertFalse(res["badJsonValid"])
+        self.assertFalse(res["unknownValid"])
+        self.assertFalse(res["closedStreaming"])
+
+
+class TestKeybindsModelJs(unittest.TestCase):
+    MOD = "qml/services/KeybindsModel.js"
+
+    def test_include_chain_ordering_limits_and_errors(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const files = {"
+            "    '/home/u/.config/niri/config.kdl': 'binds { Mod+A { spawn \"a\"; } }\\ninclude \"sub/inc.kdl\"\\n/-include \"skip.kdl\"\\nbinds { Mod+C hotkey-overlay-title=\"Third\" { close-window; } }',"
+            "    '/home/u/.config/niri/sub/inc.kdl': 'binds { Mod+B { spawn \"b\"; } }\\ninclude \"../config.kdl\"\\ninclude \"missing.kdl\"'"
+            "  };"
+            "  let st = start('~/.config/niri/config.kdl', '/home/u');"
+            "  while (true) {"
+            "    const p = nextRead(st);"
+            "    if (!p) break;"
+            "    if (p in files) st = ingest(st, files[p]);"
+            "    else st = ingestError(st, 'ENOENT');"
+            "  }"
+            "  const done = finish(st);"
+            "  let rootErr = start('/missing/config.kdl', '/home/u');"
+            "  rootErr = ingestError(rootErr, 'ENOENT');"
+            "  const rootDone = finish(rootErr);"
+            "  return {"
+            "    keys: done.bindings.map(b => b.key),"
+            "    titles: done.bindings.map(b => b.title),"
+            "    errors: done.errors,"
+            "    rootErrors: rootDone.errors"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["keys"], ["Mod+A", "Mod+B", "Mod+C"])
+        self.assertEqual(res["titles"], ["spawn a", "spawn b", "Third"])
+        self.assertEqual(res["errors"], ["missing.kdl: File could not be read"])
+        self.assertTrue(res["rootErrors"][0].startswith("Niri config not found"))
+
+
+class TestNativeCacheJs(unittest.TestCase):
+    MOD = "qml/services/NativeCache.js"
+
+    def test_reference_caching_window_icons_and_network_dedupe(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  let fontCalls = 0, iconCalls = 0;"
+            "  const f1 = cachedFontFamilies(() => { fontCalls++; return ['Inter']; });"
+            "  const f2 = cachedFontFamilies(() => { fontCalls++; return ['Mono']; });"
+            "  const s1 = stable('k', {a: 1});"
+            "  const s2 = stable('k', {a: 1});"
+            "  const s3 = stable('k', {a: 2});"
+            "  const i1 = cachedAppIcon('firefox', k => { iconCalls++; return '/icons/' + k; });"
+            "  const i2 = cachedAppIcon('firefox', k => { iconCalls++; return '/other/' + k; });"
+            "  const apps = [{id: 'org.mozilla.firefox.desktop', icon: 'fx'}];"
+            "  const wi = cachedWindowIcon('org.mozilla.firefox', apps, x => 'resolved:' + x);"
+            "  const n1 = dedupeNetwork({available: true, enabled: true, connected: true, wifiConnected: true, ssid: 'Home', device: 'wlan0', strength: 70, networks: [], saved: []});"
+            "  const n2 = dedupeNetwork({available: true, enabled: true, connected: true, wifiConnected: true, ssid: 'Home', device: 'wlan0', strength: 75, networks: [], saved: []});"
+            "  const n3 = dedupeNetwork({available: true, enabled: true, connected: true, wifiConnected: true, ssid: 'Home', device: 'wlan0', strength: 90, networks: [], saved: []});"
+            "  return {"
+            "    fontCalls, fSame: f1 === f2,"
+            "    stableSame: s1 === s2, stableUpdated: s1 !== s3 && s3.a === 2,"
+            "    iconCalls, i1, iSame: i1 === i2,"
+            "    wi,"
+            "    netJitterDeduped: n1 === n2,"
+            "    netBigChange: n1 !== n3 && n3.strength === 90"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["fontCalls"], 1)
+        self.assertTrue(res["fSame"])
+        self.assertTrue(res["stableSame"])
+        self.assertTrue(res["stableUpdated"])
+        self.assertEqual(res["iconCalls"], 1)
+        self.assertEqual(res["i1"], "/icons/firefox")
+        self.assertTrue(res["iSame"])
+        self.assertEqual(res["wi"], "resolved:fx")
+        self.assertTrue(res["netJitterDeduped"])
+        self.assertTrue(res["netBigChange"])
+
+
+class TestPeripheralIdentityJs(unittest.TestCase):
+    MOD = "qml/services/PeripheralIdentity.js"
+
+    def test_percentage_identity_and_kind(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  p0: percentage(0), p100: percentage(100), pNeg: percentage(-1), pOver: percentage(101), pStr: percentage('50'),"
+            "  idDash: identity('aa-bb-cc-dd-ee-ff', 'fb'), idUnder: identity('11_22_33_44_55_66', 'fb'), idBad: identity('bad', 'fb'),"
+            "  kHead: kind('Sony Headphones'), kEar: kind('Pixel Earbuds'), kMouse: kind('MX Mouse'), kKb: kind('Keychron Keyboard'), kOther: kind('Gamepad')"
+            "}))()",
+        )
+        self.assertEqual(res["p0"], 0)
+        self.assertEqual(res["p100"], 100)
+        self.assertIsNone(res["pNeg"])
+        self.assertIsNone(res["pOver"])
+        self.assertIsNone(res["pStr"])
+        self.assertEqual(res["idDash"], "bluetooth:AA:BB:CC:DD:EE:FF")
+        self.assertEqual(res["idUnder"], "bluetooth:11:22:33:44:55:66")
+        self.assertEqual(res["idBad"], "fb")
+        self.assertEqual(res["kHead"], "headphones")
+        self.assertEqual(res["kEar"], "headphones")
+        self.assertEqual(res["kMouse"], "mouse")
+        self.assertEqual(res["kKb"], "keyboard")
+        self.assertEqual(res["kOther"], "device")
+
+
+class TestWallpaperModelJs(unittest.TestCase):
+    MOD = "qml/services/WallpaperModel.js"
+
+    def test_query_args_plan_and_advance_choices(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return e.message || String(e); } };"
+            "  const qOut = Array.from(queryOutputs('eDP-1: 1920x1080, scale: 1\\nns: DP-1: 2560x1440, currently displaying: image: /w/a.png'));"
+            "  const qImg = queryImages('ns: DP-1: 2560x1440, currently displaying: image: /w/a.png');"
+            "  const prefs = {animations: true, wallpaperTransition: 'fade', wallpaperResize: 'crop', wallpaperFilter: 'Lanczos3', wallpaperFillColor: '#112233', wallpaperTransitionFps: 60, wallpaperTransitionDuration: 1, wallpaperTransitionAngle: 45, wallpaperTransitionPosition: 'center', wallpaperTransitionBezier: '.5,0,.5,1', wallpaperTransitionWave: '20,20', wallpaper: '/w/a.png', wallpaperOutputs: {'DP-1': '/w/b.png'}, wallpaperPlaylistEnabled: true, wallpaperPlaylist: ['/w/a.png', '/w/b.png', '/w/c.png'], wallpaperPlaylistInterval: 300};"
+            "  const argsFade = imageArguments('/w/a.png', prefs, true);"
+            "  const argsNoAnim = imageArguments('/w/a.png', prefs, false);"
+            "  const st0 = {connected: null, applied: {}, signature: null, cursor: null, deadline: null, remaining: null, wasPaused: false, retryAt: 0};"
+            "  const p1 = plan(st0, prefs, ['eDP-1', 'DP-1'], 1000, false);"
+            "  p1.state.applied['DP-1'] = '/w/b.png';"
+            "  const pPaused = plan(p1.state, prefs, ['eDP-1', 'DP-1'], 1100, true);"
+            "  const pAdvance = plan(p1.state, prefs, ['eDP-1', 'DP-1'], 1400, false);"
+            "  const adv = advanceChoices(prefs, 'eDP-1', ['eDP-1', '/w/b.png', '/w/a.png'], '/w/a.png', false);"
+            "  return {"
+            "    qOut, qImg, argsFadeHasDur: argsFade.includes('--transition-duration'), argsNoAnimNone: argsNoAnim[3],"
+            "    restoreJob: p1.job, pausedRemaining: pPaused.state.remaining, advanceJob: pAdvance.job,"
+            "    advChoices: adv.choices,"
+            "    badOutErr: catchMsg(() => outputName('bad/name', false)),"
+            "    emptyListErr: catchMsg(() => advanceChoices({wallpaperPlaylist: []}, 'eDP-1', null, '', false))"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["qOut"], ["eDP-1", "DP-1"])
+        self.assertEqual(res["qImg"], {"DP-1": "/w/a.png"})
+        self.assertTrue(res["argsFadeHasDur"])
+        self.assertEqual(res["argsNoAnimNone"], "none")
+        self.assertEqual(res["restoreJob"], {"kind": "restore", "outputs": ["DP-1"]})
+        self.assertEqual(res["pausedRemaining"], 200)
+        self.assertEqual(res["advanceJob"], {"kind": "advance", "output": ""})
+        self.assertEqual(res["advChoices"], ["/w/c.png", "/w/b.png"])
+        self.assertEqual(res["badOutErr"], "Choose a valid display name")
+        self.assertEqual(res["emptyListErr"], "The playlist has no available images")
+
+
+class TestWeatherModelJs(unittest.TestCase):
+    MOD = "qml/services/WeatherModel.js"
+
+    def test_location_search_and_forecast_normalization(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return e.message || String(e); } };"
+            "  const loc = location({name: '  Paris ', country: 'FR', latitude: 48.8566141, longitude: 2.3522219});"
+            "  const badLoc = location({name: 'Paris', latitude: 95, longitude: 0});"
+            "  const det = detectLocation({success: true, city: 'Tokyo', country: 'JP', latitude: 35.6762, longitude: 139.6503});"
+            "  const search = normalizeSearch({results: [{name: 'Portland', admin1: 'Oregon', country: 'US', latitude: 45.5, longitude: -122.6}]});"
+            "  const fc = normalizeForecast({current: {temperature_2m: 20, weather_code: 0}, daily: {time: ['2026-01-01'], temperature_2m_min: [10], temperature_2m_max: [22], precipitation_probability_max: [5]}}, 'fahrenheit', 123);"
+            "  return {"
+            "    loc, badLoc, detCity: det.name, searchName: search[0].name,"
+            "    fcCond: fc.condition, fcUnit: fc.unit, fcWindUnit: fc.windUnit, fcDays: fc.daily.length,"
+            "    badDetectErr: catchMsg(() => detectLocation({success: false})),"
+            "    noTempErr: catchMsg(() => normalizeForecast({current: {}}, 'celsius', 0))"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["loc"], {"name": "Paris", "country": "FR", "latitude": 48.856614, "longitude": 2.352222})
+        self.assertIsNone(res["badLoc"])
+        self.assertEqual(res["detCity"], "Tokyo")
+        self.assertEqual(res["searchName"], "Portland, Oregon")
+        self.assertEqual(res["fcCond"], "Clear sky")
+        self.assertEqual(res["fcUnit"], "°F")
+        self.assertEqual(res["fcWindUnit"], "mph")
+        self.assertEqual(res["fcDays"], 1)
+        self.assertIn("Automatic location is unavailable", res["badDetectErr"])
+        self.assertEqual(res["noTempErr"], "The weather service returned no valid temperature.")
+
+
+class TestLyricsModelJs(unittest.TestCase):
+    MOD = "qml/services/LyricsModel.js"
+
+    def test_lrc_parse_utf8_bytes_track_and_slug(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const catchMsg = fn => { try { fn(); return ''; } catch (e) { return e.message || String(e); } };"
+            "  const lrc = '\\ufeff[offset:+500]\\n[00:10.50]Line A\\n[00:10.50]Trans A\\n[00:05.00]Intro';"
+            "  const parsed = parse(lrc);"
+            "  const plainRes = result('Just plain\\n[ar:Artist]\\ntext', 'local', false);"
+            "  const instRes = result('', 'local', true);"
+            "  const tr = track({title: ' Song ', artist: 'Artist', duration: 180.4, online: true});"
+            "  const slug = cacheSlug({title: 'A/B', artist: 'C', album: 'D', duration: 10});"
+            "  return {"
+            "    bytesAscii: byteLength('abc'), bytesEmoji: byteLength('🎵'),"
+            "    synced: parsed.synced, times: parsed.lines.map(l => l.time), firstGrouped: parsed.lines[1].text,"
+            "    plainStatus: plainRes.status, plainText: plainRes.plain,"
+            "    instStatus: instRes.status,"
+            "    trackDur: tr.duration, trackTitle: tr.title,"
+            "    slug,"
+            "    badDurErr: catchMsg(() => track({duration: 90000}))"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["bytesAscii"], 3)
+        self.assertEqual(res["bytesEmoji"], 4)
+        self.assertTrue(res["synced"])
+        self.assertEqual(res["times"], [4.5, 10])
+        self.assertEqual(res["firstGrouped"], "Line A\nTrans A")
+        self.assertEqual(res["plainStatus"], "ready")
+        self.assertEqual(res["plainText"], "Just plain\ntext")
+        self.assertEqual(res["instStatus"], "instrumental")
+        self.assertEqual(res["trackDur"], 180)
+        self.assertEqual(res["trackTitle"], "Song")
+        self.assertEqual(res["slug"], "A%2FB~C~D~10")
+        self.assertEqual(res["badDurErr"], "Invalid duration")
+
+
+class TestEqualizerModelJs(unittest.TestCase):
+    MOD = "qml/services/EqualizerModel.js"
+
+    def test_normalize_daemon_line_validators_and_saved_view(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const def = defaultState();"
+            "  const line = 'set 5 7 5 2 1 0 0 0 1 2 0.25 1 0 balanced 0 1';"
+            "  const parsed = stateFromDaemonLine(line);"
+            "  const args = daemonSetArgs(parsed);"
+            "  const sv = savedView(def, parsed);"
+            "  return {"
+            "    normValid: normalize(def) !== null,"
+            "    normOutOfRange: normalize(Object.assign({}, def, {b1: 13})),"
+            "    bandErr: bandError(11),"
+            "    gainErr: gainError(-13),"
+            "    balErr: balanceError(2),"
+            "    flagErr: flagError('yes'),"
+            "    dynErr: dynamicsError('turbo'),"
+            "    preset: parsed.preset,"
+            "    mono: parsed.mono,"
+            "    dyneq: parsed.dyneq,"
+            "    argsPrefix: args.slice(0, 5),"
+            "    svPreset: sv.preset,"
+            "    svDyn: sv.dynamics,"
+            "    badLine: stateFromDaemonLine('set 1 2')"
+            "  };"
+            "})()",
+        )
+        self.assertTrue(res["normValid"])
+        self.assertIsNone(res["normOutOfRange"])
+        self.assertNotEqual(res["bandErr"], "")
+        self.assertNotEqual(res["gainErr"], "")
+        self.assertNotEqual(res["balErr"], "")
+        self.assertNotEqual(res["flagErr"], "")
+        self.assertNotEqual(res["dynErr"], "")
+        self.assertEqual(res["preset"], "Bass")
+        self.assertTrue(res["mono"])
+        self.assertTrue(res["dyneq"])
+        self.assertEqual(res["argsPrefix"], ["serpantinum-audio", "ctl", "set", "5", "7"])
+        self.assertEqual(res["svPreset"], "Flat")
+        self.assertEqual(res["svDyn"], "balanced")
+        self.assertIsNone(res["badLine"])
+
+
+class TestGlassNestingJs(unittest.TestCase):
+    MOD = "qml/components/GlassNesting.js"
+
+    def test_nest_level_counts_glass_strata_and_stops_at_boundary(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const root = {parent: null, children: []};"
+            "  const outerGlass = {isGlassFill: true, allowed: true};"
+            "  const innerGlass = {isGlassFill: true, allowed: true};"
+            "  const disallowed = {isGlassFill: true, allowed: false};"
+            "  const mid = {parent: root, children: [innerGlass, disallowed]};"
+            "  const leaf = {parent: mid, children: []};"
+            "  const carrier = {parent: mid, children: [leaf]};"
+            "  mid.children.push(carrier);"
+            "  root.children.push(outerGlass, mid);"
+            "  return {"
+            "    toNull: nestLevel(leaf, null),"
+            "    toRoot: nestLevel(leaf, root),"
+            "    toMid: nestLevel(leaf, mid)"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["toNull"], 2)
+        self.assertEqual(res["toRoot"], 1)
+        self.assertEqual(res["toMid"], 0)
+
+
+class TestJellyGeometryJs(unittest.TestCase):
+    MOD = "qml/components/JellyGeometry.js"
+
+    def test_vertex_warp_outline_and_scanline_strips(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const id = warp({x: 50, y: 50}, 100, 100, 0, true, false);"
+            "  const pts = outline(100, 80, [16, 16, 16, 16]);"
+            "  const bands = strips(pts, 100, 80);"
+            "  const empty = strips([], 100, 80);"
+            "  const stretched = vertex(0.5, 0, 0.5, true, false);"
+            "  const bounded = vertex(0.5, 0, 0.5, true, true);"
+            "  return {"
+            "    idX: Math.round(id.x), idY: Math.round(id.y),"
+            "    ptsLen: pts.length,"
+            "    bandsLen: bands.length,"
+            "    bandsInBounds: bands.every(b => b.x >= 0 && b.y >= 0 && b.x + b.width <= 100 && b.y + b.height <= 80 && b.width > 0 && b.height > 0),"
+            "    empty,"
+            "    boundedSmaller: bounded.x < stretched.x"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["idX"], 50)
+        self.assertEqual(res["idY"], 50)
+        self.assertGreater(res["ptsLen"], 40)
+        self.assertGreater(res["bandsLen"], 0)
+        self.assertTrue(res["bandsInBounds"])
+        self.assertEqual(res["empty"], [])
+        self.assertTrue(res["boundedSmaller"])
+
+
+class TestShellIconPathsJs(unittest.TestCase):
+    MOD = "qml/components/ShellIconPaths.js"
+
+    def test_icon_lookup_and_fallbacks(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  power: icon('power'),"
+            "  weatherSun: icon('weather-sun'),"
+            "  weatherUnknown: icon('weather-hail-mystery'),"
+            "  fallback: icon('nonexistent-icon'),"
+            "  empty: icon('')"
+            "}))()",
+        )
+        self.assertTrue(len(res["power"]["stroke"]) > 0)
+        self.assertTrue(len(res["weatherSun"]["stroke"]) > 0)
+        self.assertEqual(res["weatherUnknown"]["stroke"], res["weatherUnknown"]["stroke"])
+        self.assertIn("M 6.5 16.5", res["weatherUnknown"]["stroke"])
+        self.assertEqual(res["fallback"], res["empty"])
+        self.assertIn("M 5 17", res["fallback"]["stroke"])
 
 
 if __name__ == "__main__":

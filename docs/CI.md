@@ -20,8 +20,9 @@ test scripts is invoked, wrapped or copied.
 | Workflow | Runner | What it proves |
 | --- | --- | --- |
 | `ci.yml` → `bash` | ubuntu | every shipped `.sh` passes `bash -n` and `shellcheck -S error` |
-| `ci.yml` → `python` | ubuntu | every `.py` under `scripts/` and `ci/` (`rglob`) parses; no undefined names (`ruff --select F821,E9`); `ci/unit/` tests (incl. `test_qml_js_logic.py` via Node.js) pass; `ci/check_mutations.py` kills 6/6 mutants |
-| `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; `docs/STATE.md` budget (`<=150` lines, `<=12 KB`, `<=400` chars/line); `REL:`/`INVARIANT:`/`GOTCHA:` paths and script/doc references in `AGENTS.md`/`docs/` resolve; `scan_test_tampering` rejects skip/only/tautological markers in `ci/unit/` & `ci/check_mutations.py`; `check_architecture.py` + catalog gates pass |
+| `ci.yml` → `python` | ubuntu | every `.py` under `scripts/` and `ci/` (`rglob`) parses; no undefined names (`ruff --select F821,E9`); Node.js runtime verified; `ci/unit/` tests (incl. full QML JS logic via Node.js, `probe_patch` & architecture tests, `pr-integrity` tests) pass; parallel `ci/check_mutations.py` kills 100% of mutants; `check_architecture.py` + catalog gates pass |
+| `ci.yml` → `pr-integrity` | ubuntu (PRs) | `ci/check_pr_integrity.py` blocks deleted/renamed tests, assertion-count drops, `architecture.json` cycle/legacy edge regressions, removed mutants or `killed == total` weakening, new `.qmllint.ini` `disable` entries, and `qml_lint_baseline.json` deletion/inflation |
+| `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code, `ci/`, `.github/`, or `.agents/`; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; `docs/STATE.md` budget (`<=150` lines, `<=12 KB`, `<=400` chars/line); `REL:`/`INVARIANT:`/`GOTCHA:` paths and script/doc references in `AGENTS.md`, `docs/`, and `.agents/skills/*/SKILL.md` resolve; AST `scan_test_tampering` rejects skip/only, zero-assertion tests, tautologies, and swallowed exceptions in `ci/unit/` & `ci/check_mutations.py` |
 | `ci.yml` → `qml-assets` | ubuntu | every literal `assets/…`/`config/…` path in QML/Python resolves to a file; every relative QML directory import resolves |
 | `ci.yml` → `deploy-read-only` | ubuntu | `deploy.sh` no-arg is a dry-run that writes **nothing** (HOME snapshot compared byte-for-byte); `--rollback` of a missing journal fails; `install-fedora.sh` preview is print-only; `deploy.sh --install` refuses to run as root |
 | `fedora.yml` → `qmllint` | `fedora:44` container | every QML file passes the Qt 6 qmllint with `--max-warnings 0` (any warning fails) and the real Quickshell + Qt6 modules installed (Quickshell from the documented COPR when absent from official repos); scope of what counts as a warning is the calibrated `.qmllint.ini` — see "qmllint scope" |
@@ -120,9 +121,10 @@ PR). Inline `// qmllint disable` comments are counted against a one-entry
 allowlist (`qml/services/BluetoothState.qml`, the shipped suppression); a new
 inline suppression outside it fails the run. A Qt5-era qmllint (reports
 "qmllint 1.0", syntax-checks only — observed on a developer host) is refused
-before it can write a zero-finding baseline. While the baseline file is
-absent the ratchet stays unarmed and only prints the proposal; committing
-the reviewed baseline arms it.
+before it can write a zero-finding baseline. The committed
+`ci/qml_lint_baseline.json` (`211` findings across `207` files) arms the
+ratchet in `check` mode, and `scan()` parallelizes per-file `qmllint --json`
+runs with deterministic sorted aggregation.
 
 Info-level diagnostics do not count toward `--max-warnings 0` (verified
 empirically on Qt 6.11.2): they are printed in every CI log as a live audit

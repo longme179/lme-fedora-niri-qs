@@ -1,15 +1,18 @@
-"""Stdlib-only mutation gate: proves unit tests kill realistic bugs in temp copies.
+"""Stdlib-only parallel mutation gate: proves unit tests kill realistic bugs in temp copies.
 
-Never mutates the working tree. Copies target files into a TemporaryDirectory,
-applies 6 realistic mutants across ci/ci_lib.py and pure-JS QML modules, runs
-the corresponding unit test suite, and requires a 100% kill rate.
+Never mutates the working tree. Copies ci/, scripts/, config/, and qml/ into each
+mutant's TemporaryDirectory, applies 20 realistic mutants across Python gates,
+scripts, and pure-JS QML modules, runs the corresponding unit test suites in
+parallel via ThreadPoolExecutor, and requires a 100% kill rate (20/20 killed).
 """
+import concurrent.futures
 import os
 import pathlib
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -36,6 +39,69 @@ MUTANTS = [
         "test": "ci/unit/test_ci_lib.py",
     },
     {
+        "name": "ci_lib.parse_requirements_allow_outside_section",
+        "file": "ci/ci_lib.py",
+        "old": '        if current is None or not re.fullmatch(r"[A-Za-z0-9._+-]+", s):',
+        "new": "        if False:",
+        "test": "ci/unit/test_ci_lib.py",
+    },
+    {
+        "name": "qml_ratchet.drop_new_finding_failure",
+        "file": "ci/qml_ratchet.py",
+        "old": '    if new:\n        print(f"FAIL: {sum(new.values())} new qmllint finding(s); pay the debt or re-baseline with a reason")\n        return 1',
+        "new": '    if False and new:\n        print(f"FAIL: {sum(new.values())} new qmllint finding(s); pay the debt or re-baseline with a reason")\n        return 1',
+        "test": "ci/unit/test_qml_ratchet.py",
+    },
+    {
+        "name": "qml_ratchet.drop_inline_allowlist_enforcement",
+        "file": "ci/qml_ratchet.py",
+        "old": '    if current["inline_disallowlist"]:',
+        "new": '    if False and current["inline_disallowlist"]:',
+        "test": "ci/unit/test_qml_ratchet.py",
+    },
+    {
+        "name": "prefs_store.font_size_skip_bounds",
+        "file": "scripts/prefs_store.py",
+        "old": '    if key == "fontSize" and type(value) is int and 12 <= value <= 20: return value',
+        "new": '    if key == "fontSize" and type(value) is int: return value',
+        "test": "ci/unit/test_prefs_store.py",
+    },
+    {
+        "name": "prefs_store.corrupt_json_allow_overwrite",
+        "file": "scripts/prefs_store.py",
+        "old": "                if self._corrupt: raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
+        "new": "                if False and self._corrupt: raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
+        "test": "ci/unit/test_prefs_store.py",
+    },
+    {
+        "name": "local_ops.notes_skip_symlink_refusal",
+        "file": "scripts/local_ops.py",
+        "old": "    if path.is_symlink() or (path.exists() and not path.is_file()):",
+        "new": "    if False:",
+        "test": "ci/unit/test_local_ops.py",
+    },
+    {
+        "name": "local_ops.calculate_ignore_error",
+        "file": "scripts/local_ops.py",
+        "old": '    if op == "calculate":\n        query = payload.get("query")\n        result = calculate(query)\n        return {"ok": True, "message": result, "query": query}',
+        "new": '    if op == "calculate":\n        query = payload.get("query")\n        try:\n            result = calculate(query)\n        except Exception:\n            result = "0"\n        return {"ok": True, "message": result, "query": query}',
+        "test": "ci/unit/test_local_ops.py",
+    },
+    {
+        "name": "media_ops.gowall_skip_boundary_check",
+        "file": "scripts/media_ops.py",
+        "old": "        or not source.is_relative_to(cache_root)",
+        "new": "        or False",
+        "test": "ci/unit/test_media_ops.py",
+    },
+    {
+        "name": "check_architecture.skip_cycle_reporting",
+        "file": "scripts/check_architecture.py",
+        "old": "    for edge in sorted(current_cycles - cycles.keys()): errors.append('New cycle edge: '+' -> '.join(edge))",
+        "new": "    for edge in []: errors.append('New cycle edge: '+' -> '.join(edge))",
+        "test": "ci/unit/test_architecture_and_probes.py",
+    },
+    {
         "name": "LauncherSearch.js_break_prefix_score",
         "file": "qml/services/LauncherSearch.js",
         "old": "    if (name.startsWith(term)) return 85;",
@@ -45,7 +111,7 @@ MUTANTS = [
     {
         "name": "KeybindsKdl.js_ignore_disabled_nodes",
         "file": "qml/services/KeybindsKdl.js",
-        "old": "            const disabled = kind === \"disabled\";",
+        "old": '            const disabled = kind === "disabled";',
         "new": "            const disabled = false;",
         "test": "ci/unit/test_qml_js_logic.py",
     },
@@ -56,62 +122,109 @@ MUTANTS = [
         "new": "        if (false && state.local[action] > metadata.acknowledged) {",
         "test": "ci/unit/test_qml_js_logic.py",
     },
+    {
+        "name": "Digest.js_drop_sort_keys",
+        "file": "qml/services/Digest.js",
+        "old": "    const keys = Object.keys(value).sort();",
+        "new": "    const keys = Object.keys(value);",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "ControlGridLogic.js_skip_bounds_check",
+        "file": "qml/components/ControlGridLogic.js",
+        "old": "    if (!origin || row < 0 || row >= rows || col < 0 || col + widths[id] > columns) return null;",
+        "new": "    if (!origin) return null;",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "DemoSnapshot.js_drop_volume_clamp",
+        "file": "qml/services/DemoSnapshot.js",
+        "old": "function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, Math.round(Number(v)))); }",
+        "new": "function clamp(v, lo, hi) { return Math.round(Number(v)); }",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "NightLightModel.js_break_midnight_wrap",
+        "file": "qml/services/NightLightModel.js",
+        "old": "    const scheduled = first < last ? (first <= minute && minute < last) : (minute >= first || minute < last);",
+        "new": "    const scheduled = first <= minute && minute < last;",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "NiriModel.js_skip_unknown_event_invalidation",
+        "file": "qml/services/NiriModel.js",
+        "old": "    if (!handler || !isObject(payload) || !handler(state, payload)) { invalidate(state); return true; }",
+        "new": "    if (!handler || !isObject(payload) || !handler(state, payload)) { return false; }",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
 ]
 
-COPY_PATHS = [
-    "ci/ci_lib.py",
-    "ci/unit",
-    "qml/services/ActionPending.js",
-    "qml/services/DemoSnapshot.js",
-    "qml/services/Digest.js",
-    "qml/services/KeybindsKdl.js",
-    "qml/services/LauncherSearch.js",
-    "qml/components/ControlGridLogic.js",
-]
+COPY_DIRS = ("ci", "scripts", "config", "qml")
+COPY_FILES = ("shell.qml",)
 
 
-def _copy_sandbox(dst_root):
-    for rel in COPY_PATHS:
+def _copy_sandbox(dst_root: pathlib.Path) -> None:
+    for rel in COPY_DIRS:
         src = REPO_ROOT / rel
-        dst = dst_root / rel
         if src.is_dir():
-            shutil.copytree(src, dst)
-        else:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            shutil.copytree(src, dst_root / rel)
+    for rel in COPY_FILES:
+        src = REPO_ROOT / rel
+        if src.is_file():
+            shutil.copy2(src, dst_root / rel)
 
 
-def main():
+def _run_mutant(mutant: dict) -> tuple[str, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        _copy_sandbox(root)
+        target = root / mutant["file"]
+        text = target.read_text(encoding="utf-8")
+        if mutant["old"] not in text:
+            return mutant["name"], f"ERROR: mutant anchor not found in {mutant['file']}"
+        target.write_text(text.replace(mutant["old"], mutant["new"], 1), encoding="utf-8")
+
+        env = os.environ.copy()
+        env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", mutant["test"]],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return mutant["name"], "KILLED"
+        return mutant["name"], "SURVIVED"
+
+
+def main() -> int:
+    started = time.monotonic()
+    max_workers = min(len(MUTANTS), max(4, os.cpu_count() or 4))
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for name, status in pool.map(_run_mutant, MUTANTS):
+            results[name] = status
+
     killed = 0
-    for mutant in MUTANTS:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _copy_sandbox(root)
-            target = root / mutant["file"]
-            text = target.read_text(encoding="utf-8")
-            if mutant["old"] not in text:
-                print(f"ERROR: mutant anchor not found for {mutant['name']} in {mutant['file']}")
-                return 2
-            target.write_text(text.replace(mutant["old"], mutant["new"], 1), encoding="utf-8")
-
-            env = os.environ.copy()
-            env["PYTHONPATH"] = str(root / "ci")
-            proc = subprocess.run(
-                [sys.executable, "-m", "unittest", mutant["test"]],
-                cwd=root,
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if proc.returncode != 0:
-                killed += 1
-                print(f"KILLED: {mutant['name']}")
-            else:
-                print(f"SURVIVED: {mutant['name']}")
+    errors = 0
+    for name in sorted(results):
+        status = results[name]
+        if status == "KILLED":
+            killed += 1
+            print(f"KILLED: {name}")
+        elif status == "SURVIVED":
+            print(f"SURVIVED: {name}")
+        else:
+            errors += 1
+            print(f"{status}: {name}")
 
     total = len(MUTANTS)
-    print(f"Mutation score: {killed}/{total} killed")
+    elapsed = time.monotonic() - started
+    print(f"Mutation score: {killed}/{total} killed in {elapsed:.2f}s")
+    if errors:
+        return 2
     return 0 if killed == total else 1
 
 

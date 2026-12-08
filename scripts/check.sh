@@ -5,10 +5,12 @@ set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd -- "$repo_dir"
 # Child interpreters (and focused runs) need the backend modules on the path.
-export PYTHONPATH="$repo_dir/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$repo_dir/scripts:$repo_dir/ci${PYTHONPATH:+:$PYTHONPATH}"
 ./scripts/check-architecture.sh
 python3 scripts/feature_catalog.py --check
+./ci/check_qml_assets.sh
 python3 -m unittest discover -s ci/unit -v
+python3 ci/check_mutations.py
 # tests/ is a local-only working set (untracked since the 2026-11-13 policy): run it where
 # it exists, skip with a note on fresh clones.
 if [ -d tests ]; then

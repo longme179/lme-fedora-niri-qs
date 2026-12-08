@@ -25,7 +25,9 @@ Exit codes: 0 = no new findings, 1 = new findings (red), 3 = unusable input
 (bad JSON, version mismatch, missing baseline) — never a silent pass.
 """
 import argparse
+import concurrent.futures
 import json
+import os
 import re
 import subprocess
 import sys
@@ -90,6 +92,24 @@ def extract_warnings(report) -> list[dict]:
     raise ValueError(f"unexpected qmllint --json report shape: {type(report).__name__}")
 
 
+def _lint_file(root: Path, binary: str, imports: str, relpath: str) -> list[tuple[str, str]]:
+    done = subprocess.run([binary, "--json", "-", "-I", imports, str(root / relpath)],
+                           capture_output=True, text=True, timeout=120)
+    if not done.stdout.strip():
+        raise SystemExit(f"qmllint --json produced empty stdout for {relpath}: {done.stderr[:200]}")
+    try:
+        report = json.loads(done.stdout)
+        entries = extract_warnings(report)
+    except ValueError as err:
+        raise SystemExit(f"qmllint --json produced invalid JSON for {relpath}: {err}: {(done.stderr or done.stdout)[:200]}")
+    results = []
+    for entry in entries:
+        category = (entry.get("type") or "").lower() or "unknown"
+        message = entry.get("message") or ""
+        results.append((fingerprint(category, relpath, message), category))
+    return results
+
+
 def scan(root: Path, binary: str, imports: str) -> dict:
     """One qmllint --json pass over every shipped QML file."""
     files = sorted(str(p.relative_to(root)) for p in root.glob("qml/**/*.qml"))
@@ -98,21 +118,12 @@ def scan(root: Path, binary: str, imports: str) -> dict:
         raise SystemExit("no QML files found — discovery is broken")
     findings = Counter()
     categories = Counter()
-    for relpath in files:
-        done = subprocess.run([binary, "--json", "-", "-I", imports, str(root / relpath)],
-                               capture_output=True, text=True, timeout=120)
-        if not done.stdout.strip():
-            raise SystemExit(f"qmllint --json produced empty stdout for {relpath}: {done.stderr[:200]}")
-        try:
-            report = json.loads(done.stdout)
-            entries = extract_warnings(report)
-        except ValueError as err:
-            raise SystemExit(f"qmllint --json produced invalid JSON for {relpath}: {err}: {(done.stderr or done.stdout)[:200]}")
-        for entry in entries:
-            category = (entry.get("type") or "").lower() or "unknown"
-            message = entry.get("message") or ""
-            findings[fingerprint(category, relpath, message)] += 1
-            categories[category] += 1
+    max_workers = min(8, os.cpu_count() or 4)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for file_results in executor.map(lambda rel: _lint_file(root, binary, imports, rel), files):
+            for fp, category in file_results:
+                findings[fp] += 1
+                categories[category] += 1
     inlines = {}
     for relpath in files:
         hits = [line.strip() for line in (root / relpath).read_text(errors="replace").splitlines()

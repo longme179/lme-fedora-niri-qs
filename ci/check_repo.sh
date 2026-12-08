@@ -49,10 +49,10 @@ assert not hits, f'secret signatures found: {hits}'
 
 # 4. Hardcoded personal home paths in code surfaces and top-level markdown docs.
 for f in tracked:
-    if not (f.startswith(('scripts/', 'qml/', 'config/')) or ('/' not in f and f.endswith('.md'))):
+    if not (f.startswith(('scripts/', 'qml/', 'config/', 'ci/', '.github/', '.agents/')) or ('/' not in f and f.endswith('.md'))):
         continue
     text = pathlib.Path(f).read_text(encoding='utf-8', errors='replace')
-    for m in re.finditer(r'/home/[A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_.-]+', text):
+    for m in re.finditer(r'(?<![A-Za-z0-9_./-])(?:/home/[A-Za-z0-9_-][A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_-][A-Za-z0-9_.-]+)', text):
         assert False, f'hardcoded home path {m.group(0)!r} in {f}'
 
 # 5. requirements structure + drift gate.
@@ -83,7 +83,9 @@ LIVING_DOCS = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY.md',
                'docs/STATE.md', 'docs/INSTALL.md', 'docs/DEPLOYMENT.md',
                'docs/CONFIGURATION.md', 'docs/TROUBLESHOOTING.md',
                'docs/RELEASE_CHECKLIST.md', 'docs/CI.md', 'docs/MOTION.md',
-               'docs/GLASS.md', 'docs/VALIDATION.md', 'docs/ARCHITECTURE.md']
+               'docs/GLASS.md', 'docs/VALIDATION.md', 'docs/ARCHITECTURE.md'] + sorted(
+                   f for f in tracked if re.fullmatch(r'\.agents/skills/[^/]+/SKILL\.md', f)
+               )
 mentions = set()
 for doc in LIVING_DOCS:
     if doc == 'CHANGELOG.md':

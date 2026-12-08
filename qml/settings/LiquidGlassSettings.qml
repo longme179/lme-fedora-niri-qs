@@ -18,7 +18,7 @@ SettingsCard {
     title: "Liquid glass material"
     description: "Simple transparent glass with adjustable blur, noise, and grain. Blur is provided by the niri compositor. Changes save automatically; Reset restores the original glass."
     property string error: ""
-    readonly property bool blurSupported: (ShellState.snapshot.platform || {}).popupBlurSupported === true
+    readonly property bool blurSupported: (ShellState.platform || {}).popupBlurSupported === true
     readonly property string blurSnippetPath: "file://" + (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/lme-shell/liquid-blur.kdl"
     property bool blurSnippetApplied: false
     readonly property string detectedPreset: {
@@ -42,7 +42,7 @@ SettingsCard {
         "Vivid": "Lighter tint with stronger edge: opacity 55%, rim 1.6, edge 1.5, grain 0.002."
     }
     readonly property string blurStatusText: {
-        if (!blurSupported) return "unsupported (niri < 26.04, detected " + ((ShellState.snapshot.platform || {}).niriVersion || "checking…") + ")";
+        if (!blurSupported) return "unsupported (niri < 26.04, detected " + ((ShellState.platform || {}).niriVersion || "checking…") + ")";
         return blurSnippetApplied ? "applied (niri blur snippet saved)" : "pending (save snippet)";
     }
     function save(key, value) { ShellState.run("setting", {key:"liquidGlass", token:key, value:value}); }
@@ -129,7 +129,7 @@ SettingsCard {
         }
         LabelText {
             visible: !root.blurSupported; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
-            text: "Compositor blur needs niri 26.04+ (running: " + ((ShellState.snapshot.platform || {}).niriVersion || "checking…") + "). Glass tint, edge highlight, edge width, and grain still work without it."
+            text: "Compositor blur needs niri 26.04+ (running: " + ((ShellState.platform || {}).niriVersion || "checking…") + "). Glass tint, edge highlight, edge width, and grain still work without it."
         }
         Repeater {
             model: root.blurSupported ? ["passes","offset"] : []

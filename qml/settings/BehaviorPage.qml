@@ -8,7 +8,7 @@ ColumnLayout {
     spacing: 20
     SettingsCard {
         id: saver
-        readonly property var state: ShellState.snapshot.batterySaver || {}
+        readonly property var state: ShellState.batterySaver || {}
         title: "Battery saver"
         description: "Temporarily use opaque Material surfaces, no blur or animations, displays at up to 1920 × 1080 / 60 Hz, and your available power-saving profile. Turning it off restores your previous shell, display, brightness and power settings. Unsupported hardware is reported below."
         RowLayout {

@@ -12,27 +12,31 @@ import "../theme"
 ColumnLayout {
     id: root
     spacing: 20
-    readonly property var palette: ShellState.snapshot.palettePreview || {colors:{},path:""}
-    readonly property var paletteSinks: ShellState.snapshot.paletteSinks || {}
+    readonly property var palette: ShellState.palettePreview || {colors:{},path:""}
+    readonly property var paletteSinks: ShellState.paletteSinks || {}
     readonly property string targetOutput: ShellState.preferences.wallpaperPlaylistOutput || ""
     readonly property var outputs: ["",...new Set([...Quickshell.screens.map(s=>s.name),...Object.keys(ShellState.preferences.wallpaperOutputs || {}),...(targetOutput ? [targetOutput] : [])])]
     readonly property string currentWallpaper: (ShellState.preferences.wallpaperOutputs || {})[targetOutput] || ShellState.preferences.wallpaper || ""
     readonly property string palettePath: selectedPath || currentWallpaper
-    readonly property var transitions: ShellState.snapshot.wallpaperTransitions || ["fade"]
+    readonly property var transitions: ShellState.wallpaperTransitions || ["fade"]
     readonly property bool wallpaperBusy: !!ShellState.pendingActions.wallpaper || !!ShellState.pendingActions.wallpaperResetOutput || !!ShellState.pendingActions.wallpaperNext
     readonly property var schemes: Theme.paletteSchemes
     readonly property bool previewMatches: palette.path === palettePath && ["paletteScheme", "paletteMode", "paletteContrast"].every(key => palette[key] === ShellState.preferences[key])
     property bool presented: true
     property string query: ""
     property string selectedPath: ""
-    readonly property var library: ShellState.snapshot.wallpaperLibrary || {entries: []}
+    readonly property var library: ShellState.wallpaperLibrary || {entries: []}
     readonly property var entries: (library.entries || []).filter(e => e.name.toLowerCase().includes(query.toLowerCase()))
     function scan(path) {
         if (!path.trim()) return;
         ShellState.run("setting", {key: "wallpaperFolder", value: path});
         ShellState.run("wallpaperScan", {folder: path});
     }
-    function initialize() { if (presented && ShellState.backendReady && (ShellState.preferences.wallpaperFolder || ShellState.demo)) ShellState.run("wallpaperScan", {folder: ShellState.preferences.wallpaperFolder}); }
+    function initialize() {
+        if (!presented) return;
+        MediaOpsState.refreshSinks();
+        if (ShellState.backendReady && (ShellState.preferences.wallpaperFolder || ShellState.demo)) ShellState.run("wallpaperScan", {folder: ShellState.preferences.wallpaperFolder});
+    }
     Component.onCompleted: initialize()
     onPresentedChanged: if (presented) initialize()
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.initialize(); } }

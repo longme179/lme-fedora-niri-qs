@@ -187,7 +187,7 @@ Item {
         Tile {
             objectName: "batterySaverTile"
             label: "Battery saver"; iconName: "battery"; accent: Theme.green
-            readonly property var state: ShellState.snapshot.batterySaver || {}
+            readonly property var state: ShellState.batterySaver || {}
             active: ShellState.batterySaverActive
             detail: state.busy ? "Applying changes…" : state.error ? "Needs attention · Settings" : active ? "Saving power" : "Normal settings"
             enabled: ShellState.backendReady && !state.busy && !ShellState.pendingActions.batterySaver
@@ -198,7 +198,7 @@ Item {
         id: nightLightModule
         Tile {
             label: "Night Light"; iconName: "weather-sun"; accent: Theme.yellow
-            readonly property var night: ShellState.snapshot.nightLight || {}
+            readonly property var night: ShellState.nightLight || {}
             active: !!night.active
             detail: night.error ? "Needs attention · Settings" : night.active ? (night.temperature || 4500) + " K" : ShellState.preferences.nightLightEnabled ? "Scheduled" : "Turned off"
             onClicked: if (night.error || night.available === false) ShellState.openSettingsPage("nightLight"); else ShellState.run("setting", {key: "nightLightEnabled", value: !ShellState.preferences.nightLightEnabled})

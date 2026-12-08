@@ -22,7 +22,13 @@ QtObject {
     readonly property var networkConnections: NativeState.networkConnections(snapshot.networkConnections) // Q3: native saved connections (NetworkInventoryState.qml)
     readonly property var keybinds: NativeState.keybinds(snapshot.keybinds) // Q4: native keybinding viewer (KeybindsState.qml)
     readonly property var niri: NativeState.niri(snapshot.niri, draggingWindow) // Q4: native niri event-stream section (NiriState.qml)
-    readonly property var displays: NativeState.displays(snapshot.displays) // Q4: native display refresh (DisplayState.qml)
+    readonly property var displays: {
+        const base = NativeState.displays(snapshot.displays); // Q4: native display refresh (DisplayState.qml)
+        if (!backendDemo && ((PlatformState.displays || {}).preview || {}).status === "pending") {
+            return Object.assign({}, base, {preview: PlatformState.displays.preview});
+        }
+        return base;
+    }
     readonly property var mirror: NativeState.mirror(snapshot.mirror) // Q4: native mirroring (MirrorState.qml)
     readonly property var nightLight: NativeState.nightLight(snapshot.nightLight) // Q4: native Night Light (NightLightState.qml)
     readonly property var idle: NativeState.idle(snapshot.idle) // Q4: native idle profiles (IdleState.qml)
@@ -30,11 +36,20 @@ QtObject {
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
     readonly property var preferences: (!backendDemo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
-    readonly property bool batterySaverActive: (snapshot.batterySaver || {}).active === true; readonly property bool reducedTransparency: preferences.reducedTransparency === true
+    readonly property var platform: !backendDemo ? PlatformState.platform : (snapshot.platform || {niriVersion: "Checking…", popupBlurSupported: false})
+    readonly property var batterySaver: !backendDemo ? PlatformState.batterySaver : (snapshot.batterySaver || {})
+    readonly property var wallpaperLibrary: !backendDemo ? MediaOpsState.wallpaperLibrary : (snapshot.wallpaperLibrary || {entries: []})
+    readonly property var palettePreview: !backendDemo ? MediaOpsState.palettePreview : (snapshot.palettePreview || {colors: {}, path: ""})
+    readonly property var paletteSinks: !backendDemo ? MediaOpsState.paletteSinks : (snapshot.paletteSinks || {})
+    readonly property var imageUtilities: !backendDemo ? MediaOpsState.imageUtilities : (snapshot.imageUtilities || {themes: [], images: [], colors: []})
+    readonly property var wallpaperTransitions: !backendDemo ? MediaOpsState.wallpaperTransitions : (snapshot.wallpaperTransitions || ["fade"])
+    readonly property var launchpadJobs: !backendDemo ? LocalOpsState.launchpadJobs : (snapshot.launchpadJobs || {})
+    readonly property var notificationHistory: !backendDemo ? LocalOpsState.notificationHistory : (snapshot.notificationHistory || [])
+    readonly property bool batterySaverActive: (root.batterySaver || {}).active === true; readonly property bool reducedTransparency: preferences.reducedTransparency === true
     readonly property string shellName: preferences.shellName || "LME Shell"
-    readonly property bool popupBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle !== "liquid" && preferences.popupBlur !== false && (snapshot.platform || {}).popupBlurSupported === true
-    readonly property bool liquidBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle === "liquid" && (snapshot.platform || {}).popupBlurSupported === true
-    readonly property bool barBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.barBlur !== false && (snapshot.platform || {}).popupBlurSupported === true
+    readonly property bool popupBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle !== "liquid" && preferences.popupBlur !== false && (root.platform || {}).popupBlurSupported === true
+    readonly property bool liquidBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle === "liquid" && (root.platform || {}).popupBlurSupported === true
+    readonly property bool barBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.barBlur !== false && (root.platform || {}).popupBlurSupported === true
     readonly property var legacyPanels: ["launchpad", "launcher", "control", "power", "settings", "tray", "overview", "activity", "wifi"]
     property string panelKind: "control"
     property bool launchpadOpen: false
@@ -275,7 +290,12 @@ QtObject {
         // The built-in Polkit agent also closes panels for requests from apps.
         if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
         if (!backendDemo) {
-            const owner = (!backendDemo && StorageState.handles(action)) ? StorageState : ((!backendDemo && !settingsApp) ? nativeOwner(action) : null);
+            let owner = StorageState.handles(action) ? StorageState : (!settingsApp ? nativeOwner(action) : null);
+            if (!owner) {
+                if (MediaOpsState.handles(action)) owner = MediaOpsState;
+                else if (PlatformState.handles(action)) owner = PlatformState;
+                else if (LocalOpsState.handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear")) owner = LocalOpsState;
+            }
             if (owner) {
                 // The context carries the merged system (backend-fed transitional keys like
                 // the charging section and rfkill flags), the merged niri lists and the
@@ -294,7 +314,7 @@ QtObject {
                     catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return; }
                     pendingState = sent;
                     pendingActions = sent.pending;
-                    owner.perform(action, payload || {}, (ok, message) => nativeDone(action, ok, message), context);
+                    owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra), context);
                     return;
                 }
             }
@@ -305,10 +325,10 @@ QtObject {
     // must not be waited for (ActionPending.settled) and the result surfaces like a backend
     // result — routine actions stay toast-silent exactly like accept()'s result path.
     readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
-    function nativeDone(action, ok, message) {
+    function nativeDone(action, ok, message, extra) {
         pendingState = Pending.settled(pendingState, action);
         pendingActions = pendingState.pending;
-        const result = {action: action, ok: ok, message: message, pending: false};
+        const result = Object.assign({action: action, ok: ok, message: message, pending: false}, extra || {});
         lastResult = result;
         if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
         if (message && (!ok || (!routineActions.includes(action) && (!settingsApp || action !== "setting")))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }

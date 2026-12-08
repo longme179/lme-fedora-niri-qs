@@ -163,6 +163,9 @@
   "qml/settings/SettingsRegistry.qml"
  ],
  "hosts": [
+  "scripts/media_ops.py",
+  "scripts/platform_ops.py",
+  "scripts/local_ops.py",
   "scripts/memory_workload.py",
   "scripts/desktop_backend.py",
   "scripts/memory_report.py",

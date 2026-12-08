@@ -7,15 +7,17 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 ## Current baseline
 
 - `main` post PR #220: **71.5% QML-side runtime**; all Q1–Q5 families own their native flows,
-  and **Q6 Leg 1 (`D1(b)` standalone `scripts/prefs_store.py` + `StorageState.qml` `"setting"` routing)**
-  is complete. Next = **Q6 Leg 2** (storage/settings documents & feature/widget metadata).
+  **Q6 Leg 1 (`D1(b)` standalone `scripts/prefs_store.py` + `StorageState.qml`)** and **Q6 Leg 2
+  (2a capture/recording/catalog + 2b one-shot `MediaOpsState`/`PlatformState`/`LocalOpsState`)** are
+  complete. **ONLY Q6 Leg 3 (retiring `desktop_backend.py` & ~45 fallback `.py` files)** remains.
 - **PR #216**: zero-idle CPU & UI polish (`PageHost`/`PanelStage` retained pages, `MediaAmbient` idle fix).
 - **PR #217**: suspend/lock hardening (`LockState`, `qml/features/lock/`, `prepare-sleep`/`resume` handshake).
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`feat/q6-leg1-standalone-prefs-store`)**: Q6 Leg 1 (`D1(b)` standalone
-  `scripts/prefs_store.py` + `StorageState.qml` native `"setting"` routing in shell & Settings).
+- **Current branch (`feat/q6-leg2b-remaining-one-shots`)**: Q6 Leg 2b — remaining one-shot
+  services (`MediaOpsState.qml`, `PlatformState.qml`, `LocalOpsState.qml` + `media_ops.py`,
+  `platform_ops.py`, `local_ops.py`) and live `ShellState.*` UI projections; only Q6 Leg 3 remains.
 
 ## Approved next phase: Q6 (retiring `desktop_backend.py`)
 

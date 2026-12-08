@@ -163,6 +163,77 @@ class MediaOpsTests(unittest.TestCase):
                     self.assertTrue(applied_path.is_file())
                     self.assertTrue(applied_path.resolve().is_relative_to((data_dir / "lme-shell/wallpapers").resolve()))
 
+    def test_appearance_save_apply_delete_and_palette_preset_reset(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = pathlib.Path(tmpdir) / "config"
+            state = pathlib.Path(tmpdir) / "state"
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg), "XDG_STATE_HOME": str(state)}):
+                preset_res = media_ops.dispatch("palettePreset", {"id": "lme-dracula"})
+                self.assertTrue(preset_res["ok"])
+                self.assertEqual(preset_res["preferences"]["paletteSource"], "preset")
+
+                save_res = media_ops.dispatch("appearanceSave", {"name": "Work"})
+                self.assertEqual(save_res["message"], "Appearance profile saved")
+                self.assertTrue(any(p["name"] == "Work" for p in save_res["preferences"]["appearanceProfiles"]))
+
+                reset_res = media_ops.dispatch("paletteReset", {})
+                self.assertEqual(reset_res["message"], "Dracula palette restored; element overrides preserved")
+                self.assertEqual(reset_res["preferences"]["paletteSource"], "dracula")
+
+                apply_res = media_ops.dispatch("appearanceApply", {"name": "Work"})
+                self.assertEqual(apply_res["message"], "Appearance profile applied")
+                self.assertEqual(apply_res["preferences"]["paletteSource"], "preset")
+
+                del_res = media_ops.dispatch("appearanceDelete", {"name": "Work"})
+                self.assertEqual(del_res["message"], "Appearance profile deleted")
+                self.assertFalse(any(p["name"] == "Work" for p in del_res["preferences"]["appearanceProfiles"]))
+
+                with self.assertRaises(ValueError):
+                    media_ops.dispatch("appearanceDelete", {"name": "Dracula"})
+
+    def test_settings_export_and_import_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            cfg = tmp / "config"
+            state = tmp / "state"
+            export_path = tmp / "export.json"
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg), "XDG_STATE_HOME": str(state)}):
+                exp = media_ops.dispatch("settingsExport", {"path": str(export_path), "kind": "backup"})
+                self.assertTrue(exp["ok"])
+                self.assertTrue(export_path.is_file())
+                imp = media_ops.dispatch("settingsImport", {"path": str(export_path)})
+                self.assertTrue(imp["ok"])
+                self.assertIn("Imported settings.", imp["message"])
+
+    def test_palette_sink_status_and_synchronous_kitty_sync(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            cfg = tmp / "config"
+            state = tmp / "state"
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg), "XDG_STATE_HOME": str(state)}):
+                media_ops.palette_sinks._config = None
+                st0 = media_ops.dispatch("paletteSinkStatus", {})
+                self.assertFalse(st0["paletteSinks"]["kitty"]["enabled"])
+
+                media_ops.dispatch("palettePreset", {"id": "lme-dracula"})
+                sync_res = media_ops.dispatch("paletteSinkSync", {"enabled": True, "include": True})
+                self.assertTrue(sync_res["ok"])
+                self.assertTrue(sync_res["paletteSinks"]["kitty"]["enabled"])
+                self.assertEqual(sync_res["paletteSinks"]["kitty"]["file"], "written")
+                self.assertTrue((cfg / "kitty" / "lme-palette.conf").is_file())
+                self.assertIn("include lme-palette.conf", (cfg / "kitty" / "kitty.conf").read_text(encoding="utf-8"))
+
+                media_ops.palette_sinks._config = None
+                st1 = media_ops.dispatch("paletteSinkStatus", {})
+                self.assertTrue(st1["paletteSinks"]["kitty"]["enabled"])
+                self.assertEqual(st1["paletteSinks"]["kitty"]["include"], "present")
+                self.assertEqual(st1["paletteSinks"]["kitty"]["file"], "written")
+
+                undo_res = media_ops.dispatch("paletteSinkUndo", {})
+                self.assertTrue(undo_res["ok"])
+                self.assertFalse(undo_res["paletteSinks"]["kitty"]["enabled"])
+                self.assertFalse((cfg / "kitty" / "lme-palette.conf").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,10 @@
 """Stdlib-only parallel mutation gate: proves unit tests kill realistic bugs in temp copies.
 
 Never mutates the working tree. Copies ci/, scripts/, config/, and qml/ into each
-mutant's TemporaryDirectory, applies 20 realistic mutants across Python gates,
-scripts, and pure-JS QML modules, runs the corresponding unit test suites in
-parallel via ThreadPoolExecutor, and requires a 100% kill rate (20/20 killed).
+mutant's TemporaryDirectory, applies 22 realistic mutants across Python gates,
+scripts, QML action dispatch contracts, and pure-JS QML modules, runs the
+corresponding unit test suites in parallel via ThreadPoolExecutor, and requires
+a 100% kill rate (22/22 killed).
 """
 import concurrent.futures
 import os
@@ -156,6 +157,20 @@ MUTANTS = [
         "old": "    if (!handler || !isObject(payload) || !handler(state, payload)) { invalidate(state); return true; }",
         "new": "    if (!handler || !isObject(payload) || !handler(state, payload)) { return false; }",
         "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "platform_ops.drop_poweroff_op",
+        "file": "scripts/platform_ops.py",
+        "old": '    if op == "poweroff":',
+        "new": '    if op == "__removed_poweroff__":',
+        "test": "ci/unit/test_action_dispatch_contract.py",
+    },
+    {
+        "name": "PlatformState.qml_drop_poweroff_action",
+        "file": "qml/services/PlatformState.qml",
+        "old": '"poweroff", "reboot", "suspend", "logout", "openSettings", "desktopEdit",',
+        "new": '"reboot", "suspend", "logout", "openSettings", "desktopEdit",',
+        "test": "ci/unit/test_action_dispatch_contract.py",
     },
 ]
 

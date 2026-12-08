@@ -7,6 +7,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
 
 import idle_control  # noqa: E402
+import platform_ops  # noqa: E402
 
 
 class WaitPostLockSettleTests(unittest.TestCase):
@@ -63,6 +64,44 @@ class PrepareSleepTests(unittest.TestCase):
 
         settle_mock.assert_called_once()
         self.assertEqual(settle_mock.call_args[0][1], idle_control.POST_SECURE_INPUT_SETTLE)
+
+
+class PlatformOpsSuspendTests(unittest.TestCase):
+    def test_suspend_calls_prepare_sleep_when_not_secure(self):
+        with mock.patch.object(platform_ops.CommandRunner, "run", return_value="") as run_mock, \
+             mock.patch("platform_ops.idle_control.lock_ipc", return_value="unlocked"), \
+             mock.patch("platform_ops.idle_control.prepare_sleep") as prep_mock, \
+             mock.patch("platform_ops.idle_control.wait_post_lock_settle") as settle_mock:
+            res = platform_ops.dispatch("suspend", {"lockBeforeSleep": True})
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["message"], "Suspend requested after locking")
+        prep_mock.assert_called_once_with()
+        settle_mock.assert_not_called()
+        run_mock.assert_called_once_with("systemctl", "suspend", timeout=30)
+
+    def test_suspend_settles_when_already_secure(self):
+        with mock.patch.object(platform_ops.CommandRunner, "run", return_value="") as run_mock, \
+             mock.patch("platform_ops.idle_control.lock_ipc", return_value="secure"), \
+             mock.patch("platform_ops.idle_control.prepare_sleep") as prep_mock, \
+             mock.patch("platform_ops.idle_control.wait_post_lock_settle") as settle_mock:
+            res = platform_ops.dispatch("suspend", {"lockBeforeSleep": True})
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["message"], "Suspend requested after locking")
+        prep_mock.assert_not_called()
+        settle_mock.assert_called_once_with(duration=idle_control.POST_SECURE_INPUT_SETTLE)
+        run_mock.assert_called_once_with("systemctl", "suspend", timeout=30)
+
+    def test_suspend_falls_back_to_secure_lock_when_ipc_unavailable(self):
+        with mock.patch.object(platform_ops.CommandRunner, "run", return_value="") as run_mock, \
+             mock.patch("platform_ops.idle_control.lock_ipc", return_value=None), \
+             mock.patch("platform_ops.idle_control.secure_lock") as lock_mock, \
+             mock.patch("platform_ops.idle_control.wait_post_lock_settle") as settle_mock:
+            res = platform_ops.dispatch("suspend", {"lockBeforeSleep": True})
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["message"], "Suspend requested after locking")
+        lock_mock.assert_called_once_with()
+        settle_mock.assert_called_once_with(duration=0.35)
+        run_mock.assert_called_once_with("systemctl", "suspend", timeout=30)
 
 
 if __name__ == "__main__":

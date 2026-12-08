@@ -18,11 +18,13 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`feat/ci-hardening-complete`)**: Added
-  `.agents/skills/honest-testing/SKILL.md`, AST-based `ci_lib.scan_test_tampering` (Check #10),
-  `ci/check_pr_integrity.py` (`pr-integrity` job), armed `211`-finding `ci/qml_lint_baseline.json`
-  ratchet (parallel `scan()`), Node.js QML JS + `probe_patch` unit tests, and expanded parallel
-  `ci/check_mutations.py` (100% kill gate).
+- **Current branch (`fix/restore-actions-settings-and-dispatch-gate`)**: Added
+  `ci/unit/test_action_dispatch_contract.py` (live-shell & `settingsApp === true` QML action
+  dispatch + `scripts/*_ops.py` parity + zero `ShellState.backend` gate) and expanded
+  `ci/check_mutations.py` to 22 mutants (`22/22` kill gate), building on
+  `.agents/skills/honest-testing/SKILL.md`, AST `ci_lib.scan_test_tampering`,
+  `ci/check_pr_integrity.py`, `ci/qml_lint_baseline.json` (`211` findings), and Node.js QML JS
+  unit tests.
 
 ## Completed Q6 architecture
 

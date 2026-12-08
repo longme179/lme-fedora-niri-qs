@@ -14,6 +14,8 @@ Region {
     property Item surface: null
     readonly property Rectangle plate: (surface && "item" in surface ? surface.item : surface) as Rectangle
     property bool popup: false
+    property real sourceOpacity: 1
+    property real opacityThreshold: 0.35
     readonly property var hostWindow: surface ? surface.QsWindow.window : null
     readonly property var geometryItems: {
         const items = [];
@@ -42,11 +44,15 @@ Region {
         // (the reopen-murk). Battery saver/reduced transparency keep both paths off.
         if ((!Theme.liquidGlass && !ShellState.popupBlurEnabled) || !surface || !hostWindow || !hostWindow.visible) return Qt.rect(0, 0, 0, 0);
         // Region.item does not watch ancestor transforms; follow the existing springs without a timer.
+        let alpha = 1;
         for (const item of geometryItems) {
             if (!item.visible || item.opacity <= 0) return Qt.rect(0, 0, 0, 0);
+            alpha *= item.opacity;
             void item.x; void item.y; void item.width; void item.height;
             void item.scale; void item.rotation; void item.transformOrigin;
         }
+        // Math.min avoids squaring opacity when a Popup host forwards it onto QQuickPopupItem.
+        if (Math.min(sourceOpacity, alpha) < opacityThreshold) return Qt.rect(0, 0, 0, 0);
         for (const transform of transforms) {
             if (transform.x !== undefined) void transform.x;
             if (transform.y !== undefined) void transform.y;

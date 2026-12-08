@@ -20,7 +20,7 @@ Popup {
     readonly property real progress: Theme.springMotion ? spring.value : curveProgress
     readonly property real fadeWindow: Math.max(.05, Number(Theme.activeMotionPreset.fadeWindow) || .35)
     readonly property Item surface: background ? background.parent : contentItem ? contentItem.parent : null
-    readonly property Region glassBlurRegion: SurfaceBlurRegion { surface: root.positioned ? root.background : null; popup: true }
+    readonly property Region glassBlurRegion: SurfaceBlurRegion { surface: root.positioned ? root.background : null; sourceOpacity: root.opacity; popup: true }
     opacity: !positioned ? 0 : Theme.animations ? Math.max(0, Math.min(1, progress / fadeWindow)) : 1
     popupType: Popup.Item
     MotionValue {
@@ -80,6 +80,11 @@ Popup {
         id: curve; target: root; property: "curveProgress"
         duration: root.requested ? Theme.slideDuration : Theme.exitDuration
         easing.type: Easing.BezierSpline; easing.bezierCurve: root.requested ? Theme.effectsCurve : Theme.exitCurve
+    }
+    Connections {
+        target: root.parent
+        function onEnabledChanged() { if (root.parent && !root.parent.enabled && root.visible) root.close(); }
+        function onVisibleChanged() { if (root.parent && !root.parent.visible && root.visible) root.close(); }
     }
     Connections {
         target: Theme

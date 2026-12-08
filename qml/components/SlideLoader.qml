@@ -52,6 +52,7 @@ Loader {
     // Scale also deforms the translation; include travel before declaring a popup off-screen.
     readonly property real overdraw: Math.max(width, height) * Math.abs(elasticity.strain) + Math.max(width, height, Math.abs(offsetX), Math.abs(offsetY)) * Math.abs(Theme.deformation * revealDelta) + 2
     readonly property bool outsideViewport: parent && (x + offsetX + width + overdraw < 0 || x + offsetX - overdraw > parent.width || y + offsetY + height + overdraw < 0 || y + offsetY - overdraw > parent.height)
+    readonly property bool invisibleClose: localReveal && !shown && (!Theme.animations || progress <= 0.015)
     active: mounted
     // Incubate content across frames so mounting a heavy panel never blocks the UI.
     asynchronous: true
@@ -83,8 +84,8 @@ Loader {
     }
     function finishClose() {
         if (warmupActive || shown || !mounted) return;
-        // Off-screen content need not wait for the spring's sub-pixel settling tail.
-        if (!localReveal ? !outsideViewport && transitioning : transitioning) return;
+        // Off-screen or faded-out content need not wait for the spring's sub-pixel settling tail.
+        if (!localReveal ? !outsideViewport && transitioning : !invisibleClose && transitioning) return;
         if (keepAlive) {
             dormant = true;
             pendingSwap = false;
@@ -236,6 +237,7 @@ Loader {
         motion.to = to; motion.start();
     }
     onOutsideViewportChanged: if (outsideViewport) Qt.callLater(finishClose)
+    onInvisibleCloseChanged: if (invisibleClose && mounted && !dormant) Qt.callLater(finishClose)
     function replay() {
         if (Theme.springMotion) spring.snapTo(0); else progress = 0;
         if (shown) {

@@ -22,7 +22,7 @@ QtObject {
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
     readonly property bool backendDemo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
         || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool live: !backendDemo && !settingsApp
+    readonly property bool live: !backendDemo
 
     // display_control.py's directory: runtime, else state, else the home fallback.
     readonly property string journalDirectory: {

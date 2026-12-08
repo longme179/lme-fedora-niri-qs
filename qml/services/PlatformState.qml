@@ -28,11 +28,16 @@ QtObject {
     property var rfkill: ({softBlocked: false, hardBlocked: false})
     property var processes: []
     property int processCount: 0
+    property var recording: ({active: false, owned: false, preparing: false, finishing: false, elapsed: 0, error: ""})
     property bool ready: false
 
     readonly property string scriptPath: Quickshell.shellPath("scripts/platform_ops.py")
+    readonly property string recordingScriptPath: Quickshell.shellPath("scripts/screen_recording.py")
     readonly property var handledActions: [
-        "platformRefresh", "displayApply", "displayConfirm", "displayRevert", "batterySaver", "glassBlurApply", "powerProfile"
+        "platformRefresh", "displayApply", "displayConfirm", "displayRevert",
+        "batterySaver", "glassBlurApply", "powerProfile",
+        "poweroff", "reboot", "suspend", "logout", "openSettings", "desktopEdit",
+        "recordStart", "recordStop"
     ]
 
     Component.onCompleted: refresh()
@@ -108,6 +113,51 @@ QtObject {
         try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
     }
 
+    property Process recordProcess: Process {
+        id: recordProc
+        stdinEnabled: true
+        property var startDone: null
+        property var stopDone: null
+        property bool stopRequested: false
+        property string lastMessage: ""
+        stdout: SplitParser {
+            onRead: line => {
+                const text = String(line || "").trim();
+                if (!text) return;
+                let parsed = null;
+                try { parsed = JSON.parse(text); } catch (_) { return; }
+                if (!parsed || typeof parsed !== "object") return;
+                if (parsed.message) recordProc.lastMessage = String(parsed.message);
+                const snap = (parsed.recording && typeof parsed.recording === "object") ? parsed.recording : parsed;
+                if (snap.active !== undefined || snap.preparing !== undefined || snap.finishing !== undefined || snap.error !== undefined) {
+                    root.recording = Object.assign({active: false, owned: false, preparing: false, finishing: false, elapsed: 0, error: ""}, snap);
+                }
+                if (recordProc.startDone && (root.recording.active || parsed.ok === false)) {
+                    const cb = recordProc.startDone;
+                    recordProc.startDone = null;
+                    const ok = parsed.ok !== false && !!root.recording.active;
+                    cb(ok, ok ? (recordProc.lastMessage || "") : (root.recording.error || recordProc.lastMessage || "Recording failed."));
+                }
+            }
+        }
+        stderr: SplitParser { onRead: line => { } }
+        onExited: (code, status) => {
+            const sDone = recordProc.startDone;
+            const eDone = recordProc.stopDone;
+            recordProc.startDone = null;
+            recordProc.stopDone = null;
+            recordProc.stopRequested = false;
+            if (root.recording && (root.recording.active || root.recording.preparing || root.recording.finishing)) {
+                root.recording = Object.assign({}, root.recording, {active: false, owned: false, preparing: false, finishing: false});
+            }
+            if (sDone) sDone(false, (root.recording && root.recording.error) || recordProc.lastMessage || "Recording failed.");
+            if (eDone) {
+                const ok = code === 0 && !(root.recording && root.recording.error);
+                eDone(ok, ok ? (recordProc.lastMessage || "Recording saved.") : ((root.recording && root.recording.error) || recordProc.lastMessage || "Failed to stop recording."));
+            }
+        }
+    }
+
     function handles(action) {
         return handledActions.includes(action);
     }
@@ -118,6 +168,31 @@ QtObject {
 
     function perform(action, request, done, context) {
         const payload = Object.assign({}, request || {});
+        if (action === "recordStart") {
+            if (recordProcess.running) {
+                if (done) done(false, "A shell recording is already preparing or running.");
+                return;
+            }
+            recordProcess.startDone = done || null;
+            recordProcess.stopDone = null;
+            recordProcess.stopRequested = false;
+            recordProcess.lastMessage = "";
+            root.recording = {active: false, owned: false, preparing: true, finishing: false, elapsed: 0, error: ""};
+            recordProcess.command = ["python3", "-u", recordingScriptPath, "--run-session", "--payload", JSON.stringify(payload)];
+            recordProcess.running = true;
+            return;
+        }
+        if (action === "recordStop") {
+            if (!recordProcess.running) {
+                if (done) done(false, "No recording owned by this shell is running.");
+                return;
+            }
+            recordProcess.stopRequested = true;
+            recordProcess.stopDone = done || null;
+            root.recording = Object.assign({}, root.recording || {}, {finishing: true});
+            recordProcess.write("stop\n");
+            return;
+        }
         if (action === "batterySaver") {
             root.batterySaver = Object.assign({}, root.batterySaver || {}, {busy: true, error: ""});
         }

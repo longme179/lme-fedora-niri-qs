@@ -8,6 +8,8 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
+import subprocess
 
 from command_runner import CommandRunner
 from content_types import MAX_TEXT
@@ -109,9 +111,56 @@ def dispatch(op: str, payload: dict) -> dict:
             raise ValueError("Launchpad is disabled")
         lp = Launchpad()
         key = payload.get("id")
-        lp.run(key, prefs.values["launchpadEntries"], prefs.values["terminal"], payload.get("mode"))
-        job = lp.snapshot().get(key, {})
-        return {"ok": True, "message": "Launchpad command started", "job": job}
+        msg = lp.run(key, prefs.values["launchpadEntries"], prefs.values["terminal"], payload.get("mode"))
+        raw_job = lp.jobs.get(key, {})
+        process = raw_job.get("process")
+        job = {k: v for k, v in raw_job.items() if k != "process"}
+        job["running"] = False
+        job["pid"] = process.pid if process is not None else None
+        job["startedAt"] = job.get("started")
+        return {"ok": True, "message": msg, "job": job}
+
+    if op == "launch":
+        entry_id = payload.get("id")
+        if (
+            not isinstance(entry_id, str)
+            or not entry_id.strip()
+            or len(entry_id) > 256
+            or "/" in entry_id
+            or any(ord(c) < 32 for c in entry_id)
+        ):
+            raise ValueError("Invalid desktop entry ID")
+        gtk_launch = shutil.which("gtk-launch")
+        gio = shutil.which("gio")
+        if gtk_launch:
+            argv = [gtk_launch, entry_id]
+        elif gio:
+            argv = [gio, "launch", entry_id]
+        else:
+            raise ValueError("No desktop launcher (gtk-launch or gio) is available")
+        subprocess.Popen(
+            argv,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return {"ok": True, "message": f"Launched {entry_id}"}
+
+    if op == "notifyTest":
+        notify_send = shutil.which("notify-send")
+        if not notify_send:
+            raise ValueError("Required command is unavailable: notify-send")
+        subprocess.Popen(
+            [notify_send, "-a", "LME Shell", "LME Shell", "Test notification"],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return {"ok": True, "message": "Test notification sent"}
 
     if op == "launcherHistoryClear":
         LauncherHistory().clear()

@@ -171,7 +171,7 @@ QtObject {
     function handles(action) { return handledActions.includes(action); }
     // Route natively only when quickshell's NetworkManager backend and an adapter are present;
     // otherwise fall back to the backend registry (canonical errors, A/B window).
-    function canRoute() { return Networking.backend === NetworkBackendType.NetworkManager && !!wifi; }
+    function canRoute(action, payload, context) { return handles(action); }
 
     function perform(action, request, done) {
         if (action === "wifiToggle") {

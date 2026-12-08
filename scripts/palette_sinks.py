@@ -251,3 +251,66 @@ def run_undo(prefs_setter):
     prefs_setter({'paletteSinkKitty': False, 'paletteSinkKittyInclude': False})
     _set_status({'enabled': False})
     return 'Kitty palette sink undone'
+
+
+def inspect_status(prefs):
+    """Inspect real disk state (kitty.conf include line & lme-palette.conf) plus prefs."""
+    config = _config_snapshot()
+    if config is not None:
+        kitty_conf = config['kitty_conf']
+        palette_conf = config['palette_conf']
+        bookkeeping = config['bookkeeping']
+    else:
+        config_home = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+        state_home = os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state')
+        kitty_dir = Path(config_home) / 'kitty'
+        kitty_conf = kitty_dir / 'kitty.conf'
+        palette_conf = kitty_dir / 'lme-palette.conf'
+        bookkeeping = Path(state_home) / 'lme-shell' / 'sink-managed.json'
+
+    enabled = isinstance(prefs, dict) and prefs.get('paletteSinkKitty') is True
+    include_pref = isinstance(prefs, dict) and prefs.get('paletteSinkKittyInclude') is True
+
+    kitty_text = OwnedFile().read(kitty_conf)
+    if kitty_text is not None:
+        layout, _, _ = ManagedEdit(bookkeeping)._layout(kitty_text)
+        if layout == 'present':
+            include_state = 'present'
+        elif layout == 'drifted':
+            include_state = 'drifted'
+        elif any(line.strip() == ManagedEdit.PAYLOAD for line in kitty_text.splitlines()):
+            include_state = 'present'
+        else:
+            include_state = 'absent' if include_pref else 'declined'
+    else:
+        include_state = 'absent' if include_pref else 'declined'
+
+    palette_text = OwnedFile().read(palette_conf)
+    file_state = 'written' if palette_text is not None else 'absent'
+    validated = _routine_valid(palette_text) if palette_text is not None else False
+
+    kitty_status = {
+        'enabled': enabled,
+        'include': include_state,
+        'file': file_state,
+        'validated': validated,
+    }
+    with _lock:
+        prev = _status.get('kitty', {}) if _config is not None else {}
+    for key in ('error', 'lastApply', 'adjusted'):
+        if key in prev and enabled:
+            kitty_status[key] = copy.deepcopy(prev[key])
+    return {'kitty': kitty_status}
+
+
+def sync_now(prefs, runner=None):
+    """Execute Kitty palette sync synchronously and return updated status."""
+    if runner is None:
+        with _lock:
+            runner = _config['runner'] if _config is not None else None
+    if runner is None:
+        from command_runner import CommandRunner
+        runner = CommandRunner()
+    configure(lambda: prefs, runner)
+    _run(force=True, heavy=False)
+    return status()

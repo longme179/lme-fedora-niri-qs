@@ -46,7 +46,7 @@ Singleton {
     Connections {
         target: ShellState
         function onBackendReadyChanged() { if(ShellState.backendReady && !root.ready && !ShellState.demo) file.reload(); }
-        function onLastResultChanged() { if(ShellState.lastResult.action==="notesInit") { if(ShellState.lastResult.ok) file.reload(); else { root.error=ShellState.lastResult.message; root.initializing=false; } } }
+        function onLastResultChanged() { if(ShellState.lastResult && ShellState.lastResult.action==="notesInit") { if(ShellState.lastResult.ok) file.reload(); else { root.error=ShellState.lastResult.message; root.initializing=false; } } }
     }
     // Blocking final write flushes a small local buffer before QML children are destroyed.
     Component.onDestruction: if(!ShellState.demo && ready && dirty && !conflict && content.length<=100000) file.setText(content)

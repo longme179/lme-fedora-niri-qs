@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -17,11 +18,19 @@ import uuid
 
 from command_runner import CommandRunner
 from content_types import image_path, image_type
-from desktop_features import validate_palette, wallpaper_library
+from desktop_features import (
+    APPEARANCE_KEYS,
+    DRACULA_PROFILE,
+    PALETTE_CATALOG,
+    appearance_profile,
+    validate_palette,
+    wallpaper_library,
+)
 from image_utilities import ImageUtilities
 from launchpad import Launchpad
 import palette_sinks
-from prefs_store import Preferences
+from prefs_store import DEFAULT_PREFERENCES, Preferences, validate_preference
+from settings_transfer import export_document, read_document
 from wallpaper import Wallpapers, output_name as wallpaper_output_name
 import wallpaper_palette
 
@@ -51,12 +60,19 @@ def _palette_host(runner: CommandRunner, prefs: Preferences) -> SimpleNamespace:
 
 
 def _sync_palette_sinks(runner: CommandRunner, prefs: Preferences) -> dict:
-    palette_sinks.configure(lambda: prefs.values, runner)
     try:
-        palette_sinks.run_apply_now()
+        return palette_sinks.sync_now(prefs.values, runner)
     except Exception:
-        pass
-    return palette_sinks.status()
+        return palette_sinks.inspect_status(prefs.values)
+
+
+def _follow_and_sync_wallpaper_palette(
+    runner: CommandRunner, prefs: Preferences, msg: str, raw: object
+) -> str:
+    msg = wallpaper_palette.follow_wallpaper_palette(_palette_host(runner, prefs), msg, raw)
+    if prefs.values.get("wallpaperPaletteAuto") is True and prefs.values.get("paletteSinkKitty") is True:
+        _sync_palette_sinks(runner, prefs)
+    return msg
 
 
 def dispatch(op: str, payload: dict) -> dict:
@@ -72,7 +88,7 @@ def dispatch(op: str, payload: dict) -> dict:
         raw = payload.get("path")
         output = payload.get("output", "")
         msg = wallpapers.apply(raw, output)
-        msg = wallpaper_palette.follow_wallpaper_palette(_palette_host(runner, prefs), msg, raw)
+        msg = _follow_and_sync_wallpaper_palette(runner, prefs, msg, raw)
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "wallpaperNext":
@@ -83,18 +99,14 @@ def dispatch(op: str, payload: dict) -> dict:
             prefs.values["wallpaperPlaylistOutput"] if output is None else output,
             shared=True,
         )
-        msg = wallpaper_palette.follow_wallpaper_palette(
-            _palette_host(runner, prefs), msg, wallpapers.current(target)
-        )
+        msg = _follow_and_sync_wallpaper_palette(runner, prefs, msg, wallpapers.current(target))
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "wallpaperResetOutput":
         wallpapers = Wallpapers(runner, prefs)
         output = payload.get("output", "")
         msg = wallpapers.reset_output(output)
-        msg = wallpaper_palette.follow_wallpaper_palette(
-            _palette_host(runner, prefs), msg, wallpapers.current("")
-        )
+        msg = _follow_and_sync_wallpaper_palette(runner, prefs, msg, wallpapers.current(""))
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "palettePreview":
@@ -158,13 +170,30 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op == "paletteSinkStatus":
-        palette_sinks.configure(lambda: prefs.values, runner)
-        return {"ok": True, "paletteSinks": palette_sinks.status()}
+        return {"ok": True, "paletteSinks": palette_sinks.inspect_status(prefs.values)}
 
     if op == "paletteSinkSync":
-        palette_sinks.configure(lambda: prefs.values, runner)
-        msg = palette_sinks.run_apply_now()
-        return {"ok": True, "message": msg, "paletteSinks": palette_sinks.status()}
+        changes = {}
+        if isinstance(payload.get("enabled"), bool):
+            changes["paletteSinkKitty"] = payload["enabled"]
+        if isinstance(payload.get("include"), bool):
+            changes["paletteSinkKittyInclude"] = payload["include"]
+        if changes:
+            prefs.update(changes)
+        sinks = palette_sinks.sync_now(prefs.values, runner)
+        kitty = sinks.get("kitty", {})
+        if kitty.get("validated") is True and kitty.get("file") == "written":
+            msg = "Kitty palette applied"
+        elif not prefs.values.get("paletteSinkKitty"):
+            msg = "Kitty palette sink disabled"
+        else:
+            msg = "Kitty palette not applied: " + str(kitty.get("error") or "not enabled")
+        return {
+            "ok": True,
+            "message": msg,
+            "preferences": prefs.values,
+            "paletteSinks": sinks,
+        }
 
     if op == "paletteSinkUndo":
         palette_sinks.configure(lambda: prefs.values, runner)
@@ -173,7 +202,69 @@ def dispatch(op: str, payload: dict) -> dict:
             "ok": True,
             "message": msg,
             "preferences": prefs.values,
-            "paletteSinks": palette_sinks.status(),
+            "paletteSinks": palette_sinks.inspect_status(prefs.values),
+        }
+
+    if op == "palettePreset":
+        ident = validate_preference("palettePreset", payload.get("id"))
+        selected = next(p for p in PALETTE_CATALOG if p["id"] == ident)
+        prefs.update({"palettePreset": ident, "paletteSource": "preset", "accent": selected["colors"]["accent"]})
+        sinks = _sync_palette_sinks(runner, prefs)
+        return {
+            "ok": True,
+            "message": selected["name"] + " palette applied; manual overrides preserved",
+            "preferences": prefs.values,
+            "paletteSinks": sinks,
+        }
+
+    if op == "paletteReset":
+        prefs.update({"paletteSource": "dracula", "accent": DRACULA_PROFILE["accent"]})
+        sinks = _sync_palette_sinks(runner, prefs)
+        return {
+            "ok": True,
+            "message": "Dracula palette restored; element overrides preserved",
+            "preferences": prefs.values,
+            "paletteSinks": sinks,
+        }
+
+    if op in ("appearanceSave", "appearanceApply", "appearanceDelete"):
+        prefs.reload(force=True)
+        profiles = copy.deepcopy(prefs.values["appearanceProfiles"])
+        name = payload.get("name")
+        if not isinstance(name, str):
+            raise ValueError("Choose a profile name")
+        found = next((p for p in profiles if p["name"].casefold() == name.strip().casefold()), None)
+        if op == "appearanceSave":
+            if name.strip().casefold() == "dracula":
+                raise ValueError("Dracula is the built-in profile; choose another name")
+            profile = appearance_profile(
+                {"name": name, **{k: prefs.values[k] for k in APPEARANCE_KEYS}},
+                validate_preference,
+            )
+            profiles = [p for p in profiles if p["name"].casefold() != profile["name"].casefold()] + [profile]
+            changes = {"appearanceProfiles": validate_preference("appearanceProfiles", profiles)}
+        elif op == "appearanceApply" and found:
+            changes = {k: found[k] for k in APPEARANCE_KEYS}
+        elif op == "appearanceDelete" and found and found["name"].casefold() != "dracula":
+            changes = {"appearanceProfiles": [p for p in profiles if p != found]}
+        else:
+            raise ValueError("Unknown profile, or the built-in Dracula profile cannot be deleted")
+        prefs.update(changes)
+        verb = {"appearanceSave": "saved", "appearanceApply": "applied", "appearanceDelete": "deleted"}[op]
+        return {"ok": True, "message": "Appearance profile " + verb, "preferences": prefs.values}
+
+    if op == "settingsExport":
+        prefs.reload(force=True)
+        msg = "Exported " + export_document(payload.get("path"), prefs.values, payload.get("kind"))
+        return {"ok": True, "message": msg}
+
+    if op == "settingsImport":
+        values = read_document(payload.get("path"), validate_preference, DEFAULT_PREFERENCES)
+        backup = prefs.update(values, backup=True)
+        return {
+            "ok": True,
+            "message": "Imported settings. Previous settings: " + str(backup),
+            "preferences": prefs.values,
         }
 
     if op == "gowallThemes":
@@ -226,7 +317,7 @@ def dispatch(op: str, payload: dict) -> dict:
         except BaseException:
             target.unlink(missing_ok=True)
             raise
-        msg = wallpaper_palette.follow_wallpaper_palette(_palette_host(runner, prefs), msg, str(target))
+        msg = _follow_and_sync_wallpaper_palette(runner, prefs, msg, str(target))
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "gowallSetup":

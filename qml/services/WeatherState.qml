@@ -20,7 +20,7 @@ QtObject {
     property var clock
     property var wallClock
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1" || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var data: ({})
     property string error: ""

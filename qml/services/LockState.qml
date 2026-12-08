@@ -287,12 +287,19 @@ QtObject {
     }
 
     // ---- native router (PowerMenu "lock"; the backend stays the A/B fallback) --
+    property CommandRunner fallbackLockTool: CommandRunner { }
     readonly property var handledActions: ["lock"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return root.enabled; }
+    function canRoute(action, payload, context) { return handles(action); }
     function perform(action, payload, done, context) {
-        activate();
-        done(true, "");
+        if (root.enabled) {
+            activate();
+            if (done) done(true, "");
+            return;
+        }
+        fallbackLockTool.dispatch("idle_control", ["python3", Quickshell.shellPath("scripts/idle_control.py"), "lock"], 5000, 65536, (ok, text, error) => {
+            if (done) done(ok, ok ? "" : (error || "Lock failed."));
+        });
     }
 
     // ---- IPC surface (swayidle, keybinds, idle_control) ----------------------

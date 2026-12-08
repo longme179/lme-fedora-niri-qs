@@ -92,8 +92,7 @@ QtObject {
 
     // canSet carries the helper/pkexec availability and the canonical reason.
     function canRoute(action, payload, context) {
-        const charging = context && context.system ? context.system.charging : null;
-        return !!charging && charging.canSet === true;
+        return handles(action);
     }
 
     // Pure admission prechecks for chargeMode: exact strings.

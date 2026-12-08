@@ -4,6 +4,7 @@ Kept free of repository imports and I/O so the unit tests under ci/unit can
 exercise it in isolation. ci_lib is the only place regexes and parsers live:
 one definition, one test site, no duplication across checks.
 """
+import pathlib
 import re
 
 # Sections that legitimately exist in requirements-fedora.txt (a DNF package
@@ -158,3 +159,39 @@ def code_tag_path_refs(text):
             if re.search(r"\.[A-Za-z0-9]+$", basename):
                 refs.add(token)
     return refs
+
+
+TEST_TAMPERING_PATTERNS = [
+    ("unittest-skip", re.compile(r"@unittest\.skip\b")),
+    ("pytest-skip", re.compile(r"@pytest\.mark\.skip\b")),
+    ("unittest-skiptest", re.compile(r"\bunittest\.SkipTest\b")),
+    ("dot-skip", re.compile(r"\.skip\(")),
+    ("dot-only", re.compile(r"\.only\(")),
+    ("tautological-true", re.compile(r"\bassertTrue\(\s*True\s*\)")),
+    ("tautological-equal-1", re.compile(r"\bassertEqual\(\s*1\s*,\s*1\s*\)")),
+]
+
+
+def scan_test_tampering(repo_root):
+    """Scan ci/unit/ and ci/check_mutations.py for test-tampering markers.
+
+    Returns [(rel_path, marker_name, line_number)] for any skip, only, or
+    tautological assertion markers found.
+    """
+    root = pathlib.Path(repo_root)
+    targets = []
+    unit_dir = root / "ci" / "unit"
+    if unit_dir.is_dir():
+        targets.extend(sorted(unit_dir.rglob("*.py")))
+    mut_file = root / "ci" / "check_mutations.py"
+    if mut_file.is_file():
+        targets.append(mut_file)
+    hits = []
+    for path in targets:
+        rel = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for i, line in enumerate(text.splitlines(), 1):
+            for name, pat in TEST_TAMPERING_PATTERNS:
+                if pat.search(line):
+                    hits.append((rel, name, i))
+    return hits

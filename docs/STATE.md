@@ -18,9 +18,10 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`feat/q6-leg3-retire-desktop-backend`)**: Q6 Leg 3 — retired `desktop_backend.py`
-  daemon, `SnapshotIdentity.js`, and `abCompare`/`compareSections()`, wired `DemoSnapshot.js` and
-  final `PlatformState` hardware probes (`systemProbe`, `processTable`, `powerProfile`).
+- **Current branch (`feat/zero-cycles-qmllint-baseline-and-honest-ci`)**: Added
+  `.agents/skills/honest-testing/SKILL.md` (Red-before-Green, anti-tampering locks, `NOT VERIFIED IN CI`),
+  `ci_lib.scan_test_tampering` (Check #10 in `ci/check_repo.sh`), `rglob('*.py')` in `ci/check_python.sh`,
+  Node.js real-boundary tests (`ci/unit/test_qml_js_logic.py`), and `ci/check_mutations.py` (6/6 killed).
 
 ## Completed Q6 architecture
 

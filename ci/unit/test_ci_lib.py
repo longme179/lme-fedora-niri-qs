@@ -6,6 +6,7 @@ exactly the functions the checks rely on, with no repository fixture needed.
 """
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -128,6 +129,45 @@ class TestCodeTagPathRefs(unittest.TestCase):
             ci_lib.code_tag_path_refs(src),
             {'scripts/check.sh', 'config/architecture.json', 'qml/bar/Bar.qml', 'docs/CI.md', 'assets/icon.svg'},
         )
+
+
+class TestScanTestTampering(unittest.TestCase):
+    # Assemble marker strings via concatenation so this file never self-triggers.
+    SKIP_UNITTEST = '@' + 'unittest.' + 'skip("wip")'
+    SKIP_PYTEST = '@' + 'pytest.mark.' + 'skip(reason="x")'
+    SKIP_TEST = 'raise unittest.' + 'SkipTest("x")'
+    DOT_SKIP = 'describe.' + 'skip("suite", () => {})'
+    DOT_ONLY = 'it.' + 'only("case", () => {})'
+    TAUT_TRUE = 'self.assert' + 'True(True)'
+    TAUT_EQ = 'self.assert' + 'Equal(1, 1)'
+
+    def test_clean_repo_passes(self):
+        repo_root = pathlib.Path(__file__).resolve().parents[2]
+        self.assertEqual(ci_lib.scan_test_tampering(repo_root), [])
+
+    def test_catches_tampering_markers_in_unit_and_mutations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            unit_dir = root / 'ci' / 'unit'
+            unit_dir.mkdir(parents=True)
+            (unit_dir / 'test_sample.py').write_text(
+                '\n'.join([
+                    self.SKIP_UNITTEST,
+                    self.SKIP_PYTEST,
+                    self.SKIP_TEST,
+                    self.DOT_SKIP,
+                    self.DOT_ONLY,
+                    self.TAUT_TRUE,
+                    self.TAUT_EQ,
+                ]),
+                encoding='utf-8',
+            )
+            (root / 'ci' / 'check_mutations.py').write_text(self.TAUT_TRUE + '\n', encoding='utf-8')
+            hits = ci_lib.scan_test_tampering(root)
+            files = {rel for rel, _, _ in hits}
+            self.assertEqual(files, {'ci/unit/test_sample.py', 'ci/check_mutations.py'})
+            names = {name for _, name, _ in hits}
+            self.assertEqual(names, {name for name, _ in ci_lib.TEST_TAMPERING_PATTERNS})
 
 
 if __name__ == '__main__':

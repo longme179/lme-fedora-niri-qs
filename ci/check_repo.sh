@@ -124,5 +124,10 @@ for f in tracked:
 missing_refs = sorted(ref for ref in tag_refs if not pathlib.Path(ref).exists())
 assert not missing_refs, f'stale REL/INVARIANT/GOTCHA path refs: {missing_refs}'
 print(f'OK: {len(tag_refs)} code tag path references all exist')
+
+# 10. Anti-tampering scan in ci/unit/ and ci/check_mutations.py.
+tamper_hits = ci_lib.scan_test_tampering('.')
+assert not tamper_hits, f'test-tampering markers found: {tamper_hits}'
+print('OK: no test-tampering markers in ci/unit/ or ci/check_mutations.py')
 EOF
 echo "repo-hygiene: PASS"

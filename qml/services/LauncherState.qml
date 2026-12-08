@@ -97,24 +97,28 @@ QtObject {
         storeView.setText('{"schema":1,"apps":{}}');
     }
 
+    property string terminal: "kitty"
+    property bool launcherRanking: true
+    signal launchRequested(string id)
+    signal launchError(string message)
+
     // Native launch: fixture modes keep the backend round-trip (demo preview, pending UX);
     // real sessions resolve the entry by id and detach it from the shell process.
     function launch(id) {
-        if (!nativeMode) { ShellState.run("launch", {id: id}); return; }
+        if (!nativeMode) { launchRequested(id); return; }
         const entry = DesktopEntries.byId(String(id || "").replace(/\.desktop$/, ""));
         if (!entry || !entry.name) {
-            ShellState.statusMessage = "Application is no longer available; refresh the launcher";
-            ShellState.statusError = true; ShellState.statusTimer.restart();
+            launchError("Application is no longer available; refresh the launcher");
             return;
         }
         if (entry.runInTerminal === true) {
             // Wrap with the configured terminal plus the entry command.
-            terminalProcess.command = [ShellState.preferences.terminal || "kitty", "-e"].concat(Array.from(entry.command));
+            terminalProcess.command = [terminal || "kitty", "-e"].concat(Array.from(entry.command));
             terminalProcess.startDetached();
         } else {
             entry.execute(); // Quickshell execDetached: survives the shell (no SIGKILL-on-destroy trap)
         }
-        if (ShellState.preferences.launcherRanking !== false) record(id);
+        if (launcherRanking) record(id);
     }
 
     property Process terminalProcess: Process { command: [] }

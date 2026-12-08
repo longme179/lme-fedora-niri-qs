@@ -33,9 +33,11 @@ QtObject {
     // SystemMerge.sameSections failed by reference, and `system` changed identity — re-running
     // every ShellState.system-derived binding, including the Repeater models whose VDM rebuilds
     // were the multi-second GUI stalls of runs s1-n10-b/fix/fix2.
+    property string bluetoothAdapter: ""
+
     readonly property var baseSections: {
         if (backendDemo || settingsApp) return null;
-        const bluetooth = BluetoothState.sectionFor(ShellState.preferences.bluetoothAdapter);
+        const bluetooth = BluetoothState.sectionFor(bluetoothAdapter);
         const fields = MonitorState.systemFields; // Q2: reading it here keys the merge cache to the monitor tick
         const next = {audio: stable("audio", AudioState.state), microphone: stable("microphone", AudioState.microphone),
                 battery: stable("battery", PowerState.battery), powerProfile: stable("powerProfile", PowerState.profile),

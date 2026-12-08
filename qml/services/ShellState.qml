@@ -88,6 +88,36 @@ QtObject {
     readonly property bool backendReady: backendDemo || StorageState.values !== null || readyFallback
     property Timer readyTimer: Timer { interval: 500; onTriggered: root.readyFallback = true }
     Component.onCompleted: {
+        OSDManager.enabled = Qt.binding(() => root.preferences.osdEnabled !== false);
+        OSDManager.settingsApp = Qt.binding(() => root.settingsApp);
+        OSDManager.outputPreference = Qt.binding(() => root.preferences.osdOutput || "focused");
+        OSDManager.workspaces = Qt.binding(() => root.niri.workspaces || []);
+        OSDManager.panelScreen = Qt.binding(() => root.panelScreen);
+
+        PrivacyState.liveNative = Qt.binding(() => !root.backendDemo && !root.settingsApp);
+        PrivacyState.watching = Qt.binding(() => !root.demo && !root.settingsApp
+            && (root.preferences.privacyIndicators !== false || root.preferences.dndWhileSharing !== false));
+        PrivacyState.systemPrivacy = Qt.binding(() => (root.system || {}).privacy || ({}));
+        PrivacyState.mirror = Qt.binding(() => root.mirror || ({}));
+        PrivacyState.systemRecording = Qt.binding(() => (root.system || {}).recording || ({}));
+
+        BluetoothState.preferredAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
+        BluetoothState.pairingAllowed = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.bluetoothPairing !== false);
+
+        NativeState.bluetoothAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
+
+        LauncherState.terminal = Qt.binding(() => root.preferences.terminal || "kitty");
+        LauncherState.launcherRanking = Qt.binding(() => root.preferences.launcherRanking !== false);
+
+        ImeState.imeIndicatorEnabled = Qt.binding(() => root.preferences.imeIndicator !== false);
+
+        EqualizerState.backendReady = Qt.binding(() => root.backendReady);
+        EqualizerState.animationsEnabled = Qt.binding(() => !root.batterySaverActive && root.preferences.animations !== false);
+
+        if (FeatureCatalog.error && statusMessage === "") {
+            statusMessage = FeatureCatalog.error;
+            statusError = true;
+        }
         if (!backendDemo) readyTimer.start();
         if (backendReady && nativeSession) {
             syncNativeServices();
@@ -109,6 +139,9 @@ QtObject {
         }
     }
     property var lastResult: null
+    onLastResultChanged: if (lastResult) EqualizerState.handleResult(lastResult)
+    signal notificationMarkReadRequested()
+    signal localNotificationRequested(string title, string body)
     property var wifiResult: null
     property string osdLabel: ""; property real osdValue: 0
     property bool osdOpen: false
@@ -153,7 +186,7 @@ QtObject {
             if (replacing) panelWillSwap++;
             if (screen) panelScreen = screen;
             panelKind = name; catalogPanelOpen = true;
-            if (name === "notifications") { notificationsOpen = true; Notifications.markRead(); }
+            if (name === "notifications") { notificationsOpen = true; notificationMarkReadRequested(); }
             closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
             if (name === "notifications") catalogPanelOpen = true;
             if (replacing) panelSwap++;
@@ -169,7 +202,7 @@ QtObject {
         if (name !== "activity") panelKind = name;
         root[key] = true;
         closePanels(key);
-        if (notificationsOpen) Notifications.markRead();
+        if (notificationsOpen) notificationMarkReadRequested();
         if (replacing) panelSwap++;
     }
     function settingsPageAvailable(page) {
@@ -399,7 +432,7 @@ QtObject {
         if (demo || settingsApp || !backendReady) return;
         const low = PeripheralBatteries.check(peripheralList, preferences.peripheralBatteryAlerts !== false,
             preferences.peripheralBatteryThreshold);
-        if (low.length) Notifications.local("Device battery low", low.map(device => device.name + " · " + Math.round(device.percentage) + "%").join("\n"));
+        if (low.length) localNotificationRequested("Device battery low", low.map(device => device.name + " · " + Math.round(device.percentage) + "%").join("\n"));
     }
 
     onPreferencesChanged: {
@@ -425,6 +458,26 @@ QtObject {
         }
     }
 
+    property Connections featureCatalogLink: Connections {
+        target: FeatureCatalog
+        function onDiagnosticError(message) {
+            root.statusMessage = message;
+            root.statusError = true;
+        }
+    }
+    property Connections launcherLink: Connections {
+        target: LauncherState
+        function onLaunchRequested(id) { root.run("launch", {id: id}); }
+        function onLaunchError(message) {
+            root.statusMessage = message;
+            root.statusError = true;
+            root.statusTimer.restart();
+        }
+    }
+    property Connections equalizerLink: Connections {
+        target: EqualizerState
+        function onActionRequested(action, payload) { root.run(action, payload); }
+    }
     property Connections audioOsd: Connections {
         target: AudioState
         function onOsd(volume, muted) {

@@ -6,9 +6,11 @@ import Quickshell
 import Quickshell.Services.Pipewire
 Singleton {
     id: root
-    readonly property bool liveNative: !ShellState.backendDemo && !ShellState.settingsApp
-    readonly property bool watching: !ShellState.demo && !ShellState.settingsApp
-        && (ShellState.preferences.privacyIndicators !== false || ShellState.preferences.dndWhileSharing !== false)
+    property bool liveNative: false
+    property bool watching: false
+    property var systemPrivacy: ({})
+    property var mirror: ({})
+    property var systemRecording: ({})
     readonly property var casts: liveNative && watching ? (NiriState.casts || []) : []
 
     // Bind only PipeWire nodes participating in an active capture link (0 tracked objects at idle).
@@ -44,7 +46,7 @@ Singleton {
 
     readonly property var captures: {
         if (!watching) return [];
-        if (!liveNative || !Pipewire.ready) return (ShellState.system.privacy || {}).captures || [];
+        if (!liveNative || !Pipewire.ready) return (systemPrivacy || {}).captures || [];
         const nodes = activeCaptureNodes;
         const active = [];
         for (let i = 0; i < nodes.length; i++) {
@@ -77,10 +79,10 @@ Singleton {
 
     readonly property bool micActive: captures.some(c => c.kind === "microphone")
     readonly property bool cameraActive: captures.some(c => c.kind === "camera")
-    readonly property bool sharing: !!(ShellState.mirror || {}).active
+    readonly property bool sharing: !!(mirror || {}).active
         || casts.some(c => c.is_active)
         || captures.some(c => c.kind === "screen")
-        || !!(ShellState.system.recording || {}).owned
+        || !!(systemRecording || {}).owned
 
     readonly property var indicators: {
         const list = [];

@@ -7,6 +7,11 @@ Singleton {
     id: root
     property var entries: ({})
     property int sequence: 0
+    property bool enabled: true
+    property bool settingsApp: false
+    property string outputPreference: "focused"
+    property var workspaces: []
+    property var panelScreen: null
     function outputName(selected, screens, focused, panel) {
         const fallback=[focused && focused.output, panel && panel.name, screens.length ? screens[0].name : ""].find(name => name && screens.some(screen => screen.name === name)) || "";
         if (selected === "focused") return fallback;
@@ -14,10 +19,10 @@ Singleton {
         return screens.some(screen => screen.name === selected) ? selected : fallback;
     }
     function show(label,value,text) {
-        if (ShellState.preferences.osdEnabled === false || ShellState.settingsApp) return;
-        const selected=ShellState.preferences.osdOutput || "focused";
-        const focused=(ShellState.niri.workspaces || []).find(w => w.is_focused);
-        const name=outputName(selected, Quickshell.screens, focused, ShellState.panelScreen);
+        if (!enabled || settingsApp) return;
+        const selected=outputPreference || "focused";
+        const focused=(workspaces || []).find(w => w.is_focused);
+        const name=outputName(selected, Quickshell.screens, focused, panelScreen);
         const next=Object.assign({},entries);
         for (const screen of Quickshell.screens) if (name === "all" || screen.name===name) next[screen.name]={label,value,text: (text === undefined ? "" : text),sequence:++sequence};
         entries=next;

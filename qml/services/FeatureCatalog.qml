@@ -23,6 +23,7 @@ QtObject {
     property var requested: []
     property var components: ({})
     signal descriptorLoaded(string id)
+    signal diagnosticError(string message)
     readonly property var data: publication.data
     property real retryAt: 0
     property int retryDelayMs: 5000
@@ -33,9 +34,8 @@ QtObject {
         publication = {settled: true, error: "Feature catalog: " + message, data: emptyData()};
         console.warn(error);
         if (!errorReported) {
-            ShellState.statusMessage = error;
-            ShellState.statusError = true;
             errorReported = true;
+            diagnosticError(error);
         }
         retryAt = Date.now() + retryDelayMs;
     }

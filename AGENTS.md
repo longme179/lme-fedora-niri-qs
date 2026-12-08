@@ -107,3 +107,8 @@ needed; keep new code in its own files where practical. No tree reorganization.
 - Keep `REL:`/`INVARIANT:`/`GOTCHA:` paths and `LIVING_DOCS` links valid; never leak personal home-directory paths or scratch summaries (`CHANGES_SUMMARY.md`).
 - Do not break `scripts/perf/probe_patch.py` QML substring anchors or bulk-unwrap semicolon-packed QML lines.
 - Preserve `settings-demo.qml` and `./deploy.sh` read-only dry-run behavior.
+
+## Honest tests and CI (zero fake-green)
+
+- Follow `.agents/skills/honest-testing/SKILL.md` for all new and bugfix tests: prove Red-before-Green, test real module boundaries, and mark headless-untestable hardware/compositor paths `NOT VERIFIED IN CI`.
+- Anti-tampering and mutation gates are CI-enforced: `ci_lib.scan_test_tampering` (Check #10 in `./ci/check_repo.sh`) rejects skip/only/tautological markers in `ci/unit/` and `ci/check_mutations.py`, and `./ci/check_python.sh` runs `python3 ci/check_mutations.py` (100% mutant kill rate required).

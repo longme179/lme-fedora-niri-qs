@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-08 — Honest CI & anti-tampering gates (zero fake-green)
+
+- Added `.agents/skills/honest-testing/SKILL.md` and `AGENTS.md` section `## Honest tests and CI (zero fake-green)` enforcing Red-before-Green proof, anti-tampering locks, real-boundary tests, `NOT VERIFIED IN CI` escalation, and the 4-line verification receipt.
+- Fixed `ci/check_python.sh` to use `rglob('*.py')` (covering `scripts/perf/*.py` and `ci/unit/*.py`) and appended `python3 ci/check_mutations.py`.
+- Added `ci_lib.scan_test_tampering(repo_root)` + Check #10 in `ci/check_repo.sh` + unit tests in `ci/unit/test_ci_lib.py` to reject skip/only/tautological markers in `ci/unit/` and `ci/check_mutations.py`.
+- Added `ci/unit/test_qml_js_logic.py` (Node.js real-boundary tests for `ActionPending.js`, `DemoSnapshot.js`, `Digest.js`, `KeybindsKdl.js`, `LauncherSearch.js`, and `ControlGridLogic.js`) and stdlib-only `ci/check_mutations.py` (6/6 mutants killed in `TemporaryDirectory`).
+
 ## 2026-12-08 — Q6 COMPLETE (Leg 3: `desktop_backend.py` daemon retired, 80.8% QML-side)
 
 - Retired the long-lived `scripts/desktop_backend.py` daemon + 43 superseded Python modules, `qml/services/SnapshotIdentity.js`, and `abCompare`/`compareSections()`, moving runtime share from `71.5%` to **80.8% QML-side** (`27,143 QML/JS vs 6,433 Python`, `-4,327` runtime Python lines; T1's `85%` target predated post-Q5 additions like Kitty sinks `+571L`, `bluetooth_agent`, and `idle_control`/`prefs_store`/`*_ops` one-shots).

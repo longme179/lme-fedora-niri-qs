@@ -166,6 +166,12 @@ Singleton {
         function onSnapshotChanged() {
             root.restoreHistory();
         }
+        function onNotificationMarkReadRequested() {
+            root.markRead();
+        }
+        function onLocalNotificationRequested(title, body) {
+            root.local(title, body);
+        }
     }
     function schedulePersist() {
         if (!enabled || !historyLoaded || ShellState.demo || ShellState.settingsApp) return;

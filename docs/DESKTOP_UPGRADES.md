@@ -92,7 +92,8 @@ LME_TEST_DISPLAY_WATCHDOG=1 LME_TEST_POINTER=/path/to/pointer-click \
 LME_TEST_DRAG=/path/to/pointer-drag scripts/check.sh
 ```
 
-`upgrades-demo.qml` is gated by `LME_TEST_UPGRADES=1` and uses sample state. The
-watchdog integration test supplies a fake niri command on a private PATH and
-waits for real timeout after the initiating process exits. No test changes a
-physical output, radio, saved network, charge mode or host authentication policy.
+The standalone `upgrades-demo.qml` harness was later removed (`settings-demo.qml`
+is the remaining standalone demo). The watchdog integration test supplies a fake
+niri command on a private PATH and waits for real timeout after the initiating
+process exits. No test changes a physical output, radio, saved network, charge
+mode or host authentication policy.

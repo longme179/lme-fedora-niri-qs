@@ -4,7 +4,7 @@ Current authorization and gate rules: [STATE.md](STATE.md), owner reset 2026-10-
 They supersede the historical startup budget and per-feature review stops below.
 
 **Status at authoring:** design for approval; no Phase 2 implementation. **Date:** 2026-10-20.
-**Source checked:** `58349e7`; corrections recorded in [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md).
+**Source checked:** `58349e7`; corrections recorded in [ARCHITECTURE_AUDIT.md](archive/reviews/ARCHITECTURE_AUDIT.md).
 Approved order: **A7 → A4 → A1 → A2 → A3 (ONE domain pilot) → A5**. A6 is deferred.
 Examples below are proposed interfaces/data, not files or APIs already implemented.
 
@@ -117,7 +117,7 @@ ShellState combines that ownership with its latest unacknowledged sends before
 notifying snapshot/result consumers. Existing lastResult and direct Python
 snapshot/dispatch facades remain unchanged. Legacy peers retain result-based
 fallback; after negotiation, malformed ownership preserves the last valid state
-until recovery/reconnect. See [the F3 contract](F3_PENDING_OWNERSHIP_PLAN.md).
+until recovery/reconnect. See [the F3 contract](archive/plans/F3_PENDING_OWNERSHIP_PLAN.md).
 `ActionSpec.presentation` references its descriptor's presentation data; it does not
 duplicate those rules in Python. Example: `"actionPresentation":{"launchpadRun":{"success":"status","error":"status"}}`.
 

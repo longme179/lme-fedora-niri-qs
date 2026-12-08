@@ -406,11 +406,9 @@ and exercised with awww 0.12.1. No awww renderer or daemon code is copied.
 
 ## Development-only Modularity skills
 
-[Modularity](https://github.com/vladikk/modularity) by Vlad Khononov is bundled at
-`bcdca9a595764b9aa88d5d8d6020f52e7f5f1f52` in
-`.agents/skills/modularity/upstream/`, with unmodified skills, document template,
-README and [CC BY-NC-SA 4.0 license](.agents/skills/modularity/upstream/LICENSE).
-The LME [adapter](.agents/skills/modularity/SKILL.md) is an adaptation under the same
-license; its changes and origin are recorded in [UPSTREAM.md](.agents/skills/modularity/UPSTREAM.md).
-These are developer documentation only; the shell does not load them or install
-the upstream Claude plugin. The runtime source licenses remain unchanged.
+[Modularity](https://github.com/vladikk/modularity) by Vlad Khononov (`bcdca9a595764b9aa88d5d8d6020f52e7f5f1f52`)
+is adapted under the [CC BY-NC-SA 4.0 license](.agents/skills/modularity/LICENSE).
+Only the LME [adapter](.agents/skills/modularity/SKILL.md), [UPSTREAM.md](.agents/skills/modularity/UPSTREAM.md),
+and [LICENSE](.agents/skills/modularity/LICENSE) are kept; upstream Claude-specific templates
+were pruned. These are developer documentation only; the shell does not load them or
+install the upstream Claude plugin. The runtime source licenses remain unchanged.

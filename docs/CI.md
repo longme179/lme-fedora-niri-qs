@@ -21,7 +21,7 @@ test scripts is invoked, wrapped or copied.
 | --- | --- | --- |
 | `ci.yml` → `bash` | ubuntu | every shipped `.sh` passes `bash -n` and `shellcheck -S error` |
 | `ci.yml` → `python` | ubuntu | every `.py` parses; no undefined names (`ruff --select F821,E9`); the CI helpers' unit tests pass |
-| `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; script references in `AGENTS.md`/`docs/` resolve |
+| `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; `docs/STATE.md` budget (`<=150` lines, `<=12 KB`, `<=400` chars/line); `REL:`/`INVARIANT:`/`GOTCHA:` paths and script/doc references in `AGENTS.md`/`docs/` resolve; `check_architecture.py` + catalog gates pass |
 | `ci.yml` → `qml-assets` | ubuntu | every literal `assets/…`/`config/…` path in QML/Python resolves to a file; every relative QML directory import resolves |
 | `ci.yml` → `deploy-read-only` | ubuntu | `deploy.sh` no-arg is a dry-run that writes **nothing** (HOME snapshot compared byte-for-byte); `--rollback` of a missing journal fails; `install-fedora.sh` preview is print-only; `deploy.sh --install` refuses to run as root |
 | `fedora.yml` → `qmllint` | `fedora:44` container | every QML file passes the Qt 6 qmllint with `--max-warnings 0` (any warning fails) and the real Quickshell + Qt6 modules installed (Quickshell from the documented COPR when absent from official repos); scope of what counts as a warning is the calibrated `.qmllint.ini` — see "qmllint scope" |
@@ -108,10 +108,10 @@ Each exclusion in `.qmllint.ini` exists because of exactly these findings:
 ### The debt ratchet (P5)
 
 `ci/qml_ratchet.py` turns the visible-but-ungated info trail into a one-way
-gate. `scan` fingerprints every qmllint `--json` finding as
-`category | relative path | normalized message` (line/column, numbers and
-quoted names stripped, multiplicity kept) and writes
-`ci/qml_lint_baseline.json` with the qmllint version in its header.
+gate. `scan` parses Qt 6.11 `qmllint --json -` dict output, fingerprints every
+finding as `category | relative path | normalized message` (line/column, numbers
+and quoted names stripped, multiplicity kept), and writes a baseline JSON
+(e.g. `ci/qml_lint_baseline.json`) with the qmllint version in its header.
 `check`, run by `ci/fedora_qmllint.sh` after the `--max-warnings 0` pass,
 fails on any finding that is not in the baseline — even when the total count
 went down — and prints the three numbers that matter: `baseline`, `new`,

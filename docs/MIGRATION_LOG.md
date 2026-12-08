@@ -1,3 +1,12 @@
+# Migration summaries
+
+## 2026-12-08 — AI-agent friendliness & CI hygiene
+
+- Archived 34 historical plans and reviews into `docs/archive/plans/` and `docs/archive/reviews/`, deleted orphan `CHANGES_SUMMARY.md`, and created `docs/INDEX.md` as the top-level doc map.
+- Slimmed `docs/STATE.md` to <=80 lines under the CI-enforced budget (`<=150` lines, `<=12 KB`, `<=400` chars/line) and recorded owner-approved Q6 decisions (**D1(b)** standalone `scripts/prefs_store.py`, **D2 split** with recording-scoped `scripts/screen_recording.py`, and pre-Q6 freeze rules for `qml/`/`scripts/` trees and `scripts/perf/probe_patch.py` anchors).
+- Pruned `.agents/skills/modularity/upstream/` Claude-specific templates while preserving `LICENSE` and `UPSTREAM.md` attribution, and aligned `SKILL.md` + `AGENTS.md` on aggregate PSS monitoring and event-driven wake rules.
+- Refreshed `docs/WORKSPACE_MAP.md`, `docs/Q6_RETIREMENT_PROPOSAL.md`, `docs/CI.md`, `docs/VALIDATION.md`, `docs/DESKTOP_UPGRADES.md`, and `README.md` to match the live tree and CI checks.
+
 ## 2026-12-01 — perf verdict contract (CPU plan P0)
 
 - `analyze.py` now aggregates the CPU the sampler always recorded: per process
@@ -23,22 +32,6 @@
   PID restart, missing sampler, 60 vs 120 Hz, A/B regression, exit codes).
   Selftest: 9/9 cases; verdicts verified PASS=0 / FAIL=1 / INCOMPLETE=2.
 
-## 2026-11-23 — wallpaper palette follow repaired; Next wallpaper widget
-
-- `--no-wallpaper` polarity fixed in `desktop_backend.py::main` (the flag used to
-  ENABLE the backend playlist scheduler in the main shell, starving the native
-  WallpaperState scheduler that carries the palette follow).
-- `WallpaperState.qml` no longer sets `busy` before `ready()`; the premature
-  flags wedged the native scheduler on its first job (runTool queued forever).
-- The backend `wallpaperCycle` job now composes `follow_wallpaper_palette`,
-  so any backend-side rotation also regenerates the palette.
-- New **Next wallpaper** bar module (`config/wallpaper.json` bar entry,
-  `qml/bar/WallpaperButton.qml`) and Control Center tile (`config/control-grid.json`,
-  `ControlDashboard.qml`, layout migrations in `desktop_features.py`); new
-  `image` ShellIcon glyph.
-
-# Migration summaries
-
 ## 2026-11-24 — instant panels and Settings pages (branch)
 
 - `qml/components/PageHost.qml` rewritten as a keyed retained-page host: one synchronous
@@ -60,6 +53,20 @@
 - Gates: `check-architecture` green (shell.qml ratcheted 291→289; PanelStage declared a
   host). `check.sh`/G0-G3 results recorded on the PR. Real-session checks owed: prewarm
   hitch duration, Settings re-show through niri rules, aggregate PSS vs 400/500 MB.
+
+## 2026-11-23 — wallpaper palette follow repaired; Next wallpaper widget
+
+- `--no-wallpaper` polarity fixed in `desktop_backend.py::main` (the flag used to
+  ENABLE the backend playlist scheduler in the main shell, starving the native
+  WallpaperState scheduler that carries the palette follow).
+- `WallpaperState.qml` no longer sets `busy` before `ready()`; the premature
+  flags wedged the native scheduler on its first job (runTool queued forever).
+- The backend `wallpaperCycle` job now composes `follow_wallpaper_palette`,
+  so any backend-side rotation also regenerates the palette.
+- New **Next wallpaper** bar module (`config/wallpaper.json` bar entry,
+  `qml/bar/WallpaperButton.qml`) and Control Center tile (`config/control-grid.json`,
+  `ControlDashboard.qml`, layout migrations in `desktop_features.py`); new
+  `image` ShellIcon glyph.
 
 ## Q6 leg 1 — the preferences single-writer, step 1: StorageState, prefs_store, the native weatherSelect — 2026-11-13
 

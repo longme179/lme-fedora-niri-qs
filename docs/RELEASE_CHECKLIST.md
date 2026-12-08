@@ -128,7 +128,7 @@ Settings; normal close left 186.12 MB PSS and no Settings/backend pair. The earl
 318.27 MB two-instance PSS is below the active target; its 633.77 MB summed RSS
 does not establish an overrun. These separate snapshots are not an optimization
 comparison. Warmed laptop/theme and independent-helper review remain pending.
-The [render lifetime follow-up](RENDER_LIFETIME_RESULTS.md) records 48-cycle object/
+The [render lifetime follow-up](archive/plans/RENDER_LIFETIME_RESULTS.md) records 48-cycle object/
 layer counters, normal Settings shutdown, rejected scratch candidates and the
 remaining over-budget software VM result. It does not claim a production RAM fix.
 

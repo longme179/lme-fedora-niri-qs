@@ -539,7 +539,7 @@ For contributors: [Architecture](docs/ARCHITECTURE.md), [Workspace map](docs/WOR
 [Resource limits](docs/RESOURCE_LIMITS.md), [Release checks](docs/RELEASE_CHECKLIST.md),
 [Roadmap](docs/ROADMAP.md) and the [migration log](docs/MIGRATION_LOG.md). The
 [defect audit](docs/AUDIT.md) tracks current issues; the
-[architecture audit](docs/ARCHITECTURE_AUDIT.md) it superseded is kept for history.
+[architecture audit](docs/archive/reviews/ARCHITECTURE_AUDIT.md) it superseded is kept for history.
 
 ## Troubleshooting and development
 

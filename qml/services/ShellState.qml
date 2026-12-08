@@ -29,7 +29,7 @@ QtObject {
     readonly property var system: NativeState.merge(snapshot.system || {}) // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
-    readonly property var preferences: snapshot.preferences || {}
+    readonly property var preferences: (!backendDemo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
     readonly property bool batterySaverActive: (snapshot.batterySaver || {}).active === true; readonly property bool reducedTransparency: preferences.reducedTransparency === true
     readonly property string shellName: preferences.shellName || "LME Shell"
     readonly property bool popupBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle !== "liquid" && preferences.popupBlur !== false && (snapshot.platform || {}).popupBlurSupported === true
@@ -274,8 +274,8 @@ QtObject {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
         if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
-        if (!backendDemo && !settingsApp) {
-            const owner = nativeOwner(action);
+        if (!backendDemo) {
+            const owner = (!backendDemo && StorageState.handles(action)) ? StorageState : ((!backendDemo && !settingsApp) ? nativeOwner(action) : null);
             if (owner) {
                 // The context carries the merged system (backend-fed transitional keys like
                 // the charging section and rfkill flags), the merged niri lists and the
@@ -311,7 +311,7 @@ QtObject {
         const result = {action: action, ok: ok, message: message, pending: false};
         lastResult = result;
         if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
-        if (message && (!ok || !routineActions.includes(action))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }
+        if (message && (!ok || (!routineActions.includes(action) && (!settingsApp || action !== "setting")))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }
     }
     function send(action, payload) { // REL: scripts/desktop_backend.py::handle – sends {action,...} over stdin.
         if (!backend.running || !backendReady) {
@@ -345,7 +345,7 @@ QtObject {
     function syncWallpaper() {
         if (!nativeSession || !backendReady) return;
         WallpaperState.sync(preferences, niriOutputNames(), batterySaverActive,
-            (key, value, token) => send("setting", {key: key, value: value, token: token}),
+            (key, value, token) => run("setting", {key: key, value: value, token: token}),
             (action, payload) => run(action, payload));
     }
 

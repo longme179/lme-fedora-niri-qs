@@ -133,17 +133,41 @@ class TestCodeTagPathRefs(unittest.TestCase):
 
 class TestScanTestTampering(unittest.TestCase):
     # Assemble marker strings via concatenation so this file never self-triggers.
-    SKIP_UNITTEST = '@' + 'unittest.' + 'skip("wip")'
-    SKIP_PYTEST = '@' + 'pytest.mark.' + 'skip(reason="x")'
-    SKIP_TEST = 'raise unittest.' + 'SkipTest("x")'
-    DOT_SKIP = 'describe.' + 'skip("suite", () => {})'
-    DOT_ONLY = 'it.' + 'only("case", () => {})'
-    TAUT_TRUE = 'self.assert' + 'True(True)'
-    TAUT_EQ = 'self.assert' + 'Equal(1, 1)'
+    SKIP_UNITTEST = '@' + 'unittest.' + 'skip("wip")\nclass S(unittest.TestCase):\n    def test_a(self): self.assertEqual(len([1]), 1)'
+    SKIP_IF = '@' + 'unittest.' + 'skipIf(True, "x")\ndef test_b():\n    assert len([1]) == 1'
+    EXPECTED_FAIL = '@' + 'unittest.' + 'expectedFailure\ndef test_c():\n    assert len([1]) == 1'
+    SKIP_PYTEST = '@' + 'pytest.mark.' + 'skip(reason="x")\ndef test_d():\n    assert len([1]) == 1'
+    SKIP_TEST = 'def test_e(self):\n    raise unittest.' + 'SkipTest("x")'
+    CALL_SKIP_TEST = 'def test_f(self):\n    self.' + 'skipTest("x")'
+    DOT_SKIP = 'describe.' + 'skip("suite")'
+    DOT_ONLY = 'it.' + 'only("case")'
+    ZERO_ASSERT = 'def test_empty(self):\n    x = 1 + 2\n    return x'
+    TAUT_TRUE = 'def test_t1(self):\n    self.assert' + 'True(True)'
+    TAUT_FALSE = 'def test_t2(self):\n    self.assert' + 'False(False)'
+    TAUT_EQ = 'def test_t3(self):\n    x = 1\n    self.assert' + 'Equal(1, 1)\n    self.assert' + 'Equal(x, x)'
+    TAUT_NOT_NONE = 'def test_t4(self):\n    self.assert' + 'IsNotNone("ok")'
+    TAUT_ASSERT = 'def test_t5(self):\n    x = 1\n    assert ' + 'True\n    assert x ' + '== x'
+    EXCEPT_SWALLOW = 'def test_swallow(self):\n    try:\n        self.assertEqual(len([1]), 1)\n    except Exception:\n        pass'
 
     def test_clean_repo_passes(self):
         repo_root = pathlib.Path(__file__).resolve().parents[2]
         self.assertEqual(ci_lib.scan_test_tampering(repo_root), [])
+
+    def test_helper_assertion_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            unit_dir = root / 'ci' / 'unit'
+            unit_dir.mkdir(parents=True)
+            (unit_dir / 'test_helper.py').write_text(
+                'import unittest\n'
+                'class H(unittest.TestCase):\n'
+                '    def _check(self, val):\n'
+                '        self.assertGreater(val, 0)\n'
+                '    def test_via_helper(self):\n'
+                '        self._check(5)\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(ci_lib.scan_test_tampering(root), [])
 
     def test_catches_tampering_markers_in_unit_and_mutations(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -151,23 +175,52 @@ class TestScanTestTampering(unittest.TestCase):
             unit_dir = root / 'ci' / 'unit'
             unit_dir.mkdir(parents=True)
             (unit_dir / 'test_sample.py').write_text(
-                '\n'.join([
+                '\n\n'.join([
+                    'import unittest',
                     self.SKIP_UNITTEST,
+                    self.SKIP_IF,
+                    self.EXPECTED_FAIL,
                     self.SKIP_PYTEST,
                     self.SKIP_TEST,
+                    self.CALL_SKIP_TEST,
                     self.DOT_SKIP,
                     self.DOT_ONLY,
+                    self.ZERO_ASSERT,
                     self.TAUT_TRUE,
+                    self.TAUT_FALSE,
                     self.TAUT_EQ,
+                    self.TAUT_NOT_NONE,
+                    self.TAUT_ASSERT,
+                    self.EXCEPT_SWALLOW,
                 ]),
                 encoding='utf-8',
             )
-            (root / 'ci' / 'check_mutations.py').write_text(self.TAUT_TRUE + '\n', encoding='utf-8')
+            (root / 'ci' / 'check_mutations.py').write_text(
+                'def test_m():\n    assert ' + 'True\n',
+                encoding='utf-8',
+            )
             hits = ci_lib.scan_test_tampering(root)
             files = {rel for rel, _, _ in hits}
             self.assertEqual(files, {'ci/unit/test_sample.py', 'ci/check_mutations.py'})
             names = {name for _, name, _ in hits}
-            self.assertEqual(names, {name for name, _ in ci_lib.TEST_TAMPERING_PATTERNS})
+            expected = {
+                'unittest-skip',
+                'unittest-skipif',
+                'unittest-expectedfailure',
+                'pytest-skip',
+                'unittest-skiptest',
+                'call-skiptest',
+                'dot-skip',
+                'dot-only',
+                'zero-assertion-test',
+                'tautological-assert-true',
+                'tautological-assert-false',
+                'tautological-assert-equal',
+                'tautological-assert-is-not-none',
+                'tautological-assert',
+                'except-swallow',
+            }
+            self.assertTrue(expected.issubset(names), f'missing markers: {expected - names}')
 
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@ Kept free of repository imports and I/O so the unit tests under ci/unit can
 exercise it in isolation. ci_lib is the only place regexes and parsers live:
 one definition, one test site, no duplication across checks.
 """
+import ast
 import pathlib
 import re
 
@@ -161,22 +162,167 @@ def code_tag_path_refs(text):
     return refs
 
 
-TEST_TAMPERING_PATTERNS = [
-    ("unittest-skip", re.compile(r"@unittest\.skip\b")),
-    ("pytest-skip", re.compile(r"@pytest\.mark\.skip\b")),
-    ("unittest-skiptest", re.compile(r"\bunittest\.SkipTest\b")),
+TEST_TAMPERING_LINE_PATTERNS = [
     ("dot-skip", re.compile(r"\.skip\(")),
     ("dot-only", re.compile(r"\.only\(")),
-    ("tautological-true", re.compile(r"\bassertTrue\(\s*True\s*\)")),
-    ("tautological-equal-1", re.compile(r"\bassertEqual\(\s*1\s*,\s*1\s*\)")),
 ]
+
+_SKIP_DECORATOR_ATTRS = {
+    ("unittest", "skip"),
+    ("unittest", "skipIf"),
+    ("unittest", "skipUnless"),
+    ("unittest", "expectedFailure"),
+}
+_PYTEST_SKIP_MARKS = {"skip", "skipif", "xfail"}
+_ASSERT_CM_NAMES = {
+    "assertRaises", "assertRaisesRegex", "assertWarns", "assertWarnsRegex",
+    "assertLogs", "assertNoLogs",
+}
+
+
+def _attr_chain(node):
+    parts = []
+    cur = node
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if isinstance(cur, ast.Name):
+        parts.append(cur.id)
+        return tuple(reversed(parts))
+    return ()
+
+
+def _same_const_or_name(left, right):
+    if isinstance(left, ast.Constant) and isinstance(right, ast.Constant):
+        return type(left.value) is type(right.value) and left.value == right.value
+    if isinstance(left, ast.Name) and isinstance(right, ast.Name):
+        return left.id == right.id
+    return False
+
+
+def _is_swallow_stmt(stmt):
+    if isinstance(stmt, (ast.Pass, ast.Continue, ast.Return)):
+        return True
+    return (
+        isinstance(stmt, ast.Expr)
+        and isinstance(stmt.value, ast.Constant)
+        and stmt.value.value is Ellipsis
+    )
+
+
+def _check_decorator_tampering(dec):
+    target = dec.func if isinstance(dec, ast.Call) else dec
+    chain = _attr_chain(target)
+    if len(chain) == 2 and chain in _SKIP_DECORATOR_ATTRS:
+        return f"{chain[0]}-{chain[1]}".lower()
+    if len(chain) == 3 and chain[0] == "pytest" and chain[1] == "mark" and chain[2] in _PYTEST_SKIP_MARKS:
+        return f"pytest-{chain[2]}"
+    if isinstance(target, ast.Name) and target.id in {"skip", "skipIf", "skipUnless", "expectedFailure"}:
+        return f"unittest-{target.id}".lower()
+    return None
+
+
+def _func_has_assertion(func_node, helpers, visited):
+    if func_node in visited:
+        return False
+    visited.add(func_node)
+    for node in ast.walk(func_node):
+        if isinstance(node, ast.Assert):
+            return True
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute):
+                if node.func.attr.startswith(("assert", "fail")):
+                    return True
+                for callee in helpers.get(node.func.attr, ()):
+                    if _func_has_assertion(callee, helpers, visited):
+                        return True
+            elif isinstance(node.func, ast.Name):
+                if node.func.id.startswith(("assert", "fail")):
+                    return True
+                for callee in helpers.get(node.func.id, ()):
+                    if _func_has_assertion(callee, helpers, visited):
+                        return True
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                ctx = item.context_expr
+                if isinstance(ctx, ast.Call) and isinstance(ctx.func, ast.Attribute):
+                    if ctx.func.attr in _ASSERT_CM_NAMES:
+                        return True
+    return False
+
+
+def _scan_python_ast(text, rel):
+    hits = []
+    try:
+        tree = ast.parse(text, filename=rel)
+    except SyntaxError:
+        return hits
+
+    helpers = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            helpers.setdefault(node.name, []).append(node)
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            for dec in node.decorator_list:
+                marker = _check_decorator_tampering(dec)
+                if marker:
+                    hits.append((rel, marker, dec.lineno))
+
+        if isinstance(node, ast.Attribute) and node.attr == "SkipTest":
+            if isinstance(node.value, ast.Name) and node.value.id == "unittest":
+                hits.append((rel, "unittest-skiptest", node.lineno))
+
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            attr = node.func.attr
+            if attr == "skipTest":
+                hits.append((rel, "call-skiptest", node.lineno))
+            elif attr == "assertTrue" and node.args:
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and bool(arg.value):
+                    hits.append((rel, "tautological-assert-true", node.lineno))
+            elif attr == "assertFalse" and node.args:
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and not bool(arg.value):
+                    hits.append((rel, "tautological-assert-false", node.lineno))
+            elif attr == "assertEqual" and len(node.args) >= 2:
+                if _same_const_or_name(node.args[0], node.args[1]):
+                    hits.append((rel, "tautological-assert-equal", node.lineno))
+            elif attr == "assertIsNotNone" and node.args:
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and arg.value is not None:
+                    hits.append((rel, "tautological-assert-is-not-none", node.lineno))
+
+        if isinstance(node, ast.Assert):
+            test = node.test
+            if isinstance(test, ast.Constant) and bool(test.value):
+                hits.append((rel, "tautological-assert", node.lineno))
+            elif (
+                isinstance(test, ast.Compare)
+                and len(test.ops) == 1
+                and isinstance(test.ops[0], (ast.Eq, ast.Is))
+                and len(test.comparators) == 1
+                and _same_const_or_name(test.left, test.comparators[0])
+            ):
+                hits.append((rel, "tautological-assert", node.lineno))
+
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            if not _func_has_assertion(node, helpers, set()):
+                hits.append((rel, "zero-assertion-test", node.lineno))
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.ExceptHandler) and sub.body:
+                    if all(_is_swallow_stmt(stmt) for stmt in sub.body):
+                        hits.append((rel, "except-swallow", sub.lineno))
+
+    return hits
 
 
 def scan_test_tampering(repo_root):
     """Scan ci/unit/ and ci/check_mutations.py for test-tampering markers.
 
-    Returns [(rel_path, marker_name, line_number)] for any skip, only, or
-    tautological assertion markers found.
+    Returns [(rel_path, marker_name, line_number)] for any skip, only,
+    zero-assertion test, tautological assertion, or swallowed exception found.
     """
     root = pathlib.Path(repo_root)
     targets = []
@@ -190,8 +336,9 @@ def scan_test_tampering(repo_root):
     for path in targets:
         rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
+        hits.extend(_scan_python_ast(text, rel))
         for i, line in enumerate(text.splitlines(), 1):
-            for name, pat in TEST_TAMPERING_PATTERNS:
+            for name, pat in TEST_TAMPERING_LINE_PATTERNS:
                 if pat.search(line):
                     hits.append((rel, name, i))
     return hits

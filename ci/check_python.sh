@@ -13,9 +13,13 @@
 # failure is a failure.
 set -euo pipefail
 command -v python3 >/dev/null || { echo 'FATAL: python3 missing'; exit 3; }
+command -v node >/dev/null || { echo 'FATAL: node missing'; exit 3; }
+node --version
 
-python3 -m pip install --user -q ruff || { echo 'FATAL: could not install ruff'; exit 3; }
-command -v ruff >/dev/null || export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v ruff >/dev/null; then
+    python3 -m pip install --user -q ruff || { echo 'FATAL: could not install ruff'; exit 3; }
+fi
 ruff --version
 
 python3 - <<'EOF'

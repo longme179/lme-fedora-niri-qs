@@ -20,7 +20,7 @@ ruff --version
 
 python3 - <<'EOF'
 import ast, pathlib
-files = sorted(pathlib.Path('scripts').glob('*.py')) + sorted(pathlib.Path('ci').glob('*.py'))
+files = sorted(pathlib.Path('scripts').rglob('*.py')) + sorted(pathlib.Path('ci').rglob('*.py'))
 assert files, 'no python files found - discovery is broken'
 for f in files:
     ast.parse(f.read_text(encoding='utf-8'), str(f))
@@ -29,3 +29,4 @@ EOF
 
 ruff check --select F821,E9 --no-cache scripts/ ci/
 PYTHONPATH=ci python3 -m unittest discover -s ci/unit -p 'test_*.py' -v
+python3 ci/check_mutations.py

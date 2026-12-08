@@ -25,14 +25,16 @@ import threading
 import time
 from typing import Any
 
-from command_runner import CommandError
+from command_runner import CommandError, CommandRunner
 from desktop_features import (
+    APPEARANCE_KEYS,
     DRACULA_PROFILE,
     DEFAULT_CONTROL_LAYOUT,
     DEFAULT_CONTROL_GRID,
     MOTION_DEFAULTS,
     MOTION_PRESET_IDS,
     THEME_DEFAULTS,
+    PALETTE_CATALOG,
     PALETTE_DEFAULTS,
     appearance_profile,
     control_layout,
@@ -53,7 +55,7 @@ from launchpad import entries as launchpad_entries
 from liquid_glass import DEFAULTS as GLASS_DEFAULTS, validate as validate_glass
 from night_light import clock_minutes
 from settings_schema import Schema as PreferenceSchema
-from settings_transfer import document, RETIRED_PERSISTENCE
+from settings_transfer import document, export_document, read_document, RETIRED_PERSISTENCE
 from storage import acquire_exclusive, finite_number, fsync_directory, write_json
 from wallpaper import DEFAULTS as WALLPAPER_DEFAULTS, validate as validate_wallpaper
 from wallpaper_palette import validate_palette
@@ -391,6 +393,86 @@ class Preferences:
             if temporary and os.path.exists(temporary): os.unlink(temporary)
 
 
+def _ensure_settings_file(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return
+    try:
+        os.write(fd, b"{}\n")
+    finally:
+        os.close(fd)
+
+
+def _sync_kitty_palette(prefs: Preferences) -> None:
+    if prefs.values.get("paletteSinkKitty") is not True:
+        return
+    try:
+        import palette_sinks
+        if palette_sinks._config_snapshot() is None:
+            palette_sinks.configure(lambda: prefs.values, CommandRunner())
+        palette_sinks.run_apply_now()
+    except Exception:
+        pass
+
+
+def _run_op(prefs: Preferences, op: str, request: dict[str, Any]) -> str:
+    if op in ("appearanceSave", "appearanceApply", "appearanceDelete"):
+        prefs.reload(force=True)
+        profiles = copy.deepcopy(prefs.values["appearanceProfiles"])
+        name = request.get("name")
+        if not isinstance(name, str):
+            raise ValueError("Choose a profile name")
+        found = next((p for p in profiles if p["name"].casefold() == name.strip().casefold()), None)
+        if op == "appearanceSave":
+            if name.strip().casefold() == "dracula":
+                raise ValueError("Dracula is the built-in profile; choose another name")
+            profile = appearance_profile(
+                {"name": name, **{k: prefs.values[k] for k in APPEARANCE_KEYS}},
+                validate_preference,
+            )
+            profiles = [p for p in profiles if p["name"].casefold() != profile["name"].casefold()] + [profile]
+            changes = {"appearanceProfiles": validate_preference("appearanceProfiles", profiles)}
+        elif op == "appearanceApply" and found:
+            changes = {k: found[k] for k in APPEARANCE_KEYS}
+        elif op == "appearanceDelete" and found and found["name"].casefold() != "dracula":
+            changes = {"appearanceProfiles": [p for p in profiles if p != found]}
+        else:
+            raise ValueError("Unknown profile, or the built-in Dracula profile cannot be deleted")
+        prefs.update(changes)
+        return "Appearance profile " + {
+            "appearanceSave": "saved",
+            "appearanceApply": "applied",
+            "appearanceDelete": "deleted",
+        }[op]
+
+    if op == "palettePreset":
+        ident = validate_preference("palettePreset", request.get("id"))
+        selected = next(p for p in PALETTE_CATALOG if p["id"] == ident)
+        prefs.update({"palettePreset": ident, "paletteSource": "preset", "accent": selected["colors"]["accent"]})
+        _sync_kitty_palette(prefs)
+        return selected["name"] + " palette applied; manual overrides preserved"
+
+    if op == "paletteReset":
+        prefs.update({"paletteSource": "dracula", "accent": DRACULA_PROFILE["accent"]})
+        _sync_kitty_palette(prefs)
+        return "Dracula palette restored; element overrides preserved"
+
+    if op == "settingsExport":
+        prefs.reload(force=True)
+        if prefs._corrupt:
+            raise CommandError(_CORRUPT_SETTINGS_MESSAGE)
+        return "Exported " + export_document(request.get("path"), prefs.values, request.get("kind"))
+
+    if op == "settingsImport":
+        values = read_document(request.get("path"), validate_preference, DEFAULT_PREFERENCES)
+        backup = prefs.update(values, backup=True)
+        return "Imported settings. Previous settings: " + str(backup)
+
+    raise ValueError(f"Unknown operation: {op}")
+
+
 def reply(ok: bool, **payload: Any) -> int:
     print(json.dumps(dict(ok=ok, **payload), ensure_ascii=False, separators=(",", ":")), flush=True)
     return 0 if ok else 1
@@ -403,17 +485,52 @@ def main() -> int:
     mode.add_argument("--read", action="store_true", help="Read and validate preferences merged over defaults")
     mode.add_argument("--set", dest="values", help="A JSON object of preference values")
     mode.add_argument("--key", help="A single preference key to update")
+    mode.add_argument("--op", help="Perform a compound preferences operation")
+    parser.add_argument("--ensure", action="store_true", help="With --read, atomically create an empty settings file if missing")
     parser.add_argument("--value", default=None, help="JSON-encoded value for --key")
     parser.add_argument("--token", default=None, help="Optional token for partial/map updates with --key")
+    parser.add_argument("--payload", default=None, help="JSON-encoded object payload for --op")
     args = parser.parse_args()
+
+    if args.ensure and not args.read:
+        parser.error("--ensure can only be used with --read")
+    if args.payload is not None and not args.op:
+        parser.error("--payload can only be used with --op")
 
     if args.read:
         if args.value is not None or args.token is not None:
             parser.error("--value/--token cannot be used with --read")
         prefs = Preferences(args.path)
+        if args.ensure and not prefs.path.exists():
+            try:
+                _ensure_settings_file(prefs.path)
+            except OSError:
+                return reply(False, message="Settings could not be created. Check the session and local storage.")
+            prefs.reload(force=True)
         if prefs._corrupt:
             return reply(False, message=_CORRUPT_SETTINGS_MESSAGE)
         return reply(True, preferences=prefs.values, defaults=DEFAULT_PREFERENCES)
+
+    if args.op is not None:
+        if args.value is not None or args.token is not None:
+            parser.error("--value/--token cannot be used with --op")
+        if args.payload is None:
+            request: dict[str, Any] = {}
+        else:
+            try:
+                request = json.loads(args.payload)
+            except ValueError:
+                return reply(False, message="Invalid operation payload.")
+            if not isinstance(request, dict):
+                return reply(False, message="Invalid operation payload.")
+        try:
+            prefs = Preferences(args.path)
+            message = _run_op(prefs, args.op, request)
+        except (CommandError, ValueError) as error:
+            return reply(False, message=str(error)[:180])
+        except OSError:
+            return reply(False, message="Settings could not be written. Check the session and local storage.")
+        return reply(True, message=message, preferences=prefs.values)
 
     if args.values is not None:
         if args.value is not None or args.token is not None:

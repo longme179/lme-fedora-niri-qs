@@ -16,8 +16,10 @@ FORMATS = {'mkv': {'auto','h264','hevc','av1','vp9'}, 'mp4': {'auto','h264','hev
 ENCODERS = {'h264': ('h264_nvenc','h264_vaapi','libx264','libopenh264'),
             'hevc': ('hevc_nvenc','hevc_vaapi','libx265'), 'av1': ('av1_nvenc','av1_vaapi','libsvtav1','libaom-av1'),
             'vp9': ('vp9_vaapi','libvpx-vp9')}
+import argparse
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -224,3 +226,107 @@ class Recorder:
                     try:child.wait(timeout=2)
                     except subprocess.TimeoutExpired:child.kill();child.wait()
         self.state()
+
+
+def _emit_supervisor_event(stdout, event, **payload):
+    stdout.write(json.dumps({"event": event, **payload}, ensure_ascii=False, separators=(",", ":")) + "\n")
+    stdout.flush()
+
+
+def run_supervisor(args_dict, recorder=None, stdin=None, stdout=None, tick_interval=1.0) -> int:
+    """Supervise a single recording lifecycle over JSON-lines stdout and stdin stop."""
+    if recorder is None:
+        from command_runner import CommandRunner
+        recorder = Recorder(CommandRunner())
+    stdin = sys.stdin if stdin is None else stdin
+    stdout = sys.stdout if stdout is None else stdout
+
+    stop_requested = threading.Event()
+    installed_signals = {}
+    if threading.current_thread() is threading.main_thread():
+        def _handle_signal(_signum, _frame):
+            stop_requested.set()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            installed_signals[sig] = signal.getsignal(sig)
+            signal.signal(sig, _handle_signal)
+
+    try:
+        _emit_supervisor_event(
+            stdout,
+            "state",
+            state={"active": False, "owned": False, "preparing": True, "finishing": False, "error": ""},
+        )
+        try:
+            message = recorder.start(
+                args_dict.get("folder", ""),
+                args_dict.get("mode", "output"),
+                args_dict.get("output", ""),
+                args_dict.get("audio", "none"),
+                args_dict.get("encoder", "auto"),
+                container=args_dict.get("container", "mkv"),
+                video_codec=args_dict.get("codec", "auto"),
+                fps=args_dict.get("fps", 30),
+                bitrate=args_dict.get("bitrate", 12000),
+            )
+        except (RuntimeError, ValueError, OSError) as exc:
+            _emit_supervisor_event(stdout, "stopped", ok=False, message=str(exc), state=recorder.state())
+            return 1
+
+        _emit_supervisor_event(stdout, "started", message=message, state=recorder.state())
+
+        def _watch_stdin():
+            try:
+                for line in stdin:
+                    if line.strip().lower() == "stop":
+                        stop_requested.set()
+                        return
+            except OSError:
+                pass
+            stop_requested.set()
+
+        threading.Thread(target=_watch_stdin, name="recording-stdin", daemon=True).start()
+
+        while not stop_requested.wait(timeout=tick_interval):
+            state = recorder.state()
+            if not state.get("active"):
+                err = state.get("error") or "Recording stopped unexpectedly"
+                _emit_supervisor_event(stdout, "stopped", ok=not bool(state.get("error")), message=err, state=state)
+                return 1 if state.get("error") else 0
+            _emit_supervisor_event(stdout, "state", state=state)
+
+        try:
+            stop_message = recorder.stop()
+        except (RuntimeError, ValueError, OSError) as exc:
+            _emit_supervisor_event(stdout, "stopped", ok=False, message=str(exc), state=recorder.state())
+            return 1
+
+        _emit_supervisor_event(stdout, "stopped", ok=True, message=stop_message, state=recorder.state())
+        return 0
+    finally:
+        for sig, handler in installed_signals.items():
+            signal.signal(sig, handler)
+        recorder.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", required=True, help="JSON object of recording parameters")
+    args = parser.parse_args(argv)
+    try:
+        args_dict = json.loads(args.run)
+    except ValueError:
+        args_dict = None
+    if not isinstance(args_dict, dict):
+        _emit_supervisor_event(
+            sys.stdout,
+            "stopped",
+            ok=False,
+            message="Invalid recording parameters",
+            state={"active": False, "owned": False, "preparing": False, "finishing": False, "error": "Invalid recording parameters"},
+        )
+        return 1
+    return run_supervisor(args_dict)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -91,5 +91,48 @@ class DesktopBackendSuspendTests(unittest.TestCase):
         self.assertEqual(result, "Suspend requested after locking")
 
 
+class IdleControlSuspendTests(unittest.TestCase):
+    def test_suspend_session_calls_prepare_sleep_when_not_secure(self):
+        with mock.patch("idle_control.lock_ipc", return_value="unlocked"), \
+             mock.patch("idle_control.prepare_sleep") as prep_mock, \
+             mock.patch("idle_control.wait_post_lock_settle") as settle_mock, \
+             mock.patch("idle_control.subprocess.run") as run_mock:
+            result = idle_control.suspend_session(lock_before_sleep=True)
+        prep_mock.assert_called_once_with()
+        settle_mock.assert_not_called()
+        run_mock.assert_called_once_with(["systemctl", "suspend"], check=True, timeout=30)
+        self.assertEqual(result, "Suspend requested after locking")
+
+    def test_suspend_session_settles_when_already_secure(self):
+        with mock.patch("idle_control.lock_ipc", return_value="secure"), \
+             mock.patch("idle_control.prepare_sleep") as prep_mock, \
+             mock.patch("idle_control.wait_post_lock_settle") as settle_mock, \
+             mock.patch("idle_control.subprocess.run") as run_mock:
+            result = idle_control.suspend_session(lock_before_sleep=True)
+        prep_mock.assert_not_called()
+        settle_mock.assert_called_once_with(duration=idle_control.POST_SECURE_INPUT_SETTLE)
+        run_mock.assert_called_once_with(["systemctl", "suspend"], check=True, timeout=30)
+        self.assertEqual(result, "Suspend requested after locking")
+
+    def test_suspend_session_falls_back_to_swaylock_when_ipc_missing(self):
+        with mock.patch("idle_control.lock_ipc", return_value=None), \
+             mock.patch("idle_control.secure_lock") as lock_mock, \
+             mock.patch("idle_control.wait_post_lock_settle") as settle_mock, \
+             mock.patch("idle_control.subprocess.run") as run_mock:
+            result = idle_control.suspend_session(lock_before_sleep=True)
+        lock_mock.assert_called_once_with()
+        settle_mock.assert_called_once_with(duration=0.35)
+        run_mock.assert_called_once_with(["systemctl", "suspend"], check=True, timeout=30)
+        self.assertEqual(result, "Suspend requested after locking")
+
+    def test_suspend_session_no_lock(self):
+        with mock.patch("idle_control.time.sleep") as sleep_mock, \
+             mock.patch("idle_control.subprocess.run") as run_mock:
+            result = idle_control.suspend_session(lock_before_sleep=False)
+        sleep_mock.assert_called_once_with(0.2)
+        run_mock.assert_called_once_with(["systemctl", "suspend"], check=True, timeout=30)
+        self.assertEqual(result, "Suspend requested")
+
+
 if __name__ == "__main__":
     unittest.main()

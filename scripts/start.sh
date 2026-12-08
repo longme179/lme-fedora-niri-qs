@@ -71,7 +71,7 @@ elif command -v python3 >/dev/null; then
     elif [[ -n "$wallpaper" ]]; then
         restore_args+=(--restore-wallpaper "$wallpaper")
     fi
-    if ! python3 "$repo_dir/scripts/desktop_backend.py" "${restore_args[@]}"; then
+    if ! python3 "$repo_dir/scripts/session_restore.py" "${restore_args[@]}"; then
         printf 'Warning: session restoration failed; starting the shell anyway.\n' >&2
     fi
 elif "$restore_wallpaper" && [[ -n "$wallpaper" ]]; then

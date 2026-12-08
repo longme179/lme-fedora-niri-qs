@@ -165,6 +165,7 @@
  "hosts": [
   "scripts/memory_workload.py",
   "scripts/desktop_backend.py",
+  "scripts/session_restore.py",
   "scripts/memory_report.py",
   "qml/bar/BarModule.qml",
   "qml/bar/BarGroup.qml",

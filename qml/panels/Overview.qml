@@ -17,7 +17,7 @@ GlassPanel {
     property bool presented: false
     property int draggedWindowId: -1
     onDraggedWindowIdChanged: ShellState.draggingWindow = draggedWindowId >= 0
-    onPresentedChanged: if (!presented) draggedWindowId = -1
+    onPresentedChanged: if (!presented) { draggedWindowId = -1; workspaceMenu.close(); }
     Component.onDestruction: ShellState.draggingWindow = false
     readonly property var workspaces: presented ? ShellState.workspacesFor(null) : []
     readonly property var windowsByWorkspace: {

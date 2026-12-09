@@ -22,7 +22,7 @@ ColumnLayout {
             ShellIcon { name: "record"; width: 22; height: 22; color: Theme.red }
             ColumnLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Recording · " + FocusTimer.format(ActivityState.recording.elapsed || 0); font.weight: Font.Bold; Layout.fillWidth: true }
+                LabelText { text: "Recording · " + FocusTimer.format(ActivityState.recording.elapsed || 0); font.family: Theme.monoFamily; font.weight: Font.Bold; Layout.fillWidth: true }
                 LabelText { text: (ActivityState.recording.name || "Recorder") + (ActivityState.recording.owned ? " · captured by this shell" : " · stop in the recording app"); color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             LiquidButton { visible: !!ActivityState.recording.owned; text: "Stop and save"; enabled: !ShellState.pendingActions.recordStop; onClicked: ShellState.run("recordStop") }
@@ -89,7 +89,7 @@ ColumnLayout {
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                LabelText { text: FocusTimer.format(FocusTimer.remaining); font.pixelSize: 34; font.weight: Font.Bold; Layout.fillWidth: true }
+                LabelText { text: FocusTimer.format(FocusTimer.remaining); font.family: Theme.monoFamily; font.pixelSize: 34; font.weight: Font.Bold; Layout.fillWidth: true }
                 LiquidButton { objectName: "activityTimer"; text: FocusTimer.running ? "Pause" : "Start"; selected: true; onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start() }
                 LiquidButton { objectName: "activityTimerReset"; text: "Reset"; onClicked: FocusTimer.reset() }
             }
@@ -107,7 +107,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
                 LabelText { text: "Stopwatch"; font.weight: Font.Bold }
-                LabelText { text: FocusTimer.format(FocusTimer.stopwatchElapsed); color: Theme.muted; font.pixelSize: 18; font.features: ({ "tnum": 1 }) }
+                LabelText { text: FocusTimer.format(FocusTimer.stopwatchElapsed); color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 18; font.features: ({ "tnum": 1 }) }
             }
             LiquidButton { objectName: "activityStopwatch"; text: FocusTimer.stopwatchRunning ? "Pause" : "Start"; onClicked: FocusTimer.toggleStopwatch() }
             LiquidButton { objectName: "activityStopwatchReset"; text: "Reset"; onClicked: FocusTimer.resetStopwatch() }

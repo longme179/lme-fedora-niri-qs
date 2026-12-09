@@ -14,7 +14,7 @@ RowLayout {
     ColumnLayout {
         Layout.fillWidth: true; spacing: 5
         LabelText { text: root.title; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        LabelText { text: root.detail; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: root.detail; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     ExpressiveSwitch {
         checked: ShellState.preferences[root.preference] !== false

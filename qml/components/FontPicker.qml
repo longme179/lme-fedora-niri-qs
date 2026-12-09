@@ -11,13 +11,17 @@ import "../theme"
 ExpressiveField {
     id: root
     property var families: []
+    property bool showAllVariants: false
     signal fontSelected(string family)
     rightPadding: ShellState.preferences.fontPicker === false ? 12 : 42
     maximumLength: 80
-    function ensureFamilies() {
-        if (families.length) return;
-        families = Theme.installedFontFamilies();
+    function reloadFamilies() {
+        families = Theme.installedFontFamilies(showAllVariants);
     }
+    function ensureFamilies() {
+        if (!families.length) reloadFamilies();
+    }
+    onShowAllVariantsChanged: reloadFamilies()
     IconButton {
         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
         visible: ShellState.preferences.fontPicker !== false
@@ -40,6 +44,11 @@ ExpressiveField {
                     onAccepted: if (list.count) root.choose(list.model[0])
                     Keys.onDownPressed: { list.currentIndex = 0; list.forceActiveFocus(); }
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    LabelText { text: "Show all weight variants"; font.pixelSize: Theme.labelSize; color: Theme.muted; Layout.fillWidth: true }
+                    ExpressiveSwitch { checked: root.showAllVariants; Accessible.name: "Show all font weight variants"; onToggled: root.showAllVariants = checked }
+                }
                 ListView {
                     id: list; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                     reuseItems: true; cacheBuffer: 250
@@ -60,6 +69,21 @@ ExpressiveField {
                             text: fontRow.modelData; font.family: fontRow.modelData
                             selected: list.currentIndex === fontRow.index
                             onClicked: root.choose(fontRow.modelData)
+                            contentItem: RowLayout {
+                                spacing: 8
+                                ShellText {
+                                    text: fontRow.modelData
+                                    font: option.font
+                                    color: option.selected && option.selectionFill ? Theme.readableOn(option.selectionColor) : option.palette.buttonText
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                }
+                                ShellText {
+                                    text: "Aa 0123"
+                                    font: option.font
+                                    color: Theme.muted
+                                }
+                            }
                         }
                     }
                 }

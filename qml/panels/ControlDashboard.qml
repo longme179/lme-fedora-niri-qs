@@ -68,8 +68,8 @@ Item {
             ShellIcon { name: tile.iconName; color: tile.active ? tile.accent : Theme.text; Layout.preferredWidth: 24; Layout.preferredHeight: 24; Layout.alignment: Qt.AlignHCenter }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
-                ShellText { Layout.fillWidth: true; wrapMode: tile.width < 150 ? Text.WordWrap : Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: tile.width < 150 ? Text.AlignHCenter : Text.AlignLeft; text: tile.label; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: tile.width < 150 ? 12 : 14; font.weight: Font.Bold }
-                ShellText { visible: tile.width >= 150; Layout.fillWidth: true; text: tile.detail; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                ShellText { Layout.fillWidth: true; wrapMode: tile.width < 150 ? Text.WordWrap : Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: tile.width < 150 ? Text.AlignHCenter : Text.AlignLeft; text: tile.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: tile.width < 150 ? Theme.labelSize : Theme.bodySize; font.weight: Font.Bold }
+                ShellText { visible: tile.width >= 150; Layout.fillWidth: true; text: tile.detail; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize }
             }
         }
     }
@@ -77,7 +77,7 @@ Item {
     component Caption: ShellText {
         color: Theme.muted
         font.family: Theme.fontFamily
-        font.pixelSize: 12
+        font.pixelSize: Theme.labelSize
     }
 
     Flickable {
@@ -92,7 +92,7 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 4
-                    ShellText { text: Qt.formatDateTime(root.now, "hh:mm"); color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 32; font.weight: Font.Bold }
+                    ShellText { text: Qt.formatDateTime(root.now, "hh:mm"); color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 32; font.weight: Font.Bold }
                     Caption { text: Qt.locale("en_US").toString(root.now, "dddd, MMMM d") }
                 }
                 Item { Layout.fillWidth: true }
@@ -261,7 +261,7 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        ShellText { Layout.fillWidth: true; text: root.mediaDisplay ? root.mediaDisplay.title || root.mediaDisplay.identity : "Nothing playing"; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.Bold }
+                        ShellText { Layout.fillWidth: true; text: root.mediaDisplay ? root.mediaDisplay.title || root.mediaDisplay.identity : "Nothing playing"; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Bold }
                         Caption { Layout.fillWidth: true; text: root.mediaDisplay ? root.mediaDisplay.artist || root.mediaDisplay.identity : "Play media in an app"; textFormat: Text.PlainText; elide: Text.ElideRight }
                     }
                 }

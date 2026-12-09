@@ -79,7 +79,7 @@ Item {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Launcher"; font.pixelSize: 24; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Launcher"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true }
             LiquidButton { text: "Esc"; onClicked: ShellState.closePanels(); Accessible.name: "Close launcher" }
         }
         LabelText { visible: root.mode === "files"; text: root.fileQuery.length<2 ? "Enter at least two characters after /" : ShellState.pendingActions.fileSearch ? "Searching local folders…" : root.files.query===root.fileQuery && root.files.truncated ? "Results limited; narrow the name or search folders" : "Local filename search"; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: 12 }

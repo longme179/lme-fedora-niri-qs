@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 import "../services"
+import "../theme"
 GlassPanel {
     id: root
     property bool presented: false
@@ -16,7 +17,7 @@ GlassPanel {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Network connections"; font.pixelSize: 23; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Network connections"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true }
             IconButton { glyph: "×"; tooltip: "Close networks"; onClicked: ShellState.closePanels() }
         }
         Flickable {

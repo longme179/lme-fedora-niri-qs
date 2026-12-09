@@ -64,6 +64,7 @@ MotionPopup {
                 Rectangle { Layout.preferredWidth: 38; Layout.preferredHeight: 38; radius: 12; color: root.selectedColor; border.width: 1; border.color: Theme.border }
                 ExpressiveField {
                     id: hex; objectName: "pickerHex"; Layout.fillWidth: true; maximumLength: 9
+                    font.family: Theme.monoFamily
                     text: root.selectedColor.toString(); Accessible.name: "Hex color; alpha first"
                     onAccepted: { if (/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(text)) { root.load(text); root.errorText = ""; } else root.errorText = "Use #RRGGBB or #AARRGGBB"; }
                 }

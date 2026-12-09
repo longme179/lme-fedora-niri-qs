@@ -80,7 +80,7 @@ ColumnLayout {
                     IconButton { iconName:"settings"; tooltip:"Edit command"; onClicked:root.edit(row.modelData.id) }
                 }
                 LabelText { text:row.job.running ? "Running…" : row.job.exitCode!==undefined && row.job.exitCode!==null ? "Exit status: "+row.job.exitCode : (row.modelData.kind==="bash" ? "Bash script" : "Executable")+" · "+(row.modelData.terminal ? "Terminal" : "Background"); color:row.job.exitCode ? Theme.red : Theme.muted; font.pixelSize:12; Layout.fillWidth:true; elide:Text.ElideRight }
-                LabelText { text:row.job.log || row.modelData.command.replace(/\n/g," · "); Layout.fillWidth:true; elide:Text.ElideMiddle; color:Theme.muted; font.pixelSize:11 }
+                LabelText { text:row.job.log || row.modelData.command.replace(/\n/g," · "); Layout.fillWidth:true; elide:Text.ElideMiddle; color:Theme.muted; font.family:Theme.monoFamily; font.pixelSize:11 }
             }
         }
     }
@@ -118,7 +118,7 @@ ColumnLayout {
                     anchors.fill: parent; anchors.margins: 10; clip: true
                     TextArea {
                         id: command; objectName: "launchpadCommand"; placeholderText: "Executable and arguments, or paste Bash here"
-                        wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fontFamily; selectByMouse: true
+                        wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.bodySize; selectByMouse: true
                         onTextChanged: if (text !== root.draftCommand) root.draftCommand = text
                         Accessible.name: "Command or Bash script"
                     }

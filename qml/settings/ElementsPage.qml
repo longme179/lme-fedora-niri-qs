@@ -18,6 +18,121 @@ ColumnLayout {
         const preference = fonts ? "fontOverrides" : "themeOverrides";
         ShellState.run("setting", {key: preference, token: key, value: value.trim()});
     }
+    function fontOverride(key) {
+        return (ShellState.preferences.fontOverrides || {})[key] || "";
+    }
+    function rolePreviewText(key) {
+        if (key === "heading") return "Heading · Control center & section titles";
+        if (key === "button") return "Button · Apply changes & search fields";
+        if (key === "bar") return "Bar · 1  2  3  ·  76%  ·  23:30";
+        if (key === "mono") return "Mono · 25:00  ·  50%  ·  #9580ff  ·  Mod+Space";
+        return "Body · The quick brown fox · Tiếng Việt có dấu · 0123456789";
+    }
+    SettingsCard {
+        title: "Type that feels like you"
+        description: "Preview all five typography roles live. Uncustomized roles follow Body automatically; Monospace defaults to an installed mono font."
+        FontShowcase { Layout.fillWidth: true }
+        PreferenceSwitch { title: "Searchable font menus"; detail: "Browse installed fonts while retaining manual input and live preview"; preference: "fontPicker" }
+        Repeater {
+            model: Theme.catalog.fonts
+            delegate: ColumnLayout {
+                id: fontRow; required property var modelData
+                readonly property string roleKey: fontRow.modelData.key
+                readonly property string overrideValue: root.fontOverride(roleKey)
+                readonly property bool isCustom: overrideValue.length > 0
+                readonly property string effectiveFamily: family.text.trim() || Theme.fontFor(roleKey)
+                readonly property string subWeightBase: Theme.subWeightSuggestion(effectiveFamily)
+                readonly property bool missingFont: !Theme.isFontInstalled(effectiveFamily)
+                Layout.fillWidth: true; spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    LabelText { text: fontRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
+                    LabelText {
+                        text: fontRow.isCustom ? "Custom" : (fontRow.roleKey === "body" || fontRow.roleKey === "mono" ? "Default" : "Inherited")
+                        font.pixelSize: Theme.labelSize
+                        color: fontRow.isCustom ? Theme.accent : Theme.muted
+                    }
+                    FontPicker {
+                        id: family; objectName: "font-" + fontRow.roleKey
+                        Layout.preferredWidth: 235; Layout.minimumWidth: 120; maximumLength: 80
+                        text: fontRow.overrideValue
+                        placeholderText: Theme.fontFor(fontRow.roleKey)
+                        Accessible.name: fontRow.modelData.title + " font family"
+                        onAccepted: root.save(fontRow.roleKey, text, true)
+                        onFontSelected: name => root.save(fontRow.roleKey, name, true)
+                    }
+                    LiquidButton { text: "Apply"; enabled: !!family.text.trim() && ShellState.backendReady; Accessible.name: "Apply " + fontRow.modelData.title + " font"; onClicked: root.save(fontRow.roleKey, family.text, true) }
+                    IconButton { glyph: "↺"; tooltip: "Reset " + fontRow.modelData.title + " font"; enabled: fontRow.isCustom && ShellState.backendReady; onClicked: root.save(fontRow.roleKey, "", true) }
+                }
+                LabelText {
+                    text: root.rolePreviewText(fontRow.roleKey)
+                    font.family: fontRow.effectiveFamily
+                    font.pixelSize: fontRow.roleKey === "heading" ? Theme.subheadingSize : fontRow.roleKey === "bar" ? Theme.barFontSize : fontRow.roleKey === "mono" ? Theme.labelSize : fontRow.roleKey === "button" ? Theme.bodySize - 1 : Theme.bodySize
+                    font.weight: fontRow.roleKey === "heading" ? Font.Bold : (fontRow.roleKey === "button" || fontRow.roleKey === "bar") ? Font.Medium : Font.Normal
+                    color: fontRow.isCustom ? Theme.text : Theme.muted
+                    Layout.fillWidth: true; elide: Text.ElideRight
+                }
+                Rectangle {
+                    visible: (fontRow.isCustom || fontRow.roleKey === "body" || fontRow.roleKey === "mono") && (fontRow.missingFont || fontRow.subWeightBase.length > 0)
+                    Layout.fillWidth: true
+                    implicitHeight: warnRow.implicitHeight + 12
+                    radius: 10
+                    color: Theme.alpha("#f5c249", 0.14)
+                    border.width: 1
+                    border.color: Theme.alpha("#f5c249", 0.45)
+                    RowLayout {
+                        id: warnRow
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        LabelText {
+                            text: fontRow.missingFont ? "Font not installed — Qt will use a system fallback." : "Single-weight face collapses bold/regular hierarchy."
+                            color: "#ffd166"; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
+                        }
+                        LiquidButton {
+                            visible: !fontRow.missingFont && fontRow.subWeightBase.length > 0
+                            text: "Use " + fontRow.subWeightBase
+                            onClicked: root.save(fontRow.roleKey, fontRow.subWeightBase, true)
+                        }
+                    }
+                }
+                Connections { target: ShellState; function onPreferencesChanged() { if (!family.activeFocus) family.text = root.fontOverride(fontRow.roleKey); } }
+            }
+        }
+        LabelText { text: "Text sizes"; font.weight: Font.Bold; Layout.topMargin: 4 }
+        Repeater {
+            model: [
+                {key: "fontSize", title: "Body text size", low: 12, high: 20, fallback: 14},
+                {key: "barFontSize", title: "Bar text size", low: 12, high: 16, fallback: 13},
+                {key: "notificationTitleSize", title: "Notification title size", low: 12, high: 24, fallback: 14},
+                {key: "notificationBodySize", title: "Notification body size", low: 11, high: 22, fallback: 13}
+            ]
+            delegate: ColumnLayout {
+                id: sizeRow; required property var modelData
+                Layout.fillWidth: true; spacing: 6
+                LabelText { text: sizeRow.modelData.title + " · " + Math.round(sizeSlider.value) + " px"; font.weight: Font.Bold }
+                LiquidSlider {
+                    id: sizeSlider; Layout.fillWidth: true; from: sizeRow.modelData.low; to: sizeRow.modelData.high; stepSize: 1
+                    enabled: ShellState.backendReady; Accessible.name: sizeRow.modelData.title
+                    onMoved: if (!pressed) ShellState.run("setting", {key: sizeRow.modelData.key, value: Math.round(value)})
+                    onPressedChanged: if (!pressed) ShellState.run("setting", {key: sizeRow.modelData.key, value: Math.round(value)})
+                }
+                Binding { target: sizeSlider; property: "value"; value: ShellState.preferences[sizeRow.modelData.key] || sizeRow.modelData.fallback; when: !sizeSlider.pressed; restoreMode: Binding.RestoreNone }
+            }
+        }
+        LiquidButton {
+            text: "Reset font overrides"
+            enabled: Object.keys(ShellState.preferences.fontOverrides || {}).length > 0 && ShellState.backendReady
+            onClicked: {
+                const gone = ShellState.preferences.fontOverrides || {};
+                if (!Object.keys(gone).length) return;
+                ShellState.run("setting", {key: "fontOverrides", value: {}});
+                UndoState.offer("Font overrides reset", () => ShellState.run("setting", {key: "fontOverrides", value: gone}));
+            }
+        }
+    }
     SettingsCard {
         title: "Live element preview"
         description: "Hover and press these controls while editing. They use the same colors, fonts and motion as the desktop."
@@ -32,7 +147,7 @@ ColumnLayout {
     SettingsCard {
         title: "Color your elements"
         enabled: !Theme.liquidGlass
-        description: Theme.liquidGlass ? "Liquid glass is active. Switch it off in Appearance to edit your saved element colors. Font settings below still apply."
+        description: Theme.liquidGlass ? "Liquid glass is active. Switch it off in Appearance to edit your saved element colors. Font settings above still apply."
             : "Change individual UI classes using #RRGGBB or #AARRGGBB (alpha first). Reset returns an element to its inherited palette. Changes apply immediately and save in Appearance profiles."
         PreferenceSwitch { title: "Visual color picker"; detail: "Choose HSV and opacity, with alpha-first hex input"; preference: "colorPicker" }
         RowLayout {
@@ -59,6 +174,7 @@ ColumnLayout {
                     LabelText { text: Theme.tokenTitle(row.modelData); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
                     ExpressiveField {
                         id: hex; objectName: "element-" + row.modelData; Layout.preferredWidth: 126; maximumLength: 9
+                        font.family: Theme.monoFamily
                         text: (ShellState.preferences.themeOverrides || {})[row.modelData] || Theme.tokenColor(row.modelData).toString()
                         Accessible.name: Theme.tokenTitle(row.modelData) + " hex color"
                         onAccepted: row.apply()
@@ -77,39 +193,6 @@ ColumnLayout {
                 if (!Object.keys(gone).length) return;
                 ShellState.run("setting", {key: "themeOverrides", value: {}});
                 UndoState.offer("Element colors reset", () => ShellState.run("setting", {key: "themeOverrides", value: gone}));
-            }
-        }
-    }
-    SettingsCard {
-        title: "Type that feels like you"
-        description: "Search installed font families or enter a family name. Qt uses a fallback when that font is missing. Headings keep their bold weight; uncustomized roles follow the body family."
-        PreferenceSwitch { title: "Searchable font menus"; detail: "Browse installed fonts while retaining manual input and live preview"; preference: "fontPicker" }
-        Repeater {
-            model: Theme.catalog.fonts
-            delegate: ColumnLayout {
-                id: fontRow; required property var modelData
-                Layout.fillWidth: true; spacing: 8
-                RowLayout {
-                    Layout.fillWidth: true
-                    LabelText { text: fontRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
-                    FontPicker { id: family; objectName: "font-" + fontRow.modelData.key; Layout.preferredWidth: 230; Layout.minimumWidth: 120; maximumLength: 80; text: Theme.fontFor(fontRow.modelData.key); Accessible.name: fontRow.modelData.title + " font family"; onAccepted: root.save(fontRow.modelData.key, text, true); onFontSelected: name => root.save(fontRow.modelData.key, name, true) }
-                    LiquidButton { text: "Apply"; enabled: !!family.text.trim() && ShellState.backendReady; Accessible.name: "Apply " + fontRow.modelData.title + " font"; onClicked: root.save(fontRow.modelData.key, family.text, true) }
-                    IconButton { glyph: "↺"; tooltip: "Reset " + fontRow.modelData.title + " font"; onClicked: root.save(fontRow.modelData.key, "", true) }
-                }
-                LabelText { text: "The quick brown fox · 0123456789"; font.family: family.text || Theme.fontFamily; font.weight: fontRow.modelData.key === "heading" ? Font.Bold : Font.Normal; Layout.fillWidth: true; elide: Text.ElideRight }
-                Connections { target: ShellState; function onPreferencesChanged() { if (!family.activeFocus) family.text = Theme.fontFor(fontRow.modelData.key); } }
-            }
-        }
-        LabelText { text: "Body size · " + Math.round(bodySize.value) + " px"; font.weight: Font.Bold }
-        LiquidSlider { id: bodySize; Layout.fillWidth: true; from: 12; to: 20; stepSize: 1; Accessible.name: "Body text size"; onMoved: if (!pressed) ShellState.run("setting", {key: "fontSize", value: Math.round(value)}); onPressedChanged: if (!pressed) ShellState.run("setting", {key: "fontSize", value: Math.round(value)}) }
-        Binding { target: bodySize; property: "value"; value: Theme.bodySize; when: !bodySize.pressed; restoreMode: Binding.RestoreNone }
-        LiquidButton {
-            text: "Reset font overrides"
-            onClicked: {
-                const gone = ShellState.preferences.fontOverrides || {};
-                if (!Object.keys(gone).length) return;
-                ShellState.run("setting", {key: "fontOverrides", value: {}});
-                UndoState.offer("Font overrides reset", () => ShellState.run("setting", {key: "fontOverrides", value: gone}));
             }
         }
     }

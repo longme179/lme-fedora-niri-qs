@@ -36,7 +36,7 @@ GlassPanel {
             color: Theme.notificationAccent; font.pixelSize: Theme.notificationBodySize; font.weight: Font.Medium
             elide: Text.ElideRight
         }
-        LabelText { visible: !!root.timeText; text: root.timeText; color: Theme.notificationBody; font.pixelSize: 10 }
+        LabelText { visible: !!root.timeText; text: root.timeText; color: Theme.notificationBody; font.family: Theme.monoFamily; font.pixelSize: Math.max(10, Theme.notificationBodySize - 2) }
         IconButton { visible: root.dismissible; glyph: "×"; tooltip: "Dismiss notification"; implicitWidth: 28; implicitHeight: 28; onClicked: root.dismissRequested() }
     }
     Flickable {
@@ -74,7 +74,7 @@ GlassPanel {
                         text: modelData.text || modelData.identifier
                         width: Math.min(implicitWidth, actions.width)
                         implicitHeight: Math.max(40, contentItem.implicitHeight + topPadding + bottomPadding)
-                        contentItem: LabelText { text: action.text; font: action.font; color: action.palette.buttonText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        contentItem: ShellText { text: action.text; font: action.font; color: action.palette.buttonText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         onClicked: root.actionRequested(modelData.identifier)
                     }
                 }

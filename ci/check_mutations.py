@@ -172,6 +172,13 @@ MUTANTS = [
         "new": '"reboot", "suspend", "logout", "openSettings", "desktopEdit",',
         "test": "ci/unit/test_action_dispatch_contract.py",
     },
+    {
+        "name": "FontCatalog.js_keep_subweight_variants",
+        "file": "qml/services/FontCatalog.js",
+        "old": "        if (baseFamily(canonical, map)) continue;",
+        "new": "        if (false && baseFamily(canonical, map)) continue;",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

@@ -56,7 +56,8 @@ Rectangle {
                     verticalAlignment: Text.AlignVCenter
                     text: segment.modelData
                     color: segment.active ? Theme.onPrimary : Theme.muted
-                    font.pixelSize: 12
+                    font.family: Theme.buttonFamily
+                    font.pixelSize: Theme.labelSize
                     font.weight: segment.active ? Font.DemiBold : Font.Medium
                     Behavior on color { enabled: Theme.animations; ColorMotion {} }
                 }

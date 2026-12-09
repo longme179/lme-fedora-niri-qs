@@ -156,7 +156,7 @@ Loader {
             Accessible.name: BarRegistry.info(root.moduleId).title + ": " + caption
             onClicked: if (!BarGestures.perform(root.moduleId, "left", root.screenInfo)) ShellState.togglePanel(root.moduleId === "network" ? "wifi" : "control", root.screenInfo)
             background: Rectangle { radius: 15; color: statusButton.hovered || (root.moduleId === "network" ? ShellState.wifiOpen : ShellState.controlOpen) ? Theme.barHover : "transparent"; border.width: statusButton.visualFocus ? 2 : 0; border.color: Theme.accent }
-            LabelText { id: captionMeasure; visible: false; text: statusButton.caption; font: statusText.font }
+            ShellText { id: captionMeasure; visible: false; text: statusButton.caption; font: statusText.font }
             contentItem: Item {
                 Row {
                     id: content

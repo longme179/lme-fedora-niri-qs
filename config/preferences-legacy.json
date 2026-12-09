@@ -67,7 +67,7 @@
     "activityEnabled": {"type": "boolean", "validator": "legacy", "portable": true, "appearance": false, "default": true},
     "barGestures": {"type": "object", "validator": "legacy", "portable": true, "appearance": false, "default": {}},
     "barStyle": {"type": "string", "validator": "legacy", "portable": true, "appearance": false, "default": "connected"},
-    "barFontSize": {"type": "integer", "validator": "legacy", "portable": true, "appearance": false, "default": 13},
+    "barFontSize": {"type": "integer", "validator": "legacy", "portable": true, "appearance": true, "default": 13},
     "barBorderWidth": {"type": "integer", "validator": "legacy", "portable": true, "appearance": false, "default": 1},
     "barIslandStyles": {"type": "object", "validator": "legacy", "portable": true, "appearance": false, "default": {}},
     "barCorners": {"type": "object", "validator": "legacy", "portable": true, "appearance": false, "default": {"topLeft": -1, "topRight": -1, "bottomLeft": -1, "bottomRight": -1}},

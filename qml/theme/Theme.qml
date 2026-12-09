@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../services"
 import "../services/NativeCache.js" as NativeCache
+import "../services/FontCatalog.js" as FontCatalog
 
 QtObject {
     id: root
@@ -84,7 +85,10 @@ QtObject {
         const keys = Object.keys(a);
         return keys.length === Object.keys(b).length && keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && settingsEqual(a[key], b[key]));
     }
-    function fontFor(key) { return fonts[key] || (key === "mono" ? "JetBrains Mono" : key === "body" ? "Roboto" : fontFamily); }
+    function fontFor(key) { return fonts[key] || (key === "mono" ? defaultMonoFamily : key === "body" ? defaultBodyFamily : fontFamily); }
+    function isFontCustom(key) { return typeof fonts[key] === "string" && fonts[key].trim().length > 0; }
+    function isFontInstalled(name) { return FontCatalog.isInstalled(name, rawFontFamilies()); }
+    function subWeightSuggestion(name) { return FontCatalog.subWeightReplacement(name, rawFontFamilies()); }
     property FileView catalogFile: FileView {
         id: tokenCatalog
         property bool settled: false
@@ -190,12 +194,19 @@ QtObject {
     readonly property int barTopMargin: ShellState.preferences.barEdgeMargin === undefined ? 8 : ShellState.preferences.barEdgeMargin
     readonly property int barSideMargin: ShellState.preferences.barSideMargin === undefined ? 12 : ShellState.preferences.barSideMargin
     readonly property int panelTopMargin: barTopMargin + barHeight + 8
-    readonly property string fontFamily: fonts.body || "Roboto"
+    readonly property string defaultBodyFamily: FontCatalog.defaultBody(rawFontFamilies())
+    readonly property string defaultMonoFamily: FontCatalog.defaultMono(rawFontFamilies())
+    readonly property string fontFamily: fonts.body || defaultBodyFamily
     readonly property string headingFamily: fontFor("heading")
     readonly property string buttonFamily: fontFor("button")
     readonly property string barFamily: fontFor("bar")
     readonly property int bodySize: ShellState.preferences.fontSize || 14
-    readonly property int labelSize: bodySize - 2
+    readonly property int labelSize: Math.max(10, bodySize - 2)
+    readonly property int smallSize: Math.max(11, bodySize - 1)
+    readonly property int subheadingSize: bodySize + 2
+    readonly property int cardTitleSize: bodySize + 4
+    readonly property int panelTitleSize: bodySize + 9
+    readonly property int pageTitleSize: Math.min(36, bodySize + 18)
     readonly property int headingWeight: Font.Bold
     readonly property bool compact: ShellState.preferences.density === "compact"
     readonly property int cardPadding: compact ? 14 : 20
@@ -259,7 +270,8 @@ QtObject {
     function alpha(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity * color.a); }
     function mix(a, b, amount) { return Qt.rgba(a.r * (1 - amount) + b.r * amount, a.g * (1 - amount) + b.g * amount, a.b * (1 - amount) + b.b * amount, 1); }
     function readableOn(bg, dark, light) { const c = Qt.color(bg); const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return l > 0.45 ? (dark || "#151b23") : (light || "#f2f7fc"); }
-    function installedFontFamilies() { return NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)); }
+    function rawFontFamilies() { return NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)); }
+    function installedFontFamilies(includeVariants) { return includeVariants ? rawFontFamilies() : FontCatalog.cleanFamilies(rawFontFamilies()); }
     function loadPalette() {
         try {
             const value = JSON.parse(palette.text());

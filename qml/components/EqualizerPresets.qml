@@ -46,7 +46,8 @@ ColumnLayout {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         color: chip.active ? Theme.onPrimary : Theme.muted
-                        font.pixelSize: 12
+                        font.family: Theme.buttonFamily
+                        font.pixelSize: Theme.labelSize
                         font.weight: chip.active ? Font.DemiBold : Font.Medium
                         Behavior on color { ColorMotion {} }
                     }

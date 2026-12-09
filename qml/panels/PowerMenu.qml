@@ -51,7 +51,7 @@ Item {
         contentItem: RowLayout {
             spacing: 12
             ShellIcon { name: powerButton.iconName; width: 20; height: 20; color: powerButton.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 20 }
-            ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 14 }
+            ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Medium }
             Item { Layout.fillWidth: true }
             ShellIcon { name: "chevron-right"; width: 14; height: 14; color: Theme.muted }
         }
@@ -68,8 +68,8 @@ Item {
             Layout.fillWidth: true
             ColumnLayout {
                 spacing: 3
-                ShellText { text: root.pendingAction ? root.pendingLabel + "?" : "Take a break"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 24; font.weight: Font.Bold }
-                ShellText { text: root.pendingAction ? "Confirm to continue." : "Your session, your pace."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                ShellText { text: root.pendingAction ? root.pendingLabel + "?" : "Take a break"; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
+                ShellText { text: root.pendingAction ? "Confirm to continue." : "Your session, your pace."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.smallSize }
             }
             Item { Layout.fillWidth: true }
             IconButton { glyph: "×"; tooltip: "Close power menu"; onClicked: ShellState.closePanels() }

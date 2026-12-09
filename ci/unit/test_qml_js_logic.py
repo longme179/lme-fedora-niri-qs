@@ -983,5 +983,54 @@ class TestShellIconPathsJs(unittest.TestCase):
         self.assertIn("M 5 17", res["fallback"]["stroke"])
 
 
+class TestFontCatalogJs(unittest.TestCase):
+    MOD = "qml/services/FontCatalog.js"
+
+    def test_clean_families_defaults_installed_and_subweight_detection(self):
+        raw = [
+            ".Hidden Font",
+            "Cantarell",
+            "Cantarell Extra Bold",
+            "Cantarell Light",
+            "Roboto",
+            "Roboto Black",
+            "JetBrainsMono Nerd Font Mono",
+            "JetBrainsMono Nerd Font Mono ExtraBold",
+            "Adwaita Mono",
+            "Inter Variable",
+        ]
+        res = _run_node(
+            self.MOD,
+            f"(() => {{"
+            f"  const raw = {json.dumps(raw)};"
+            f"  return {{"
+            f"    cleaned: cleanFamilies(raw),"
+            f"    monoFedora: defaultMono(raw),"
+            f"    monoFallback: defaultMono(['Cantarell']),"
+            f"    bodyHit: defaultBody(raw),"
+            f"    bodyFallback: defaultBody(['Adwaita Mono']),"
+            f"    instExact: isInstalled('cantarell', raw),"
+            f"    instMissing: isInstalled('NonExistentFont', raw),"
+            f"    instGeneric: isInstalled('monospace', raw),"
+            f"    subHit: subWeightReplacement('Cantarell Extra Bold', raw),"
+            f"    subMiss: subWeightReplacement('Cantarell', raw),"
+            f"  }};"
+            f"}})()",
+        )
+        self.assertEqual(
+            res["cleaned"],
+            ["Adwaita Mono", "Cantarell", "Inter Variable", "JetBrainsMono Nerd Font Mono", "Roboto"],
+        )
+        self.assertEqual(res["monoFedora"], "JetBrainsMono Nerd Font Mono")
+        self.assertEqual(res["monoFallback"], "monospace")
+        self.assertEqual(res["bodyHit"], "Roboto")
+        self.assertEqual(res["bodyFallback"], "sans-serif")
+        self.assertTrue(res["instExact"])
+        self.assertFalse(res["instMissing"])
+        self.assertTrue(res["instGeneric"])
+        self.assertEqual(res["subHit"], "Cantarell")
+        self.assertEqual(res["subMiss"], "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,7 +66,7 @@ Item {
             ShellText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: AudioState.state.muted ? "Muted" : AudioState.state.volume + "%"
-                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
+                color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize
             }
         }
 
@@ -81,7 +81,7 @@ Item {
             ShellText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: (PowerState.battery.charging ? "+" : "") + PowerState.battery.percent + "%"
-                color: root.batteryLow ? Theme.red : Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
+                color: root.batteryLow ? Theme.red : Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize
             }
         }
     }
@@ -95,7 +95,7 @@ Item {
             id: clockText
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "HH:mm")
-            color: Theme.text; font.family: Theme.fontFamily
+            color: Theme.text; font.family: Theme.monoFamily
             font.pixelSize: Math.round(Math.min(root.width, root.height) * 0.16)
             font.weight: Font.Light
         }
@@ -103,7 +103,7 @@ Item {
             id: dateText
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "dddd, MMMM d")
-            color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 18
+            color: Theme.muted; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize
         }
     }
 
@@ -124,7 +124,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             ShellText {
                 text: Math.round(WeatherState.data.temperature) + (WeatherState.data.unit || "")
-                color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 26; font.weight: Font.Light
+                color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 26; font.weight: Font.Light
             }
             ShellText {
                 text: WeatherState.data.condition || ""

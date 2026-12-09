@@ -72,10 +72,10 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     Layout.fillWidth: true
-                    LabelText { text: "System monitor"; font.pixelSize: 22; font.weight: Font.Bold }
-                    LabelText { text: "2-second samples · only while open"; color: Theme.muted; font.pixelSize: 12 }
+                    LabelText { text: "System monitor"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
+                    LabelText { text: "2-second samples · only while open"; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 }
-                LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.weight: Font.Bold }
+                LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.family: Theme.monoFamily; font.weight: Font.Bold }
             }
             LabelText { visible: !!root.state.error; text: root.state.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
             GridLayout {
@@ -98,9 +98,9 @@ Item {
                                 LabelText {
                                     visible: index === 1 && root.presented && ShellState.system.memoryUsedGiB !== undefined
                                     text: ShellState.system.memoryUsedGiB === undefined ? "" : Number(ShellState.system.memoryUsedGiB).toFixed(1) + " / " + Number(ShellState.system.memoryTotalGiB).toFixed(1) + " GiB"
-                                    color: Theme.muted; font.pixelSize: 11; font.features: ({ "tnum": 1 })
+                                    color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 11; font.features: ({ "tnum": 1 })
                                 }
-                                LabelText { text: card.valueText; color: card.accentCol; font.pixelSize: 20; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                                LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: 20; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
                             }
                             HistoryChart { samples: root.samples; series: card.seriesKey; lineColor: card.accentCol }
                         }
@@ -118,7 +118,7 @@ Item {
                         Column {
                             anchors.centerIn: parent; spacing: 1
                             LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.name.replace("CPU", "CPU "); color: Theme.muted; font.pixelSize: 10; font.weight: Font.Medium }
-                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.pixelSize: 12; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.family: Theme.monoFamily; font.pixelSize: 12; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
                         }
                     }
                 }
@@ -133,13 +133,13 @@ Item {
                         delegate: LabelText {
                             required property int index
                             readonly property var iface: (root.state.interfaces || [])[index] || ({name: "", download: null, upload: null})
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.monoFamily; font.pixelSize: 12
                             text: iface.name + "   ↓ " + root.bytes(iface.download) + "/s   ↑ " + root.bytes(iface.upload) + "/s"
                             color: Theme.muted
                         }
                     }
                     HistoryChart { series: "download"; samples: root.samples; lineColor: Theme.green; maximum: Math.max(1024,...root.samples.map(s=>s.download || 0)) }
-                    LabelText { text: "Download · peak "+root.bytes(Math.max(0,...root.samples.map(s=>s.download || 0)))+"/s"; color: Theme.green; font.pixelSize: 11 }
+                    LabelText { text: "Download · peak "+root.bytes(Math.max(0,...root.samples.map(s=>s.download || 0)))+"/s"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: 11 }
                 }
             }
             RowLayout {
@@ -166,10 +166,10 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
                             LabelText { text: row.modelData.name; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
-                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 10 }
+                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 10 }
                         }
-                        LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
-                        LabelText { text: root.bytes(row.modelData.memoryBytes); font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
+                        LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                        LabelText { text: root.bytes(row.modelData.memoryBytes); font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
                     }
                 }
                 LabelText { anchors.centerIn: parent; visible: processList.count === 0; text: ShellState.backendReady ? "No matching processes" : "Connecting…"; color: Theme.muted }

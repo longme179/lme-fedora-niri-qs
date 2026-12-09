@@ -83,14 +83,14 @@ Item {
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 24
         Rectangle {
-            Layout.preferredWidth: root.width < 850 ? 192 : 226
+            Layout.preferredWidth: root.width < 850 ? 204 : 242
             Layout.fillHeight: true
             radius: 24; color: Theme.alpha(Theme.surfaceContainer, 0.80)
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14; spacing: 18
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
-                    LabelText { objectName: "shellNameHeading"; text: ShellState.shellName + " Settings"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 22; font.weight: Font.Bold }
+                    LabelText { objectName: "shellNameHeading"; text: ShellState.shellName + " Settings"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.headingFamily; font.pixelSize: Math.min(22, Theme.panelTitleSize - 2); font.weight: Theme.headingWeight }
                     LabelText { text: "Make room for you."; color: Theme.muted; font.pixelSize: 13 }
                 }
                 ExpressiveField {
@@ -158,7 +158,7 @@ Item {
                                 contentItem: RowLayout {
                                     spacing: 12
                                     ShellIcon { name: nav.modelData.icon; color: nav.selected ? Theme.accent : Theme.muted; width: 20; height: 20 }
-                                    LabelText { text: nav.text; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.WordWrap; font.pixelSize: Math.min(Theme.bodySize, 16); font.weight: nav.selected ? Font.Bold : Font.Medium }
+                                    LabelText { text: nav.text; Layout.fillWidth: true; Layout.minimumWidth: 0; maximumLineCount: 1; elide: Text.ElideRight; font.family: Theme.buttonFamily; font.pixelSize: Math.min(Theme.bodySize, 14); font.weight: nav.selected ? Font.Bold : Font.Medium }
                                 }
                             }
                         }
@@ -174,7 +174,7 @@ Item {
                 Layout.fillWidth: true; spacing: 12
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 6
-                    LabelText { text: root.currentPage.title; font.pixelSize: 32; font.weight: Font.Bold }
+                    LabelText { text: root.currentPage.title; font.family: Theme.headingFamily; font.pixelSize: Theme.pageTitleSize; font.weight: Theme.headingWeight }
                     LabelText { text: root.currentPage.description; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
                 IconButton { glyph: "×"; tooltip: "Close settings"; onClicked: root.closeRequested() }

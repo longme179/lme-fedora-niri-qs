@@ -18,6 +18,7 @@ ComboBox {
     hoverEnabled: true
     font.family: Theme.buttonFamily
     font.pixelSize: Theme.bodySize - 1
+    font.weight: Font.Medium
     palette.button: Theme.liquidGlass ? Theme.buttonFill : Theme.fieldFill
     palette.buttonText: Theme.fieldText
     palette.text: Theme.fieldText

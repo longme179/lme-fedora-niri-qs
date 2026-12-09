@@ -118,14 +118,14 @@
       "type": "integer",
       "validator": "legacy",
       "portable": true,
-      "appearance": false,
+      "appearance": true,
       "default": 14
     },
     "notificationBodySize": {
       "type": "integer",
       "validator": "legacy",
       "portable": true,
-      "appearance": false,
+      "appearance": true,
       "default": 13
     },
     "notificationIdleAnimation": {

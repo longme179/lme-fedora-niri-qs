@@ -51,8 +51,8 @@ GlassPanel {
             Layout.fillWidth: true; Layout.margins: 8
             ColumnLayout {
                 spacing: 3
-                LabelText { text: "Control center"; font.pixelSize: 23; font.weight: Font.Bold }
-                LabelText { text: "Your desktop, within reach."; color: Theme.muted; font.pixelSize: 12 }
+                LabelText { text: "Control center"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
+                LabelText { text: "Your desktop, within reach."; color: Theme.muted; font.pixelSize: Theme.labelSize }
             }
             Item { Layout.fillWidth: true }
             PrivacyIndicator {}

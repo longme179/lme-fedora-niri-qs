@@ -43,11 +43,11 @@ Rectangle {
         }
         LabelText {
             objectName: "bluetoothPasskey"; visible: !!root.request.code
-            text: root.request.code || ""; font.pixelSize: 30; font.weight: Font.Bold
+            text: root.request.code || ""; font.family: Theme.monoFamily; font.pixelSize: 30; font.weight: Font.Bold
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
         }
         LabelText { visible: root.kind === "display-passkey"; text: (root.request.entered || 0) + " of 6 digits entered"; color: Theme.muted }
-        LabelText { visible: root.kind === "service"; text: root.request.service || ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.pixelSize: 12 }
+        LabelText { visible: root.kind === "service"; text: root.request.service || ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize }
         ExpressiveField {
             id: input; objectName: "bluetoothPairInput"; property string requestToken: ""
             visible: root.inputRequired; Layout.fillWidth: true

@@ -78,9 +78,9 @@ ColumnLayout {
     RowLayout {
         visible: root.progressAvailable
         Layout.fillWidth: true
-        LabelText { objectName: "mediaElapsed"; text: FocusTimer.format(Math.floor(scrub.pressed ? scrub.value : root.position)); font.pixelSize: 11; color: Theme.muted }
+        LabelText { objectName: "mediaElapsed"; text: FocusTimer.format(Math.floor(scrub.pressed ? scrub.value : root.position)); font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted }
         Item { Layout.fillWidth: true }
-        LabelText { text: FocusTimer.format(Math.floor(root.duration)); font.pixelSize: 11; color: Theme.muted }
+        LabelText { text: FocusTimer.format(Math.floor(root.duration)); font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted }
     }
     LabelText {
         objectName: "mediaTimingUnavailable"

@@ -33,8 +33,12 @@ ColumnLayout {
             preference: "lockMediaWidget"
         }
         LabelText {
-            text: "Keep an escape hatch ready: loginctl unlock-sessions, or quickshell -c lme-shell ipc call lock deactivate."
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
+            text: "Keep an escape hatch ready:"
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize
+        }
+        LabelText {
+            text: "loginctl unlock-sessions\nquickshell -c lme-shell ipc call lock deactivate"
+            Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize
         }
     }
 

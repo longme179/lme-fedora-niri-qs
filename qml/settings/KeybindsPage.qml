@@ -38,7 +38,7 @@ ColumnLayout {
             LiquidButton { id: savePath; text: "Use path"; enabled: ShellState.backendReady; onClicked: ShellState.run("setting", {key: "niriConfigPath", value: configPath.text.trim()}) }
             IconButton { iconName: "refresh"; Accessible.name: "Refresh keybindings"; tooltip: "Refresh keybindings"; onClicked: root.refresh() }
         }
-        LabelText { text: root.state.path || "Connecting…"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.pixelSize: 12; textFormat: Text.PlainText }
+        LabelText { text: root.state.path || "Connecting…"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; textFormat: Text.PlainText }
         Repeater { model: root.state.errors || []; delegate: LabelText { required property string modelData; text: modelData; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow } }
     }
     ExpressiveField { objectName: "keybindSearch"; Layout.fillWidth: true; placeholderText: "Search shortcut or action"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
@@ -51,12 +51,12 @@ ColumnLayout {
             width: list.width-12; height: content.implicitHeight+28; radius: 18; color: Theme.surfaceContainer
             RowLayout {
                 id: content; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 14
-                LabelText { text: bind.modelData.key.split('+').join(' + '); textFormat: Text.PlainText; font.weight: Font.Bold; color: Theme.accent; Layout.preferredWidth: root.width < 500 ? 125 : 168; wrapMode: Text.WrapAnywhere }
+                LabelText { text: bind.modelData.key.split('+').join(' + '); textFormat: Text.PlainText; font.family: Theme.monoFamily; font.weight: Font.Bold; color: Theme.accent; Layout.preferredWidth: root.width < 500 ? 125 : 168; wrapMode: Text.WrapAnywhere }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     LabelText { text: bind.modelData.title; textFormat: Text.PlainText; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                    LabelText { visible: text !== bind.modelData.title; text: bind.modelData.action; textFormat: Text.PlainText; font.pixelSize: 11; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-                    LabelText { text: bind.modelData.source.split('/').pop()+":"+bind.modelData.line; font.pixelSize: 10; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                    LabelText { visible: text !== bind.modelData.title; text: bind.modelData.action; textFormat: Text.PlainText; font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+                    LabelText { text: bind.modelData.source.split('/').pop()+":"+bind.modelData.line; font.family: Theme.monoFamily; font.pixelSize: 10; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
                 }
             }
         }

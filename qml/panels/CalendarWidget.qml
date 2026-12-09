@@ -20,7 +20,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         IconButton { glyph: "‹"; tooltip: "Previous month"; onClicked: root.month = new Date(root.month.getFullYear(), root.month.getMonth() - 1, 1) }
-        LabelText { text: root.months[root.month.getMonth()] + " " + root.month.getFullYear(); font.pixelSize: 21; font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+        LabelText { text: root.months[root.month.getMonth()] + " " + root.month.getFullYear(); font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
         IconButton { glyph: "›"; tooltip: "Next month"; onClicked: root.month = new Date(root.month.getFullYear(), root.month.getMonth() + 1, 1) }
     }
     GridLayout {

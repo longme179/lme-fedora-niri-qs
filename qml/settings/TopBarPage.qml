@@ -111,8 +111,8 @@ ColumnLayout {
         }
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Bar text size"; Layout.fillWidth: true }
-            LabelText { text: Math.round(fontSize.value) + " px"; color: Theme.accent; font.weight: Font.Bold }
+            LabelText { text: "Bar text size · " + Math.round(fontSize.value) + " px"; font.weight: Font.Bold; Layout.fillWidth: true }
+            LiquidButton { text: "Font families & sizes…"; onClicked: ShellState.openSettingsPage("elements") }
         }
         LiquidSlider {
             id: fontSize
@@ -165,7 +165,7 @@ ColumnLayout {
         Item {
             Layout.fillWidth: true; Layout.preferredHeight: Theme.barHeight + 24
             BarSurface { zone: root.styleZone; anchors.fill: parent; anchors.margins: 12 }
-            LabelText { anchors.centerIn: parent; text: "Live bar preview"; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; color: Theme.barText }
+            LabelText { anchors.centerIn: parent; text: "Live bar preview"; font.family: Theme.barFamily; font.pixelSize: Theme.barFontSize; font.weight: Theme.barFontWeight; color: Theme.barText }
         }
         LiquidComboBox {
             objectName: "barCornerPreset"; Layout.fillWidth: true
@@ -235,6 +235,7 @@ ColumnLayout {
                     }
                     ExpressiveField {
                         id: hex; objectName: colorRow.modelData.key === "borderColor" ? "barBorderColor" : "barFillColor"; Layout.preferredWidth: 126; maximumLength: 9
+                        font.family: Theme.monoFamily
                         text: colorRow.selectedColor.toString(); Accessible.name: colorRow.modelData.title + " hex color"
                         onEditingFinished: {
                             const value = text.trim();

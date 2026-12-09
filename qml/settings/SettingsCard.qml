@@ -21,8 +21,8 @@ Rectangle {
         ColumnLayout {
             visible: root.title.length > 0
             Layout.fillWidth: true; spacing: 6
-            LabelText { text: root.title; font.pixelSize: 18; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { visible: text.length > 0; text: root.description; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { text: root.title; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { visible: text.length > 0; text: root.description; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
         ColumnLayout { id: body; Layout.fillWidth: true; spacing: Theme.cardSpacing }
     }

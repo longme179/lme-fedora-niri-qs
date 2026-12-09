@@ -57,8 +57,8 @@ GlassPanel {
             Layout.fillWidth: true
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 5
-                LabelText { text: "Clipboard"; Layout.fillWidth: true; font.pixelSize: 25; font.weight: Font.Bold }
-                LabelText { Layout.fillWidth: true; elide: Text.ElideRight; text: ClipboardState.paused ? "Capture paused" : ClipboardState.capturing ? "Text and images, ready when you need them" : "History is available · capture inactive"; color: Theme.muted; font.pixelSize: 12 }
+                LabelText { text: "Clipboard"; Layout.fillWidth: true; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
+                LabelText { Layout.fillWidth: true; elide: Text.ElideRight; text: ClipboardState.paused ? "Capture paused" : ClipboardState.capturing ? "Text and images, ready when you need them" : "History is available · capture inactive"; color: Theme.muted; font.pixelSize: Theme.labelSize }
             }
             LiquidButton { text: ClipboardState.paused ? "Resume" : "Pause"; enabled: ClipboardState.ready; onClicked: ClipboardState.send("pause", {value: !ClipboardState.paused}) }
             IconButton { glyph: "×"; tooltip: "Close clipboard"; onClicked: ShellState.closePanels() }
@@ -91,7 +91,7 @@ GlassPanel {
                 }
             }
             Item { Layout.fillWidth: true }
-            LabelText { text: ClipboardState.entries.length + " / " + ClipboardState.total; color: Theme.muted; font.pixelSize: 12 }
+            LabelText { text: ClipboardState.entries.length + " / " + ClipboardState.total; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize }
             LiquidButton { objectName: "clipboardClear"; text: "Clear"; enabled: ClipboardState.ready && ClipboardState.total > 0; onClicked: ClipboardState.send("clear", {includePinned: false}) }
         }
         LabelText {

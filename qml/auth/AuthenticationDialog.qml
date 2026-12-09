@@ -55,7 +55,7 @@ GlassPanel {
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
-                LabelText { text: "Authentication required"; font.pixelSize: 20; font.weight: Theme.headingWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "Authentication required"; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabelText {
                     text: root.flow && root.flow.selectedIdentity ? "Continue as " + root.flow.selectedIdentity.displayName : "Administrator permission"
                     color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap

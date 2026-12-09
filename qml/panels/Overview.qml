@@ -55,7 +55,7 @@ GlassPanel {
             Layout.fillWidth: true
             ColumnLayout {
                 spacing: 5
-                LabelText { text: "Workspace overview"; font.pixelSize: 24; font.weight: Font.Bold }
+                LabelText { text: "Workspace overview"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
                 LabelText { text: "Drag a window to another workspace, or select it to focus."; color: Theme.muted }
             }
             Item { Layout.fillWidth: true }

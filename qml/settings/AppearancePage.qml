@@ -130,7 +130,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
                 LabelText { text: ShellState.preferences.paletteSource === "preset" ? Theme.activePreset.name || "Color palette" : ShellState.preferences.paletteSource === "wallpaper" ? "Material from wallpaper" : "Dracula Pro inspired"; font.weight: Font.Bold; font.pixelSize: 16 }
-                LabelText { text: "Roboto · bold headings · no gradients"; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: Theme.fontFamily + " · bold headings · no gradients"; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
     }

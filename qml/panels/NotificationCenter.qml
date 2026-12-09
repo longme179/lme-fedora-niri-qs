@@ -59,7 +59,7 @@ Item {
         spacing: 16
         RowLayout {
             Layout.fillWidth: true
-            ShellText { text: "Notifications"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 23; font.weight: Font.Bold }
+            ShellText { text: "Notifications"; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
             Item { Layout.fillWidth: true }
             IconButton { iconName: "settings"; tooltip: "Notification settings"; onClicked: ShellState.openSettingsPage("notifications") }
             IconButton { glyph: "×"; tooltip: "Close notifications"; onClicked: ShellState.closePanels() }
@@ -74,8 +74,8 @@ Item {
                 anchors.margins: 14
                 ColumnLayout {
                     spacing: 3
-                    ShellText { text: "Do not disturb"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 14; font.weight: Font.Bold }
-                    ShellText { text: "Keep notifications in history"; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                    ShellText { text: "Do not disturb"; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Bold }
+                    ShellText { text: "Keep notifications in history"; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize }
                 }
                 Item { Layout.fillWidth: true }
                 ExpressiveSwitch {
@@ -113,7 +113,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
-            ShellText { text: root.filtered.length + " in history"; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            LabelText { text: root.filtered.length + " in history"; color: Theme.muted; font.pixelSize: Theme.labelSize }
             Item { Layout.fillWidth: true }
             LiquidButton { text: "Clear all"; enabled: Notifications.count > 0; onClicked: Notifications.dismissAll(); palette.button: Theme.surface; palette.buttonText: Theme.pink }
         }
@@ -170,8 +170,8 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width - 30
                 spacing: 12
-                ShellText { width: parent.width; text: root.query ? "No matching notifications" : "All caught up"; horizontalAlignment: Text.AlignHCenter; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 20; font.weight: Font.Bold }
-                ShellText { width: parent.width; text: "New notifications will appear here."; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 13 }
+                ShellText { width: parent.width; text: root.query ? "No matching notifications" : "All caught up"; horizontalAlignment: Text.AlignHCenter; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.headingWeight }
+                ShellText { width: parent.width; text: "New notifications will appear here."; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.smallSize }
             }
         }
     }

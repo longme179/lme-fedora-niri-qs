@@ -99,7 +99,7 @@ GlassPanel {
             Layout.fillWidth: true
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 2
-                LabelText { text: qsTr("Equalizer"); font.pixelSize: 22; font.weight: Font.Bold }
+                LabelText { text: qsTr("Equalizer"); font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
                 LabelText {
                     visible: root.pageIndex === 0
                     text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"

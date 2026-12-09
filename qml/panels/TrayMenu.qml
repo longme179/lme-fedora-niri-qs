@@ -87,7 +87,8 @@ GlassPanel {
                             anchors.right: parent.right; anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: trayButton.title
-                            font.pixelSize: 12
+                            font.family: Theme.buttonFamily
+                            font.pixelSize: Theme.smallSize
                             elide: Text.ElideRight
                         }
                     }

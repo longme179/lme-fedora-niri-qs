@@ -81,8 +81,8 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 16
+                    font.family: Theme.buttonFamily
+                    font.pixelSize: Theme.subheadingSize
                     color: Theme.text
                     echoMode: TextInput.Password
                     passwordCharacter: "●"

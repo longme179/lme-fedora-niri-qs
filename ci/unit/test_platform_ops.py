@@ -161,6 +161,66 @@ class PlatformOpsTests(unittest.TestCase):
                     self.assertEqual(res["message"], "Display layout saved")
                     self.assertEqual(platform_ops.Preferences().values["displayLayout"], sample_layout)
 
+    def test_poweroff_reboot_logout(self):
+        with mock.patch.object(platform_ops.CommandRunner, "run", return_value="") as run_mock:
+            res_off = platform_ops.dispatch("poweroff", {})
+            self.assertEqual(res_off, {"ok": True, "message": "Poweroff requested"})
+            res_reb = platform_ops.dispatch("reboot", {})
+            self.assertEqual(res_reb, {"ok": True, "message": "Reboot requested"})
+            res_out = platform_ops.dispatch("logout", {})
+            self.assertEqual(res_out, {"ok": True, "message": "Logout requested"})
+            self.assertEqual(
+                run_mock.call_args_list,
+                [
+                    mock.call("systemctl", "poweroff"),
+                    mock.call("systemctl", "reboot"),
+                    mock.call("niri", "msg", "action", "quit", "--skip-confirmation"),
+                ],
+            )
+
+    def test_suspend_without_lock(self):
+        with mock.patch.object(platform_ops.CommandRunner, "run", return_value="") as run_mock, \
+             mock.patch("platform_ops.time.sleep") as sleep_mock:
+            res = platform_ops.dispatch("suspend", {"lockBeforeSleep": False})
+            self.assertEqual(res, {"ok": True, "message": "Suspend requested"})
+            sleep_mock.assert_called_once_with(0.2)
+            run_mock.assert_called_once_with("systemctl", "suspend", timeout=30)
+
+    def test_open_settings_validates_and_spawns_detached(self):
+        with self.assertRaises(ValueError):
+            platform_ops.dispatch("openSettings", {"target": "unknown"})
+
+        with mock.patch("platform_ops.shutil.which", return_value=None):
+            with self.assertRaises(ValueError):
+                platform_ops.dispatch("openSettings", {"target": "audio"})
+
+        with mock.patch("platform_ops.shutil.which", return_value="/usr/bin/pavucontrol"), \
+             mock.patch("platform_ops.subprocess.Popen") as popen_mock:
+            res = platform_ops.dispatch("openSettings", {"target": "audio"})
+            self.assertEqual(res, {"ok": True, "message": "Opened audio settings"})
+            popen_mock.assert_called_once_with(
+                ["/usr/bin/pavucontrol"],
+                start_new_session=True,
+                stdin=platform_ops.subprocess.DEVNULL,
+                stdout=platform_ops.subprocess.DEVNULL,
+                stderr=platform_ops.subprocess.DEVNULL,
+                close_fds=True,
+            )
+
+    def test_desktop_edit_ipc(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("LME_SHELL_ENTRY", None)
+            with mock.patch.object(platform_ops.CommandRunner, "run", return_value="true\n") as run_mock:
+                res = platform_ops.dispatch("desktopEdit", {})
+                self.assertEqual(res, {"ok": True, "message": "Desktop edit requested"})
+                run_mock.assert_called_once_with("quickshell", "-c", "lme-shell", "ipc", "call", "shell", "desktopEdit")
+
+        with mock.patch.dict(os.environ, {"LME_SHELL_ENTRY": "/tmp/shell.qml"}):
+            with mock.patch.object(platform_ops.CommandRunner, "run", return_value="false\n") as run_mock:
+                with self.assertRaises(ValueError):
+                    platform_ops.dispatch("desktopEdit", {})
+                run_mock.assert_called_once_with("quickshell", "-p", "/tmp/shell.qml", "ipc", "call", "shell", "desktopEdit")
+
 
 if __name__ == "__main__":
     unittest.main()

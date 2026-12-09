@@ -150,22 +150,31 @@ Singleton {
         return null;
     }
 
+    property CommandRunner rfkillTool: CommandRunner { }
+
     function canRoute(action, payload, context) {
-        if (!Bluetooth.adapters.values.length) return false;  // backend: canonical adapter error
-        if (action === "bluetoothDevice") return true;
-        if (action === "bluetoothToggle") {
-            const item = selectedAdapter();
-            if (!item) return false;
-            const bluetooth = (context && context.system ? context.system.bluetooth : null) || {};
-            return toggleRoutes(item.enabled, bluetooth.softBlocked, bluetooth.hardBlocked);
-        }
-        return false;
+        return handles(action);
     }
 
     function perform(action, request, done, context) {
         if (action === "bluetoothToggle") {
             const item = selectedAdapter();
             if (!item) return done(false, "No Bluetooth adapter is available. Check bluetooth.service and the adapter firmware.");
+            const bluetooth = (context && context.system ? context.system.bluetooth : null) || {};
+            if (!item.enabled && bluetooth.hardBlocked === true) {
+                return done(false, "Bluetooth is blocked by a hardware switch.");
+            }
+            if (!item.enabled && bluetooth.softBlocked === true) {
+                rfkillTool.dispatch("rfkill", ["rfkill", "unblock", "bluetooth"], 3000, 65536, (ok, text, error) => {
+                    if (!ok) return done(false, error || "Failed to unblock Bluetooth.");
+                    const current = selectedAdapter();
+                    if (!current) return done(false, "No Bluetooth adapter is available. Check bluetooth.service and the adapter firmware.");
+                    current.enabled = true;
+                    toggleConfirm.enabling = true; toggleConfirm.done = done; toggleConfirm.ticks = 0;
+                    toggleConfirm.restart();
+                });
+                return;
+            }
             const enabling = !item.enabled;
             item.enabled = enabling;
             toggleConfirm.enabling = enabling; toggleConfirm.done = done; toggleConfirm.ticks = 0;

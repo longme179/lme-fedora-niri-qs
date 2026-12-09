@@ -10,7 +10,7 @@ SettingsCard {
     id:root
     title:"Awww engine"
     description:"Fine-tune image scaling and transition motion. All wallpaper changes use these options, including playlists and Gowall outputs."
-    readonly property var daemon:(!ShellState.backendDemo && !ShellState.settingsApp) ? WallpaperState.statusResult : (ShellState.snapshot.wallpaperDaemon || ({}))
+    readonly property var daemon: !ShellState.backendDemo ? WallpaperState.statusResult : (ShellState.snapshot.wallpaperDaemon || ({}))
     readonly property bool ready:ShellState.backendReady && !ShellState.pendingActions.setting
     // P2: curated effect shortlist on the awww engine; any other stored awww type
     // (simple, directional, random) stays visible and selectable when already set.

@@ -16,8 +16,10 @@ FORMATS = {'mkv': {'auto','h264','hevc','av1','vp9'}, 'mp4': {'auto','h264','hev
 ENCODERS = {'h264': ('h264_nvenc','h264_vaapi','libx264','libopenh264'),
             'hevc': ('hevc_nvenc','hevc_vaapi','libx265'), 'av1': ('av1_nvenc','av1_vaapi','libsvtav1','libaom-av1'),
             'vp9': ('vp9_vaapi','libvpx-vp9')}
+import argparse
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -218,3 +220,108 @@ class Recorder:
                     try:child.wait(timeout=2)
                     except subprocess.TimeoutExpired:child.kill();child.wait()
         self.state()
+
+
+def _emit_state(print_lock: threading.Lock, state: dict) -> None:
+    with print_lock:
+        print(json.dumps({"type": "state", "recording": state}, ensure_ascii=False), flush=True)
+
+
+def run_session(payload: dict) -> int:
+    from command_runner import CommandRunner
+    from prefs_store import Preferences
+
+    print_lock = threading.Lock()
+    runner = CommandRunner()
+    recorder = Recorder(runner)
+    stop_event = threading.Event()
+
+    def _on_signal(_signum, _frame):
+        stop_event.set()
+
+    signal.signal(signal.SIGINT, _on_signal)
+    signal.signal(signal.SIGTERM, _on_signal)
+
+    def _watch_stdin():
+        try:
+            for line in sys.stdin:
+                if line.strip() == "stop":
+                    break
+        except Exception:
+            pass
+        finally:
+            stop_event.set()
+
+    try:
+        prefs = Preferences().values
+        if not prefs.get("recordingEnabled"):
+            raise ValueError("Screen recording is disabled in Settings")
+        output = payload.get("output") or ""
+        mode = payload.get("mode") or "output"
+        audio = payload.get("audio") or prefs.get("recordingAudio", "none")
+        if mode not in ("output", "region"):
+            raise ValueError("Invalid recording mode")
+        if audio not in ("none", "system", "microphone"):
+            raise ValueError("Invalid recording audio")
+        if not isinstance(output, str) or not output.strip():
+            raise ValueError("Choose a connected output")
+
+        stdin_thread = threading.Thread(target=_watch_stdin, name="recording-stdin", daemon=True)
+        stdin_thread.start()
+
+        _emit_state(print_lock, {**recorder.state(), "preparing": True})
+        recorder.start(
+            prefs["recordingFolder"],
+            mode,
+            output,
+            audio,
+            prefs["recordingEncoder"],
+            prefs["recordingFormat"],
+            prefs["recordingCodec"],
+            prefs["recordingFps"],
+            prefs["recordingBitrate"],
+        )
+        _emit_state(print_lock, recorder.state())
+
+        while not stop_event.is_set():
+            stop_event.wait(1.0)
+            st = recorder.state()
+            _emit_state(print_lock, st)
+            if not st["active"]:
+                break
+
+        st = recorder.state()
+        if st["active"]:
+            _emit_state(print_lock, {**st, "finishing": True})
+            msg = recorder.stop()
+            final_state = {**recorder.state(), "message": msg}
+            _emit_state(print_lock, final_state)
+            return 1 if final_state.get("error") else 0
+        return 1 if st.get("error") else 0
+    except Exception as exc:
+        st = recorder.state()
+        if not st.get("error"):
+            st["error"] = str(exc)[:200]
+        _emit_state(print_lock, st)
+        return 1
+    finally:
+        recorder.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Screen recording session runner")
+    parser.add_argument("--run-session", action="store_true", required=True)
+    parser.add_argument("--payload", default="{}")
+    try:
+        args = parser.parse_args(argv)
+        payload = json.loads(args.payload)
+        if not isinstance(payload, dict):
+            raise ValueError("Payload must be a JSON object")
+    except Exception as exc:
+        print(json.dumps({"type": "state", "recording": {"active": False, "owned": False, "preparing": False, "finishing": False, "error": str(exc)[:200]}}, ensure_ascii=False), flush=True)
+        return 1
+    return run_session(payload)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

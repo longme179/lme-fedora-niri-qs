@@ -23,15 +23,27 @@ QtObject {
     readonly property var niri: NativeState.niri(snapshot.niri, draggingWindow) // Q4: native niri event-stream section (NiriState.qml)
     readonly property var displays: {
         const base = NativeState.displays(snapshot.displays); // Q4: native display refresh (DisplayState.qml)
-        if (!backendDemo && ((PlatformState.displays || {}).preview || {}).status === "pending") {
-            return Object.assign({}, base, {preview: PlatformState.displays.preview});
+        const pPreview = (PlatformState.displays || {}).preview || {};
+        const dPreview = (DisplayState.section || {}).preview || {};
+        const dStatus = dPreview.status;
+        const expMs = pPreview.expiresAt !== undefined
+            ? (Number(pPreview.expiresAt) > 1e12 ? Number(pPreview.expiresAt) : Number(pPreview.expiresAt) * 1000)
+            : 0;
+        const pExpired = pPreview.expiresAt !== undefined && expMs <= Date.now();
+        if (!backendDemo && pPreview.status === "pending" && !pExpired && (!dStatus || dStatus === "pending")) {
+            return Object.assign({}, base, {preview: pPreview});
         }
         return base;
     }
     readonly property var mirror: NativeState.mirror(snapshot.mirror) // Q4: native mirroring (MirrorState.qml)
     readonly property var nightLight: NativeState.nightLight(snapshot.nightLight) // Q4: native Night Light (NightLightState.qml)
     readonly property var idle: NativeState.idle(snapshot.idle) // Q4: native idle profiles (IdleState.qml)
-    readonly property var system: NativeState.merge(snapshot.system || {}) // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
+    readonly property var system: {
+        const merged = NativeState.merge(snapshot.system || {}); // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
+        if (backendDemo) return merged;
+        return Object.assign({}, merged, {recording: PlatformState.recording});
+    }
+    readonly property var recorder: !backendDemo ? PlatformState.recording : (snapshot.recorder || {active: false})
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
     readonly property var preferences: (!backendDemo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
@@ -94,25 +106,29 @@ QtObject {
         OSDManager.workspaces = Qt.binding(() => root.niri.workspaces || []);
         OSDManager.panelScreen = Qt.binding(() => root.panelScreen);
 
-        PrivacyState.liveNative = Qt.binding(() => !root.backendDemo && !root.settingsApp);
-        PrivacyState.watching = Qt.binding(() => !root.demo && !root.settingsApp
-            && (root.preferences.privacyIndicators !== false || root.preferences.dndWhileSharing !== false));
-        PrivacyState.systemPrivacy = Qt.binding(() => (root.system || {}).privacy || ({}));
-        PrivacyState.mirror = Qt.binding(() => root.mirror || ({}));
-        PrivacyState.systemRecording = Qt.binding(() => (root.system || {}).recording || ({}));
+        if (!root.backendDemo) {
+            PrivacyState.liveNative = Qt.binding(() => !root.backendDemo && !root.settingsApp);
+            PrivacyState.watching = Qt.binding(() => !root.demo && !root.settingsApp
+                && (root.preferences.privacyIndicators !== false || root.preferences.dndWhileSharing !== false));
+            PrivacyState.systemPrivacy = Qt.binding(() => (root.system || {}).privacy || ({}));
+            PrivacyState.mirror = Qt.binding(() => root.mirror || ({}));
+            PrivacyState.systemRecording = Qt.binding(() => (root.system || {}).recording || ({}));
 
-        BluetoothState.preferredAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
-        BluetoothState.pairingAllowed = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.bluetoothPairing !== false);
+            EqualizerState.backendReady = Qt.binding(() => root.backendReady);
+            EqualizerState.animationsEnabled = Qt.binding(() => !root.batterySaverActive && root.preferences.animations !== false);
+        }
 
-        NativeState.bluetoothAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
+        if (!root.backendDemo && !root.settingsApp) {
+            BluetoothState.preferredAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
+            BluetoothState.pairingAllowed = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.bluetoothPairing !== false);
 
-        LauncherState.terminal = Qt.binding(() => root.preferences.terminal || "kitty");
-        LauncherState.launcherRanking = Qt.binding(() => root.preferences.launcherRanking !== false);
+            NativeState.bluetoothAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
 
-        ImeState.imeIndicatorEnabled = Qt.binding(() => root.preferences.imeIndicator !== false);
+            LauncherState.terminal = Qt.binding(() => root.preferences.terminal || "kitty");
+            LauncherState.launcherRanking = Qt.binding(() => root.preferences.launcherRanking !== false);
+        }
 
-        EqualizerState.backendReady = Qt.binding(() => root.backendReady);
-        EqualizerState.animationsEnabled = Qt.binding(() => !root.batterySaverActive && root.preferences.animations !== false);
+        ImeState.imeIndicatorEnabled = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.imeIndicator !== false);
 
         if (FeatureCatalog.error && statusMessage === "") {
             statusMessage = FeatureCatalog.error;
@@ -288,23 +304,24 @@ QtObject {
     // sessions a service cannot serve natively fall back to the backend registry.
     readonly property var nativeMutationActions: ["wifiConnect", "wifiSaved", "wifiDisconnect", "wifiForget", "wifiToggle", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"]
     function nativeOwner(action) {
-        if (NetworkState.handles(action)) return NetworkState;
-        if (AudioState.handles(action)) return AudioState;
-        if (BluetoothState.handles(action)) return BluetoothState;
-        if (PowerState.handles(action)) return PowerState;
         if (NetworkInventoryState.handles(action)) return NetworkInventoryState;
         if (AudioDeviceState.handles(action)) return AudioDeviceState;
-        if (WindowState.handles(action)) return WindowState; // Q4: compositor window/workspace actions
         if (KeybindsState.handles(action)) return KeybindsState; // Q4: keybinding viewer
-        if (ImeState.handles(action)) return ImeState; // Q4: input-method name
         if (DisplayState.handles(action)) return DisplayState; // Q4: display refresh
         if (MirrorState.handles(action)) return MirrorState; // Q4: display mirroring
         if (NightLightState.handles(action)) return NightLightState; // Q4: Night Light retry
         if (IdleState.handles(action)) return IdleState; // Q4: idle refresh + inhibit
         if (WeatherState.handles(action)) return WeatherState; // Q5: search/detect/refresh; Q6 leg 1: select writes preferences through StorageState
         if (WallpaperState.handles(action)) return WallpaperState; // Q5 leg 2: daemon status/ensure + the playlist advance (user saves stay backend)
-        if (FileSearchState.handles(action)) return FileSearchState; // Q5 leg 3: the search worker + fileOpen entry validation
         if (EqualizerState.handles(action)) return EqualizerState; // Q5 leg 3b: the eq staging machine + daemon runner + test tone
+        if (settingsApp) return null;
+        if (NetworkState.handles(action)) return NetworkState;
+        if (AudioState.handles(action)) return AudioState;
+        if (BluetoothState.handles(action)) return BluetoothState;
+        if (PowerState.handles(action)) return PowerState;
+        if (WindowState.handles(action)) return WindowState; // Q4: compositor window/workspace actions
+        if (ImeState.handles(action)) return ImeState; // Q4: input-method name
+        if (FileSearchState.handles(action)) return FileSearchState; // Q5 leg 3: the search worker + fileOpen entry validation
         if (LockState.handles(action)) return LockState; // Native session lock
         return null;
     }
@@ -357,11 +374,11 @@ QtObject {
             nativeDone(action, true, "");
             return;
         }
-        let owner = StorageState.handles(action) ? StorageState : (!settingsApp ? nativeOwner(action) : null);
+        let owner = StorageState.handles(action) ? StorageState : nativeOwner(action);
         if (!owner) {
             if (MediaOpsState.handles(action)) owner = MediaOpsState;
             else if (PlatformState.handles(action)) owner = PlatformState;
-            else if (LocalOpsState.handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear")) owner = LocalOpsState;
+            else if (LocalOpsState.handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear" || action === "notifyTest")) owner = LocalOpsState;
         }
         if (owner) {
             const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
@@ -377,6 +394,7 @@ QtObject {
                 return;
             }
         }
+        console.warn("ShellState: Action unavailable:", action);
         statusMessage = "Action unavailable: " + action;
         statusError = true;
         statusTimer.restart();
@@ -388,6 +406,10 @@ QtObject {
         pendingActions = pendingState.pending;
         const result = Object.assign({action: action, ok: ok, message: message, pending: false}, extra || {});
         lastResult = result;
+        if (action === "nativeOverview" && !ok) togglePanel("overview");
+        if (ok && ["appearanceSave", "appearanceApply", "appearanceDelete", "palettePreset", "paletteReset", "settingsImport"].includes(action)) {
+            StorageState.refresh();
+        }
         if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
         if (ok && (action === "chargeMode" || action === "bluetoothToggle")) PlatformState.probeSystem();
         if (message && (!ok || (!routineActions.includes(action) && (!settingsApp || action !== "setting")))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }

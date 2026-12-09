@@ -31,7 +31,7 @@ Singleton {
     property bool imeIndicatorEnabled: false
     readonly property bool active: consumers > 0 || imeIndicatorEnabled
     readonly property var fcitxItem: findItem(SystemTray.items.values)
-    readonly property bool available: fcitxItem !== null
+    readonly property bool available: !!fcitxItem
     readonly property string trayIdentity: trayIdentityOf(fcitxItem)
     readonly property string currentIMLabel: displayName(fcitxItem ? (fcitxItem.tooltipTitle || "") : "", currentIM)
 

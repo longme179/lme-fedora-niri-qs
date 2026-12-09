@@ -225,7 +225,7 @@ ColumnLayout {
                 Accessible.name: "Terminal colors (kitty)"
                 onToggled: {
                     ShellState.run("setting", {key: "paletteSinkKitty", value: checked});
-                    if (checked && !ShellState.demo) ShellState.run("paletteSinkSync", {});
+                    if (checked && !ShellState.demo) ShellState.run("paletteSinkSync", {enabled: checked, include: ShellState.preferences.paletteSinkKittyInclude === true});
                 }
             }
         }
@@ -243,14 +243,14 @@ ColumnLayout {
                 Accessible.name: "Add include to kitty.conf"
                 onClicked: {
                     ShellState.run("setting", {key: "paletteSinkKittyInclude", value: true});
-                    ShellState.run("paletteSinkSync", {});
+                    ShellState.run("paletteSinkSync", {enabled: sinkCard.sinkOn, include: true});
                 }
             }
             LiquidButton {
                 text: ShellState.pendingActions.paletteSinkSync ? "Applying…" : "Apply now"
                 enabled: sinkCard.sinkOn && !ShellState.demo && !sinkCard.sinkBusy
                 Accessible.name: "Apply kitty colors now"
-                onClicked: ShellState.run("paletteSinkSync", {})
+                onClicked: ShellState.run("paletteSinkSync", {enabled: sinkCard.sinkOn, include: ShellState.preferences.paletteSinkKittyInclude === true})
             }
             LiquidButton {
                 text: "Undo"

@@ -114,7 +114,7 @@ QtObject {
     // Q4 keybinds: the on-demand viewer section rides natively after keybindRefresh;
     // fixture modes pass the backend through (the demo registry reads the bundled config).
     function keybinds(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {path: "", bindings: [], errors: []};
+        if (backendDemo) return backendSection || {path: "", bindings: [], errors: []};
         return KeybindsState.section || backendSection || {path: "", bindings: [], errors: []};
     }
 
@@ -139,22 +139,22 @@ QtObject {
     // for these sections: like the Q3/Q4 on-demand families, the backend copy stays empty
     // while native serves — the owner's panel checklist is the parity signal.
     function displays(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {outputs: [], preview: {}};
+        if (backendDemo) return backendSection || {outputs: [], preview: {}};
         return DisplayState.section || backendSection || {outputs: [], preview: {}};
     }
 
     function mirror(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {};
+        if (backendDemo) return backendSection || {};
         return MirrorState.section || backendSection || {};
     }
 
     function nightLight(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {};
+        if (backendDemo) return backendSection || {};
         return NightLightState.section || backendSection || {};
     }
 
     function weather(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {};
+        if (backendDemo) return backendSection || {};
         return WeatherState.section || backendSection || {};  // Q5: native weather; backend stays the A/B window
     }
 
@@ -164,7 +164,7 @@ QtObject {
     }
 
     function idle(backendSection) {
-        if (backendDemo || settingsApp) return backendSection || {};
+        if (backendDemo) return backendSection || {};
         return IdleState.section || backendSection || {};
     }
 

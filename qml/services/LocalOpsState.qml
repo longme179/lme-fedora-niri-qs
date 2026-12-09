@@ -26,7 +26,7 @@ QtObject {
 
     readonly property string scriptPath: Quickshell.shellPath("scripts/local_ops.py")
     readonly property var handledActions: [
-        "calculate", "copyText", "notesInit", "notificationSave", "launchpadRun", "launcherHistoryClear"
+        "calculate", "copyText", "notesInit", "notificationSave", "notifyTest", "launchpadRun", "launcherHistoryClear", "launch"
     ]
 
     Component.onCompleted: if (!inert && !settingsApp) loadNotifications()
@@ -105,7 +105,7 @@ QtObject {
     }
 
     function canRoute(action, payload, context) {
-        return !inert && handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear");
+        return !inert && handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear" || action === "notifyTest");
     }
 
     function perform(action, request, done, context) {

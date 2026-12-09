@@ -35,7 +35,13 @@ ColumnLayout {
             animateIdle: root.presented
             entry: ({appName: ShellState.shellName, summary: "A little more expressive", body: "Your notification colors, typography and shape update here as you edit. The bell stays still while its soft outline turns.", actions: []})
         }
-        LiquidButton { text: "Send test notification"; onClicked: Notifications.local("Notification preview", "A longer message wraps naturally without losing its last line. Change the width, padding or text size to find your fit.") }
+        LiquidButton {
+            text: "Send test notification"
+            onClicked: {
+                if (ShellState.settingsApp) ShellState.run("notifyTest");
+                else Notifications.local("Notification preview", "A longer message wraps naturally without losing its last line. Change the width, padding or text size to find your fit.");
+            }
+        }
     }
     SettingsCard {
         title: "Placement and shape"

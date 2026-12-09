@@ -67,9 +67,7 @@ QtObject {
     // Route natively when the target node is bound (the harness/private-bus case falls back
     // to the backend registry for its canonical errors); brightness always routes.
     function canRoute(action, payload, context) {
-        if (action === "brightness") return true;
-        const node = action.indexOf("mic") === 0 ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink;
-        return !!node && node.ready && !!node.audio;
+        return handles(action);
     }
 
     function perform(action, request, done, context) {

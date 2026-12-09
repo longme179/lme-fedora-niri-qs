@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -133,6 +134,58 @@ class LocalOpsTests(unittest.TestCase):
             lp_disabled = self._run_cli("launchpadRun", {"id": "foo"}, env=env)
             self.assertEqual(lp_disabled.returncode, 1)
             self.assertIn("disabled", json.loads(lp_disabled.stdout.strip())["message"])
+
+    def test_launchpad_run_returns_non_blocking_job(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            cfg = tmp / "cfg"
+            state = tmp / "state"
+            (cfg / "lme-shell").mkdir(parents=True, exist_ok=True)
+            (cfg / "lme-shell" / "settings.json").write_text(
+                json.dumps({
+                    "launchpadEnabled": True,
+                    "launchpadEntries": {
+                        "echo1": {"name": "Echo", "command": "true", "kind": "command", "terminal": False, "cwd": ""}
+                    },
+                }),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(cfg), "XDG_STATE_HOME": str(state)}):
+                res = local_ops.dispatch("launchpadRun", {"id": "echo1"})
+                self.assertTrue(res["ok"])
+                self.assertFalse(res["job"]["running"])
+                self.assertIsNotNone(res["job"]["pid"])
+                self.assertIsNotNone(res["job"]["startedAt"])
+
+    def test_launch_and_notify_test(self):
+        with self.assertRaises(ValueError):
+            local_ops.dispatch("launch", {"id": "../bad"})
+
+        with mock.patch("local_ops.shutil.which", side_effect=lambda cmd: "/usr/bin/gtk-launch" if cmd == "gtk-launch" else None), \
+             mock.patch("local_ops.subprocess.Popen") as popen_mock:
+            res = local_ops.dispatch("launch", {"id": "org.gnome.Calculator.desktop"})
+            self.assertEqual(res, {"ok": True, "message": "Launched org.gnome.Calculator.desktop"})
+            popen_mock.assert_called_once_with(
+                ["/usr/bin/gtk-launch", "org.gnome.Calculator.desktop"],
+                start_new_session=True,
+                stdin=local_ops.subprocess.DEVNULL,
+                stdout=local_ops.subprocess.DEVNULL,
+                stderr=local_ops.subprocess.DEVNULL,
+                close_fds=True,
+            )
+
+        with mock.patch("local_ops.shutil.which", return_value="/usr/bin/notify-send"), \
+             mock.patch("local_ops.subprocess.Popen") as popen_mock:
+            res = local_ops.dispatch("notifyTest", {})
+            self.assertEqual(res, {"ok": True, "message": "Test notification sent"})
+            popen_mock.assert_called_once_with(
+                ["/usr/bin/notify-send", "-a", "LME Shell", "LME Shell", "Test notification"],
+                start_new_session=True,
+                stdin=local_ops.subprocess.DEVNULL,
+                stdout=local_ops.subprocess.DEVNULL,
+                stderr=local_ops.subprocess.DEVNULL,
+                close_fds=True,
+            )
 
 
 if __name__ == "__main__":

@@ -50,7 +50,7 @@ ColumnLayout {
     Connections {
         target: ShellState
         function onBackendReadyChanged() { if (ShellState.backendReady) ShellState.run("displayRefresh"); }
-        function onSnapshotChanged() { if (!root.dirty && root.outputs.length) root.resetDrafts(); }
+        function onDisplaysChanged() { if (!root.dirty && root.outputs.length) root.resetDrafts(); }
         function onLastResultChanged() {
             if (ShellState.lastResult && ShellState.lastResult.ok && ShellState.lastResult.action === "displayConfirm") root.dirty = false;
         }

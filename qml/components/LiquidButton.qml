@@ -9,15 +9,7 @@ Button {
     property bool selected: checked
     property bool selectionFill: true
     property color selectionColor: Theme.buttonSelected
-    readonly property color targetFill: {
-        if (selected) return selectionFill ? selectionColor : "transparent";
-        const base = palette.button;
-        const custom = !Qt.colorEqual(base, Theme.buttonFill);
-        if (down) return custom ? Qt.lighter(base, 1.14) : Theme.buttonPressed;
-        if (hovered) return custom ? Qt.lighter(base, 1.08) : Theme.buttonHover;
-        return base;
-    }
-    property bool glassBackground: !flat && (selected || targetFill.a > 0)
+    property bool glassBackground: !flat && (selected || plateRect.targetFill.a > 0)
     property real cornerRadius: height / 2
     readonly property Rectangle plate: background as Rectangle
     implicitWidth: Math.max(36, contentItem.implicitWidth + leftPadding + rightPadding)
@@ -43,8 +35,17 @@ Button {
     scale: Theme.springMotion ? scaleMotion.value : scaleTarget
     Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
     background: Rectangle {
+        id: plateRect
+        readonly property color targetFill: {
+            if (root.selected) return root.selectionFill ? root.selectionColor : "transparent";
+            const base = root.palette.button;
+            const custom = !Qt.colorEqual(base, Theme.buttonFill);
+            if (root.down) return custom ? Qt.lighter(base, 1.14) : Theme.buttonPressed;
+            if (root.hovered) return custom ? Qt.lighter(base, 1.08) : Theme.buttonHover;
+            return base;
+        }
         radius: Theme.springMotion ? radiusMotion.value : root.radiusTarget
-        color: root.targetFill
+        color: targetFill
         border.width: root.visualFocus ? 2 : 0
         border.color: Theme.accent
         Behavior on color { enabled: Theme.animations && Theme.animationDuration > 0; ColorMotion {} }

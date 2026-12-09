@@ -263,14 +263,18 @@ class TestDemoSnapshotJs(unittest.TestCase):
             "  const v2 = apply(v1.snapshot, 'volume', {value: 200});"
             "  const w1 = apply(v2.snapshot, 'wifiToggle', {});"
             "  const cOk = apply(w1.snapshot, 'calculate', {expression: '2 + 3 * 4'});"
+            "  const cQuery = apply(w1.snapshot, 'calculate', {query: '2 + 3 * 4'});"
             "  const cBad = apply(w1.snapshot, 'calculate', {expression: 'bad_expr'});"
+            "  const lRes = apply(w1.snapshot, 'launch', {});"
             "  return {"
             "    v1: v1.snapshot.system.audio.volume,"
             "    v2: v2.snapshot.system.audio.volume,"
             "    wifiEnabled: w1.snapshot.system.network.enabled,"
             "    wifiConnected: w1.snapshot.system.network.connected,"
             "    calcOk: cOk.snapshot.calculator,"
-            "    calcBadOk: cBad.result.ok"
+            "    calcQuery: cQuery.snapshot.calculator,"
+            "    calcBadOk: cBad.result.ok,"
+            "    launchResult: lRes.result"
             "  };"
             "})()",
         )
@@ -279,7 +283,10 @@ class TestDemoSnapshotJs(unittest.TestCase):
         self.assertFalse(res["wifiEnabled"])
         self.assertFalse(res["wifiConnected"])
         self.assertEqual(res["calcOk"]["result"], "14")
+        self.assertEqual(res["calcQuery"]["result"], "14")
         self.assertFalse(res["calcBadOk"])
+        self.assertTrue(res["launchResult"]["ok"])
+        self.assertEqual(res["launchResult"]["message"], "Demo mode: launch")
 
 
 class TestSystemMergeJs(unittest.TestCase):

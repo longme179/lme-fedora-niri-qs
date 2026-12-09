@@ -33,6 +33,9 @@ QtObject {
     readonly property var handledActions: [
         "wallpaper", "wallpaperNext", "wallpaperResetOutput", "wallpaperScan",
         "palettePreview", "paletteApply", "paletteSync", "paletteSinkSync", "paletteSinkUndo",
+        "palettePreset", "paletteReset",
+        "appearanceSave", "appearanceApply", "appearanceDelete",
+        "settingsExport", "settingsImport",
         "gowallThemes", "gowallGenerate", "gowallSave", "gowallApply", "gowallSetup", "imageOpen"
     ]
 
@@ -101,7 +104,9 @@ QtObject {
         if (parsed.preferences !== undefined) StorageState.publishValues(parsed.preferences);
         if (parsed.palettePreview !== undefined) root.palettePreview = parsed.palettePreview;
         if (parsed.paletteSinks !== undefined) root.paletteSinks = parsed.paletteSinks;
-        if (parsed.imageUtilities !== undefined) root.imageUtilities = parsed.imageUtilities;
+        if (parsed.imageUtilities !== undefined) {
+            root.imageUtilities = Object.assign({}, root.imageUtilities || {}, parsed.imageUtilities);
+        }
         if (parsed.themes !== undefined) {
             root.imageUtilities = Object.assign({}, root.imageUtilities || {}, {themes: parsed.themes});
         }
@@ -128,7 +133,7 @@ QtObject {
         if (action === "paletteApply" && payload.preview === undefined) {
             payload.preview = root.palettePreview;
         }
-        const timeout = (action.startsWith("gowall") || action === "wallpaperScan") ? 30 : 15;
+        const timeout = action === "gowallGenerate" ? 600 : (action.startsWith("gowall") || action === "wallpaperScan") ? 30 : 15;
         runTool(["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], timeout, (ok, text) => {
             const parsed = parseReply(text);
             applyParsed(parsed);

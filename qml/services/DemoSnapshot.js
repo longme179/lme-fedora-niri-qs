@@ -140,14 +140,14 @@ function apply(snapshot, action, payload) {
     } else if (action === "monitor") {
         if (next.monitor) next.monitor.sampledAt = Date.now() / 1000;
     } else if (action === "calculate") {
-        const expr = String(req.expression || "").trim();
+        const expr = String(req.query !== undefined ? req.query : (req.expression || "")).trim();
         let answer = "";
         try {
             if (/^[0-9+\-*/().\s]+$/.test(expr) && expr.length > 0) answer = String(Function("\"use strict\";return (" + expr + ")")());
             else { ok = false; message = "Invalid expression"; }
         } catch (_) { ok = false; message = "Invalid expression"; }
         next.calculator = {expression: expr, result: answer, error: ok ? "" : message};
-    } else if (["openSettings", "lock", "logout", "suspend", "reboot", "poweroff"].includes(action)) {
+    } else if (["openSettings", "lock", "logout", "suspend", "reboot", "poweroff", "launch"].includes(action)) {
         message = "Demo mode: " + action;
     } else if (action === "refresh" || action === "controlsRefresh") {
         message = "";

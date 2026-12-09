@@ -12,12 +12,15 @@ from pathlib import Path
 import pwd
 import re
 import shlex
+import shutil
+import subprocess
 import time
 
 from battery_saver import BatterySaver, brightness_state
 from charge_control import ChargeControl
 from command_runner import CommandError, CommandRunner
 from display_control import DisplayControl
+import idle_control
 import liquid_glass
 from prefs_store import Preferences
 
@@ -351,6 +354,72 @@ def dispatch(op: str, payload: dict) -> dict:
     if op == "glassBlurApply":
         msg = liquid_glass.apply_blur(prefs.path.parent, prefs.values["liquidGlass"])
         return {"ok": True, "message": msg}
+
+    if op == "poweroff":
+        runner.run("systemctl", "poweroff")
+        return {"ok": True, "message": "Poweroff requested"}
+
+    if op == "reboot":
+        runner.run("systemctl", "reboot")
+        return {"ok": True, "message": "Reboot requested"}
+
+    if op == "suspend":
+        override = payload.get("lockBeforeSleep")
+        lock_before_sleep = override if isinstance(override, bool) else bool(prefs.values.get("idleLockBeforeSleep"))
+        if lock_before_sleep:
+            status = idle_control.lock_ipc("status")
+            if status is not None:
+                if status != "secure":
+                    try:
+                        idle_control.prepare_sleep()
+                    except RuntimeError as exc:
+                        raise CommandError(str(exc)) from exc
+                else:
+                    idle_control.wait_post_lock_settle(duration=idle_control.POST_SECURE_INPUT_SETTLE)
+                runner.run("systemctl", "suspend", timeout=30)
+                return {"ok": True, "message": "Suspend requested after locking"}
+            try:
+                idle_control.secure_lock()
+            except RuntimeError as exc:
+                raise CommandError(str(exc)) from exc
+            idle_control.wait_post_lock_settle(duration=0.35)
+            runner.run("systemctl", "suspend", timeout=30)
+            return {"ok": True, "message": "Suspend requested after locking"}
+        time.sleep(0.2)
+        runner.run("systemctl", "suspend", timeout=30)
+        return {"ok": True, "message": "Suspend requested"}
+
+    if op == "logout":
+        runner.run("niri", "msg", "action", "quit", "--skip-confirmation")
+        return {"ok": True, "message": "Logout requested"}
+
+    if op == "openSettings":
+        target = payload.get("target")
+        commands = {"network": "nm-connection-editor", "bluetooth": "blueman-manager", "audio": "pavucontrol"}
+        if not isinstance(target, str) or target not in commands:
+            raise ValueError("Unknown settings panel")
+        exe = shutil.which(commands[target])
+        if not exe:
+            raise ValueError(f"Required command is unavailable: {commands[target]}")
+        subprocess.Popen(
+            [exe],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return {"ok": True, "message": f"Opened {target} settings"}
+
+    if op == "desktopEdit":
+        shell_entry = os.environ.get("LME_SHELL_ENTRY")
+        if shell_entry:
+            reply = runner.run("quickshell", "-p", shell_entry, "ipc", "call", "shell", "desktopEdit")
+        else:
+            reply = runner.run("quickshell", "-c", "lme-shell", "ipc", "call", "shell", "desktopEdit")
+        if reply.strip() != "true":
+            raise ValueError("Enable desktop widgets and start the main shell first")
+        return {"ok": True, "message": "Desktop edit requested"}
 
     raise ValueError(f"Unsupported operation: {op}")
 

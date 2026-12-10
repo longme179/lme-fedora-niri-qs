@@ -5,10 +5,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import "../../components"
 import "../../services"
 import "../../services/VpnModel.js" as VpnModel
+import "../../services/VpnPlans.js" as VpnPlans
 import "../../settings"
 import "../../theme"
 
@@ -45,7 +47,7 @@ ColumnLayout {
     property bool ksAllowTailscale: vpn.allowTailscale !== false
     property string appSearchQuery: ""
 
-    readonly property string helperInstallCmd: "sudo bash scripts/install-vpn-helper.sh --install"
+    readonly property string helperInstallCmd: VpnPlans.helperInstallCommand(Quickshell.shellPath("scripts/install-vpn-helper.sh"))
 
     Component.onCompleted: {
         if (!ShellState.demo) ShellState.run("vpnRefresh");

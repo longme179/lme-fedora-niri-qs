@@ -147,3 +147,13 @@ function helperCommand(subcmd, args) {
     }
     return ["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", HELPER_PATH, cmd].concat(extra);
 }
+
+// Build a copyable shell command targeting the resolved installer script path so
+// users who cloned the repo anywhere (including paths with spaces or quotes) can run it directly.
+function helperInstallCommand(scriptPath) {
+    const raw = String(scriptPath || "").trim() || "scripts/install-vpn-helper.sh";
+    const safe = /^[A-Za-z0-9_./~+-]+$/.test(raw)
+        ? raw
+        : ("'" + raw.replace(/'/g, "'\\''") + "'");
+    return "sudo bash " + safe + " --install";
+}

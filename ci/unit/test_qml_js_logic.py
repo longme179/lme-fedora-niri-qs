@@ -1339,6 +1339,33 @@ class TestVpnPlansJs(unittest.TestCase):
             ],
         )
 
+    def test_helper_install_command_resolves_and_quotes_checkout_path(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  plain: helperInstallCommand('/opt/clones/lme-fedora-niri-qs/scripts/install-vpn-helper.sh'),"
+            "  spaces: helperInstallCommand('/opt/My Repos/lme shell/scripts/install-vpn-helper.sh'),"
+            "  quote: helperInstallCommand(\"/opt/bob's shell/scripts/install-vpn-helper.sh\"),"
+            "  empty: helperInstallCommand(''),"
+            "}))()",
+        )
+        self.assertEqual(
+            res["plain"],
+            "sudo bash /opt/clones/lme-fedora-niri-qs/scripts/install-vpn-helper.sh --install",
+        )
+        self.assertEqual(
+            res["spaces"],
+            "sudo bash '/opt/My Repos/lme shell/scripts/install-vpn-helper.sh' --install",
+        )
+        self.assertEqual(
+            res["quote"],
+            "sudo bash '/opt/bob'\\''s shell/scripts/install-vpn-helper.sh' --install",
+        )
+        self.assertEqual(
+            res["empty"],
+            "sudo bash scripts/install-vpn-helper.sh --install",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

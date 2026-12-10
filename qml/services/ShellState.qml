@@ -134,6 +134,7 @@ QtObject {
             LauncherState.launcherRanking = Qt.binding(() => root.preferences.launcherRanking !== false);
             LauncherState.vpnSplitMode = Qt.binding(() => root.preferences.vpnSplitMode || "off");
             LauncherState.vpnSplitApps = Qt.binding(() => root.preferences.vpnSplitApps || []);
+            LauncherState.vpnAppRoutes = Qt.binding(() => root.preferences.vpnAppRoutes || ({}));
         }
 
         ImeState.imeIndicatorEnabled = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.imeIndicator !== false);
@@ -349,7 +350,7 @@ QtObject {
     function run(action, payload) {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
-        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats"].includes(action)) closePanels();
+        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnMultiSplitApply", "vpnAppSplitClear", "vpnWgStats"].includes(action)) closePanels();
         if (backendDemo) {
             const applied = DemoSnapshot.apply(snapshot, action, payload);
             snapshot = applied.snapshot;
@@ -508,6 +509,22 @@ QtObject {
     property Connections equalizerLink: Connections {
         target: EqualizerState
         function onActionRequested(action, payload) { root.run(action, payload); }
+    }
+    property Connections vpnPresetsLink: Connections {
+        target: VpnState
+        function onPresetsMerged(items) {
+            if (!Array.isArray(items) || !items.length) return;
+            const current = Array.isArray(root.preferences.vpnCountryPresets)
+                ? root.preferences.vpnCountryPresets.slice() : [];
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                if (!it || !it.profileUuid) continue;
+                const idx = current.findIndex(p => p && (p.profileUuid === it.profileUuid || p.id === it.id));
+                if (idx >= 0) current[idx] = it;
+                else current.push(it);
+            }
+            root.run("setting", {key: "vpnCountryPresets", value: current.slice(0, 64)});
+        }
     }
     property Connections audioOsd: Connections {
         target: AudioState

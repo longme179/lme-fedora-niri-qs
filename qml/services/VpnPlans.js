@@ -140,6 +140,19 @@ function helperCommand(subcmd, args) {
             }
             const epProto = String(args.endpointProto !== undefined ? args.endpointProto : (args.endpoint_proto || "")).trim();
             if (epProto) extra.push("--endpoint-proto", epProto);
+        } else if (cmd === "multi-split-apply") {
+            const slots = Array.isArray(args.slots) ? args.slots : [];
+            for (let i = 0; i < slots.length; i++) {
+                const s = slots[i];
+                if (!s) continue;
+                const key = String(s.key || "").trim().toLowerCase();
+                const iface = String(s.iface || "").trim();
+                if (key && iface) extra.push("--slot", key + ":" + iface);
+            }
+            const uid = parseInt(args.uid, 10);
+            if (isFinite(uid) && uid > 0) extra.push("--uid", String(uid));
+            if (args.failClosed !== undefined) extra.push(args.failClosed ? "--fail-closed" : "--no-fail-closed");
+            if (args.blockIpv6 !== undefined) extra.push(args.blockIpv6 ? "--block-ipv6" : "--no-block-ipv6");
         } else if (cmd === "wg-stats") {
             const iface = String(args.iface || "").trim();
             if (iface) extra.push("--iface", iface);
@@ -156,4 +169,38 @@ function helperInstallCommand(scriptPath) {
         ? raw
         : ("'" + raw.replace(/'/g, "'\\''") + "'");
     return "sudo bash " + safe + " --install";
+}
+
+function presetCommand(scriptPath, subcmd, args) {
+    const argv = ["python3", String(scriptPath || "scripts/vpn_presets.py"), String(subcmd || "fetch")];
+    const a = args || {};
+    if (subcmd === "fetch") {
+        argv.push("--provider", String(a.provider || "riseup"));
+        if (a.country) argv.push("--country", String(a.country));
+        if (a.limit) argv.push("--limit", String(a.limit));
+    } else if (subcmd === "import-preset") {
+        argv.push("--provider", String(a.provider || "riseup"));
+        if (a.country) argv.push("--country", String(a.country));
+        if (a.host) argv.push("--host", String(a.host));
+        if (a.location) argv.push("--location", String(a.location));
+    } else if (subcmd === "scan-folder") {
+        argv.push("--dir", String(a.dir || ""));
+    } else if (subcmd === "import-folder") {
+        argv.push("--dir", String(a.dir || ""));
+        const files = Array.isArray(a.files) ? a.files : [];
+        for (let i = 0; i < files.length; i++) {
+            if (files[i]) argv.push("--file", String(files[i]));
+        }
+    }
+    return argv;
+}
+
+function inclusiveHardenArgs(uuid) {
+    return [
+        "nmcli", "connection", "modify", "uuid", String(uuid || "").trim(),
+        "ipv4.never-default", "yes",
+        "ipv4.dns-priority", "50",
+        "ipv6.method", "disabled",
+        "connection.autoconnect", "no"
+    ];
 }

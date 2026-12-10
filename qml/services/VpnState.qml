@@ -23,6 +23,8 @@ QtObject {
     property bool refreshing: false
     property var pendingRefreshCallbacks: []
 
+    signal presetsMerged(var items)
+
     property var section: ({
         ready: false,
         activeCount: 0,
@@ -41,6 +43,9 @@ QtObject {
         allowTailscale: true,
         appSplitActive: false,
         appSplitMode: "off",
+        appSplitFailClosed: false,
+        activeSlots: [],
+        catalog: {vpngate: [], riseup: [], folderFiles: [], folderDir: "", loading: false, error: ""},
         wgStats: ({}),
         error: ""
     })
@@ -49,7 +54,9 @@ QtObject {
         "vpnRefresh", "vpnConnect", "vpnDisconnect", "vpnDisconnectAll",
         "vpnImport", "vpnDelete", "vpnSetAutoconnect", "vpnApplySplit",
         "vpnTailscaleToggle", "vpnTailscaleExitNode", "vpnTailscaleOptions",
-        "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats"
+        "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats",
+        "vpnPresetsFetch", "vpnPresetImport", "vpnFolderScan", "vpnFolderImport",
+        "vpnCountryConnect", "vpnMultiSplitApply"
     ]
 
     function handles(action) {
@@ -233,14 +240,183 @@ QtObject {
         }
         if (action === "vpnAppSplitApply") {
             const rawMode = String(req.mode || "bypass");
-            const mode = rawMode === "vpn-only" || rawMode === "include" ? "vpn-only" : "bypass";
+            const mode = rawMode === "vpn-only" || rawMode === "include" || rawMode === "inclusive" ? "vpn-only" : "bypass";
             const uid = req.uid !== undefined ? Number(req.uid) : root.userUid;
             const args = ["--mode", mode];
             if (uid > 0) args.push("--uid", String(uid));
+            if (req.iface) args.push("--iface", String(req.iface));
+            else if (mode === "vpn-only" && (section.activeTunnels || []).length) {
+                args.push("--iface", String(section.activeTunnels[0].interface || ""));
+            }
             const argv = VpnPlans.helperCommand("split-apply", args);
             actionRunner.dispatch("pkexec", argv, 30000, 65536, (ok, _out, err) => {
                 if (ok) section = Object.assign({}, section, {appSplitMode: mode});
                 refresh(() => done(ok, ok ? "Per-app split rules applied" : (err || "Failed to apply per-app split rules")));
+            });
+            return;
+        }
+        if (action === "vpnMultiSplitApply") {
+            const slots = Array.isArray(req.slots) && req.slots.length
+                ? req.slots
+                : VpnModel.buildActiveCountrySlots(
+                    section.activeTunnels || [],
+                    preferences.vpnCountryPresets || [],
+                    preferences.vpnDefaultCountry || ""
+                );
+            if (!slots.length) {
+                done(false, "Connect at least one country VPN tunnel before applying multi-country app rules");
+                return;
+            }
+            const uid = req.uid !== undefined ? Number(req.uid) : root.userUid;
+            const failClosed = req.failClosed !== undefined ? !!req.failClosed : !!preferences.vpnSplitFailClosed;
+            const argv = VpnPlans.helperCommand("multi-split-apply", {
+                slots: slots,
+                uid: uid,
+                failClosed: failClosed,
+                blockIpv6: true
+            });
+            actionRunner.dispatch("pkexec", argv, 30000, 65536, (ok, _out, err) => {
+                if (ok) section = Object.assign({}, section, {appSplitMode: "inclusive", appSplitFailClosed: failClosed, activeSlots: slots});
+                refresh(() => done(ok, ok ? ("Multi-country app routing applied (" + slots.length + " slots)") : (err || "Failed to apply multi-country app rules")));
+            });
+            return;
+        }
+        if (action === "vpnCountryConnect") {
+            const uuid = String(req.uuid || "").trim();
+            if (!uuid) { done(false, "Missing country preset VPN UUID"); return; }
+            const prof = (section.profiles || []).find(p => p.uuid === uuid);
+            const cmds = [];
+            // In inclusive mode (or when connecting a country preset), never let it hijack host table main.
+            if (!prof || !prof.ipv4NeverDefault) {
+                cmds.push(VpnPlans.inclusiveHardenArgs(uuid));
+            }
+            cmds.push(["nmcli", "connection", "up", "uuid", uuid]);
+            runSequence("nmcli", cmds, 25000, (ok, err) => {
+                refresh(() => done(ok, ok ? "Country VPN connected (host-safe)" : (err || "Failed to connect country VPN")));
+            });
+            return;
+        }
+        if (action === "vpnPresetsFetch") {
+            const provider = String(req.provider || "riseup").toLowerCase();
+            const cat = Object.assign({}, section.catalog || {}, {loading: true, error: ""});
+            section = Object.assign({}, section, {catalog: cat});
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "fetch", {
+                provider: provider,
+                country: req.country || "",
+                limit: req.limit || 40
+            });
+            actionRunner.dispatch("python3", argv, 25000, 524288, (ok, out, err) => {
+                let nextCat = Object.assign({}, section.catalog || {}, {loading: false, error: ""});
+                if (ok && out) {
+                    try {
+                        const parsed = JSON.parse(String(out));
+                        if (provider === "vpngate") {
+                            nextCat.vpngate = Array.isArray(parsed.countries) ? parsed.countries : [];
+                        } else {
+                            nextCat.riseup = Array.isArray(parsed.locations) ? parsed.locations : [];
+                        }
+                    } catch (e) {
+                        ok = false;
+                        err = "Invalid catalog JSON: " + e;
+                    }
+                }
+                if (!ok) nextCat.error = err || "Failed to fetch VPN presets";
+                section = Object.assign({}, section, {catalog: nextCat});
+                done(ok, ok ? ("Loaded " + provider + " country catalog") : nextCat.error);
+            });
+            return;
+        }
+        if (action === "vpnPresetImport") {
+            const provider = String(req.provider || "riseup").toLowerCase();
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "import-preset", {
+                provider: provider,
+                country: req.country || "",
+                host: req.host || "",
+                location: req.location || ""
+            });
+            actionRunner.dispatch("python3", argv, 35000, 131072, (ok, out, err) => {
+                let imported = null;
+                if (ok && out) {
+                    try {
+                        const parsed = JSON.parse(String(out));
+                        if (parsed && parsed.uuid) {
+                            imported = {
+                                id: provider + "-" + String(parsed.countryCode || "xx").toLowerCase() + "-" + parsed.uuid.slice(0, 8),
+                                countryCode: parsed.countryCode || "",
+                                countryName: parsed.countryName || parsed.countryCode || "",
+                                label: parsed.label || parsed.name || parsed.countryCode,
+                                source: provider,
+                                profileUuid: parsed.uuid,
+                                pinned: true
+                            };
+                            presetsMerged([imported]);
+                        }
+                    } catch (e) {
+                        ok = false;
+                        err = "Invalid import response: " + e;
+                    }
+                }
+                refresh(() => done(ok, ok ? ("Imported preset: " + (imported ? imported.label : provider)) : (err || "Failed to import country preset")));
+            });
+            return;
+        }
+        if (action === "vpnFolderScan") {
+            const dir = String(req.dir || "").trim();
+            if (!dir) { done(false, "Missing folder path"); return; }
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "scan-folder", {dir: dir});
+            actionRunner.dispatch("python3", argv, 10000, 262144, (ok, out, err) => {
+                let nextCat = Object.assign({}, section.catalog || {}, {loading: false, error: ""});
+                if (ok && out) {
+                    try {
+                        const parsed = JSON.parse(String(out));
+                        nextCat.folderDir = parsed.dir || dir;
+                        nextCat.folderFiles = Array.isArray(parsed.files) ? parsed.files : [];
+                    } catch (e) {
+                        ok = false;
+                        err = "Invalid folder scan JSON: " + e;
+                    }
+                }
+                if (!ok) nextCat.error = err || "Failed to scan config folder";
+                section = Object.assign({}, section, {catalog: nextCat});
+                done(ok, ok ? ("Found " + nextCat.folderFiles.length + " VPN config files") : nextCat.error);
+            });
+            return;
+        }
+        if (action === "vpnFolderImport") {
+            const dir = String(req.dir || "").trim();
+            if (!dir) { done(false, "Missing folder path"); return; }
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "import-folder", {
+                dir: dir,
+                files: Array.isArray(req.files) ? req.files : []
+            });
+            actionRunner.dispatch("python3", argv, 45000, 262144, (ok, out, err) => {
+                const items = [];
+                let errCount = 0;
+                if (ok && out) {
+                    try {
+                        const parsed = JSON.parse(String(out));
+                        const list = Array.isArray(parsed.imported) ? parsed.imported : [];
+                        errCount = Array.isArray(parsed.errors) ? parsed.errors.length : 0;
+                        for (let i = 0; i < list.length; i++) {
+                            const it = list[i];
+                            if (!it || !it.uuid) continue;
+                            items.push({
+                                id: "byo-" + String(it.countryCode || "xx").toLowerCase() + "-" + it.uuid.slice(0, 8),
+                                countryCode: it.countryCode || "",
+                                countryName: it.countryName || it.name || "",
+                                label: it.name || it.countryName || it.file,
+                                source: "byo",
+                                profileUuid: it.uuid,
+                                pinned: true
+                            });
+                        }
+                        if (items.length) presetsMerged(items);
+                    } catch (e) {
+                        ok = false;
+                        err = "Invalid folder import JSON: " + e;
+                    }
+                }
+                refresh(() => done(ok, ok ? ("Imported " + items.length + " country configs" + (errCount ? (" (" + errCount + " skipped)") : "")) : (err || "Failed to import folder")));
             });
             return;
         }
@@ -517,6 +693,9 @@ QtObject {
             allowTailscale: hs.allowTailscale !== undefined ? !!hs.allowTailscale : section.allowTailscale,
             appSplitActive: !!hs.appSplitActive,
             appSplitMode: hs.appSplitMode || (hs.appSplitActive ? (section.appSplitMode !== "off" ? section.appSplitMode : "bypass") : "off"),
+            appSplitFailClosed: hs.appSplitFailClosed !== undefined ? !!hs.appSplitFailClosed : !!section.appSplitFailClosed,
+            activeSlots: Array.isArray(hs.appSplitSlots) ? hs.appSplitSlots : [],
+            catalog: section.catalog || {vpngate: [], riseup: [], folderFiles: [], folderDir: "", loading: false, error: ""},
             wgStats: section.wgStats || ({}),
             error: state.error
         };

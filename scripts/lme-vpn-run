@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Role: lme-vpn-run — launch a command inside a specific LME Shell VPN country slice.
+set -euo pipefail
+
+if (($# < 2)); then
+    printf 'Usage: %s <country-slot|default> <command> [args...]\n' "$(basename -- "$0")" >&2
+    printf 'Example: %s jp curl -s https://ipinfo.io/country\n' "$(basename -- "$0")" >&2
+    exit 2
+fi
+
+slot="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+shift
+
+if [[ ! "$slot" =~ ^[a-z0-9][a-z0-9_]{0,15}$ ]]; then
+    printf 'Error: invalid VPN country slot %q (expected 1-16 chars of a-z, 0-9, _)\n' "$slot" >&2
+    exit 2
+fi
+
+if ! command -v systemd-run >/dev/null 2>&1; then
+    printf 'Error: systemd-run is required for cgroupv2 per-app VPN routing.\n' >&2
+    exit 1
+fi
+
+exec systemd-run --user --scope --slice="app-lme_vpn_c_${slot}.slice" -- "$@"

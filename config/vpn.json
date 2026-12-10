@@ -7,7 +7,9 @@
     "qml/features/vpn/VpnBarButton.qml",
     "qml/features/vpn/VpnPanel.qml",
     "qml/features/vpn/VpnSettingsPage.qml",
-    "scripts/vpn_control.py"
+    "scripts/vpn_control.py",
+    "scripts/vpn_presets.py",
+    "scripts/lme-vpn-run"
   ],
   "bar": {
     "id": "vpn",
@@ -86,6 +88,34 @@
       "portable": true,
       "appearance": false,
       "default": []
+    },
+    "vpnSplitFailClosed": {
+      "type": "boolean",
+      "validator": "boolean",
+      "portable": true,
+      "appearance": false,
+      "default": false
+    },
+    "vpnDefaultCountry": {
+      "type": "string",
+      "validator": "vpnCountryKey",
+      "portable": true,
+      "appearance": false,
+      "default": ""
+    },
+    "vpnCountryPresets": {
+      "type": "array",
+      "validator": "vpnCountryPresets",
+      "portable": true,
+      "appearance": false,
+      "default": []
+    },
+    "vpnAppRoutes": {
+      "type": "object",
+      "validator": "vpnAppRoutes",
+      "portable": true,
+      "appearance": false,
+      "default": {}
     }
   }
 }

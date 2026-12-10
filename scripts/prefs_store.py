@@ -126,7 +126,7 @@ def _vpn_kill_switch_mode(value: Any) -> str:
 
 
 def _vpn_split_mode(value: Any) -> str:
-    if isinstance(value, str) and value in ("off", "bypass", "vpn-only"):
+    if isinstance(value, str) and value in ("off", "inclusive", "bypass", "vpn-only"):
         return value
     raise ValueError("Invalid VPN split mode")
 
@@ -140,6 +140,65 @@ def _vpn_split_apps(value: Any) -> list[str]:
             raise ValueError("Invalid VPN split app ID")
         if item not in result:
             result.append(item)
+    return result
+
+
+def _vpn_country_key(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Invalid VPN country slot key")
+    cleaned = value.strip().lower()
+    if cleaned == "" or re.fullmatch(r"[a-z0-9][a-z0-9_]{0,15}", cleaned):
+        return cleaned
+    raise ValueError("Invalid VPN country slot key")
+
+
+def _vpn_country_presets(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or len(value) > 64:
+        raise ValueError("Invalid VPN country presets list")
+    result: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid VPN country preset entry")
+        pid = str(item.get("id") or "").strip()
+        if not pid or len(pid) > 64 or not re.fullmatch(r"[A-Za-z0-9_.:-]+", pid):
+            raise ValueError("Invalid VPN country preset id")
+        if pid in seen_ids:
+            continue
+        seen_ids.add(pid)
+        cc = str(item.get("countryCode") or "").strip().upper()
+        if cc and not re.fullmatch(r"[A-Z]{2}", cc):
+            raise ValueError("Invalid VPN preset countryCode")
+        source = str(item.get("source") or "nm").strip().lower()
+        if source not in ("nm", "vpngate", "riseup", "byo"):
+            raise ValueError("Invalid VPN preset source")
+        uuid = _vpn_profile_uuid(item.get("profileUuid") or "")
+        label = str(item.get("label") or cc or pid).strip()[:80]
+        cname = str(item.get("countryName") or cc).strip()[:64]
+        result.append({
+            "id": pid,
+            "countryCode": cc,
+            "countryName": cname,
+            "label": label,
+            "source": source,
+            "profileUuid": uuid,
+            "pinned": bool(item.get("pinned", True)),
+        })
+    return result
+
+
+def _vpn_app_routes(value: Any) -> dict[str, dict[str, Any]]:
+    if not isinstance(value, dict) or len(value) > 100:
+        raise ValueError("Invalid VPN app routes map")
+    result: dict[str, dict[str, Any]] = {}
+    for app_id, entry in value.items():
+        if not isinstance(app_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", app_id):
+            raise ValueError("Invalid VPN app route app ID")
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid VPN app route entry")
+        enabled = bool(entry.get("enabled", False))
+        country = _vpn_country_key(entry.get("country") or "default") or "default"
+        result[app_id] = {"enabled": enabled, "country": country}
     return result
 
 
@@ -159,6 +218,9 @@ PREFERENCE_SCHEMA = PreferenceSchema(
         "vpnKillSwitchMode": _vpn_kill_switch_mode,
         "vpnSplitMode": _vpn_split_mode,
         "vpnSplitApps": _vpn_split_apps,
+        "vpnCountryKey": _vpn_country_key,
+        "vpnCountryPresets": _vpn_country_presets,
+        "vpnAppRoutes": _vpn_app_routes,
     },
     resolvers={
         "glass": lambda key: GLASS_DEFAULTS,

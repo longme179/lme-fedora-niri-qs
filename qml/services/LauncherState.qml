@@ -101,8 +101,29 @@ QtObject {
     property bool launcherRanking: true
     property string vpnSplitMode: "off"
     property var vpnSplitApps: []
+    property var vpnAppRoutes: ({})
     signal launchRequested(string id)
     signal launchError(string message)
+
+    function resolveVpnSlice(appId) {
+        const mode = String(vpnSplitMode || "off");
+        if (mode === "off") return "";
+        if (mode === "bypass") {
+            return Array.isArray(vpnSplitApps) && vpnSplitApps.includes(appId) ? "app-lme_vpn_bypass.slice" : "";
+        }
+        if (mode === "inclusive" || mode === "vpn-only") {
+            const routes = vpnAppRoutes && typeof vpnAppRoutes === "object" ? vpnAppRoutes : {};
+            const entry = routes[appId];
+            if (entry && entry.enabled) {
+                let key = String(entry.country || "default").trim().toLowerCase().replace(/^country:/, "").replace(/[^a-z0-9_]/g, "");
+                if (!key || !/^[a-z0-9]/.test(key)) key = "default";
+                return "app-lme_vpn_c_" + key.slice(0, 16) + ".slice";
+            }
+            if (entry && entry.enabled === false) return "";
+            if (Array.isArray(vpnSplitApps) && vpnSplitApps.includes(appId)) return "app-lme_vpn_c_default.slice";
+        }
+        return "";
+    }
 
     function launchEntryFallback(entry) {
         if (entry.runInTerminal === true) {
@@ -123,14 +144,11 @@ QtObject {
             launchError("Application is no longer available; refresh the launcher");
             return;
         }
-        const splitActive = vpnSplitMode !== "off"
-            && Array.isArray(vpnSplitApps) && vpnSplitApps.includes(id)
-            && entry.command && entry.command.length;
-        if (splitActive) {
+        const sliceName = resolveVpnSlice(id);
+        if (sliceName && entry.command && entry.command.length) {
             const cmd = entry.runInTerminal === true
                 ? [terminal || "kitty", "-e"].concat(Array.from(entry.command))
                 : Array.from(entry.command);
-            const sliceName = "app-lme_vpn_" + vpnSplitMode + ".slice";
             vpnSliceProcess.command = [
                 "sh", "-c",
                 "if command -v systemd-run >/dev/null 2>&1; then exec systemd-run --user --scope --slice=\"$1\" -- \"${@:2}\"; else shift; exec \"$@\"; fi",

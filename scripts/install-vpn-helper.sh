@@ -68,7 +68,9 @@ cat >"$tmp_hook" <<'EOF'
 set -euo pipefail
 case "${2:-}" in
     vpn-down|down)
-        /usr/bin/python3 -I /usr/local/libexec/lme-shell-vpn split-clear >/dev/null 2>&1 || true
+        if [[ -n "${1:-}" ]]; then
+            /usr/bin/python3 -I /usr/local/libexec/lme-shell-vpn split-iface-down --iface "$1" >/dev/null 2>&1 || true
+        fi
         ;;
 esac
 EOF

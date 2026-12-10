@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import Quickshell.Io
 import "../../components"
 import "../../services"
+import "../../services/VpnModel.js" as VpnModel
 import "../../theme"
 
 GlassPanel {
@@ -21,11 +22,60 @@ GlassPanel {
     readonly property var profiles: vpn.profiles || []
     readonly property var activeTunnels: vpn.activeTunnels || []
     readonly property var ts: vpn.tailscale || ({})
+    readonly property var countryPresets: Array.isArray(ShellState.preferences.vpnCountryPresets)
+        ? ShellState.preferences.vpnCountryPresets : []
+    readonly property var pinnedPresets: countryPresets.filter(p => p && p.pinned !== false)
+    readonly property bool inclusiveMode: ShellState.preferences.vpnSplitMode === "inclusive"
+        || ShellState.preferences.vpnSplitMode === "vpn-only"
+    readonly property var appRoutes: ShellState.preferences.vpnAppRoutes || ({})
+    readonly property int includedAppCount: {
+        let count = 0;
+        const keys = Object.keys(appRoutes);
+        for (let i = 0; i < keys.length; i++) {
+            if (appRoutes[keys[i]] && appRoutes[keys[i]].enabled) count++;
+        }
+        return count || (Array.isArray(ShellState.preferences.vpnSplitApps) ? ShellState.preferences.vpnSplitApps.length : 0);
+    }
+    readonly property var desiredSlots: VpnModel.buildActiveCountrySlots(
+        activeTunnels,
+        countryPresets,
+        ShellState.preferences.vpnDefaultCountry || ""
+    )
+    readonly property bool needsSlotSync: {
+        if (!inclusiveMode || !vpn.helperInstalled || !desiredSlots.length) return false;
+        const active = Array.isArray(vpn.activeSlots) ? vpn.activeSlots : [];
+        if (active.length !== desiredSlots.length) return true;
+        for (let i = 0; i < desiredSlots.length; i++) {
+            const want = desiredSlots[i];
+            const found = active.find(a => a && a.key === want.key && a.iface === want.iface);
+            if (!found) return true;
+        }
+        return false;
+    }
     readonly property bool busy: !!ShellState.pendingActions.vpnConnect
         || !!ShellState.pendingActions.vpnDisconnect
         || !!ShellState.pendingActions.vpnDisconnectAll
+        || !!ShellState.pendingActions.vpnCountryConnect
+        || !!ShellState.pendingActions.vpnMultiSplitApply
         || !!ShellState.pendingActions.vpnTailscaleToggle
         || !!ShellState.pendingActions.vpnTailscaleExitNode
+
+    function presetAppCount(countryCode) {
+        const key = VpnModel.normalizeSlotKey(countryCode);
+        let count = 0;
+        const keys = Object.keys(appRoutes);
+        for (let i = 0; i < keys.length; i++) {
+            const entry = appRoutes[keys[i]];
+            if (!entry || !entry.enabled) continue;
+            if (VpnModel.normalizeSlotKey(entry.country || "default") === key) count++;
+        }
+        return count;
+    }
+
+    function profileForUuid(uuid) {
+        if (!uuid) return null;
+        return profiles.find(p => p && p.uuid === uuid) || null;
+    }
 
     onPresentedChanged: {
         if (presented && !ShellState.demo) ShellState.run("vpnRefresh");
@@ -84,6 +134,21 @@ GlassPanel {
                     text: (root.vpn.activeCount || 0) > 0
                         ? (root.vpn.activeCount + " active")
                         : (root.ts.running ? "Tailscale" : "Disconnected")
+                }
+            }
+            Rectangle {
+                visible: root.inclusiveMode
+                radius: 10
+                color: Theme.alpha(Theme.cyan, 0.16)
+                implicitWidth: incBadge.implicitWidth + 14
+                implicitHeight: 22
+                LabelText {
+                    id: incBadge
+                    anchors.centerIn: parent
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    color: Theme.cyan
+                    text: qsTr("Inclusive · ") + root.includedAppCount + qsTr(" apps")
                 }
             }
             Item { Layout.fillWidth: true }
@@ -231,6 +296,106 @@ GlassPanel {
                                         color: Theme.yellow
                                         font.pixelSize: 11
                                         wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Multi-Country Presets Quick Connect
+                ColumnLayout {
+                    visible: root.pinnedPresets.length > 0
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        LabelText {
+                            text: qsTr("Country presets")
+                            font.weight: Font.Bold
+                            font.pixelSize: 13
+                            Layout.fillWidth: true
+                        }
+                        LiquidButton {
+                            visible: root.inclusiveMode && root.desiredSlots.length > 0 && !!root.vpn.helperInstalled
+                            text: root.needsSlotSync ? qsTr("Sync app routes") : qsTr("Routes synced")
+                            selected: root.needsSlotSync
+                            selectionColor: Theme.yellow
+                            enabled: !root.busy
+                            onClicked: ShellState.run("vpnMultiSplitApply", {
+                                slots: root.desiredSlots,
+                                failClosed: ShellState.preferences.vpnSplitFailClosed === true
+                            })
+                        }
+                    }
+
+                    Repeater {
+                        model: root.pinnedPresets
+                        delegate: Rectangle {
+                            id: presetCard
+                            required property var modelData
+                            readonly property var prof: root.profileForUuid(presetCard.modelData.profileUuid)
+                            readonly property bool isActive: !!(prof && prof.active)
+                            readonly property int routedApps: root.presetAppCount(presetCard.modelData.countryCode)
+                            Layout.fillWidth: true
+                            implicitHeight: presetRow.implicitHeight + 16
+                            radius: 12
+                            color: presetCard.isActive ? Theme.alpha(Theme.cyan, 0.10) : Theme.surfaceContainerHigh
+                            border.width: 1
+                            border.color: presetCard.isActive ? Theme.alpha(Theme.cyan, 0.45) : Theme.border
+
+                            RowLayout {
+                                id: presetRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 8
+
+                                LabelText {
+                                    text: VpnModel.countryFlag(presetCard.modelData.countryCode)
+                                    font.pixelSize: 18
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    LabelText {
+                                        text: presetCard.modelData.label || presetCard.modelData.countryName || presetCard.modelData.countryCode
+                                        font.weight: Font.Medium
+                                        font.pixelSize: 13
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    LabelText {
+                                        text: String(presetCard.modelData.source || "nm").toUpperCase()
+                                            + (presetCard.isActive && presetCard.prof && presetCard.prof.interface ? " · " + presetCard.prof.interface : "")
+                                            + (presetCard.isActive ? " · Connected" : " · Idle")
+                                            + (presetCard.routedApps > 0 ? (" · " + presetCard.routedApps + " app" + (presetCard.routedApps === 1 ? "" : "s")) : "")
+                                        color: presetCard.isActive ? Theme.cyan : Theme.muted
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+
+                                LiquidButton {
+                                    text: presetCard.isActive ? qsTr("Disconnect") : qsTr("Connect")
+                                    selected: presetCard.isActive
+                                    selectionColor: Theme.cyan
+                                    enabled: !root.busy && !!presetCard.modelData.profileUuid
+                                    onClicked: {
+                                        if (presetCard.isActive && presetCard.prof) {
+                                            ShellState.run("vpnDisconnect", {
+                                                uuid: presetCard.prof.uuid,
+                                                activePath: presetCard.prof.activePath
+                                            });
+                                        } else {
+                                            ShellState.run("vpnCountryConnect", {
+                                                uuid: presetCard.modelData.profileUuid,
+                                                countryCode: presetCard.modelData.countryCode
+                                            });
+                                        }
                                     }
                                 }
                             }

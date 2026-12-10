@@ -11,7 +11,7 @@ import "../../theme"
 
 GlassPanel {
     id: root
-    implicitWidth: 460
+    implicitWidth: 540
     implicitHeight: Math.min(680, Math.max(360, bodyCol.implicitHeight + 48))
     focus: true
     Keys.onEscapePressed: ShellState.closePanels()
@@ -108,17 +108,18 @@ GlassPanel {
         Flickable {
             id: scroll
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: true
             Layout.preferredHeight: Math.min(520, Math.max(240, scrollCol.implicitHeight))
             contentWidth: width
             contentHeight: scrollCol.implicitHeight + 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar { id: scrollBar }
 
             ColumnLayout {
                 id: scrollCol
-                width: scroll.width - 8
+                width: Math.max(0, scroll.width - (scrollBar.visible ? 12 : 0))
                 spacing: 12
 
                 // Error banner
@@ -429,8 +430,8 @@ GlassPanel {
             }
         }
 
-        // Footer
-        RowLayout {
+        // Footer (Flow prevents wide buttons from pushing ColumnLayout past root.width)
+        Flow {
             Layout.fillWidth: true
             spacing: 8
 
@@ -453,7 +454,6 @@ GlassPanel {
                 text: qsTr("Import .conf/.ovpn")
                 onClicked: ShellState.openSettingsPage("vpn")
             }
-            Item { Layout.fillWidth: true }
             LiquidButton {
                 text: qsTr("nm-connection-editor")
                 onClicked: nmEditorProc.startDetached()

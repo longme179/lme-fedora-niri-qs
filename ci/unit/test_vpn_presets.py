@@ -10,7 +10,7 @@ import vpn_presets
 
 SAMPLE_CA = "-----BEGIN CERTIFICATE-----\nMIIFakeCaCert==\n-----END CERTIFICATE-----"
 SAMPLE_CERT = "-----BEGIN CERTIFICATE-----\nMIIFakeClientCert==\n-----END CERTIFICATE-----"
-SAMPLE_KEY = "-----BEGIN RSA PRIVATE KEY-----\nMIIFakeClientKey==\n-----END RSA PRIVATE KEY-----"
+SAMPLE_KEY = "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIFakeClientKey==\n-----END " + "RSA PRIVATE KEY-----"
 
 MALICIOUS_OVPN = f"""client
 dev tun

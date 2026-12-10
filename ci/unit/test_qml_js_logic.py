@@ -288,6 +288,51 @@ class TestDemoSnapshotJs(unittest.TestCase):
         self.assertTrue(res["launchResult"]["ok"])
         self.assertEqual(res["launchResult"]["message"], "Demo mode: launch")
 
+    def test_vpn_initial_and_apply_actions(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const s0 = initial();"
+            "  const c1 = apply(s0, 'vpnConnect', {uuid: '22222222-2222-4222-8222-222222222222', allowMultiple: false});"
+            "  const c2 = apply(c1.snapshot, 'vpnConnect', {uuid: '11111111-1111-4111-8111-111111111111', allowMultiple: true});"
+            "  const dAll = apply(c2.snapshot, 'vpnDisconnectAll', {});"
+            "  const sp = apply(dAll.snapshot, 'vpnApplySplit', {"
+            "    uuid: '22222222-2222-4222-8222-222222222222', mode: 'split',"
+            "    cidrs: ['10.8.0.0/24'], domains: ['lab.local'], blockIpv6: true"
+            "  });"
+            "  const tsOff = apply(sp.snapshot, 'vpnTailscaleToggle', {up: false});"
+            "  const tsExit = apply(tsOff.snapshot, 'vpnTailscaleExitNode', {nodeId: 'node-1', allowLan: false, acceptRoutes: true});"
+            "  const ks = apply(tsExit.snapshot, 'vpnKillSwitch', {mode: 'strict'});"
+            "  const appOn = apply(ks.snapshot, 'vpnAppSplitApply', {mode: 'bypass'});"
+            "  const appOff = apply(appOn.snapshot, 'vpnAppSplitClear', {});"
+            "  const wg = apply(appOff.snapshot, 'vpnWgStats', {iface: 'wg-work'});"
+            "  return {"
+            "    initVpn: {ready: s0.vpn.ready, activeCount: s0.vpn.activeCount, activeNames: s0.vpn.activeNames, profiles: s0.vpn.profiles.length, ks: s0.vpn.killSwitchActive},"
+            "    c1Names: c1.snapshot.vpn.activeNames,"
+            "    c2Count: c2.snapshot.vpn.activeCount,"
+            "    dAllCount: dAll.snapshot.vpn.activeCount,"
+            "    ovpnSplit: sp.snapshot.vpn.profiles[1].split,"
+            "    tsOff: {running: tsOff.snapshot.vpn.tailscale.running, state: tsOff.snapshot.vpn.tailscale.backendState},"
+            "    tsExit: {id: tsExit.snapshot.vpn.tailscale.exitNodeId, allowLan: tsExit.snapshot.vpn.tailscale.allowLan, node1Active: tsExit.snapshot.vpn.tailscale.exitNodes[0].active},"
+            "    ks: {active: ks.snapshot.vpn.killSwitchActive, mode: ks.snapshot.vpn.killSwitchMode},"
+            "    appSplitOn: appOn.snapshot.vpn.appSplitActive,"
+            "    appSplitOff: appOff.snapshot.vpn.appSplitActive,"
+            "    wgStats: wg.snapshot.vpn.wgStats"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["initVpn"], {"ready": True, "activeCount": 1, "activeNames": ["wg-work"], "profiles": 2, "ks": False})
+        self.assertEqual(res["c1Names"], ["ovpn-lab"])
+        self.assertEqual(res["c2Count"], 2)
+        self.assertEqual(res["dAllCount"], 0)
+        self.assertEqual(res["ovpnSplit"], {"mode": "split", "cidrs": ["10.8.0.0/24"], "domains": ["lab.local"], "blockIpv6": True})
+        self.assertEqual(res["tsOff"], {"running": False, "state": "Stopped"})
+        self.assertEqual(res["tsExit"], {"id": "node-1", "allowLan": False, "node1Active": True})
+        self.assertEqual(res["ks"], {"active": True, "mode": "strict"})
+        self.assertTrue(res["appSplitOn"])
+        self.assertFalse(res["appSplitOff"])
+        self.assertEqual(res["wgStats"], {"interface": "wg-work", "listenPort": 51820, "peers": []})
+
 
 class TestSystemMergeJs(unittest.TestCase):
     MOD = "qml/services/SystemMerge.js"
@@ -971,6 +1016,9 @@ class TestShellIconPathsJs(unittest.TestCase):
             "  power: icon('power'),"
             "  weatherSun: icon('weather-sun'),"
             "  weatherUnknown: icon('weather-hail-mystery'),"
+            "  shield: icon('shield'),"
+            "  shieldCheck: icon('shield-check'),"
+            "  shieldAlert: icon('shield-alert'),"
             "  fallback: icon('nonexistent-icon'),"
             "  empty: icon('')"
             "}))()",
@@ -979,6 +1027,13 @@ class TestShellIconPathsJs(unittest.TestCase):
         self.assertTrue(len(res["weatherSun"]["stroke"]) > 0)
         self.assertEqual(res["weatherUnknown"]["stroke"], res["weatherUnknown"]["stroke"])
         self.assertIn("M 6.5 16.5", res["weatherUnknown"]["stroke"])
+        self.assertTrue(len(res["shield"]["stroke"]) > 0)
+        self.assertEqual(res["shield"]["fill"], "")
+        self.assertNotEqual(res["shield"]["stroke"], res["fallback"]["stroke"])
+        self.assertTrue(len(res["shieldCheck"]["stroke"]) > 0)
+        self.assertNotEqual(res["shieldCheck"]["stroke"], res["shield"]["stroke"])
+        self.assertTrue(len(res["shieldAlert"]["stroke"]) > 0)
+        self.assertTrue(len(res["shieldAlert"]["fill"]) > 0)
         self.assertEqual(res["fallback"], res["empty"])
         self.assertIn("M 5 17", res["fallback"]["stroke"])
 
@@ -1030,6 +1085,259 @@ class TestFontCatalogJs(unittest.TestCase):
         self.assertTrue(res["instGeneric"])
         self.assertEqual(res["subHit"], "Cantarell")
         self.assertEqual(res["subMiss"], "")
+
+
+class TestVpnModelJs(unittest.TestCase):
+    MOD = "qml/services/VpnModel.js"
+
+    def test_inspect_config_text_wireguard_and_openvpn_secret_redaction(self):
+        wg_conf = (
+            "[Interface]\n"
+            "PrivateKey = WG_SUPER_SECRET_PRIVATE_KEY\n"
+            "Address = 10.42.0.2/24\n"
+            "DNS = 10.42.0.1, 1.1.1.1\n"
+            "ListenPort = 51820\n"
+            "MTU = 1420\n"
+            "[Peer]\n"
+            "PublicKey = pubkey1234\n"
+            "PresharedKey = WG_SUPER_SECRET_PSK\n"
+            "Endpoint = vpn.example.com:51820\n"
+            "AllowedIPs = 10.42.0.0/16, 192.168.50.0/24\n"
+        )
+        ovpn_conf = (
+            "client\n"
+            "dev tun\n"
+            "proto udp\n"
+            "remote vpn.example.com 1194 udp\n"
+            "data-ciphers AES-256-GCM\n"
+            "dhcp-option DNS 10.8.0.1\n"
+            "secret ta.key\n"
+            "<key>\n"
+            "OVPN_PRIVATE_KEY_MATERIAL\n"
+            "</key>\n"
+            "<cert>\n"
+            "OVPN_CERT_MATERIAL\n"
+            "</cert>\n"
+        )
+        res = _run_node(
+            self.MOD,
+            f"(() => ({{"
+            f"  wgOk: inspectConfigText('/tmp/wg-work.conf', {json.dumps(wg_conf)}),"
+            f"  wgTooLong: inspectConfigText('/tmp/too-long-interface.conf', {json.dumps(wg_conf)}),"
+            f"  wgNoIface: inspectConfigText('wg0.conf', '[Peer]\\nEndpoint = 1.2.3.4:51820\\n'),"
+            f"  ovpnOk: inspectConfigText('office-vpn.ovpn', {json.dumps(ovpn_conf)}),"
+            f"  ovpnNoRemote: inspectConfigText('bad.ovpn', 'client\\ndev tun\\n'),"
+            f"  badExt: inspectConfigText('profile.txt', 'hello')"
+            f"}}))()",
+        )
+        wg_ok = res["wgOk"]
+        self.assertTrue(wg_ok["valid"])
+        self.assertEqual(wg_ok["kind"], "wireguard")
+        self.assertEqual(wg_ok["name"], "wg-work")
+        self.assertEqual(wg_ok["endpoint"], "vpn.example.com:51820")
+        self.assertEqual(wg_ok["allowedIps"], ["10.42.0.0/16", "192.168.50.0/24"])
+        self.assertEqual(wg_ok["dns"], ["10.42.0.1", "1.1.1.1"])
+        self.assertEqual(wg_ok["listenPort"], "51820")
+        self.assertEqual(wg_ok["mtu"], "1420")
+        self.assertNotIn("WG_SUPER_SECRET_PRIVATE_KEY", json.dumps(wg_ok))
+        self.assertNotIn("WG_SUPER_SECRET_PSK", json.dumps(wg_ok))
+
+        self.assertFalse(res["wgTooLong"]["valid"])
+        self.assertEqual(res["wgTooLong"]["kind"], "wireguard")
+        self.assertIn("15", res["wgTooLong"]["error"])
+        self.assertFalse(res["wgNoIface"]["valid"])
+
+        ovpn_ok = res["ovpnOk"]
+        self.assertTrue(ovpn_ok["valid"])
+        self.assertEqual(ovpn_ok["kind"], "openvpn")
+        self.assertEqual(ovpn_ok["remote"], ["vpn.example.com 1194 udp"])
+        self.assertEqual(ovpn_ok["proto"], "udp")
+        self.assertEqual(ovpn_ok["dev"], "tun")
+        self.assertEqual(ovpn_ok["cipher"], "AES-256-GCM")
+        self.assertEqual(ovpn_ok["dns"], ["10.8.0.1"])
+        self.assertNotIn("OVPN_PRIVATE_KEY_MATERIAL", json.dumps(ovpn_ok))
+        self.assertNotIn("OVPN_CERT_MATERIAL", json.dumps(ovpn_ok))
+        self.assertNotIn("ta.key", json.dumps(ovpn_ok))
+
+        self.assertFalse(res["ovpnNoRemote"]["valid"])
+        self.assertFalse(res["badExt"]["valid"])
+
+    def test_cidr_domain_split_config_and_ipv6_leak(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const fullIgnore = {active: true, settings: {'ipv4.never-default': 'no', 'ipv6.method': 'ignore'}};"
+            "  const fullDisabled = {active: true, settings: {'ipv4.never-default': 'no', 'ipv6.method': 'disabled'}};"
+            "  const splitAuto = {active: true, settings: {'ipv4.never-default': 'yes', 'ipv4.routes': '10.42.0.0/16, bad/cidr', 'ipv4.dns-search': '~Corp.Internal, ~.', 'ipv6.method': 'auto'}};"
+            "  return {"
+            "    v4Ok: validateCidr('10.42.0.0/16'),"
+            "    v6Ok: validateCidr('FD00:1::/64'),"
+            "    badOctet: validateCidr('999.1.1.1/24'),"
+            "    badPrefix: validateCidr('10.0.0.1/33'),"
+            "    domOk: validateDomain('~Corp.Internal'),"
+            "    domRoot: validateDomain('.'),"
+            "    domBad: validateDomain('bad domain!'),"
+            "    splitParsed: parseSplitConfig(splitAuto),"
+            "    leakActiveIgnore: detectIpv6Leak(fullIgnore, true),"
+            "    leakInactiveIgnore: detectIpv6Leak(fullIgnore, false),"
+            "    leakDisabled: detectIpv6Leak(fullDisabled, true),"
+            "    leakSplit: detectIpv6Leak(splitAuto, true)"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["v4Ok"], {"valid": True, "value": "10.42.0.0/16", "family": "ipv4", "error": ""})
+        self.assertEqual(res["v6Ok"], {"valid": True, "value": "fd00:1::/64", "family": "ipv6", "error": ""})
+        self.assertFalse(res["badOctet"]["valid"])
+        self.assertFalse(res["badPrefix"]["valid"])
+        self.assertEqual(res["domOk"], {"valid": True, "value": "corp.internal", "error": ""})
+        self.assertEqual(res["domRoot"], {"valid": True, "value": ".", "error": ""})
+        self.assertFalse(res["domBad"]["valid"])
+        self.assertEqual(
+            res["splitParsed"],
+            {"mode": "split", "cidrs": ["10.42.0.0/16"], "domains": ["corp.internal"], "blockIpv6": False},
+        )
+        self.assertTrue(res["leakActiveIgnore"])
+        self.assertFalse(res["leakInactiveIgnore"])
+        self.assertFalse(res["leakDisabled"])
+        self.assertFalse(res["leakSplit"])
+
+    def test_parse_tailscale_status(self):
+        payload = json.dumps({
+            "BackendState": "Running",
+            "Self": {"DNSName": "fedora.tailnet.ts.net.", "TailscaleIPs": ["100.64.0.10"]},
+            "MagicDNSSuffix": "tailnet.ts.net",
+            "AcceptRoutes": True,
+            "ExitNodeStatus": {"ID": "node-1", "LANAccess": True},
+            "Peer": {
+                "p1": {"ID": "node-1", "DNSName": "exit-sgp.tailnet.ts.net.", "TailscaleIPs": ["100.64.0.2"], "Online": True, "ExitNode": True, "ExitNodeOption": True},
+                "p2": {"ID": "node-2", "HostName": "exit-nyc", "TailscaleIPs": ["100.64.0.3"], "Online": False, "ExitNode": False, "ExitNodeOption": True},
+                "p3": {"ID": "node-3", "HostName": "laptop", "TailscaleIPs": ["100.64.0.4"], "Online": True},
+            },
+        })
+        res = _run_node(
+            self.MOD,
+            f"(() => ({{"
+            f"  ok: parseTailscaleStatus({json.dumps(payload)}),"
+            f"  empty: parseTailscaleStatus(''),"
+            f"  bad: parseTailscaleStatus('{{not-json')"
+            f"}}))()",
+        )
+        ok = res["ok"]
+        self.assertTrue(ok["installed"])
+        self.assertTrue(ok["running"])
+        self.assertEqual(ok["selfName"], "fedora.tailnet.ts.net")
+        self.assertEqual(ok["selfIps"], ["100.64.0.10"])
+        self.assertEqual(ok["magicDns"], "tailnet.ts.net")
+        self.assertEqual(ok["exitNodeId"], "node-1")
+        self.assertTrue(ok["allowLan"])
+        self.assertTrue(ok["acceptRoutes"])
+        self.assertEqual(ok["peerCount"], 3)
+        self.assertEqual(len(ok["exitNodes"]), 2)
+        self.assertTrue(ok["exitNodes"][0]["active"])
+        self.assertFalse(ok["exitNodes"][1]["active"])
+
+        for bad in (res["empty"], res["bad"]):
+            self.assertFalse(bad["installed"])
+            self.assertFalse(bad["running"])
+            self.assertEqual(bad["backendState"], "Stopped")
+            self.assertEqual(bad["peerCount"], 0)
+            self.assertEqual(bad["exitNodes"], [])
+
+
+class TestVpnPlansJs(unittest.TestCase):
+    MOD = "qml/services/VpnPlans.js"
+
+    def test_connect_disconnect_split_tailscale_and_helper_plans(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  single: connectArgs('uuid-target', ['uuid-a', 'uuid-target', 'uuid-b'], false),"
+            "  multi: connectArgs('uuid-target', ['uuid-a'], true),"
+            "  discUuid: disconnectArgs('11111111-1111-4111-8111-111111111111'),"
+            "  discApath: disconnectArgs('/org/freedesktop/NetworkManager/ActiveConnection/9'),"
+            "  splitFull: splitModifyArgs('u1', 'wireguard', {mode: 'full', blockIpv6: true}),"
+            "  splitCustom: splitModifyArgs('u1', 'wireguard', {mode: 'split', cidrs: ['10.42.0.0/16', 'fd00::/64', 'bad'], domains: ['corp.internal', '~lab.local', '.'], blockIpv6: false}),"
+            "  tsUp: tailscaleToggleArgs(true),"
+            "  tsDown: tailscaleToggleArgs(false),"
+            "  tsExit: tailscaleExitNodeArgs('node-1', true, false),"
+            "  helper: helperCommand('killswitch-on', ['--iface', 'wg0']),"
+            "  helperSplitFull: helperCommand('split-apply', {mode: 'bypass', uid: 1000, iface: 'wg0'}),"
+            "  helperSplitMin: helperCommand('split-apply', {mode: 'vpn-only', uid: 0, iface: ''}),"
+            "  helperKsEp: helperCommand('killswitch-on', {iface: 'wg0', allowLan: false, allowTailscale: true, endpointIp: '203.0.113.10', endpointPort: 51820}),"
+            "  helperKsNoEp: helperCommand('killswitch-on', {iface: 'wg0', endpointIp: '', endpointPort: 0})"
+            "}))()",
+        )
+        self.assertEqual(res["single"]["disconnectUuids"], ["uuid-a", "uuid-b"])
+        self.assertEqual(
+            res["single"]["commands"],
+            [
+                ["nmcli", "connection", "down", "uuid", "uuid-a"],
+                ["nmcli", "connection", "down", "uuid", "uuid-b"],
+                ["nmcli", "connection", "up", "uuid", "uuid-target"],
+            ],
+        )
+        self.assertEqual(res["multi"]["disconnectUuids"], [])
+        self.assertEqual(res["multi"]["commands"], [["nmcli", "connection", "up", "uuid", "uuid-target"]])
+
+        self.assertEqual(res["discUuid"], ["nmcli", "connection", "down", "uuid", "11111111-1111-4111-8111-111111111111"])
+        self.assertEqual(res["discApath"], ["nmcli", "connection", "down", "apath", "/org/freedesktop/NetworkManager/ActiveConnection/9"])
+
+        self.assertEqual(
+            res["splitFull"],
+            [
+                "nmcli", "connection", "modify", "uuid", "u1",
+                "ipv4.never-default", "no", "ipv4.routes", "", "ipv4.dns-search", "~.",
+                "ipv4.dns-priority", "-50", "ipv6.method", "disabled",
+            ],
+        )
+        self.assertEqual(
+            res["splitCustom"],
+            [
+                "nmcli", "connection", "modify", "uuid", "u1",
+                "ipv4.never-default", "yes", "ipv4.routes", "10.42.0.0/16",
+                "ipv4.dns-search", "~corp.internal,~lab.local",
+                "ipv4.dns-priority", "50", "ipv6.method", "auto",
+            ],
+        )
+        self.assertEqual(res["tsUp"], ["tailscale", "up"])
+        self.assertEqual(res["tsDown"], ["tailscale", "down"])
+        self.assertEqual(
+            res["tsExit"],
+            ["tailscale", "set", "--exit-node=node-1", "--exit-node-allow-lan-access=true", "--accept-routes=false"],
+        )
+        self.assertEqual(
+            res["helper"],
+            ["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn", "killswitch-on", "--iface", "wg0"],
+        )
+        self.assertEqual(
+            res["helperSplitFull"],
+            [
+                "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
+                "split-apply", "--mode", "bypass", "--uid", "1000", "--iface", "wg0",
+            ],
+        )
+        self.assertEqual(
+            res["helperSplitMin"],
+            [
+                "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
+                "split-apply", "--mode", "vpn-only",
+            ],
+        )
+        self.assertEqual(
+            res["helperKsEp"],
+            [
+                "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
+                "killswitch-on", "--iface", "wg0", "--no-allow-lan", "--allow-tailscale",
+                "--endpoint-ip", "203.0.113.10", "--endpoint-port", "51820",
+            ],
+        )
+        self.assertEqual(
+            res["helperKsNoEp"],
+            [
+                "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
+                "killswitch-on", "--iface", "wg0",
+            ],
+        )
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 """Stdlib-only parallel mutation gate: proves unit tests kill realistic bugs in temp copies.
 
 Never mutates the working tree. Copies ci/, scripts/, config/, and qml/ into each
-mutant's TemporaryDirectory, applies 22 realistic mutants across Python gates,
+mutant's TemporaryDirectory, applies 26 realistic mutants across Python gates,
 scripts, QML action dispatch contracts, and pure-JS QML modules, runs the
 corresponding unit test suites in parallel via ThreadPoolExecutor, and requires
-a 100% kill rate (22/22 killed).
+a 100% kill rate (26/26 killed).
 """
 import concurrent.futures
 import os
@@ -178,6 +178,27 @@ MUTANTS = [
         "old": "        if (baseFamily(canonical, map)) continue;",
         "new": "        if (false && baseFamily(canonical, map)) continue;",
         "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "VpnModel.js_drop_wg_basename_check",
+        "file": "qml/services/VpnModel.js",
+        "old": "        if (!WG_BASENAME_RE.test(base)) {",
+        "new": "        if (false && !WG_BASENAME_RE.test(base)) {",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "VpnPlans.js_drop_single_active_disconnect",
+        "file": "qml/services/VpnPlans.js",
+        "old": "    if (!allowMulti) {",
+        "new": "    if (false) {",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
+    {
+        "name": "vpn_control.drop_iface_validation",
+        "file": "scripts/vpn_control.py",
+        "old": "    if not _IFACE_RE.fullmatch(value):",
+        "new": "    if False:",
+        "test": "ci/unit/test_vpn_control.py",
     },
 ]
 

@@ -18,13 +18,18 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 - **PR #218**: post-unlock hardening & hybrid-GPU documentation.
 - **PR #219**: single-registry `config/motion-presets.json` & Aperture motion profile.
 - **PR #220**: popup blur close sync.
-- **Current branch (`fix/restore-actions-settings-and-dispatch-gate`)**: Added
+- **Branch `fix/restore-actions-settings-and-dispatch-gate`**: Added
   `ci/unit/test_action_dispatch_contract.py` (live-shell & `settingsApp === true` QML action
   dispatch + `scripts/*_ops.py` parity + zero `ShellState.backend` gate) and expanded
   `ci/check_mutations.py` to 22 mutants (`22/22` kill gate), building on
   `.agents/skills/honest-testing/SKILL.md`, AST `ci_lib.scan_test_tampering`,
   `ci/check_pr_integrity.py`, `ci/qml_lint_baseline.json` (`211` findings), and Node.js QML JS
   unit tests.
+- **Current branch (`feat/vpn-and-split-tunneling`)**: Added `qml/services/VpnModel.js`,
+  `qml/services/VpnPlans.js`, `scripts/vpn_control.py` (nftables kill switch, cgroupv2 app
+  split, WireGuard dump, `trusted_helper`), `ci/unit/test_vpn_control.py`,
+  `TestVpnModelJs`/`TestVpnPlansJs` in `ci/unit/test_qml_js_logic.py`, and 3 VPN mutants in
+  `ci/check_mutations.py` (`26/26` kill gate).
 
 ## Completed Q6 architecture
 

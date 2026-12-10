@@ -110,6 +110,39 @@ def _catalog_bar_and_gestures() -> tuple[frozenset[str], frozenset[str]]:
     return BASE_BAR_MODULES | frozenset(ids.get("bar", ())), frozenset(ids.get("gesture", ()))
 
 
+def _vpn_profile_uuid(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Invalid VPN profile UUID")
+    cleaned = value.strip().lower()
+    if cleaned == "" or re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", cleaned):
+        return cleaned
+    raise ValueError("Invalid VPN profile UUID")
+
+
+def _vpn_kill_switch_mode(value: Any) -> str:
+    if isinstance(value, str) and value in ("off", "allow-lan", "strict"):
+        return value
+    raise ValueError("Invalid VPN kill switch mode")
+
+
+def _vpn_split_mode(value: Any) -> str:
+    if isinstance(value, str) and value in ("off", "bypass", "vpn-only"):
+        return value
+    raise ValueError("Invalid VPN split mode")
+
+
+def _vpn_split_apps(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > 100:
+        raise ValueError("Invalid VPN split apps list")
+    result: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", item):
+            raise ValueError("Invalid VPN split app ID")
+        if item not in result:
+            result.append(item)
+    return result
+
+
 PREFERENCE_SCHEMA = PreferenceSchema(
     legacy_validator=lambda key, value: _validate_legacy_preference(key, value),
     validators={
@@ -122,6 +155,10 @@ PREFERENCE_SCHEMA = PreferenceSchema(
             )
         },
         "fileSearchRoots": search_roots,
+        "vpnProfileUuid": _vpn_profile_uuid,
+        "vpnKillSwitchMode": _vpn_kill_switch_mode,
+        "vpnSplitMode": _vpn_split_mode,
+        "vpnSplitApps": _vpn_split_apps,
     },
     resolvers={
         "glass": lambda key: GLASS_DEFAULTS,

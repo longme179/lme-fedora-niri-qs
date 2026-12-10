@@ -19,6 +19,7 @@ QtObject {
     readonly property var launcherUsage: NativeState.usage(snapshot.launcherUsage, preferences.launcherRanking !== false) // Q2: native history store
     readonly property var audioDevices: NativeState.audioDevices(snapshot.audioDevices) // Q3: native audio device inventory (AudioDeviceState.qml)
     readonly property var networkConnections: NativeState.networkConnections(snapshot.networkConnections) // Q3: native saved connections (NetworkInventoryState.qml)
+    readonly property var vpn: NativeState.vpn(snapshot.vpn)
     readonly property var keybinds: NativeState.keybinds(snapshot.keybinds) // Q4: native keybinding viewer (KeybindsState.qml)
     readonly property var niri: NativeState.niri(snapshot.niri, draggingWindow) // Q4: native niri event-stream section (NiriState.qml)
     readonly property var displays: {
@@ -106,6 +107,11 @@ QtObject {
         OSDManager.workspaces = Qt.binding(() => root.niri.workspaces || []);
         OSDManager.panelScreen = Qt.binding(() => root.panelScreen);
 
+        VpnState.demo = Qt.binding(() => root.demo);
+        VpnState.settingsApp = Qt.binding(() => root.settingsApp);
+        VpnState.preferences = Qt.binding(() => root.preferences);
+        VpnState.initialized = true;
+
         if (!root.backendDemo) {
             PrivacyState.liveNative = Qt.binding(() => !root.backendDemo && !root.settingsApp);
             PrivacyState.watching = Qt.binding(() => !root.demo && !root.settingsApp
@@ -126,6 +132,8 @@ QtObject {
 
             LauncherState.terminal = Qt.binding(() => root.preferences.terminal || "kitty");
             LauncherState.launcherRanking = Qt.binding(() => root.preferences.launcherRanking !== false);
+            LauncherState.vpnSplitMode = Qt.binding(() => root.preferences.vpnSplitMode || "off");
+            LauncherState.vpnSplitApps = Qt.binding(() => root.preferences.vpnSplitApps || []);
         }
 
         ImeState.imeIndicatorEnabled = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.imeIndicator !== false);
@@ -314,6 +322,7 @@ QtObject {
         if (WeatherState.handles(action)) return WeatherState; // Q5: search/detect/refresh; Q6 leg 1: select writes preferences through StorageState
         if (WallpaperState.handles(action)) return WallpaperState; // Q5 leg 2: daemon status/ensure + the playlist advance (user saves stay backend)
         if (EqualizerState.handles(action)) return EqualizerState; // Q5 leg 3b: the eq staging machine + daemon runner + test tone
+        if (VpnState.handles(action)) return VpnState;
         if (settingsApp) return null;
         if (NetworkState.handles(action)) return NetworkState;
         if (AudioState.handles(action)) return AudioState;
@@ -340,7 +349,7 @@ QtObject {
     function run(action, payload) {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
-        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit"].includes(action)) closePanels();
+        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats"].includes(action)) closePanels();
         if (backendDemo) {
             const applied = DemoSnapshot.apply(snapshot, action, payload);
             snapshot = applied.snapshot;
@@ -400,7 +409,7 @@ QtObject {
         statusTimer.restart();
     }
     // Settle a natively-served action: update Pending state and surface result/toast.
-    readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
+    readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "vpnRefresh", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
     function nativeDone(action, ok, message, extra) {
         pendingState = Pending.settled(pendingState, action);
         pendingActions = pendingState.pending;

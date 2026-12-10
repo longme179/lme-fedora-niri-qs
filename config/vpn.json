@@ -1,0 +1,91 @@
+{
+  "id": "vpn",
+  "sources": [
+    "qml/services/VpnModel.js",
+    "qml/services/VpnPlans.js",
+    "qml/services/VpnState.qml",
+    "qml/features/vpn/VpnBarButton.qml",
+    "qml/features/vpn/VpnPanel.qml",
+    "qml/features/vpn/VpnSettingsPage.qml",
+    "scripts/vpn_control.py"
+  ],
+  "bar": {
+    "id": "vpn",
+    "title": "VPN",
+    "detail": "VPN tunnels and split routing",
+    "icon": "shield",
+    "entry": "qml/features/vpn/VpnBarButton.qml",
+    "after": "network"
+  },
+  "panel": {
+    "id": "vpn",
+    "entry": "qml/features/vpn/VpnPanel.qml",
+    "centered": false,
+    "scrim": 0.25
+  },
+  "settingsPage": {
+    "key": "vpn",
+    "title": "VPN",
+    "icon": "shield",
+    "description": "WireGuard, OpenVPN, Tailscale and split tunneling",
+    "keywords": "vpn wireguard openvpn openconnect tailscale split tunnel kill switch dns",
+    "entry": "qml/features/vpn/VpnSettingsPage.qml",
+    "after": "equalizer"
+  },
+  "gesture": {
+    "id": "vpn",
+    "title": "VPN",
+    "after": "clipboard"
+  },
+  "preferences": {
+    "vpnAllowMultiple": {
+      "type": "boolean",
+      "validator": "boolean",
+      "portable": true,
+      "appearance": false,
+      "default": false
+    },
+    "vpnBarShowName": {
+      "type": "boolean",
+      "validator": "boolean",
+      "portable": true,
+      "appearance": false,
+      "default": true
+    },
+    "vpnLastProfile": {
+      "type": "string",
+      "validator": "vpnProfileUuid",
+      "portable": false,
+      "appearance": false,
+      "default": ""
+    },
+    "vpnKillSwitchMode": {
+      "type": "string",
+      "validator": "vpnKillSwitchMode",
+      "portable": true,
+      "appearance": false,
+      "default": "off"
+    },
+    "vpnKillSwitchAllowTailscale": {
+      "type": "boolean",
+      "validator": "boolean",
+      "portable": true,
+      "appearance": false,
+      "default": true
+    },
+    "vpnSplitMode": {
+      "type": "string",
+      "validator": "vpnSplitMode",
+      "portable": true,
+      "appearance": false,
+      "default": "off"
+    },
+    "vpnSplitApps": {
+      "type": "array",
+      "validator": "vpnSplitApps",
+      "portable": true,
+      "appearance": false,
+      "default": []
+    }
+  }
+}

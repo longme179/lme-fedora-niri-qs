@@ -225,7 +225,7 @@ function inventory(server, deviceRaw, rows, detailRaw, radioRaw) {
             else eligible = d.compatible.indexOf(ident) >= 0 && d.kind === (hotspot ? "wifi" : "ethernet") && (!bound || bound === d.interface);
             if (eligible) compatible.push(d.id);
         }
-        if (kind === "wireguard") { compatible.length = 0; if (bound) compatible.push("virtual/" + ident); }
+        if (kind === "wireguard") { compatible.length = 0; compatible.push("virtual/" + ident); }
         profiles.push({uuid: ident, name: label(p["connection.id"] || ""), kind: hotspot ? "hotspot" : kind,
             interface: bound, compatible: compatible, settings: settings, mode: mode,
             security: p["802-11-wireless-security.key-mgmt"] || ""});

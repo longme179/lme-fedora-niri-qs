@@ -180,6 +180,14 @@
       "row": 8
     },
     {
+      "id": "vpn",
+      "title": "VPN",
+      "icon": "shield",
+      "cols": 1,
+      "col": 2,
+      "row": 8
+    },
+    {
       "id": "wallpaper",
       "title": "Next wallpaper",
       "icon": "image",

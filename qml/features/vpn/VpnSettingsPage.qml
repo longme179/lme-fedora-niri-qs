@@ -20,14 +20,83 @@ ColumnLayout {
 
     readonly property var vpn: ShellState.vpn || ({})
     readonly property var profiles: vpn.profiles || []
+    readonly property var activeTunnels: vpn.activeTunnels || []
     readonly property var ts: vpn.tailscale || ({})
     readonly property var opt: vpn.optionalProviders || ({})
+    readonly property var catalog: vpn.catalog || ({vpngate: [], riseup: [], folderFiles: [], folderDir: "", loading: false, error: ""})
+    readonly property var countryPresets: Array.isArray(ShellState.preferences.vpnCountryPresets)
+        ? ShellState.preferences.vpnCountryPresets : []
+    readonly property var appRoutes: ShellState.preferences.vpnAppRoutes || ({})
+    readonly property var availableApps: {
+        if (ShellState.demo) {
+            const snapApps = ShellState.snapshot && Array.isArray(ShellState.snapshot.apps) ? ShellState.snapshot.apps : [];
+            if (snapApps.length) return snapApps;
+            return [
+                {id: "firefox.desktop", name: "Firefox"},
+                {id: "chromium.desktop", name: "Chromium"},
+                {id: "vlc.desktop", name: "VLC media player"},
+                {id: "code.desktop", name: "Visual Studio Code"}
+            ];
+        }
+        if (Array.isArray(LauncherState.apps) && LauncherState.apps.length) return LauncherState.apps;
+        return LauncherState.mapApplications(DesktopEntries.applications.values);
+    }
+    readonly property var filteredApps: {
+        const all = availableApps || [];
+        const q = appSearchQuery.trim().toLowerCase();
+        const filtered = q
+            ? all.filter(a => String(a.name || "").toLowerCase().indexOf(q) >= 0 || String(a.id || "").toLowerCase().indexOf(q) >= 0)
+            : all.slice();
+        const inclusive = (ShellState.preferences.vpnSplitMode || "off") === "inclusive"
+            || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only";
+        filtered.sort((a, b) => {
+            const aOn = inclusive ? isAppIncluded(a.id) : ((ShellState.preferences.vpnSplitApps || []).indexOf(a.id) >= 0);
+            const bOn = inclusive ? isAppIncluded(b.id) : ((ShellState.preferences.vpnSplitApps || []).indexOf(b.id) >= 0);
+            if (aOn !== bOn) return aOn ? -1 : 1;
+            return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+        return filtered.slice(0, 60);
+    }
+    readonly property var desiredSlots: VpnModel.buildActiveCountrySlots(
+        activeTunnels,
+        countryPresets,
+        ShellState.preferences.vpnDefaultCountry || ""
+    )
+    readonly property var countryChoices: {
+        const list = [{key: "default", label: qsTr("Default VPN")}];
+        const seen = {"default": true};
+        for (let i = 0; i < countryPresets.length; i++) {
+            const p = countryPresets[i];
+            if (!p || !p.countryCode) continue;
+            const k = VpnModel.normalizeSlotKey(p.countryCode);
+            if (seen[k]) continue;
+            seen[k] = true;
+            list.push({key: k, label: VpnModel.countryFlag(p.countryCode) + " " + p.countryCode + " · " + (p.countryName || VpnModel.countryName(p.countryCode))});
+        }
+        for (let i = 0; i < profiles.length; i++) {
+            const cc = VpnModel.inferCountryCode(profiles[i].name);
+            if (!cc) continue;
+            const k = VpnModel.normalizeSlotKey(cc);
+            if (seen[k]) continue;
+            seen[k] = true;
+            list.push({key: k, label: VpnModel.countryFlag(cc) + " " + cc + " · " + VpnModel.countryName(cc)});
+        }
+        return list;
+    }
     readonly property bool busy: !!ShellState.pendingActions.vpnImport
         || !!ShellState.pendingActions.vpnDelete
         || !!ShellState.pendingActions.vpnApplySplit
         || !!ShellState.pendingActions.vpnKillSwitch
         || !!ShellState.pendingActions.vpnAppSplitApply
+        || !!ShellState.pendingActions.vpnMultiSplitApply
         || !!ShellState.pendingActions.vpnAppSplitClear
+        || !!ShellState.pendingActions.vpnPresetImport
+        || !!ShellState.pendingActions.vpnFolderImport
+        || !!ShellState.pendingActions.vpnCountryConnect
+
+    // Multi-country presets UI state
+    property int presetTab: 0
+    property string tagCountryInput: ""
 
     // Import preview state
     property string importPath: ""
@@ -124,6 +193,69 @@ ColumnLayout {
         if (idx >= 0) current.splice(idx, 1);
         else current.push(appId);
         ShellState.run("setting", {key: "vpnSplitApps", value: current});
+    }
+
+    function isAppIncluded(appId) {
+        const entry = appRoutes[appId];
+        if (entry && entry.enabled !== undefined) return !!entry.enabled;
+        const legacy = ShellState.preferences.vpnSplitApps || [];
+        return legacy.indexOf(appId) >= 0;
+    }
+
+    function appRouteCountry(appId) {
+        const entry = appRoutes[appId];
+        return entry && entry.country ? VpnModel.normalizeSlotKey(entry.country) : "default";
+    }
+
+    function setAppRoute(appId, enabled, country) {
+        const next = Object.assign({}, appRoutes);
+        next[appId] = {
+            enabled: !!enabled,
+            country: VpnModel.normalizeSlotKey(country || "default")
+        };
+        ShellState.run("setting", {key: "vpnAppRoutes", value: next});
+    }
+
+    function removePreset(presetId) {
+        const next = countryPresets.filter(p => p && p.id !== presetId);
+        ShellState.run("setting", {key: "vpnCountryPresets", value: next});
+    }
+
+    function togglePresetPinned(presetId, pinned) {
+        const next = countryPresets.map(p => p && p.id === presetId ? Object.assign({}, p, {pinned: !!pinned}) : p);
+        ShellState.run("setting", {key: "vpnCountryPresets", value: next});
+    }
+
+    function tagProfileAsPreset(prof, ccRaw) {
+        const cc = String(ccRaw || "").trim().toUpperCase();
+        if (!prof || !prof.uuid || !/^[A-Z]{2}$/.test(cc)) return;
+        const entry = {
+            id: "nm-" + cc.toLowerCase() + "-" + prof.uuid.slice(0, 8),
+            countryCode: cc,
+            countryName: VpnModel.countryName(cc),
+            label: VpnModel.countryName(cc) + " · " + prof.name,
+            source: "nm",
+            profileUuid: prof.uuid,
+            pinned: true
+        };
+        const next = countryPresets.filter(p => p && p.profileUuid !== prof.uuid && p.id !== entry.id);
+        next.push(entry);
+        ShellState.run("setting", {key: "vpnCountryPresets", value: next});
+    }
+
+    function profileForUuid(uuid) {
+        if (!uuid) return null;
+        return profiles.find(p => p && p.uuid === uuid) || null;
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Select folder with WireGuard (.conf) or OpenVPN (.ovpn) files")
+        onAccepted: {
+            const urlStr = String(selectedFolder || "");
+            const dir = urlStr.replace(/^file:\/\//, "");
+            if (dir) ShellState.run("vpnFolderScan", {dir: dir});
+        }
     }
 
     FileDialog {
@@ -355,6 +487,363 @@ ColumnLayout {
                     }
                 }
             }
+        }
+    }
+
+    // Card 2: Multi-Country Presets (BYO Folder + RiseupVPN + VPNGate)
+    SettingsCard {
+        title: qsTr("Multi-country presets")
+        description: qsTr("Connect to multiple countries concurrently without hijacking host traffic (ipv4.never-default=yes). Supports BYO config folders, RiseupVPN (LEAP), and VPNGate public relays.")
+
+        SegmentSwitch {
+            options: [qsTr("Saved"), qsTr("BYO folder"), qsTr("RiseupVPN"), qsTr("VPNGate")]
+            currentIndex: root.presetTab
+            onActivated: idx => { root.presetTab = idx; }
+        }
+
+        // Tab 0: Saved country presets + quick tag existing NM profile
+        ColumnLayout {
+            visible: root.presetTab === 0
+            Layout.fillWidth: true
+            spacing: 10
+
+            LabelText {
+                visible: root.countryPresets.length === 0
+                text: qsTr("No country presets saved yet. Import from BYO folder, RiseupVPN, or VPNGate tabs, or tag an existing NetworkManager profile below.")
+                color: Theme.muted
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+
+            Repeater {
+                model: root.countryPresets
+                delegate: Rectangle {
+                    id: savedPreset
+                    required property var modelData
+                    readonly property var prof: root.profileForUuid(savedPreset.modelData.profileUuid)
+                    readonly property bool isActive: !!(prof && prof.active)
+                    readonly property bool isDefault: VpnModel.normalizeSlotKey(ShellState.preferences.vpnDefaultCountry || "") === VpnModel.normalizeSlotKey(savedPreset.modelData.countryCode)
+                    Layout.fillWidth: true
+                    implicitHeight: spRow.implicitHeight + 16
+                    radius: 12
+                    color: savedPreset.isActive ? Theme.alpha(Theme.cyan, 0.10) : Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: savedPreset.isActive ? Theme.alpha(Theme.cyan, 0.45) : Theme.border
+
+                    RowLayout {
+                        id: spRow
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 8
+
+                        LabelText {
+                            text: VpnModel.countryFlag(savedPreset.modelData.countryCode)
+                            font.pixelSize: 18
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            LabelText {
+                                text: savedPreset.modelData.label || savedPreset.modelData.countryName
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                            LabelText {
+                                text: (savedPreset.modelData.countryCode || "??")
+                                    + " · " + String(savedPreset.modelData.source || "nm").toUpperCase()
+                                    + (savedPreset.isDefault ? " · Default" : "")
+                                    + (savedPreset.isActive ? " · Connected" : "")
+                                color: savedPreset.isActive ? Theme.cyan : Theme.muted
+                                font.pixelSize: 11
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: 11 }
+                        ExpressiveSwitch {
+                            checked: savedPreset.modelData.pinned !== false
+                            onToggled: root.togglePresetPinned(savedPreset.modelData.id, checked)
+                        }
+
+                        LiquidButton {
+                            text: savedPreset.isDefault ? qsTr("Default") : qsTr("Set default")
+                            selected: savedPreset.isDefault
+                            selectionColor: Theme.accent
+                            enabled: !!savedPreset.modelData.countryCode
+                            onClicked: ShellState.run("setting", {
+                                key: "vpnDefaultCountry",
+                                value: VpnModel.normalizeSlotKey(savedPreset.modelData.countryCode)
+                            })
+                        }
+
+                        LiquidButton {
+                            text: savedPreset.isActive ? qsTr("Disconnect") : qsTr("Connect")
+                            selected: savedPreset.isActive
+                            selectionColor: Theme.green
+                            enabled: !root.busy && !!savedPreset.modelData.profileUuid
+                            onClicked: {
+                                if (savedPreset.isActive && savedPreset.prof) {
+                                    ShellState.run("vpnDisconnect", {uuid: savedPreset.prof.uuid, activePath: savedPreset.prof.activePath});
+                                } else {
+                                    ShellState.run("vpnCountryConnect", {
+                                        uuid: savedPreset.modelData.profileUuid,
+                                        countryCode: savedPreset.modelData.countryCode
+                                    });
+                                }
+                            }
+                        }
+
+                        LiquidButton {
+                            text: qsTr("Remove")
+                            onClicked: root.removePreset(savedPreset.modelData.id)
+                        }
+                    }
+                }
+            }
+
+            // Quick-tag existing NM profile with an ISO2 country code
+            RowLayout {
+                visible: root.profiles.length > 0
+                Layout.fillWidth: true
+                spacing: 8
+                LiquidComboBox {
+                    id: tagProfCombo
+                    Layout.fillWidth: true
+                    model: root.profiles.map(p => p.name)
+                }
+                ExpressiveField {
+                    id: tagCcField
+                    Layout.preferredWidth: 92
+                    placeholderText: qsTr("ISO2 (JP)")
+                    text: root.tagCountryInput
+                    onTextChanged: root.tagCountryInput = text
+                }
+                LiquidButton {
+                    text: qsTr("Tag country")
+                    enabled: /^[A-Za-z]{2}$/.test(root.tagCountryInput.trim()) && tagProfCombo.currentIndex >= 0
+                    onClicked: {
+                        const prof = root.profiles[tagProfCombo.currentIndex];
+                        if (prof) {
+                            root.tagProfileAsPreset(prof, root.tagCountryInput);
+                            root.tagCountryInput = "";
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tab 1: BYO Country Pack (bulk folder import)
+        ColumnLayout {
+            visible: root.presetTab === 1
+            Layout.fillWidth: true
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                LiquidButton {
+                    text: qsTr("Choose config folder…")
+                    enabled: !root.busy
+                    onClicked: folderDialog.open()
+                }
+                LiquidButton {
+                    text: qsTr("Import all valid (host-safe)")
+                    selected: true
+                    selectionColor: Theme.green
+                    enabled: !root.busy && (root.catalog.folderFiles || []).length > 0 && !!root.catalog.folderDir
+                    onClicked: ShellState.run("vpnFolderImport", {dir: root.catalog.folderDir})
+                }
+                Item { Layout.fillWidth: true }
+            }
+
+            LabelText {
+                visible: !!(root.catalog.folderDir && root.catalog.folderDir.length)
+                text: qsTr("Folder: ") + (root.catalog.folderDir || "") + " (" + (root.catalog.folderFiles || []).length + qsTr(" files)")
+                color: Theme.muted
+                font.pixelSize: 12
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+
+            Repeater {
+                model: (root.catalog.folderFiles || []).slice(0, 20)
+                delegate: RowLayout {
+                    id: fRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 8
+                    LabelText { text: VpnModel.countryFlag(fRow.modelData.countryCode); font.pixelSize: 15 }
+                    LabelText {
+                        text: fRow.modelData.file + (fRow.modelData.countryCode ? (" (" + fRow.modelData.countryCode + ")") : "")
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                    }
+                    LabelText {
+                        text: fRow.modelData.kind + (fRow.modelData.valid ? "" : " · invalid")
+                        color: fRow.modelData.valid ? Theme.muted : Theme.red
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
+
+        // Tab 2: RiseupVPN (LEAP — free, non-profit, zero-account)
+        ColumnLayout {
+            visible: root.presetTab === 2
+            Layout.fillWidth: true
+            spacing: 10
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: riseInfo.implicitHeight + 14
+                radius: 10
+                color: Theme.alpha(Theme.cyan, 0.10)
+                border.width: 1
+                border.color: Theme.alpha(Theme.cyan, 0.35)
+                LabelText {
+                    id: riseInfo
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    color: Theme.text
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                    text: qsTr("RiseupVPN (LEAP): Free non-profit OpenVPN gateways with anonymous ephemeral certificates (AES-256-GCM, SHA512). Imported with ipv4.never-default=yes so host traffic is never hijacked.")
+                }
+            }
+
+            LiquidButton {
+                text: root.catalog.loading ? qsTr("Fetching Riseup gateways…") : qsTr("Fetch Riseup gateways")
+                enabled: !root.catalog.loading && !root.busy
+                onClicked: ShellState.run("vpnPresetsFetch", {provider: "riseup"})
+            }
+
+            Repeater {
+                model: root.catalog.riseup || []
+                delegate: Rectangle {
+                    id: rCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: rRow.implicitHeight + 14
+                    radius: 10
+                    color: Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: Theme.border
+                    RowLayout {
+                        id: rRow
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        spacing: 8
+                        LabelText { text: VpnModel.countryFlag(rCard.modelData.countryCode); font.pixelSize: 18 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText {
+                                text: rCard.modelData.proto.toUpperCase() + " :" + rCard.modelData.port + " · " + rCard.modelData.gatewayCount + " gateway(s)"
+                                color: Theme.muted
+                                font.pixelSize: 11
+                            }
+                        }
+                        LiquidButton {
+                            text: qsTr("Add preset")
+                            selected: true
+                            selectionColor: Theme.cyan
+                            enabled: !root.busy
+                            onClicked: ShellState.run("vpnPresetImport", {
+                                provider: "riseup",
+                                country: rCard.modelData.countryCode,
+                                location: rCard.modelData.location
+                            })
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tab 3: VPNGate (Public academic relays — free, zero-account, amber privacy warning)
+        ColumnLayout {
+            visible: root.presetTab === 3
+            Layout.fillWidth: true
+            spacing: 10
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: vgWarn.implicitHeight + 14
+                radius: 10
+                color: Theme.alpha(Theme.yellow, 0.14)
+                border.width: 1
+                border.color: Theme.alpha(Theme.yellow, 0.45)
+                LabelText {
+                    id: vgWarn
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    color: Theme.yellow
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                    text: qsTr("Privacy notice: VPNGate relays are volunteer academic servers (University of Tsukuba) that may log connection metadata and use legacy ciphers. Use only for non-sensitive / geo-access traffic — not banking or credentials. Imported configs are strictly sanitized (scripts stripped, route-nopull enforced).")
+                }
+            }
+
+            LiquidButton {
+                text: root.catalog.loading ? qsTr("Fetching VPNGate countries…") : qsTr("Fetch live countries")
+                enabled: !root.catalog.loading && !root.busy
+                onClicked: ShellState.run("vpnPresetsFetch", {provider: "vpngate", limit: 40})
+            }
+
+            Repeater {
+                model: (root.catalog.vpngate || []).slice(0, 24)
+                delegate: Rectangle {
+                    id: vgCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: vgRow.implicitHeight + 14
+                    radius: 10
+                    color: Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: Theme.border
+                    RowLayout {
+                        id: vgRow
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        spacing: 8
+                        LabelText { text: VpnModel.countryFlag(vgCard.modelData.countryCode); font.pixelSize: 18 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText {
+                                text: vgCard.modelData.relayCount + " relay(s) · " + vgCard.modelData.bestPingMs + " ms · " + vgCard.modelData.bestSpeedMbps + " Mbps"
+                                color: Theme.muted
+                                font.pixelSize: 11
+                            }
+                        }
+                        LiquidButton {
+                            text: qsTr("Add country")
+                            selected: true
+                            selectionColor: Theme.green
+                            enabled: !root.busy
+                            onClicked: ShellState.run("vpnPresetImport", {
+                                provider: "vpngate",
+                                country: vgCard.modelData.countryCode,
+                                host: vgCard.modelData.bestHost
+                            })
+                        }
+                    }
+                }
+            }
+        }
+
+        LabelText {
+            visible: !!(root.catalog.error && root.catalog.error.length)
+            text: root.catalog.error || ""
+            color: Theme.red
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
         }
     }
 
@@ -755,18 +1244,50 @@ ColumnLayout {
             text: JSON.stringify(root.vpn.wgStats || {}, null, 2)
         }
 
-        // Per-App Launch-in-Slice
-        LabelText { text: qsTr("Per-app split tunneling (systemd cgroup v2 slice)"); font.weight: Font.Medium; Layout.topMargin: 6 }
+        // Per-App VPN Inclusive Mode & Multi-Country Routing
+        LabelText { text: qsTr("Per-app VPN Inclusive Mode & country routing (cgroup v2)"); font.weight: Font.Medium; Layout.topMargin: 6 }
         SegmentSwitch {
-            options: [qsTr("Off"), qsTr("VPN-only selected"), qsTr("Bypass selected")]
+            options: [qsTr("Off"), qsTr("VPN Inclusive"), qsTr("Bypass selected")]
             currentIndex: {
                 const m = ShellState.preferences.vpnSplitMode || "off";
-                return m === "vpn-only" ? 1 : (m === "bypass" ? 2 : 0);
+                return (m === "inclusive" || m === "vpn-only") ? 1 : (m === "bypass" ? 2 : 0);
             }
             onActivated: idx => {
-                const m = idx === 1 ? "vpn-only" : (idx === 2 ? "bypass" : "off");
+                const m = idx === 1 ? "inclusive" : (idx === 2 ? "bypass" : "off");
                 ShellState.run("setting", {key: "vpnSplitMode", value: m});
             }
+        }
+
+        RowLayout {
+            visible: (ShellState.preferences.vpnSplitMode || "off") === "inclusive" || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only"
+            Layout.fillWidth: true
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                LabelText { text: qsTr("Fail-closed per country slice"); font.weight: Font.Medium; font.pixelSize: 13 }
+                LabelText {
+                    text: qsTr("Adds a blackhole fallback route inside each country's isolated routing table if its tunnel drops. Host traffic is never blocked.")
+                    color: Theme.muted
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+            }
+            ExpressiveSwitch {
+                checked: ShellState.preferences.vpnSplitFailClosed === true
+                onToggled: ShellState.run("setting", {key: "vpnSplitFailClosed", value: checked})
+            }
+        }
+
+        // Active kernel country slots summary
+        LabelText {
+            visible: (root.vpn.activeSlots || []).length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.family: Theme.monoFamily
+            font.pixelSize: 11
+            color: Theme.cyan
+            text: qsTr("Active kernel country slices: ") + (root.vpn.activeSlots || []).map(s => s.key + " → " + s.iface).join(", ")
         }
 
         ExpressiveField {
@@ -778,7 +1299,7 @@ ColumnLayout {
 
         Flickable {
             Layout.fillWidth: true
-            Layout.preferredHeight: 180
+            Layout.preferredHeight: Math.min(260, Math.max(48, appListCol.implicitHeight + 8))
             contentWidth: width
             contentHeight: appListCol.implicitHeight
             clip: true
@@ -788,18 +1309,27 @@ ColumnLayout {
             ColumnLayout {
                 id: appListCol
                 width: parent.width - 10
-                spacing: 4
+                spacing: 6
+
+                LabelText {
+                    visible: root.filteredApps.length === 0
+                    text: qsTr("No matching applications found.")
+                    color: Theme.muted
+                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                }
 
                 Repeater {
-                    model: {
-                        const all = LauncherState.apps || [];
-                        const q = root.appSearchQuery.trim().toLowerCase();
-                        const filtered = q ? all.filter(a => a.name.toLowerCase().indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0) : all;
-                        return filtered.slice(0, 40);
-                    }
+                    model: root.filteredApps
                     delegate: RowLayout {
                         id: appRow
                         required property var modelData
+                        readonly property bool inclusiveActive: (ShellState.preferences.vpnSplitMode || "off") === "inclusive"
+                            || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only"
+                        readonly property bool included: appRow.inclusiveActive
+                            ? root.isAppIncluded(appRow.modelData.id)
+                            : ((ShellState.preferences.vpnSplitApps || []).indexOf(appRow.modelData.id) >= 0)
+                        readonly property string assignedCountry: root.appRouteCountry(appRow.modelData.id)
                         Layout.fillWidth: true
                         spacing: 8
                         LabelText {
@@ -808,22 +1338,61 @@ ColumnLayout {
                             elide: Text.ElideRight
                             font.pixelSize: 12
                         }
+                        LiquidComboBox {
+                            visible: appRow.inclusiveActive
+                            enabled: appRow.included
+                            Layout.preferredWidth: 168
+                            model: root.countryChoices.map(c => c.label)
+                            currentIndex: {
+                                for (let i = 0; i < root.countryChoices.length; i++) {
+                                    if (root.countryChoices[i].key === appRow.assignedCountry) return i;
+                                }
+                                return 0;
+                            }
+                            onActivated: idx => {
+                                const chosen = root.countryChoices[idx];
+                                if (chosen) root.setAppRoute(appRow.modelData.id, true, chosen.key);
+                            }
+                        }
                         ExpressiveSwitch {
-                            checked: (ShellState.preferences.vpnSplitApps || []).indexOf(appRow.modelData.id) >= 0
-                            onToggled: root.toggleSplitApp(appRow.modelData.id)
+                            checked: appRow.included
+                            onToggled: {
+                                if (appRow.inclusiveActive) {
+                                    root.setAppRoute(appRow.modelData.id, checked, appRow.assignedCountry);
+                                } else {
+                                    root.toggleSplitApp(appRow.modelData.id);
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
             spacing: 8
             LiquidButton {
-                text: qsTr("Apply kernel app rules")
-                enabled: !!root.vpn.helperInstalled && !root.busy && (ShellState.preferences.vpnSplitMode || "off") !== "off"
-                onClicked: ShellState.run("vpnAppSplitApply", {mode: ShellState.preferences.vpnSplitMode || "bypass"})
+                readonly property bool isInclusive: (ShellState.preferences.vpnSplitMode || "off") === "inclusive"
+                    || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only"
+                text: isInclusive
+                    ? (qsTr("Apply multi-country rules (") + root.desiredSlots.length + qsTr(" slots)"))
+                    : qsTr("Apply bypass kernel rules")
+                selected: isInclusive && root.desiredSlots.length > 0
+                selectionColor: Theme.cyan
+                enabled: !!root.vpn.helperInstalled && !root.busy
+                    && (ShellState.preferences.vpnSplitMode || "off") !== "off"
+                    && (!isInclusive || root.desiredSlots.length > 0)
+                onClicked: {
+                    if (isInclusive) {
+                        ShellState.run("vpnMultiSplitApply", {
+                            slots: root.desiredSlots,
+                            failClosed: ShellState.preferences.vpnSplitFailClosed === true
+                        });
+                    } else {
+                        ShellState.run("vpnAppSplitApply", {mode: "bypass"});
+                    }
+                }
             }
             LiquidButton {
                 text: qsTr("Clear kernel app rules")
@@ -848,7 +1417,7 @@ ColumnLayout {
                 color: Theme.yellow
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
-                text: qsTr("Caveats: Per-app split tunneling tags newly launched apps via systemd-run --user --scope into app-lme_vpn_<mode>.slice. Already-running apps keep their original cgroup and must be restarted to take effect. Flatpak or portal-spawned apps may move into their own cgroup scopes. Kernel nftables/fwmark rules require the Polkit helper.")
+                text: qsTr("Caveats: VPN Inclusive Mode launches selected apps inside app-lme_vpn_c_<country>.slice via systemd-run --user --scope while leaving the host and unselected apps untouched. Already-running apps must be restarted to enter a new country slice. Flatpak/portal apps may move into their own cgroup scopes. Non-DoH apps querying systemd-resolved (127.0.0.53) resolve DNS via host resolver; enable DoH in browsers or use scripts/lme-vpn-run <cc> <cmd> for CLI testing.")
             }
         }
     }

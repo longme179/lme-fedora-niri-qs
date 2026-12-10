@@ -200,6 +200,27 @@ MUTANTS = [
         "new": "    if False:",
         "test": "ci/unit/test_vpn_control.py",
     },
+    {
+        "name": "vpn_control.drop_multi_split_masquerade",
+        "file": "scripts/vpn_control.py",
+        "old": "        nat_rules.append(f'        meta mark {mark_hex} oifname \"{iface}\" masquerade')",
+        "new": "        pass",
+        "test": "ci/unit/test_vpn_control.py",
+    },
+    {
+        "name": "vpn_presets.drop_ovpn_script_strip",
+        "file": "scripts/vpn_presets.py",
+        "old": "        if directive in _FORBIDDEN_OVPN_DIRECTIVES:",
+        "new": "        if False and directive in _FORBIDDEN_OVPN_DIRECTIVES:",
+        "test": "ci/unit/test_vpn_presets.py",
+    },
+    {
+        "name": "VpnModel.js_drop_inclusive_slice_country",
+        "file": "qml/services/VpnModel.js",
+        "old": "            const key = normalizeSlotKey(entry.country || \"default\");",
+        "new": "            const key = \"default\";",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

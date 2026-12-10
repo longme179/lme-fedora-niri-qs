@@ -267,8 +267,8 @@ class TestVpnControlCliDryRun(unittest.TestCase):
         self.assertEqual(sp_data["iface"], "wg0")
         self.assertIn("0x1e000", sp_data["nft"])
         self.assertIn("socket cgroupv2 level 5", sp_data["nft"])
-        self.assertEqual(sp_data["ip_rule"][:4], ["ip", "rule", "replace", "prio"])
-        self.assertEqual(sp_data["commands"][0][:4], ["ip", "rule", "replace", "prio"])
+        self.assertEqual(sp_data["ip_rule"][:4], ["ip", "rule", "add", "prio"])
+        self.assertEqual(sp_data["commands"][0][:4], ["ip", "rule", "add", "prio"])
         self.assertTrue(sp_data["routes"])
         self.assertIn("51822", sp_data["routes"][0])
 
@@ -283,6 +283,123 @@ class TestVpnControlCliDryRun(unittest.TestCase):
 
         bad = self._run_cli("killswitch-on", "--iface", "wg0;bad", "--dry-run")
         self.assertNotEqual(bad.returncode, 0)
+
+
+class TestMultiCountrySplit(unittest.TestCase):
+    def _run_cli(self, *args, env=None):
+        run_env = os.environ.copy()
+        if env is not None:
+            run_env.update(env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), *args],
+            cwd=REPO_ROOT,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_slot_key_and_spec_validation(self):
+        self.assertEqual(vpn_control.validate_slot_key("jp"), "jp")
+        self.assertEqual(vpn_control.validate_slot_key("default"), "default")
+        self.assertEqual(vpn_control.validate_slot_key("us_west_1"), "us_west_1")
+        for bad in ("", "JP", "../etc", "jp;rm", "0123456789abcdefg", "-jp"):
+            with self.assertRaises(ValueError):
+                vpn_control.validate_slot_key(bad)
+
+        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1", "default:wg0"])
+        self.assertEqual(len(slots), 3)
+        self.assertEqual(slots[0]["key"], "jp")
+        self.assertEqual(slots[0]["iface"], "tun0")
+        self.assertEqual(slots[0]["fwmark"], 0x1e100)
+        self.assertEqual(slots[0]["table"], 51830)
+        self.assertEqual(slots[0]["prio"], 5200)
+        self.assertEqual(slots[2]["fwmark"], 0x1e102)
+        self.assertEqual(slots[2]["table"], 51832)
+        self.assertEqual(slots[2]["prio"], 5202)
+
+        with self.assertRaises(ValueError):
+            vpn_control.parse_slot_specs([])
+        with self.assertRaises(ValueError):
+            vpn_control.parse_slot_specs(["jp:tun0", "jp:tun1"])
+        with self.assertRaises(ValueError):
+            vpn_control.parse_slot_specs([f"c{i}:tun{i}" for i in range(17)])
+
+    def test_build_multi_split_nft_and_routes_never_touch_main(self):
+        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1"])
+        nft_script = vpn_control.build_multi_split_nft(slots, 1000, block_ipv6=True)
+        self.assertIn("table inet lme_vpn_split {", nft_script)
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_jp.slice" meta mark set 0x1e100',
+            nft_script,
+        )
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_nl.slice" meta mark set 0x1e101',
+            nft_script,
+        )
+        self.assertIn('meta mark 0x1e100 oifname "tun0" masquerade', nft_script)
+        self.assertIn('meta mark 0x1e101 oifname "tun1" masquerade', nft_script)
+        self.assertIn("meta nfproto ipv6 ip6 daddr != { ::1, fe80::/10, fc00::/7 } reject", nft_script)
+
+        plan = vpn_control.build_multi_split_route_commands(slots, fail_closed=True)
+        joined = "\n".join(" ".join(c) for c in plan["commands"])
+        self.assertIn("ip route replace default dev tun0 table 51830", joined)
+        self.assertIn("ip route replace default dev tun1 table 51831", joined)
+        self.assertIn("ip route replace blackhole default metric 10000 table 51830", joined)
+        self.assertIn("ip rule add prio 5200 fwmark 0x1e100 lookup 51830", joined)
+        self.assertIn("ip rule add prio 5201 fwmark 0x1e101 lookup 51831", joined)
+        self.assertIn("net.ipv4.conf.tun0.rp_filter=2", joined)
+        self.assertIn("net.ipv4.conf.tun0.src_valid_mark=1", joined)
+        self.assertNotIn("table main", joined)
+
+    def test_cli_multi_split_dry_run_and_iface_down(self):
+        res = self._run_cli(
+            "multi-split-apply",
+            "--slot", "jp:tun0",
+            "--slot", "nl:tun1",
+            "--uid", "1000",
+            "--fail-closed",
+            "--dry-run",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        data = json.loads(res.stdout)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["dryRun"])
+        self.assertEqual(len(data["slots"]), 2)
+        self.assertIn('meta mark 0x1e100 oifname "tun0" masquerade', data["nft"])
+
+        down = self._run_cli("split-iface-down", "--iface", "wlp0s20f3", "--dry-run")
+        self.assertEqual(down.returncode, 0, down.stderr)
+        down_data = json.loads(down.stdout)
+        self.assertTrue(down_data["ok"])
+        self.assertEqual(down_data["iface"], "wlp0s20f3")
+
+    def test_iface_down_only_affects_matching_slot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = pathlib.Path(tmp) / "state.json"
+            slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1"])
+            vpn_control._write_state(
+                {"appSplitMode": "inclusive", "appSplitSlots": slots, "appSplitFailClosed": False},
+                path=state_path,
+            )
+            with mock.patch.object(vpn_control, "STATE_PATH", state_path):
+                noop = vpn_control._iface_down("wlp0s20f3", dry_run=True)
+                self.assertFalse(noop["matched"])
+                hit = vpn_control._iface_down("tun0", dry_run=True)
+                self.assertTrue(hit["matched"])
+                self.assertEqual([s["key"] for s in hit["remainingSlots"]], ["nl"])
+                self.assertEqual([s["key"] for s in hit["removedSlots"]], ["jp"])
+
+    def test_ensure_slice_cgroups_creates_missing_dirs_and_rejects_missing_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            parent = root / "user.slice/user-1000.slice/user@1000.service/app.slice"
+            parent.mkdir(parents=True)
+            rel = "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_jp.slice"
+            vpn_control._ensure_slice_cgroups([rel], cgroup_root=root)
+            self.assertTrue((root / rel).is_dir())
+            with self.assertRaises(RuntimeError):
+                vpn_control._ensure_slice_cgroups(["missing/parent/app-lme_vpn_c_jp.slice"], cgroup_root=root)
 
 
 if __name__ == "__main__":

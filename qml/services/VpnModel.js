@@ -570,3 +570,162 @@ function parseOptionalCliStatus(kind, rawText) {
     }
     return {kind: kind, installed: true, connected: false, state: "unknown", detail: _lines(raw)[0] || ""};
 }
+
+var COUNTRY_NAMES = {
+    AR: "Argentina", AT: "Austria", AU: "Australia", BE: "Belgium",
+    BG: "Bulgaria", BR: "Brazil", CA: "Canada", CH: "Switzerland",
+    CL: "Chile", CN: "China", CO: "Colombia", CZ: "Czechia",
+    DE: "Germany", DK: "Denmark", EE: "Estonia", ES: "Spain",
+    FI: "Finland", FR: "France", GB: "United Kingdom", GR: "Greece",
+    HK: "Hong Kong", HR: "Croatia", HU: "Hungary", ID: "Indonesia",
+    IE: "Ireland", IL: "Israel", IN: "India", IS: "Iceland",
+    IT: "Italy", JP: "Japan", KR: "South Korea", LT: "Lithuania",
+    LU: "Luxembourg", LV: "Latvia", MX: "Mexico", MY: "Malaysia",
+    NL: "Netherlands", NO: "Norway", NZ: "New Zealand", PH: "Philippines",
+    PL: "Poland", PT: "Portugal", RO: "Romania", RS: "Serbia",
+    RU: "Russia", SE: "Sweden", SG: "Singapore", SI: "Slovenia",
+    SK: "Slovakia", TH: "Thailand", TR: "Turkey", TW: "Taiwan",
+    UA: "Ukraine", UK: "United Kingdom", US: "United States", VN: "Vietnam",
+    ZA: "South Africa"
+};
+
+var COUNTRY_KEYWORDS = [
+    ["japan", "JP"], ["tokyo", "JP"], ["osaka", "JP"],
+    ["unitedstates", "US"], ["usa", "US"], ["miami", "US"], ["seattle", "US"], ["newyork", "US"],
+    ["netherlands", "NL"], ["amsterdam", "NL"],
+    ["germany", "DE"], ["frankfurt", "DE"], ["berlin", "DE"],
+    ["france", "FR"], ["paris", "FR"],
+    ["canada", "CA"], ["montreal", "CA"], ["toronto", "CA"],
+    ["singapore", "SG"], ["korea", "KR"], ["seoul", "KR"],
+    ["switzerland", "CH"], ["zurich", "CH"], ["sweden", "SE"],
+    ["unitedkingdom", "GB"], ["london", "GB"], ["australia", "AU"],
+    ["vietnam", "VN"], ["thailand", "TH"], ["hongkong", "HK"], ["taiwan", "TW"]
+];
+
+var AMBIGUOUS_ISO2 = {IN: true, IT: true, IS: true, AT: true, BE: true, ID: true, MY: true, NO: true, US: true};
+
+function countryName(code) {
+    let cc = String(code || "").trim().toUpperCase();
+    if (cc === "UK") cc = "GB";
+    return COUNTRY_NAMES[cc] || cc;
+}
+
+function countryFlag(code) {
+    let cc = String(code || "").trim().toUpperCase();
+    if (cc === "UK") cc = "GB";
+    if (!/^[A-Z]{2}$/.test(cc)) return "🌐";
+    const base = 0x1F1E6;
+    return String.fromCodePoint(base + (cc.charCodeAt(0) - 65), base + (cc.charCodeAt(1) - 65));
+}
+
+function normalizeSlotKey(raw) {
+    let s = String(raw || "").trim().toLowerCase();
+    if (s.indexOf("country:") === 0) s = s.slice(8);
+    if (s === "uk") s = "gb";
+    s = s.replace(/[^a-z0-9_]/g, "");
+    if (!s || !/^[a-z0-9]/.test(s)) return "default";
+    return s.slice(0, 16);
+}
+
+function inferCountryCode(name) {
+    const raw = String(name || "").replace(/\.(conf|ovpn)$/i, "");
+    if (!raw) return "";
+    const compact = raw.toLowerCase().replace(/[^a-z]+/g, "");
+    for (let i = 0; i < COUNTRY_KEYWORDS.length; i++) {
+        if (compact.indexOf(COUNTRY_KEYWORDS[i][0]) >= 0) return COUNTRY_KEYWORDS[i][1];
+    }
+    const tokens = raw.split(/[^A-Za-z0-9]+/).filter(Boolean);
+    if (!tokens.length) return "";
+    const first = tokens[0].toUpperCase();
+    if (first.length === 2 && COUNTRY_NAMES[first]) return first === "UK" ? "GB" : first;
+    for (let i = 1; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const up = tok.toUpperCase();
+        if (up.length === 2 && COUNTRY_NAMES[up]) {
+            if (AMBIGUOUS_ISO2[up] && tok !== up) continue;
+            return up === "UK" ? "GB" : up;
+        }
+    }
+    return "";
+}
+
+function resolveAppSlice(appId, splitMode, appRoutes, legacySplitApps) {
+    const id = String(appId || "").trim();
+    const mode = String(splitMode || "off").trim();
+    if (!id || mode === "off") return "";
+    if (mode === "bypass") {
+        const list = Array.isArray(legacySplitApps) ? legacySplitApps : [];
+        return list.indexOf(id) >= 0 ? "app-lme_vpn_bypass.slice" : "";
+    }
+    if (mode === "inclusive" || mode === "vpn-only") {
+        const routes = appRoutes && typeof appRoutes === "object" ? appRoutes : {};
+        const entry = routes[id];
+        if (entry && entry.enabled) {
+            const key = normalizeSlotKey(entry.country || "default");
+            return "app-lme_vpn_c_" + key + ".slice";
+        }
+        if (entry && entry.enabled === false) return "";
+        const legacy = Array.isArray(legacySplitApps) ? legacySplitApps : [];
+        if (legacy.indexOf(id) >= 0) return "app-lme_vpn_c_default.slice";
+    }
+    return "";
+}
+
+function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) {
+    const tunnels = Array.isArray(activeTunnels) ? activeTunnels : [];
+    const presets = Array.isArray(countryPresets) ? countryPresets : [];
+    const presetByUuid = {};
+    for (let i = 0; i < presets.length; i++) {
+        const p = presets[i];
+        if (p && p.profileUuid) presetByUuid[String(p.profileUuid).toLowerCase()] = p;
+    }
+
+    const slots = [];
+    const seen = {};
+    for (let i = 0; i < tunnels.length; i++) {
+        const t = tunnels[i];
+        if (!t || !t.interface || !IFACE_RE.test(t.interface)) continue;
+        const uuid = String(t.uuid || "").toLowerCase();
+        const preset = presetByUuid[uuid];
+        const cc = preset && preset.countryCode ? preset.countryCode : inferCountryCode(t.name);
+        if (!cc) continue;
+        const key = normalizeSlotKey(cc);
+        if (seen[key]) continue;
+        seen[key] = true;
+        slots.push({
+            key: key,
+            countryCode: cc,
+            label: preset ? preset.label : (countryName(cc) + " · " + t.name),
+            iface: t.interface,
+            uuid: t.uuid
+        });
+    }
+
+    const defKey = normalizeSlotKey(defaultCountry || "");
+    let defSlot = null;
+    if (defKey && defKey !== "default") {
+        for (let i = 0; i < slots.length; i++) {
+            if (slots[i].key === defKey) { defSlot = slots[i]; break; }
+        }
+    }
+    if (!defSlot && slots.length) defSlot = slots[0];
+    if (!defSlot && tunnels.length && tunnels[0].interface && IFACE_RE.test(tunnels[0].interface)) {
+        defSlot = {
+            key: "default",
+            countryCode: "",
+            label: tunnels[0].name,
+            iface: tunnels[0].interface,
+            uuid: tunnels[0].uuid
+        };
+    }
+    if (defSlot && !seen["default"]) {
+        slots.push({
+            key: "default",
+            countryCode: defSlot.countryCode,
+            label: "Default (" + (defSlot.countryCode || defSlot.label) + ")",
+            iface: defSlot.iface,
+            uuid: defSlot.uuid
+        });
+    }
+    return slots;
+}

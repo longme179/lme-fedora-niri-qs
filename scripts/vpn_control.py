@@ -22,9 +22,14 @@ STATE_DIR = Path('/run/lme-shell-vpn')
 STATE_PATH = STATE_DIR / 'state.json'
 _HELPER_TRUST_CACHE = {}
 _IFACE_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,14}$')
+_SLOT_KEY_RE = re.compile(r'^[a-z0-9][a-z0-9_]{0,15}$')
 _FWMARK = 0x1e000
 _RULE_PRIO = 5190
 _ROUTE_TABLE = 51822
+_MAX_SLOTS = 16
+_MULTI_FWMARK_BASE = 0x1e100
+_MULTI_RULE_PRIO_BASE = 5200
+_MULTI_TABLE_BASE = 51830
 _EXCLUDED_UPLINK_EXACT = frozenset({'lo', 'tailscale0'})
 _EXCLUDED_UPLINK_PREFIXES = ('tun', 'tap', 'wg')
 
@@ -56,6 +61,118 @@ def validate_iface(iface):
     if not _IFACE_RE.fullmatch(value):
         raise ValueError(f'Invalid network interface name: {iface!r}')
     return value
+
+
+def validate_slot_key(key):
+    value = str(key or '').strip()
+    if not _SLOT_KEY_RE.fullmatch(value):
+        raise ValueError(f'Invalid VPN slot key: {key!r}')
+    return value
+
+
+def parse_slot_specs(raw_specs):
+    """Parse repeatable `<slot_key>:<iface>` specs into deterministic multi-country slots."""
+    if not raw_specs or not isinstance(raw_specs, (list, tuple)):
+        raise ValueError('At least one --slot <key>:<iface> is required.')
+    if len(raw_specs) > _MAX_SLOTS:
+        raise ValueError(f'At most {_MAX_SLOTS} simultaneous country slots are supported.')
+    slots = []
+    seen_keys = set()
+    for idx, spec in enumerate(raw_specs):
+        text = str(spec or '').strip()
+        if ':' not in text:
+            raise ValueError(f'Invalid slot spec (expected <key>:<iface>): {spec!r}')
+        raw_key, raw_iface = text.split(':', 1)
+        key = validate_slot_key(raw_key)
+        iface = validate_iface(raw_iface)
+        if key in seen_keys:
+            raise ValueError(f'Duplicate VPN slot key: {key!r}')
+        seen_keys.add(key)
+        slots.append({
+            'key': key,
+            'iface': iface,
+            'fwmark': _MULTI_FWMARK_BASE + idx,
+            'prio': _MULTI_RULE_PRIO_BASE + idx,
+            'table': _MULTI_TABLE_BASE + idx,
+        })
+    return slots
+
+
+def build_multi_split_nft(slots, uid, *, block_ipv6=True):
+    if not slots:
+        raise ValueError('At least one country slot is required.')
+    if type(uid) is not int or not 0 <= uid <= 2147483647:
+        raise ValueError(f'Invalid uid: {uid!r}')
+
+    output_rules = []
+    ipv6_rules = []
+    nat_rules = []
+    for slot in slots:
+        key = validate_slot_key(slot['key'])
+        iface = validate_iface(slot['iface'])
+        fwmark = int(slot['fwmark'])
+        if not 0 < fwmark <= 0xffffffff:
+            raise ValueError(f'Invalid fwmark: {fwmark!r}')
+        slice_path = f'user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-lme_vpn_c_{key}.slice'
+        mark_hex = f'0x{fwmark:x}'
+        output_rules.append(f'        socket cgroupv2 level 5 "{slice_path}" meta mark set {mark_hex}')
+        if block_ipv6:
+            ipv6_rules.append(
+                f'        socket cgroupv2 level 5 "{slice_path}" meta nfproto ipv6 ip6 daddr != {{ ::1, fe80::/10, fc00::/7 }} reject'
+            )
+        nat_rules.append(f'        meta mark {mark_hex} oifname "{iface}" masquerade')
+
+    lines = [
+        'add table inet lme_vpn_split',
+        'flush table inet lme_vpn_split',
+        'table inet lme_vpn_split {',
+        '    chain output {',
+        '        type route hook output priority mangle; policy accept;',
+        *output_rules,
+        '    }',
+    ]
+    if ipv6_rules:
+        lines.extend([
+            '    chain filter_ipv6 {',
+            '        type filter hook output priority 0; policy accept;',
+            *ipv6_rules,
+            '    }',
+        ])
+    lines.extend([
+        '    chain postrouting {',
+        '        type nat hook postrouting priority srcnat; policy accept;',
+        *nat_rules,
+        '    }',
+        '}',
+    ])
+    return '\n'.join(lines) + '\n'
+
+
+def build_multi_split_route_commands(slots, *, fail_closed=False):
+    """Build isolated per-country routing table, ip rule, and sysctl commands (never touches table main)."""
+    routes = []
+    rules = []
+    sysctls = []
+    seen_ifaces = set()
+    for slot in slots:
+        iface = validate_iface(slot['iface'])
+        table = int(slot['table'])
+        prio = int(slot['prio'])
+        fwmark = int(slot['fwmark'])
+        routes.append(['ip', 'route', 'replace', 'default', 'dev', iface, 'table', str(table)])
+        if fail_closed:
+            routes.append(['ip', 'route', 'replace', 'blackhole', 'default', 'metric', '10000', 'table', str(table)])
+        rules.append(['ip', 'rule', 'add', 'prio', str(prio), 'fwmark', f'0x{fwmark:x}', 'lookup', str(table)])
+        if iface not in seen_ifaces:
+            seen_ifaces.add(iface)
+            sysctls.append(['sysctl', '-w', f'net.ipv4.conf.{iface}.rp_filter=2'])
+            sysctls.append(['sysctl', '-w', f'net.ipv4.conf.{iface}.src_valid_mark=1'])
+    return {
+        'routes': routes,
+        'rules': rules,
+        'sysctls': sysctls,
+        'commands': [*routes, *rules, *sysctls],
+    }
 
 
 def build_killswitch_nft(
@@ -244,6 +361,10 @@ def _default_state():
         'killSwitchIface': '',
         'appSplitMode': 'off',
         'appSplitIface': '',
+        'appSplitUid': 0,
+        'appSplitSlots': [],
+        'appSplitFailClosed': False,
+        'appSplitBlockIpv6': True,
     }
 
 
@@ -311,6 +432,8 @@ def _status():
         'appSplitActive': _table_exists(nft_bin, 'lme_vpn_split'),
         'appSplitMode': state['appSplitMode'],
         'appSplitIface': state['appSplitIface'],
+        'appSplitSlots': state['appSplitSlots'] if isinstance(state['appSplitSlots'], list) else [],
+        'appSplitFailClosed': bool(state['appSplitFailClosed']),
         'nftAvailable': bool(nft_bin),
         'wgAvailable': bool(wg_bin),
     }
@@ -319,6 +442,26 @@ def _status():
 def _require_root():
     if os.geteuid() != 0:
         raise PermissionError('This VPN kernel operation requires administrator privileges.')
+
+
+def _ensure_slice_cgroups(slice_paths, *, cgroup_root=Path('/sys/fs/cgroup')):
+    """Pre-create user cgroupv2 slice directories before loading nft `socket cgroupv2` rules.
+
+    nftables resolves cgroupv2 paths to kernel inodes at load time; systemd reuses the same
+    directory and inode when `systemd-run --user --scope --slice=...` later attaches scopes.
+    """
+    for rel in slice_paths:
+        target = Path(cgroup_root) / rel
+        parent = target.parent
+        if not parent.is_dir():
+            raise RuntimeError(f'User cgroupv2 parent slice not found: {parent}')
+        if not target.exists():
+            target.mkdir(mode=0o755, exist_ok=True)
+            try:
+                pstat = parent.stat()
+                os.chown(target, pstat.st_uid, pstat.st_gid)
+            except OSError:
+                pass
 
 
 def _apply_nft(script):
@@ -345,6 +488,8 @@ def _clear_ip_rule():
     if not ip_bin:
         return
     _run([ip_bin, 'rule', 'del', 'prio', str(_RULE_PRIO)])
+    for idx in range(_MAX_SLOTS):
+        _run([ip_bin, 'rule', 'del', 'prio', str(_MULTI_RULE_PRIO_BASE + idx)])
 
 
 def _flush_route_table(table_id=_ROUTE_TABLE):
@@ -357,6 +502,12 @@ def _flush_route_table(table_id=_ROUTE_TABLE):
             err = (res.stderr or '').strip()
             if 'No such' not in err and 'does not exist' not in err:
                 raise RuntimeError(err or f'Failed to flush route table {table_id}')
+
+
+def _flush_all_split_tables():
+    _flush_route_table(_ROUTE_TABLE)
+    for idx in range(_MAX_SLOTS):
+        _flush_route_table(_MULTI_TABLE_BASE + idx)
 
 
 def _query_default_uplink(ip_bin, vpn_iface='', *, ipv6=False):
@@ -409,7 +560,7 @@ def _apply_split(mode, uid, iface='', dry_run=False):
         raise ValueError('--iface is required when --mode vpn-only')
 
     nft_script = build_app_split_nft(mode, uid, _FWMARK)
-    rule_cmd = ['ip', 'rule', 'replace', 'prio', str(_RULE_PRIO), 'fwmark', f'0x{_FWMARK:x}', 'lookup', str(_ROUTE_TABLE)]
+    rule_cmd = ['ip', 'rule', 'add', 'prio', str(_RULE_PRIO), 'fwmark', f'0x{_FWMARK:x}', 'lookup', str(_ROUTE_TABLE)]
     ip_bin = shutil.which('ip')
 
     if dry_run:
@@ -431,6 +582,8 @@ def _apply_split(mode, uid, iface='', dry_run=False):
     if not ip_bin:
         raise FileNotFoundError('iproute2 (ip) is not installed.')
     v4_cmds, v6_cmds = _build_split_route_commands(mode, iface_clean, ip_bin, dry_run=False)
+    slice_path = f'user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-lme_vpn_{mode}.slice'
+    _ensure_slice_cgroups([slice_path])
     _apply_nft(nft_script)
     try:
         for cmd in v4_cmds:
@@ -439,6 +592,7 @@ def _apply_split(mode, uid, iface='', dry_run=False):
                 raise RuntimeError(res.stderr.strip() or f'Failed to populate route table {_ROUTE_TABLE}')
         for cmd in v6_cmds:
             _run([ip_bin, *cmd[1:]])
+        _clear_ip_rule()
         res = _run([ip_bin, *rule_cmd[1:]])
         if res.returncode != 0:
             raise RuntimeError(res.stderr.strip() or 'Failed to add fwmark ip rule')
@@ -460,23 +614,173 @@ def _apply_split(mode, uid, iface='', dry_run=False):
     return {'ok': True, 'dryRun': False, 'mode': mode, 'uid': uid, 'iface': iface_clean, 'appSplitActive': True}
 
 
+def _apply_multi_split(raw_specs, uid, *, fail_closed=False, block_ipv6=True, auto_revert_seconds=0, dry_run=False):
+    slots = parse_slot_specs(raw_specs)
+    if auto_revert_seconds and not (5 <= int(auto_revert_seconds) <= 300):
+        raise ValueError('--auto-revert-seconds must be between 5 and 300')
+    nft_script = build_multi_split_nft(slots, uid, block_ipv6=block_ipv6)
+    plan = build_multi_split_route_commands(slots, fail_closed=fail_closed)
+
+    if dry_run:
+        return {
+            'ok': True,
+            'dryRun': True,
+            'mode': 'inclusive',
+            'uid': uid,
+            'failClosed': bool(fail_closed),
+            'blockIpv6': bool(block_ipv6),
+            'slots': slots,
+            'nft': nft_script,
+            'routes': plan['routes'],
+            'rules': plan['rules'],
+            'sysctls': plan['sysctls'],
+            'commands': plan['commands'],
+        }
+
+    _require_root()
+    ip_bin = shutil.which('ip')
+    if not ip_bin:
+        raise FileNotFoundError('iproute2 (ip) is not installed.')
+    sysctl_bin = shutil.which('sysctl')
+
+    # Clean stale legacy or previous multi-slot rules before applying atomically.
+    _clear_ip_rule()
+    _flush_all_split_tables()
+    slice_paths = [
+        f'user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-lme_vpn_c_{slot["key"]}.slice'
+        for slot in slots
+    ]
+    _ensure_slice_cgroups(slice_paths)
+    _apply_nft(nft_script)
+    try:
+        for cmd in plan['routes']:
+            res = _run([ip_bin, *cmd[1:]])
+            if res.returncode != 0:
+                raise RuntimeError(res.stderr.strip() or f'Failed to populate route: {" ".join(cmd)}')
+        for cmd in plan['rules']:
+            res = _run([ip_bin, *cmd[1:]])
+            if res.returncode != 0:
+                raise RuntimeError(res.stderr.strip() or f'Failed to add ip rule: {" ".join(cmd)}')
+        if sysctl_bin:
+            for cmd in plan['sysctls']:
+                _run([sysctl_bin, *cmd[1:]])
+    except Exception:
+        for fn in (_clear_ip_rule, _flush_all_split_tables, lambda: _delete_table('lme_vpn_split')):
+            try:
+                fn()
+            except Exception:
+                pass
+        raise
+
+    _write_state({
+        'appSplitMode': 'inclusive',
+        'appSplitIface': slots[0]['iface'],
+        'appSplitUid': uid,
+        'appSplitSlots': slots,
+        'appSplitFailClosed': bool(fail_closed),
+        'appSplitBlockIpv6': bool(block_ipv6),
+    })
+    if auto_revert_seconds:
+        # Optional dead-man switch for safe manual live testing.
+        subprocess.Popen(
+            ['/bin/sh', '-c', f'sleep {int(auto_revert_seconds)} && /usr/bin/python3 -I {HELPER_PATH} split-clear >/dev/null 2>&1 || true'],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    return {
+        'ok': True,
+        'dryRun': False,
+        'mode': 'inclusive',
+        'uid': uid,
+        'failClosed': bool(fail_closed),
+        'slots': slots,
+        'appSplitActive': True,
+    }
+
+
+def _iface_down(iface, dry_run=False):
+    iface_clean = validate_iface(iface)
+    state = _read_state()
+    slots = state.get('appSplitSlots') if isinstance(state.get('appSplitSlots'), list) else []
+    mode = state.get('appSplitMode', 'off')
+
+    if slots:
+        removed = [s for s in slots if s.get('iface') == iface_clean]
+        remaining = [s for s in slots if s.get('iface') != iface_clean]
+        if not removed:
+            return {'ok': True, 'dryRun': bool(dry_run), 'iface': iface_clean, 'matched': False, 'remainingSlots': slots, 'removedSlots': []}
+        fail_closed = bool(state.get('appSplitFailClosed'))
+        if dry_run:
+            return {
+                'ok': True,
+                'dryRun': True,
+                'iface': iface_clean,
+                'matched': True,
+                'failClosed': fail_closed,
+                'removedSlots': removed,
+                'remainingSlots': remaining,
+            }
+        _require_root()
+        if fail_closed:
+            # Keep blackhole fallback routes active for downed slots; only remove default dev <iface>.
+            ip_bin = shutil.which('ip')
+            if ip_bin:
+                for slot in removed:
+                    _run([ip_bin, 'route', 'del', 'default', 'dev', iface_clean, 'table', str(slot['table'])])
+            return {'ok': True, 'dryRun': False, 'iface': iface_clean, 'matched': True, 'failClosed': True, 'removedSlots': removed, 'remainingSlots': remaining}
+        if not remaining:
+            return _clear_split(dry_run=False)
+        uid = int(state.get('appSplitUid') or 0)
+        if uid <= 0:
+            return _clear_split(dry_run=False)
+        specs = [f"{s['key']}:{s['iface']}" for s in remaining]
+        return _apply_multi_split(
+            specs,
+            uid,
+            fail_closed=False,
+            block_ipv6=bool(state.get('appSplitBlockIpv6', True)),
+            dry_run=False,
+        )
+
+    # Legacy single-interface split rule cleanup: only clear if matching iface went down.
+    legacy_iface = str(state.get('appSplitIface') or '').strip()
+    if mode != 'off' and legacy_iface and legacy_iface == iface_clean:
+        if dry_run:
+            return {'ok': True, 'dryRun': True, 'iface': iface_clean, 'matched': True, 'removedSlots': [], 'remainingSlots': []}
+        return _clear_split(dry_run=False)
+    return {'ok': True, 'dryRun': bool(dry_run), 'iface': iface_clean, 'matched': False, 'removedSlots': [], 'remainingSlots': []}
+
+
 def _clear_split(dry_run):
     flush_cmds = [
         ['ip', 'route', 'flush', 'table', str(_ROUTE_TABLE)],
         ['ip', '-6', 'route', 'flush', 'table', str(_ROUTE_TABLE)],
     ]
+    for idx in range(_MAX_SLOTS):
+        flush_cmds.append(['ip', 'route', 'flush', 'table', str(_MULTI_TABLE_BASE + idx)])
     if dry_run:
+        rule_dels = [['ip', 'rule', 'del', 'prio', str(_RULE_PRIO)]] + [
+            ['ip', 'rule', 'del', 'prio', str(_MULTI_RULE_PRIO_BASE + idx)] for idx in range(_MAX_SLOTS)
+        ]
         return {
             'ok': True,
             'dryRun': True,
             'routes': flush_cmds,
-            'commands': [['nft', 'delete', 'table', 'inet', 'lme_vpn_split'], ['ip', 'rule', 'del', 'prio', str(_RULE_PRIO)], *flush_cmds],
+            'commands': [['nft', 'delete', 'table', 'inet', 'lme_vpn_split'], *rule_dels, *flush_cmds],
         }
     _require_root()
     _delete_table('lme_vpn_split')
     _clear_ip_rule()
-    _flush_route_table(_ROUTE_TABLE)
-    _write_state({'appSplitMode': 'off', 'appSplitIface': ''})
+    _flush_all_split_tables()
+    _write_state({
+        'appSplitMode': 'off',
+        'appSplitIface': '',
+        'appSplitUid': 0,
+        'appSplitSlots': [],
+        'appSplitFailClosed': False,
+    })
     return {'ok': True, 'dryRun': False, 'appSplitActive': False}
 
 
@@ -522,6 +826,18 @@ def build_parser():
 
     sp_off = sub.add_parser('split-clear')
     sp_off.add_argument('--dry-run', action='store_true')
+
+    ms_on = sub.add_parser('multi-split-apply')
+    ms_on.add_argument('--slot', action='append', required=True, help='Repeatable <slot_key>:<iface> binding')
+    ms_on.add_argument('--uid', type=int, default=None)
+    ms_on.add_argument('--fail-closed', action=argparse.BooleanOptionalAction, default=False)
+    ms_on.add_argument('--block-ipv6', action=argparse.BooleanOptionalAction, default=True)
+    ms_on.add_argument('--auto-revert-seconds', type=int, default=0)
+    ms_on.add_argument('--dry-run', action='store_true')
+
+    sp_down = sub.add_parser('split-iface-down')
+    sp_down.add_argument('--iface', required=True)
+    sp_down.add_argument('--dry-run', action='store_true')
 
     wg = sub.add_parser('wg-stats')
     wg.add_argument('--iface', default='')
@@ -570,6 +886,18 @@ def main():
             result = _apply_split(args.mode, uid, iface=args.iface, dry_run=args.dry_run)
         elif args.cmd == 'split-clear':
             result = _clear_split(args.dry_run)
+        elif args.cmd == 'multi-split-apply':
+            uid = resolve_uid(args.uid)
+            result = _apply_multi_split(
+                args.slot,
+                uid,
+                fail_closed=args.fail_closed,
+                block_ipv6=args.block_ipv6,
+                auto_revert_seconds=args.auto_revert_seconds,
+                dry_run=args.dry_run,
+            )
+        elif args.cmd == 'split-iface-down':
+            result = _iface_down(args.iface, dry_run=args.dry_run)
         elif args.cmd == 'wg-stats':
             result = _wg_stats(args.iface, args.dry_run)
         else:

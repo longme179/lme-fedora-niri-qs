@@ -1243,6 +1243,42 @@ class TestVpnModelJs(unittest.TestCase):
             self.assertEqual(bad["peerCount"], 0)
             self.assertEqual(bad["exitNodes"], [])
 
+    def test_multi_country_helpers_and_app_slice_resolution(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  flagJp: countryFlag('jp'),"
+            "  flagBad: countryFlag('???'),"
+            "  norm: normalizeSlotKey('country:NL'),"
+            "  inferJp: inferCountryCode('jp-tyo-wg-001.conf'),"
+            "  inferUs: inferCountryCode('US-FREE#12.ovpn'),"
+            "  inferCustom: inferCountryCode('custom-office.conf'),"
+            "  sliceJp: resolveAppSlice('firefox.desktop', 'inclusive', {'firefox.desktop': {enabled: true, country: 'jp'}}, []),"
+            "  sliceOff: resolveAppSlice('firefox.desktop', 'inclusive', {'firefox.desktop': {enabled: false, country: 'jp'}}, ['firefox.desktop']),"
+            "  sliceLegacy: resolveAppSlice('steam.desktop', 'inclusive', {}, ['steam.desktop']),"
+            "  sliceBypass: resolveAppSlice('steam.desktop', 'bypass', {}, ['steam.desktop']),"
+            "  slots: buildActiveCountrySlots("
+            "    [{uuid: 'u-jp', name: 'lme-vpngate-jp', interface: 'tun0'}, {uuid: 'u-nl', name: 'lme-riseup-nl', interface: 'tun1'}],"
+            "    [{profileUuid: 'u-jp', countryCode: 'JP', label: 'Japan'}, {profileUuid: 'u-nl', countryCode: 'NL', label: 'Netherlands'}],"
+            "    'nl'"
+            "  )"
+            "}))()",
+        )
+        self.assertEqual(res["flagJp"], "🇯🇵")
+        self.assertEqual(res["flagBad"], "🌐")
+        self.assertEqual(res["norm"], "nl")
+        self.assertEqual(res["inferJp"], "JP")
+        self.assertEqual(res["inferUs"], "US")
+        self.assertEqual(res["inferCustom"], "")
+        self.assertEqual(res["sliceJp"], "app-lme_vpn_c_jp.slice")
+        self.assertEqual(res["sliceOff"], "")
+        self.assertEqual(res["sliceLegacy"], "app-lme_vpn_c_default.slice")
+        self.assertEqual(res["sliceBypass"], "app-lme_vpn_bypass.slice")
+        by_key = {s["key"]: s for s in res["slots"]}
+        self.assertEqual(by_key["jp"]["iface"], "tun0")
+        self.assertEqual(by_key["nl"]["iface"], "tun1")
+        self.assertEqual(by_key["default"]["iface"], "tun1")
+
 
 class TestVpnPlansJs(unittest.TestCase):
     MOD = "qml/services/VpnPlans.js"
@@ -1364,6 +1400,41 @@ class TestVpnPlansJs(unittest.TestCase):
         self.assertEqual(
             res["empty"],
             "sudo bash scripts/install-vpn-helper.sh --install",
+        )
+
+    def test_multi_country_helper_and_preset_commands(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  multi: helperCommand('multi-split-apply', {slots: [{key: 'jp', iface: 'tun0'}, {key: 'nl', iface: 'tun1'}], uid: 1000, failClosed: true, blockIpv6: true}),"
+            "  fetch: presetCommand('/opt/shell/scripts/vpn_presets.py', 'fetch', {provider: 'vpngate', limit: 25}),"
+            "  imp: presetCommand('/opt/shell/scripts/vpn_presets.py', 'import-preset', {provider: 'riseup', country: 'NL', location: 'Amsterdam'}),"
+            "  harden: inclusiveHardenArgs('11111111-1111-4111-8111-111111111111')"
+            "}))()",
+        )
+        self.assertEqual(
+            res["multi"],
+            [
+                "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
+                "multi-split-apply", "--slot", "jp:tun0", "--slot", "nl:tun1",
+                "--uid", "1000", "--fail-closed", "--block-ipv6",
+            ],
+        )
+        self.assertEqual(
+            res["fetch"],
+            ["python3", "/opt/shell/scripts/vpn_presets.py", "fetch", "--provider", "vpngate", "--limit", "25"],
+        )
+        self.assertEqual(
+            res["imp"],
+            ["python3", "/opt/shell/scripts/vpn_presets.py", "import-preset", "--provider", "riseup", "--country", "NL", "--location", "Amsterdam"],
+        )
+        self.assertEqual(
+            res["harden"],
+            [
+                "nmcli", "connection", "modify", "uuid", "11111111-1111-4111-8111-111111111111",
+                "ipv4.never-default", "yes", "ipv4.dns-priority", "50",
+                "ipv6.method", "disabled", "connection.autoconnect", "no",
+            ],
         )
 
 

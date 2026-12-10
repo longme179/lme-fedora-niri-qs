@@ -29,6 +29,7 @@ def parse():
     parser.add_argument('--copr', action='store_true', help='Allow the documented third-party Quickshell COPR')
     parser.add_argument('--build-quickshell', action='store_true', help='Allow pinned private source fallback if packages are incompatible')
     parser.add_argument('--charge-helper', action='store_true', help='Install the optional privileged charging helper')
+    parser.add_argument('--vpn-helper', action='store_true', help='Install the optional privileged VPN helper')
     parser.add_argument('--replace', action='store_true', help='Back up and replace unrelated launcher/install targets')
     parser.add_argument('--skip-packages', action='store_true', help='Use already-provisioned dependencies; still verify runtime/config')
     parser.add_argument('--start', action='store_true', help='Start the installed shell once, in this niri session')
@@ -108,6 +109,7 @@ def deploy(args):
         changes, notes = plan(root, ROOT, config/'lme-shell', command, found)
         validate(root.expanduser().absolute(), changes, niri)
         if args.charge_helper: run(['sudo', ROOT/'scripts/install-charge-helper.sh', '--install'])
+        if args.vpn_helper: run(['sudo', ROOT/'scripts/install-vpn-helper.sh', '--install'])
         for path, original in before.items():
             if fingerprint(path) != original: raise ValueError(f'File changed during provisioning; retry: {path}')
         tx.link(shell, ROOT)

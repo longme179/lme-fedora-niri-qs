@@ -1,0 +1,149 @@
+// Role: VpnPlans.js (vpn layer) — pure argv and privileged helper command builders for NetworkManager,
+// Tailscale, and the lme-shell-vpn privileged helper.
+.pragma library
+.import "VpnModel.js" as VpnModel
+
+var HELPER_PATH = "/usr/local/libexec/lme-shell-vpn";
+
+function connectArgs(uuid, activeFullTunnelUuids, allowMulti) {
+    const target = String(uuid || "").trim();
+    const active = Array.isArray(activeFullTunnelUuids) ? activeFullTunnelUuids : [];
+    const disconnectUuids = [];
+    const commands = [];
+    if (!allowMulti) {
+        for (let i = 0; i < active.length; i++) {
+            const other = String(active[i] || "").trim();
+            if (other && other !== target && disconnectUuids.indexOf(other) < 0) {
+                disconnectUuids.push(other);
+                commands.push(["nmcli", "connection", "down", "uuid", other]);
+            }
+        }
+    }
+    const connectArgv = ["nmcli", "connection", "up", "uuid", target];
+    commands.push(connectArgv);
+    return {
+        disconnectUuids: disconnectUuids,
+        argv: connectArgv,
+        commands: commands
+    };
+}
+
+function disconnectArgs(target) {
+    const value = String(target || "").trim();
+    if (value.indexOf("/org/freedesktop/NetworkManager/ActiveConnection/") === 0) {
+        return ["nmcli", "connection", "down", "apath", value];
+    }
+    return ["nmcli", "connection", "down", "uuid", value];
+}
+
+function importArgs(kind, filePath) {
+    const normalized = String(kind || "").toLowerCase() === "wireguard" ? "wireguard" : "openvpn";
+    return ["nmcli", "connection", "import", "type", normalized, "file", String(filePath || "")];
+}
+
+function deleteArgs(uuid) {
+    return ["nmcli", "connection", "delete", "uuid", String(uuid || "").trim()];
+}
+
+function autoconnectArgs(uuid, enabled) {
+    return ["nmcli", "connection", "modify", "uuid", String(uuid || "").trim(),
+        "connection.autoconnect", enabled ? "yes" : "no"];
+}
+
+function splitModifyArgs(uuid, kind, config) {
+    const cfg = config || {};
+    const mode = cfg.mode === "split" ? "split" : "full";
+    const argv = ["nmcli", "connection", "modify", "uuid", String(uuid || "").trim()];
+
+    if (mode === "full") {
+        argv.push(
+            "ipv4.never-default", "no",
+            "ipv4.routes", "",
+            "ipv4.dns-search", "~.",
+            "ipv4.dns-priority", "-50"
+        );
+        if (cfg.blockIpv6) {
+            argv.push("ipv6.method", "disabled");
+        } else if (cfg.blockIpv6 === false) {
+            argv.push("ipv6.method", "auto");
+        }
+        return argv;
+    }
+
+    const validCidrs = [];
+    const rawCidrs = Array.isArray(cfg.cidrs) ? cfg.cidrs : [];
+    for (let i = 0; i < rawCidrs.length; i++) {
+        const checked = VpnModel.validateCidr(rawCidrs[i]);
+        if (checked.valid && checked.family === "ipv4" && validCidrs.indexOf(checked.value) < 0) {
+            validCidrs.push(checked.value);
+        }
+    }
+
+    const validDomains = [];
+    const rawDomains = Array.isArray(cfg.domains) ? cfg.domains : [];
+    for (let i = 0; i < rawDomains.length; i++) {
+        const checked = VpnModel.validateDomain(rawDomains[i]);
+        if (checked.valid && checked.value !== ".") {
+            const prefixed = "~" + checked.value;
+            if (validDomains.indexOf(prefixed) < 0) validDomains.push(prefixed);
+        }
+    }
+
+    argv.push(
+        "ipv4.never-default", "yes",
+        "ipv4.routes", validCidrs.join(","),
+        "ipv4.dns-search", validDomains.join(","),
+        "ipv4.dns-priority", "50"
+    );
+    if (cfg.blockIpv6 !== undefined) {
+        argv.push("ipv6.method", cfg.blockIpv6 ? "disabled" : "auto");
+    }
+    return argv;
+}
+
+function tailscaleToggleArgs(up) {
+    return up ? ["tailscale", "up"] : ["tailscale", "down"];
+}
+
+function tailscaleExitNodeArgs(nodeId, allowLan, acceptRoutes) {
+    return [
+        "tailscale", "set",
+        "--exit-node=" + String(nodeId || "").trim(),
+        "--exit-node-allow-lan-access=" + (allowLan ? "true" : "false"),
+        "--accept-routes=" + (acceptRoutes ? "true" : "false")
+    ];
+}
+
+function helperCommand(subcmd, args) {
+    const cmd = String(subcmd || "");
+    let extra = [];
+    if (Array.isArray(args)) {
+        extra = args.map(a => String(a));
+    } else if (args && typeof args === "object") {
+        if (cmd === "split-apply") {
+            extra.push("--mode", String(args.mode || "bypass").trim());
+            const uid = parseInt(args.uid, 10);
+            if (isFinite(uid) && uid > 0) extra.push("--uid", String(uid));
+            const iface = String(args.iface || "").trim();
+            if (iface) extra.push("--iface", iface);
+        } else if (cmd === "killswitch-on") {
+            const iface = String(args.iface || "").trim();
+            if (iface) extra.push("--iface", iface);
+            if (args.allowLan !== undefined) extra.push(args.allowLan ? "--allow-lan" : "--no-allow-lan");
+            if (args.allowTailscale !== undefined) extra.push(args.allowTailscale ? "--allow-tailscale" : "--no-allow-tailscale");
+            const epIp = String(args.endpointIp !== undefined ? args.endpointIp : (args.endpoint_ip || "")).trim();
+            if (epIp) extra.push("--endpoint-ip", epIp);
+            const epPortRaw = args.endpointPort !== undefined ? args.endpointPort : args.endpoint_port;
+            if (epPortRaw !== undefined && epPortRaw !== null && String(epPortRaw).trim() !== "") {
+                const epPort = parseInt(epPortRaw, 10);
+                if (isFinite(epPort) && epPort > 0) extra.push("--endpoint-port", String(epPort));
+            }
+            const epProto = String(args.endpointProto !== undefined ? args.endpointProto : (args.endpoint_proto || "")).trim();
+            if (epProto) extra.push("--endpoint-proto", epProto);
+        } else if (cmd === "wg-stats") {
+            const iface = String(args.iface || "").trim();
+            if (iface) extra.push("--iface", iface);
+        }
+    }
+    return ["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", HELPER_PATH, cmd].concat(extra);
+}

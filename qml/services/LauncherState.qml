@@ -99,8 +99,20 @@ QtObject {
 
     property string terminal: "kitty"
     property bool launcherRanking: true
+    property string vpnSplitMode: "off"
+    property var vpnSplitApps: []
     signal launchRequested(string id)
     signal launchError(string message)
+
+    function launchEntryFallback(entry) {
+        if (entry.runInTerminal === true) {
+            // Wrap with the configured terminal plus the entry command.
+            terminalProcess.command = [terminal || "kitty", "-e"].concat(Array.from(entry.command));
+            terminalProcess.startDetached();
+        } else {
+            entry.execute(); // Quickshell execDetached: survives the shell (no SIGKILL-on-destroy trap)
+        }
+    }
 
     // Native launch: fixture modes keep the backend round-trip (demo preview, pending UX);
     // real sessions resolve the entry by id and detach it from the shell process.
@@ -111,17 +123,28 @@ QtObject {
             launchError("Application is no longer available; refresh the launcher");
             return;
         }
-        if (entry.runInTerminal === true) {
-            // Wrap with the configured terminal plus the entry command.
-            terminalProcess.command = [terminal || "kitty", "-e"].concat(Array.from(entry.command));
-            terminalProcess.startDetached();
+        const splitActive = vpnSplitMode !== "off"
+            && Array.isArray(vpnSplitApps) && vpnSplitApps.includes(id)
+            && entry.command && entry.command.length;
+        if (splitActive) {
+            const cmd = entry.runInTerminal === true
+                ? [terminal || "kitty", "-e"].concat(Array.from(entry.command))
+                : Array.from(entry.command);
+            const sliceName = "app-lme_vpn_" + vpnSplitMode + ".slice";
+            vpnSliceProcess.command = [
+                "sh", "-c",
+                "if command -v systemd-run >/dev/null 2>&1; then exec systemd-run --user --scope --slice=\"$1\" -- \"${@:2}\"; else shift; exec \"$@\"; fi",
+                "_", sliceName
+            ].concat(cmd);
+            vpnSliceProcess.startDetached();
         } else {
-            entry.execute(); // Quickshell execDetached: survives the shell (no SIGKILL-on-destroy trap)
+            launchEntryFallback(entry);
         }
         if (launcherRanking) record(id);
     }
 
     property Process terminalProcess: Process { command: [] }
+    property Process vpnSliceProcess: Process { command: [] }
 
     property FileView storeView: FileView {
         path: root.nativeMode ? root.storePath : ""

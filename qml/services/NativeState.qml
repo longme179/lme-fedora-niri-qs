@@ -168,6 +168,11 @@ QtObject {
         return IdleState.section || backendSection || {};
     }
 
+    function vpn(fallback) {
+        if (backendDemo) return fallback || {ready: false, activeCount: 0, activeNames: [], profiles: [], activeTunnels: [], plugins: [], tailscale: {}, optionalProviders: {}, helperInstalled: false, killSwitchActive: false, appSplitActive: false, wgStats: {}, error: ""};
+        return VpnState.section || fallback || {ready: false, activeCount: 0, activeNames: [], profiles: [], activeTunnels: [], plugins: [], tailscale: {}, optionalProviders: {}, helperInstalled: false, killSwitchActive: false, appSplitActive: false, wgStats: {}, error: ""};
+    }
+
     // Port of scripts/peripheral_battery.py::merge_batteries over the native inputs.
     function mergePeripherals(bluetooth) {
         const result = {};

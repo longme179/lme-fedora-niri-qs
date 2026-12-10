@@ -88,7 +88,7 @@ ColumnLayout {
                         LiquidButton {
                             objectName: "networkDisconnect-" + card.modelData.uuid + "-" + active.modelData.deviceId
                             text: active.modelData.state === "activated" ? "Disconnect" : "Stop"
-                            enabled: ShellState.backendReady && !root.controller.busy && !!active.modelData.deviceId
+                            enabled: ShellState.backendReady && !root.controller.busy && (!!active.modelData.activePath || !!active.modelData.deviceId)
                             onClicked: ShellState.run("networkDisconnect",{serverId:root.controller.inventory.serverId,
                                 uuid:card.modelData.uuid,deviceId:active.modelData.deviceId,activePath:active.modelData.path})
                         }

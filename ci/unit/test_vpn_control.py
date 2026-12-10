@@ -1,0 +1,289 @@
+"""Real-boundary unit tests for scripts/vpn_control.py."""
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+import vpn_control
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPT_PATH = REPO_ROOT / "scripts" / "vpn_control.py"
+
+
+class TestBuildKillswitchNft(unittest.TestCase):
+    def test_valid_killswitch_rules_with_lan_tailscale_and_endpoint(self):
+        script = vpn_control.build_killswitch_nft(
+            "wg-work",
+            endpoint_ip="203.0.113.10",
+            endpoint_port=51820,
+            endpoint_proto="udp",
+            allow_lan=True,
+            allow_tailscale=True,
+        )
+        self.assertIn("add table inet lme_vpn", script)
+        self.assertIn("table inet lme_vpn {", script)
+        self.assertIn("type filter hook output priority 0; policy drop;", script)
+        self.assertIn('oifname "lo" accept', script)
+        self.assertIn("ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } accept", script)
+        self.assertIn("ip6 daddr { fc00::/7, fe80::/10 } accept", script)
+        self.assertIn('oifname "tailscale0" accept', script)
+        self.assertIn("ip daddr 100.64.0.0/10 accept", script)
+        self.assertIn("ip daddr 203.0.113.10 udp dport 51820 accept", script)
+        self.assertIn('oifname "wg-work" accept', script)
+
+    def test_strict_mode_omits_lan_and_tailscale_and_supports_ipv6_endpoint(self):
+        script = vpn_control.build_killswitch_nft(
+            "tun0",
+            endpoint_ip="2001:db8::1",
+            endpoint_port=443,
+            endpoint_proto="tcp",
+            allow_lan=False,
+            allow_tailscale=False,
+        )
+        self.assertNotIn("192.168.0.0/16", script)
+        self.assertNotIn("tailscale0", script)
+        self.assertIn("ip6 daddr 2001:db8::1 tcp dport 443 accept", script)
+        self.assertIn('oifname "tun0" accept', script)
+
+    def test_rejects_injection_and_invalid_inputs(self):
+        for bad_iface in ("", "wg0; rm -rf /", "wg0\naccept", "too-long-iface-16", "-bad"):
+            with self.assertRaises(ValueError):
+                vpn_control.build_killswitch_nft(bad_iface)
+        for bad_ip in ("203.0.113.10 accept", "not-an-ip", "999.999.999.999"):
+            with self.assertRaises(ValueError):
+                vpn_control.build_killswitch_nft("wg0", endpoint_ip=bad_ip)
+        for bad_port in (-1, 65536, "51820;drop"):
+            with self.assertRaises(ValueError):
+                vpn_control.build_killswitch_nft("wg0", endpoint_port=bad_port)
+        with self.assertRaises(ValueError):
+            vpn_control.build_killswitch_nft("wg0", endpoint_proto="icmp")
+
+
+class TestBuildAppSplitNft(unittest.TestCase):
+    def test_valid_bypass_and_vpn_only_rules(self):
+        bypass = vpn_control.build_app_split_nft("bypass", 1000)
+        self.assertIn("table inet lme_vpn_split {", bypass)
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_bypass.slice" meta mark set 0x1e000',
+            bypass,
+        )
+        vpn_only = vpn_control.build_app_split_nft("vpn-only", 1001)
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1001.slice/user@1001.service/app.slice/app-lme_vpn_vpn-only.slice" meta mark set 0x1e000',
+            vpn_only,
+        )
+
+    def test_rejects_invalid_mode_uid_and_fwmark(self):
+        for bad_mode in ("", "all", "bypass\naccept"):
+            with self.assertRaises(ValueError):
+                vpn_control.build_app_split_nft(bad_mode, 1000)
+        for bad_uid in (-1, 2147483648, "1000", True):
+            with self.assertRaises(ValueError):
+                vpn_control.build_app_split_nft("bypass", bad_uid)
+        for bad_mark in (0, -1, 0x100000000, "0x1e000"):
+            with self.assertRaises(ValueError):
+                vpn_control.build_app_split_nft("bypass", 1000, fwmark=bad_mark)
+
+
+class TestParseWgDump(unittest.TestCase):
+    def test_parses_peers_and_never_emits_secrets(self):
+        dump = (
+            "SECRET_PRIVATE_KEY_DO_NOT_LEAK\tPUBLIC_IFACE_KEY\t51820\toff\n"
+            "PEER_PUB_KEY_1234567890\tSECRET_PSK_DO_NOT_LEAK\t203.0.113.5:51820\t10.42.0.0/16,192.168.1.0/24\t1700000000\t12345\t67890\t25\n"
+            "PEER_PUB_KEY_SECOND\t(none)\t(none)\t(none)\t0\t0\t0\toff\n"
+        )
+        parsed = vpn_control.parse_wg_dump(dump, iface="wg-work")
+        self.assertEqual(parsed["interface"], "wg-work")
+        self.assertEqual(parsed["listenPort"], 51820)
+        self.assertEqual(len(parsed["peers"]), 2)
+        first, second = parsed["peers"]
+        self.assertEqual(first["publicKeyPrefix"], "PEER_PUB_KEY")
+        self.assertEqual(first["endpoint"], "203.0.113.5:51820")
+        self.assertEqual(first["allowedIps"], ["10.42.0.0/16", "192.168.1.0/24"])
+        self.assertEqual(first["latestHandshake"], 1700000000)
+        self.assertEqual(first["rxBytes"], 12345)
+        self.assertEqual(first["txBytes"], 67890)
+        self.assertEqual(second["endpoint"], "")
+        self.assertEqual(second["allowedIps"], [])
+        serialized = json.dumps(parsed)
+        self.assertNotIn("privateKey", serialized)
+        self.assertNotIn("presharedKey", serialized)
+        self.assertNotIn("SECRET_PRIVATE_KEY_DO_NOT_LEAK", serialized)
+        self.assertNotIn("SECRET_PSK_DO_NOT_LEAK", serialized)
+
+    def test_empty_dump_returns_empty_peers(self):
+        self.assertEqual(
+            vpn_control.parse_wg_dump("", iface="wg0"),
+            {"interface": "wg0", "listenPort": 0, "peers": []},
+        )
+
+
+class TestTrustedHelper(unittest.TestCase):
+    def test_refuses_missing_symlink_and_writable_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            missing = root / "missing-helper"
+            self.assertFalse(vpn_control.trusted_helper(missing, fresh=True))
+
+            target = root / "real-helper"
+            target.write_text("#!/bin/sh\n", encoding="utf-8")
+            os.chmod(target, 0o755)
+            link = root / "symlink-helper"
+            link.symlink_to(target)
+            self.assertFalse(vpn_control.trusted_helper(link, fresh=True))
+
+            os.chmod(target, 0o777)
+            self.assertFalse(vpn_control.trusted_helper(target, fresh=True))
+
+    def test_accepts_root_owned_0755_and_rejects_root_owned_group_writable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = pathlib.Path(tmp) / "lme-shell-vpn"
+            helper.write_text("#!/usr/bin/python3\n", encoding="utf-8")
+            root_safe = os.stat_result((stat.S_IFREG | 0o755, 0, 0, 1, 0, 0, 10, 0, 0, 0))
+            root_dir = os.stat_result((stat.S_IFDIR | 0o755, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+            root_writable = os.stat_result((stat.S_IFREG | 0o775, 0, 0, 1, 0, 0, 10, 0, 0, 0))
+
+            def fake_stat(self_path, *args, **kwargs):
+                return root_safe if self_path == helper else root_dir
+
+            with mock.patch.object(pathlib.Path, "stat", fake_stat):
+                self.assertTrue(vpn_control.trusted_helper(helper, fresh=True))
+
+            def fake_stat_writable(self_path, *args, **kwargs):
+                return root_writable if self_path == helper else root_dir
+
+            with mock.patch.object(pathlib.Path, "stat", fake_stat_writable):
+                self.assertFalse(vpn_control.trusted_helper(helper, fresh=True))
+
+
+class TestUplinkAndUidHelpers(unittest.TestCase):
+    def test_select_uplink_route_picks_lowest_metric_physical_dev(self):
+        routes = json.dumps([
+            {"dst": "default", "dev": "lo", "metric": 1},
+            {"dst": "default", "dev": "tailscale0", "metric": 5},
+            {"dst": "default", "dev": "tun0", "metric": 10},
+            {"dst": "default", "dev": "tap1", "metric": 15},
+            {"dst": "default", "dev": "wg1", "metric": 20},
+            {"dst": "default", "dev": "eth-vpn", "gateway": "10.9.0.1", "metric": 25},
+            {"dst": "default", "dev": "wlan0", "gateway": "192.168.1.1", "metric": 600},
+            {"dst": "default", "dev": "enp3s0", "gateway": "10.0.0.1", "metric": 100},
+        ])
+        self.assertEqual(
+            vpn_control.select_uplink_route(routes, vpn_iface="eth-vpn"),
+            {"dev": "enp3s0", "gateway": "10.0.0.1"},
+        )
+        self.assertIsNone(vpn_control.select_uplink_route("[]", vpn_iface="wg0"))
+        self.assertIsNone(vpn_control.select_uplink_route("not-json", vpn_iface="wg0"))
+
+    def test_resolve_uid_uses_pkexec_uid_and_rejects_root_without_explicit_zero(self):
+        self.assertEqual(vpn_control.resolve_uid(None, env={"PKEXEC_UID": "1005"}), 1005)
+        self.assertEqual(vpn_control.resolve_uid(0, env={}), 0)
+        for bad_pkexec in ("0", "-1", "notanint"):
+            with self.assertRaises(ValueError):
+                vpn_control.resolve_uid(None, env={"PKEXEC_UID": bad_pkexec})
+        with mock.patch.object(os, "getuid", return_value=0):
+            with self.assertRaises(ValueError):
+                vpn_control.resolve_uid(None, env={})
+        with mock.patch.object(os, "getuid", return_value=1000):
+            self.assertEqual(vpn_control.resolve_uid(None, env={}), 1000)
+
+    def test_state_metadata_permissions_and_status_integration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = pathlib.Path(tmp) / "lme-shell-vpn"
+            state_path = state_dir / "state.json"
+            vpn_control._write_state(
+                {"killSwitchMode": "strict", "allowTailscale": False, "killSwitchIface": "wg0"},
+                path=state_path,
+            )
+            vpn_control._write_state(
+                {"appSplitMode": "bypass", "appSplitIface": "wg0"},
+                path=state_path,
+            )
+            self.assertEqual(stat.S_IMODE(state_dir.stat().st_mode), 0o755)
+            self.assertEqual(stat.S_IMODE(state_path.stat().st_mode), 0o644)
+            with mock.patch.object(vpn_control, "STATE_PATH", state_path), \
+                 mock.patch.object(vpn_control, "_table_exists", return_value=True), \
+                 mock.patch.object(vpn_control, "trusted_helper", return_value=True):
+                st = vpn_control._status()
+            self.assertEqual(st["killSwitchMode"], "strict")
+            self.assertFalse(st["allowTailscale"])
+            self.assertEqual(st["appSplitMode"], "bypass")
+            self.assertEqual(st["appSplitIface"], "wg0")
+
+
+class TestVpnControlCliDryRun(unittest.TestCase):
+    def _run_cli(self, *args, env=None):
+        run_env = os.environ.copy()
+        if env is not None:
+            run_env.update(env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), *args],
+            cwd=REPO_ROOT,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_status_killswitch_on_and_split_apply_dry_run(self):
+        st = self._run_cli("status")
+        self.assertEqual(st.returncode, 0, st.stderr)
+        st_data = json.loads(st.stdout)
+        self.assertIn("helperPath", st_data)
+        self.assertIsInstance(st_data["helperInstalled"], bool)
+        self.assertIsInstance(st_data["killSwitchActive"], bool)
+        self.assertIsInstance(st_data["appSplitActive"], bool)
+        self.assertIn("killSwitchMode", st_data)
+        self.assertIn("allowTailscale", st_data)
+        self.assertIn("appSplitMode", st_data)
+        self.assertIn("appSplitIface", st_data)
+
+        ks = self._run_cli(
+            "killswitch-on",
+            "--iface", "wg0",
+            "--endpoint-ip", "203.0.113.10",
+            "--endpoint-port", "51820",
+            "--dry-run",
+        )
+        self.assertEqual(ks.returncode, 0, ks.stderr)
+        ks_data = json.loads(ks.stdout)
+        self.assertTrue(ks_data["ok"])
+        self.assertTrue(ks_data["dryRun"])
+        self.assertEqual(ks_data["iface"], "wg0")
+        self.assertIn("table inet lme_vpn {", ks_data["nft"])
+
+        sp = self._run_cli("split-apply", "--mode", "bypass", "--iface", "wg0", "--uid", "1000", "--dry-run")
+        self.assertEqual(sp.returncode, 0, sp.stderr)
+        sp_data = json.loads(sp.stdout)
+        self.assertTrue(sp_data["ok"])
+        self.assertTrue(sp_data["dryRun"])
+        self.assertEqual(sp_data["mode"], "bypass")
+        self.assertEqual(sp_data["uid"], 1000)
+        self.assertEqual(sp_data["iface"], "wg0")
+        self.assertIn("0x1e000", sp_data["nft"])
+        self.assertIn("socket cgroupv2 level 5", sp_data["nft"])
+        self.assertEqual(sp_data["ip_rule"][:4], ["ip", "rule", "replace", "prio"])
+        self.assertEqual(sp_data["commands"][0][:4], ["ip", "rule", "replace", "prio"])
+        self.assertTrue(sp_data["routes"])
+        self.assertIn("51822", sp_data["routes"][0])
+
+        sp_pkexec = self._run_cli("split-apply", "--mode", "vpn-only", "--iface", "wg0", "--dry-run", env={"PKEXEC_UID": "1042"})
+        self.assertEqual(sp_pkexec.returncode, 0, sp_pkexec.stderr)
+        sp_pkexec_data = json.loads(sp_pkexec.stdout)
+        self.assertEqual(sp_pkexec_data["uid"], 1042)
+        self.assertEqual(sp_pkexec_data["routes"][0], ["ip", "route", "replace", "default", "dev", "wg0", "table", "51822"])
+
+        sp_missing_iface = self._run_cli("split-apply", "--mode", "vpn-only", "--uid", "1000", "--dry-run")
+        self.assertNotEqual(sp_missing_iface.returncode, 0)
+
+        bad = self._run_cli("killswitch-on", "--iface", "wg0;bad", "--dry-run")
+        self.assertNotEqual(bad.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

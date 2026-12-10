@@ -106,7 +106,7 @@ Item {
                     stayAwake: ShellState.settingsPageAvailable("idle") ? stayAwakeModule : null, motion: motionModule, nightLight: ShellState.settingsPageAvailable("nightLight") ? nightLightModule : null, overview: overviewModule,
                     captureScreen: screenModule, captureArea: areaModule, captureWindow: windowModule,
                     volume: volumeModule, micLevel: micLevelModule, brightness: brightnessModule, powerProfile: powerProfileModule,
-                    batterySaver: batterySaverModule, equalizer: equalizerModule, wallpaper: wallpaperModule, settings: settingsModule, power: powerModule})
+                    batterySaver: batterySaverModule, equalizer: equalizerModule, vpn: vpnModule, wallpaper: wallpaperModule, settings: settingsModule, power: powerModule})
             }
             LiquidButton { visible: root.editing; text: "Reset grid"; enabled: quickGrid.ready; onClicked: quickGrid.reset() }
             GridLayout {
@@ -221,6 +221,22 @@ Item {
         }
     }
     Component { id: equalizerModule; Tile { label: "Equalizer"; detail: "Serpantinum bands"; iconName: "audio"; accent: Theme.pink; active: ShellState.isPanelOpen("equalizer"); onClicked: ShellState.togglePanel("equalizer") } }
+    Component {
+        id: vpnModule
+        Tile {
+            readonly property var vpn: ShellState.vpn || {}
+            readonly property int count: vpn.activeCount || 0
+            readonly property bool tsConnected: !!(vpn.tailscale && vpn.tailscale.connected)
+            label: "VPN"
+            iconName: count > 0 || tsConnected ? "shield-check" : (vpn.error ? "shield-alert" : "shield")
+            accent: Theme.green
+            active: count > 0 || tsConnected
+            detail: count > 0 ? ((vpn.activeNames && vpn.activeNames[0]) || (count + " active"))
+                : tsConnected ? "Tailscale"
+                : vpn.killSwitchActive ? "Kill switch on" : "Disconnected"
+            onClicked: ShellState.togglePanel("vpn")
+        }
+    }
     Component {
         id: wallpaperModule
         Tile {

@@ -86,7 +86,96 @@ function initial() {
         palettePreview: {colors: {}, path: ""},
         paletteSinks: {},
         imageUtilities: {themes: [], images: [], colors: []},
-        launchpadJobs: {}
+        launchpadJobs: {},
+        vpn: {
+            ready: true,
+            activeCount: 1,
+            activeNames: ["wg-work"],
+            profiles: [
+                {
+                    uuid: "11111111-1111-4111-8111-111111111111",
+                    name: "wg-work",
+                    kind: "wireguard",
+                    serviceType: "wireguard",
+                    interface: "wg-work",
+                    boundInterface: "wg-work",
+                    autoconnect: true,
+                    active: true,
+                    state: "activated",
+                    activePath: "/org/freedesktop/NetworkManager/ActiveConnection/10",
+                    ipv4Method: "manual",
+                    ipv4NeverDefault: true,
+                    ipv4Routes: ["10.42.0.0/16"],
+                    ipv4Dns: ["10.42.0.1"],
+                    ipv4DnsSearch: ["~corp.internal"],
+                    ipv4DnsPriority: 50,
+                    ipv6Method: "disabled",
+                    split: {mode: "split", cidrs: ["10.42.0.0/16"], domains: ["corp.internal"], blockIpv6: true},
+                    ipv6Leak: false
+                },
+                {
+                    uuid: "22222222-2222-4222-8222-222222222222",
+                    name: "ovpn-lab",
+                    kind: "vpn",
+                    serviceType: "org.freedesktop.NetworkManager.openvpn",
+                    interface: "tun0",
+                    boundInterface: "",
+                    autoconnect: false,
+                    active: false,
+                    state: "",
+                    activePath: "",
+                    ipv4Method: "auto",
+                    ipv4NeverDefault: false,
+                    ipv4Routes: [],
+                    ipv4Dns: ["1.1.1.1"],
+                    ipv4DnsSearch: ["~."],
+                    ipv4DnsPriority: -50,
+                    ipv6Method: "ignore",
+                    split: {mode: "full", cidrs: [], domains: [], blockIpv6: false},
+                    ipv6Leak: false
+                }
+            ],
+            activeTunnels: [
+                {
+                    uuid: "11111111-1111-4111-8111-111111111111",
+                    name: "wg-work",
+                    kind: "wireguard",
+                    interface: "wg-work",
+                    ip4: ["10.42.10.2/24"],
+                    dns: ["10.42.0.1"],
+                    rxBytes: 18432000,
+                    txBytes: 4296000,
+                    ipv6Leak: false
+                }
+            ],
+            plugins: {wireguard: true, openvpn: true, openconnect: true, vpnc: false},
+            tailscale: {
+                installed: true,
+                running: true,
+                backendState: "Running",
+                selfName: "fedora-workstation.tailnet.ts.net",
+                selfIps: ["100.64.0.12"],
+                magicDns: "tailnet.ts.net",
+                exitNodeId: "",
+                exitNodes: [
+                    {id: "node-1", name: "exit-sgp.tailnet.ts.net", ips: ["100.64.0.2"], online: true, active: false},
+                    {id: "node-2", name: "exit-nyc.tailnet.ts.net", ips: ["100.64.0.3"], online: true, active: false}
+                ],
+                allowLan: true,
+                acceptRoutes: true,
+                peerCount: 2
+            },
+            optionalProviders: {
+                mullvad: {kind: "mullvad", installed: false, connected: false, state: "unavailable", detail: ""},
+                openvpn3: {kind: "openvpn3", installed: false, connected: false, state: "unavailable", detail: ""}
+            },
+            helperInstalled: true,
+            killSwitchActive: false,
+            killSwitchMode: "off",
+            appSplitActive: false,
+            wgStats: null,
+            error: ""
+        }
     };
 }
 
@@ -149,8 +238,90 @@ function apply(snapshot, action, payload) {
         next.calculator = {expression: expr, result: answer, error: ok ? "" : message};
     } else if (["openSettings", "lock", "logout", "suspend", "reboot", "poweroff", "launch"].includes(action)) {
         message = "Demo mode: " + action;
-    } else if (action === "refresh" || action === "controlsRefresh") {
+    } else if (action === "refresh" || action === "controlsRefresh" || action === "vpnRefresh") {
         message = "";
+    } else if (action === "vpnConnect" || action === "vpnDisconnect" || action === "vpnDisconnectAll") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        const targetUuid = String(req.uuid || "");
+        const allowMulti = !!req.allowMultiple;
+        if (action === "vpnDisconnectAll") {
+            for (const p of vpn.profiles) { p.active = false; p.state = ""; }
+            vpn.activeTunnels = [];
+            message = "All VPN tunnels disconnected";
+        } else if (action === "vpnConnect") {
+            for (const p of vpn.profiles) {
+                if (p.uuid === targetUuid) { p.active = true; p.state = "activated"; }
+                else if (!allowMulti) { p.active = false; p.state = ""; }
+            }
+            vpn.activeTunnels = vpn.profiles.filter(p => p.active).map(p => ({
+                uuid: p.uuid, name: p.name, kind: p.kind, interface: p.interface || "wg0",
+                ip4: ["10.42.10.2/24"], dns: p.ipv4Dns || ["10.42.0.1"], rxBytes: 1024, txBytes: 512, ipv6Leak: false
+            }));
+            message = "VPN connected";
+        } else {
+            for (const p of vpn.profiles) {
+                if (p.uuid === targetUuid || p.activePath === req.target) { p.active = false; p.state = ""; }
+            }
+            vpn.activeTunnels = vpn.profiles.filter(p => p.active).map(p => ({
+                uuid: p.uuid, name: p.name, kind: p.kind, interface: p.interface || "wg0",
+                ip4: ["10.42.10.2/24"], dns: p.ipv4Dns || ["10.42.0.1"], rxBytes: 1024, txBytes: 512, ipv6Leak: false
+            }));
+            message = "VPN disconnected";
+        }
+        vpn.activeCount = vpn.activeTunnels.length;
+        vpn.activeNames = vpn.activeTunnels.map(t => t.name);
+    } else if (action === "vpnImport") {
+        message = "Demo mode: VPN profile imported";
+    } else if (action === "vpnDelete") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        vpn.profiles = vpn.profiles.filter(p => p.uuid !== req.uuid);
+        vpn.activeTunnels = vpn.activeTunnels.filter(t => t.uuid !== req.uuid);
+        vpn.activeCount = vpn.activeTunnels.length;
+        vpn.activeNames = vpn.activeTunnels.map(t => t.name);
+        message = "VPN profile removed";
+    } else if (action === "vpnSetAutoconnect") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        for (const p of vpn.profiles) if (p.uuid === req.uuid) p.autoconnect = !!req.enabled;
+        message = "Autoconnect updated";
+    } else if (action === "vpnApplySplit") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        for (const p of vpn.profiles) {
+            if (p.uuid === req.uuid) {
+                p.split = {
+                    mode: req.mode === "split" ? "split" : "full",
+                    cidrs: Array.isArray(req.cidrs) ? req.cidrs.slice() : [],
+                    domains: Array.isArray(req.domains) ? req.domains.slice() : [],
+                    blockIpv6: !!req.blockIpv6
+                };
+            }
+        }
+        message = "Split tunneling updated";
+    } else if (action === "vpnTailscaleToggle") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        vpn.tailscale.running = req.up !== undefined ? !!req.up : !vpn.tailscale.running;
+        vpn.tailscale.backendState = vpn.tailscale.running ? "Running" : "Stopped";
+        message = vpn.tailscale.running ? "Tailscale connected" : "Tailscale disconnected";
+    } else if (action === "vpnTailscaleExitNode" || action === "vpnTailscaleOptions") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        if (req.nodeId !== undefined) vpn.tailscale.exitNodeId = String(req.nodeId || "");
+        if (req.allowLan !== undefined) vpn.tailscale.allowLan = !!req.allowLan;
+        if (req.acceptRoutes !== undefined) vpn.tailscale.acceptRoutes = !!req.acceptRoutes;
+        for (const node of vpn.tailscale.exitNodes) node.active = node.id === vpn.tailscale.exitNodeId;
+        message = "Tailscale options updated";
+    } else if (action === "vpnKillSwitch") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        const mode = req.mode || (req.enabled ? "allow-lan" : "off");
+        vpn.killSwitchMode = mode;
+        vpn.killSwitchActive = mode !== "off";
+        message = vpn.killSwitchActive ? "Kill switch enabled (" + mode + ")" : "Kill switch disabled";
+    } else if (action === "vpnAppSplitApply" || action === "vpnAppSplitClear") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        vpn.appSplitActive = action === "vpnAppSplitApply" && req.mode !== "off";
+        message = vpn.appSplitActive ? "App split rules applied" : "App split rules cleared";
+    } else if (action === "vpnWgStats") {
+        const vpn = next.vpn || (next.vpn = initial().vpn);
+        vpn.wgStats = {interface: req.iface || "wg-work", listenPort: 51820, peers: []};
+        message = "WireGuard stats refreshed";
     }
 
     return {

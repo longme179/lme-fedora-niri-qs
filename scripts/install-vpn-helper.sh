@@ -67,13 +67,43 @@ cat >"$tmp_hook" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 case "${2:-}" in
+    vpn-up|up)
+        /usr/bin/python3 -I /usr/local/libexec/lme-shell-vpn reconcile >/dev/null 2>&1 || true
+        ;;
     vpn-down|down)
         if [[ -n "${1:-}" ]]; then
             /usr/bin/python3 -I /usr/local/libexec/lme-shell-vpn split-iface-down --iface "$1" >/dev/null 2>&1 || true
+            /usr/bin/python3 -I /usr/local/libexec/lme-shell-vpn reconcile >/dev/null 2>&1 || true
         fi
         ;;
 esac
 EOF
 install -o root -g root -m 0755 "$tmp_hook" "$dispatcher_target"
 
-printf 'Installed. The shell will ask through Polkit when applying VPN kernel rules.\n'
+polkit_dir=/etc/polkit-1/rules.d
+polkit_target="$polkit_dir/90-lme-shell-vpn.rules"
+if [[ -d "$polkit_dir" && ! -L "$polkit_dir" && ! -L "$polkit_target" ]]; then
+    tmp_pk="$(mktemp)"
+    cat >"$tmp_pk" <<'EOF'
+// Managed by LME Shell (scripts/install-vpn-helper.sh).
+// Allow active local wheel users to run non-destructive per-app inclusive VPN sync commands
+// on the root-owned immutable /usr/local/libexec/lme-shell-vpn helper without repeated prompts.
+// Global firewall killswitch commands remain admin-authenticated.
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.freedesktop.policykit.exec"
+        && subject.local
+        && subject.active
+        && subject.isInGroup("wheel")
+        && action.lookup("program") === "/usr/bin/python3") {
+        var cmdline = action.lookup("command_line") || "";
+        if (/^\/usr\/bin\/python3 -I \/usr\/local\/libexec\/lme-shell-vpn (reconcile|multi-split-apply|split-clear|wg-stats)(\s|$)/.test(cmdline)) {
+            return polkit.Result.YES;
+        }
+    }
+});
+EOF
+    install -o root -g root -m 0644 "$tmp_pk" "$polkit_target"
+    rm -f -- "$tmp_pk"
+fi
+
+printf 'Installed v4 helper, two-way NM dispatcher sync, and scoped Polkit rule.\n'

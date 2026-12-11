@@ -95,6 +95,8 @@ ColumnLayout {
         || !!ShellState.pendingActions.vpnFolderImport
         || !!ShellState.pendingActions.vpnCountryConnect
         || !!ShellState.pendingActions.vpnSyncApps
+        || !!ShellState.pendingActions.vpnReconcile
+        || !!ShellState.pendingActions.vpnInstallHelper
 
     // Multi-country presets UI state
     property int presetTab: 0
@@ -248,6 +250,12 @@ ColumnLayout {
     function profileForUuid(uuid) {
         if (!uuid) return null;
         return profiles.find(p => p && p.uuid === uuid) || null;
+    }
+
+    function activeSlotForCountry(countryKey) {
+        const key = VpnModel.normalizeSlotKey(countryKey || "default");
+        const slots = Array.isArray(vpn.activeSlots) ? vpn.activeSlots : [];
+        return slots.find(s => s && s.key === key) || null;
     }
 
     FolderDialog {
@@ -1185,14 +1193,22 @@ ColumnLayout {
                     Layout.fillWidth: true
                     LabelText {
                         text: root.vpn.helperOutdated
-                            ? (qsTr("Privileged helper outdated (v") + (root.vpn.helperVersion || 0) + " → v" + (root.vpn.expectedHelperVersion || 3) + qsTr(") — re-run installer below"))
+                            ? (qsTr("Privileged helper outdated (v") + (root.vpn.helperVersion || 0) + " → v" + (root.vpn.expectedHelperVersion || 4) + qsTr(") — update for automatic self-healing sync"))
                             : (root.vpn.helperInstalled
-                                ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 3) + ", /usr/local/libexec/lme-shell-vpn)")
+                                ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 4) + ", auto-sync enabled)")
                                 : qsTr("Privileged helper not installed"))
                         color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.green : Theme.yellow
                         font.weight: Font.Medium
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
+                    }
+                    LiquidButton {
+                        visible: !root.vpn.helperInstalled || !!root.vpn.helperOutdated
+                        text: root.vpn.helperInstalled ? qsTr("Update helper") : qsTr("Install helper")
+                        selected: true
+                        selectionColor: Theme.yellow
+                        enabled: !root.busy
+                        onClicked: ShellState.run("vpnInstallHelper")
                     }
                     LiquidButton {
                         text: qsTr("Read wg stats")
@@ -1347,13 +1363,27 @@ ColumnLayout {
                             ? root.isAppIncluded(appRow.modelData.id)
                             : ((ShellState.preferences.vpnSplitApps || []).indexOf(appRow.modelData.id) >= 0)
                         readonly property string assignedCountry: root.appRouteCountry(appRow.modelData.id)
+                        readonly property var liveSlot: appRow.inclusiveActive && appRow.included ? root.activeSlotForCountry(appRow.assignedCountry) : null
                         Layout.fillWidth: true
                         spacing: 8
-                        LabelText {
-                            text: appRow.modelData.name
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            font.pixelSize: 12
+                            spacing: 1
+                            LabelText {
+                                text: appRow.modelData.name
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                font.pixelSize: 12
+                            }
+                            LabelText {
+                                visible: appRow.inclusiveActive && appRow.included
+                                text: (root.vpn.appSplitActive && appRow.liveSlot)
+                                    ? (qsTr("Active · ") + appRow.liveSlot.key.toUpperCase() + " (" + appRow.liveSlot.iface + ")")
+                                    : (qsTr("Waiting for ") + appRow.assignedCountry.toUpperCase() + qsTr(" tunnel"))
+                                color: (root.vpn.appSplitActive && appRow.liveSlot) ? Theme.cyan : Theme.yellow
+                                font.pixelSize: 10
+                                Layout.fillWidth: true
+                            }
                         }
                         LiquidComboBox {
                             visible: appRow.inclusiveActive

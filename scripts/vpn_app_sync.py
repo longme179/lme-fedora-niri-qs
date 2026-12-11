@@ -259,7 +259,8 @@ def adopt_running_apps(
             fname = _desktop_filename(app_id)
             if not fname:
                 continue
-            src = _find_system_desktop(fname, system_apps_dirs)
+            search_dirs = (Path.home() / '.local/share/applications', *system_apps_dirs)
+            src = _find_system_desktop(fname, search_dirs)
             binary = ''
             if src is not None:
                 try:

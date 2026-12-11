@@ -1415,9 +1415,10 @@ class TestVpnPlansJs(unittest.TestCase):
             self.MOD,
             "(() => ({"
             "  multi: helperCommand('multi-split-apply', {slots: [{key: 'jp', iface: 'tun0'}, {key: 'nl', iface: 'tun1', dns: '10.42.0.1'}], uid: 1000, failClosed: true, blockIpv6: true}),"
+            "  rec: helperCommand('reconcile', {uid: 1000}),"
             "  sync: appSyncCommand('/opt/shell/scripts/vpn_app_sync.py', '/opt/shell/scripts/lme-vpn-run', 'inclusive', {'steam.desktop': {enabled: true, country: 'nl'}}),"
             "  fetch: presetCommand('/opt/shell/scripts/vpn_presets.py', 'fetch', {provider: 'vpngate', limit: 25}),"
-            "  imp: presetCommand('/opt/shell/scripts/vpn_presets.py', 'import-preset', {provider: 'riseup', country: 'NL', location: 'Amsterdam'}),"
+            "  imp: presetCommand('/opt/shell/scripts/vpn_presets.py', 'import-preset', {provider: 'riseup', country: 'NL', location: 'Amsterdam', excludeHost: 'dead-1'}),"
             "  harden: inclusiveHardenArgs('11111111-1111-4111-8111-111111111111')"
             "}))()",
         )
@@ -1438,8 +1439,12 @@ class TestVpnPlansJs(unittest.TestCase):
             ["python3", "/opt/shell/scripts/vpn_presets.py", "fetch", "--provider", "vpngate", "--limit", "25"],
         )
         self.assertEqual(
+            res["rec"],
+            ["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn", "reconcile", "--uid", "1000"],
+        )
+        self.assertEqual(
             res["imp"],
-            ["python3", "/opt/shell/scripts/vpn_presets.py", "import-preset", "--provider", "riseup", "--country", "NL", "--location", "Amsterdam"],
+            ["python3", "/opt/shell/scripts/vpn_presets.py", "import-preset", "--provider", "riseup", "--country", "NL", "--exclude-host", "dead-1", "--location", "Amsterdam"],
         )
         self.assertEqual(
             res["harden"],

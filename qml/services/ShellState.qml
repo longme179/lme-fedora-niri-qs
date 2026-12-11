@@ -350,7 +350,7 @@ QtObject {
     function run(action, payload) {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
-        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnMultiSplitApply", "vpnAppSplitClear", "vpnWgStats"].includes(action)) closePanels();
+        if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnMultiSplitApply", "vpnAppSplitClear", "vpnWgStats", "vpnInstallHelper"].includes(action)) closePanels();
         if (backendDemo) {
             const applied = DemoSnapshot.apply(snapshot, action, payload);
             snapshot = applied.snapshot;

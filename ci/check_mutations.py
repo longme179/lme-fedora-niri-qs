@@ -235,6 +235,13 @@ MUTANTS = [
         "new": "        if (!t || !t.interface || !IFACE_RE.test(t.interface)) continue;",
         "test": "ci/unit/test_qml_js_logic.py",
     },
+    {
+        "name": "vpn_control.drop_reconcile_mode_check",
+        "file": "scripts/vpn_control.py",
+        "old": "    if mode not in ('inclusive', 'vpn-only'):",
+        "new": "    if False:",
+        "test": "ci/unit/test_vpn_control.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

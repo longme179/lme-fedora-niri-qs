@@ -413,6 +413,36 @@ class TestMultiCountrySplit(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 vpn_control._ensure_slice_cgroups(["missing/parent/app-lme_vpn_c_jp.slice"], cgroup_root=root)
 
+    def test_reconcile_computes_slots_from_settings_and_nm_tunnels(self):
+        settings = {
+            "vpnSplitMode": "inclusive",
+            "vpnDefaultCountry": "fr",
+            "vpnSplitFailClosed": False,
+            "vpnCountryPresets": [
+                {"countryCode": "FR", "profileUuid": "b645e119-62ae-42fa-824d-bad9a75512de", "label": "Paris, FR"},
+                {"countryCode": "TH", "profileUuid": "7557003c-c821-4fcb-a6aa-db03293c1729", "label": "Thailand"},
+            ],
+        }
+        active_vpns = [
+            {
+                "uuid": "b645e119-62ae-42fa-824d-bad9a75512de",
+                "name": "lme-riseup-fr-paris",
+                "kind": "vpn",
+                "interface": "wlo1",
+                "activeIp4": ["10.42.0.97/21"],
+                "activeDns": ["10.42.0.1"],
+            }
+        ]
+        dev_ips = {
+            "wlo1": ["10.52.59.171/24"],
+            "tun0": ["10.42.0.97/21"],
+        }
+        specs = vpn_control.compute_reconcile_slot_specs(settings, active_vpns, dev_ips)
+        self.assertEqual(specs, ["fr:tun0@10.42.0.1", "default:tun0@10.42.0.1"])
+
+        off_specs = vpn_control.compute_reconcile_slot_specs({**settings, "vpnSplitMode": "off"}, active_vpns, dev_ips)
+        self.assertEqual(off_specs, [])
+
 
 if __name__ == "__main__":
     unittest.main()

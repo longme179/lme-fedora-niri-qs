@@ -95,6 +95,21 @@ class TestVpnGateCsvParser(unittest.TestCase):
         self.assertEqual(by_cc["JP"]["bestHost"], "jp-fast")
         self.assertEqual(by_cc["JP"]["relayCount"], 2)
 
+    def test_select_vpngate_candidate_excludes_previous_dead_host(self):
+        relays = [
+            {"hostname": "dead-host-1", "countryCode": "TH", "score": 900, "_b64": ""},
+            {"hostname": "live-host-2", "countryCode": "TH", "score": 800, "_b64": ""},
+        ]
+        chosen = vpn_presets.select_vpngate_candidate(relays, exclude_host="dead-host-1", probe=lambda _r: True)
+        self.assertEqual(chosen["hostname"], "live-host-2")
+        # If probe rejects first live host, falls through to reachable one.
+        chosen2 = vpn_presets.select_vpngate_candidate(
+            relays,
+            exclude_host="",
+            probe=lambda r: r["hostname"] == "live-host-2",
+        )
+        self.assertEqual(chosen2["hostname"], "live-host-2")
+
 
 class TestRiseupParserAndBuilder(unittest.TestCase):
     SAMPLE_EIP = {

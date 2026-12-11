@@ -156,6 +156,9 @@ function helperCommand(subcmd, args) {
             if (isFinite(uid) && uid > 0) extra.push("--uid", String(uid));
             if (args.failClosed !== undefined) extra.push(args.failClosed ? "--fail-closed" : "--no-fail-closed");
             if (args.blockIpv6 !== undefined) extra.push(args.blockIpv6 ? "--block-ipv6" : "--no-block-ipv6");
+        } else if (cmd === "reconcile") {
+            const uid = parseInt(args.uid, 10);
+            if (isFinite(uid) && uid > 0) extra.push("--uid", String(uid));
         } else if (cmd === "wg-stats") {
             const iface = String(args.iface || "").trim();
             if (iface) extra.push("--iface", iface);
@@ -185,6 +188,7 @@ function presetCommand(scriptPath, subcmd, args) {
         argv.push("--provider", String(a.provider || "riseup"));
         if (a.country) argv.push("--country", String(a.country));
         if (a.host) argv.push("--host", String(a.host));
+        if (a.excludeHost) argv.push("--exclude-host", String(a.excludeHost));
         if (a.location) argv.push("--location", String(a.location));
     } else if (subcmd === "scan-folder") {
         argv.push("--dir", String(a.dir || ""));

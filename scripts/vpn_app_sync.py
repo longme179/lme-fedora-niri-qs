@@ -64,13 +64,18 @@ def extract_exec_binary(exec_line):
     idx = 0
     while idx < len(tokens):
         tok = tokens[idx]
-        if tok == 'env' or tok.endswith('/env'):
+        base = Path(tok).name.lower()
+        if base == 'env':
             idx += 1
+            continue
+        if base == 'lme-vpn-run':
+            # Skip `lme-vpn-run <country_slot>` wrapper prefix.
+            idx += 2
             continue
         if '=' in tok and not tok.startswith('/'):
             idx += 1
             continue
-        return Path(tok).name.lower()
+        return base
     return ''
 
 
@@ -178,7 +183,8 @@ def _scan_user_procs(uid=None):
                     ppid = int(line.split(':', 1)[1].strip())
             raw_cmd = (entry / 'cmdline').read_bytes()
             cmdline = [p.decode('utf-8', errors='replace') for p in raw_cmd.split(b'\x00') if p]
-            procs[pid] = {'ppid': ppid, 'comm': comm, 'cmdline': cmdline}
+            cgroup = (entry / 'cgroup').read_text(encoding='utf-8', errors='replace').strip()
+            procs[pid] = {'ppid': ppid, 'comm': comm, 'cmdline': cmdline, 'cgroup': cgroup}
         except (OSError, ValueError):
             continue
     return procs
@@ -217,6 +223,25 @@ def find_matching_pids(binary_name, procs):
             if child not in matched:
                 stack.append(child)
     return sorted(matched)
+
+
+def _is_chromium_network_service(info):
+    cmdline = info.get('cmdline') or []
+    return any('network.mojom.NetworkService' in str(arg) for arg in cmdline)
+
+
+def find_stale_network_service_pids(pids, procs, target_slice_suffix):
+    """Return Chromium/CEF NetworkService PIDs whose cgroup is moving slices so stale sockets/DNS flush cleanly."""
+    stale = []
+    suffix = str(target_slice_suffix or '').strip('/')
+    for pid in pids:
+        info = procs.get(pid)
+        if not info or not _is_chromium_network_service(info):
+            continue
+        cur_cg = str(info.get('cgroup') or '')
+        if suffix and suffix not in cur_cg:
+            stale.append(pid)
+    return stale
 
 
 def _move_pids_to_cgroup(pids, cgroup_dir):
@@ -259,7 +284,8 @@ def adopt_running_apps(
             fname = _desktop_filename(app_id)
             if not fname:
                 continue
-            src = _find_system_desktop(fname, system_apps_dirs)
+            search_dirs = (*system_apps_dirs, Path.home() / '.local/share/applications')
+            src = _find_system_desktop(fname, search_dirs)
             binary = ''
             if src is not None:
                 try:
@@ -275,10 +301,19 @@ def adopt_running_apps(
             if not pids:
                 continue
             slot = _normalize_slot(entry.get('country') or 'default')
-            target = app_slice / f'app-lme_vpn_c_{slot}.slice' / 'adopted.scope'
+            slice_name = f'app-lme_vpn_c_{slot}.slice'
+            target = app_slice / slice_name / 'adopted.scope'
+            stale_netsvc = find_stale_network_service_pids(pids, procs, slice_name)
             moved = _move_pids_to_cgroup(pids, target)
+            recycled = 0
+            for ns_pid in stale_netsvc:
+                try:
+                    os.kill(int(ns_pid), 15)  # SIGTERM: Chromium/CEF respawns NetworkService inside the new slice
+                    recycled += 1
+                except OSError:
+                    pass
             if moved:
-                adopted[fname] = {'slot': slot, 'pids': moved}
+                adopted[fname] = {'slot': slot, 'pids': moved, 'recycledNetworkService': recycled}
                 active_pids.update(pids)
 
     # Release any stale PIDs left inside `app-lme_vpn_c_*.slice/adopted.scope` that are no longer active.

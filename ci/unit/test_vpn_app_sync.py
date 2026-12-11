@@ -84,6 +84,10 @@ class TestProcessTreeAndExecExtraction(unittest.TestCase):
     def test_extracts_binary_name_and_collects_descendants(self):
         self.assertEqual(vpn_app_sync.extract_exec_binary("Exec=/usr/bin/steam %U"), "steam")
         self.assertEqual(vpn_app_sync.extract_exec_binary("Exec=env FOO=1 /usr/bin/firefox --new-window"), "firefox")
+        self.assertEqual(
+            vpn_app_sync.extract_exec_binary("Exec=/opt/lme-shell/scripts/lme-vpn-run fr /usr/bin/steam %U"),
+            "steam",
+        )
 
         # Fake process table: 100(steam) -> 101(steamwebhelper) -> 102(network); 200(bash) unrelated
         procs = {
@@ -94,6 +98,23 @@ class TestProcessTreeAndExecExtraction(unittest.TestCase):
         }
         matched = vpn_app_sync.find_matching_pids("steam", procs)
         self.assertEqual(matched, [100, 101, 102])
+
+    def test_recycles_only_moved_chromium_network_service_pids(self):
+        procs = {
+            100: {"comm": "steam", "cmdline": ["/usr/bin/steam"], "cgroup": "0::/.../app-lme_vpn_direct.scope"},
+            101: {
+                "comm": "steamwebhelper",
+                "cmdline": ["/proc/self/exe", "--utility-sub-type=network.mojom.NetworkService"],
+                "cgroup": "0::/.../app-lme_vpn_direct.scope",
+            },
+            102: {
+                "comm": "steamwebhelper",
+                "cmdline": ["/proc/self/exe", "--utility-sub-type=network.mojom.NetworkService"],
+                "cgroup": "0::/.../app-lme_vpn_c_fr.slice/adopted.scope",
+            },
+        }
+        stale = vpn_app_sync.find_stale_network_service_pids([100, 101, 102], procs, "app-lme_vpn_c_fr.slice")
+        self.assertEqual(stale, [101])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -523,6 +524,56 @@ def _import_ovpn_text(ovpn_text, friendly_name):
         return _nmcli_import_and_harden('openvpn', ovpn_path, friendly_name)
 
 
+def _probe_ovpn_tcp_reachable(relay, timeout=2.0):
+    """Best-effort TCP connect probe for VPNGate relays so Refresh skips offline volunteer nodes."""
+    b64 = str(relay.get('_b64') or '').strip()
+    if not b64:
+        return True
+    try:
+        ovpn = base64.b64decode(b64).decode('utf-8', errors='replace')
+    except Exception:
+        return False
+    proto = 'udp'
+    remote_ip = ''
+    remote_port = 0
+    for raw_line in ovpn.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or line.startswith(';'):
+            continue
+        parts = line.split()
+        head = parts[0].lower()
+        if head == 'proto' and len(parts) >= 2:
+            proto = parts[1].lower()
+        elif head == 'remote' and len(parts) >= 3 and parts[2].isdigit():
+            remote_ip = parts[1]
+            remote_port = int(parts[2])
+            if len(parts) >= 4:
+                proto = parts[3].lower()
+            break
+    if not remote_ip or not remote_port or not proto.startswith('tcp'):
+        return True
+    try:
+        with socket.create_connection((remote_ip, remote_port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def select_vpngate_candidate(candidates, *, exclude_host='', probe=None):
+    """Pick the highest-ranked reachable VPNGate relay, skipping `exclude_host` when alternatives exist."""
+    if not candidates:
+        raise ValueError('No VPNGate relays available.')
+    ex = str(exclude_host or '').strip().lower()
+    pool = [r for r in candidates if str(r.get('hostname') or '').strip().lower() != ex] if ex else list(candidates)
+    if not pool:
+        pool = list(candidates)
+    checker = _probe_ovpn_tcp_reachable if probe is None else probe
+    for relay in pool[:6]:
+        if checker(relay):
+            return relay
+    return pool[0]
+
+
 def _import_preset(args):
     if args.provider == 'vpngate':
         raw_csv = _http_get_text(VPNGATE_API_URL, timeout=15)
@@ -534,7 +585,7 @@ def _import_preset(args):
                 candidates = exact
         if not candidates:
             raise ValueError(f'No VPNGate relays available for country {args.country!r}.')
-        chosen = candidates[0]
+        chosen = candidates[0] if args.host else select_vpngate_candidate(candidates, exclude_host=args.exclude_host)
         raw_ovpn = base64.b64decode(chosen['_b64']).decode('utf-8', errors='replace')
         cc = chosen['countryCode']
         short_host = _SAFE_NAME_RE.sub('', chosen['hostname'])[:18] or chosen['ip'].replace('.', '')
@@ -641,6 +692,7 @@ def build_parser():
     imp.add_argument('--provider', choices=('vpngate', 'riseup'), required=True)
     imp.add_argument('--country', default='')
     imp.add_argument('--host', default='')
+    imp.add_argument('--exclude-host', default='')
     imp.add_argument('--location', default='')
 
     sc = sub.add_parser('scan-folder')

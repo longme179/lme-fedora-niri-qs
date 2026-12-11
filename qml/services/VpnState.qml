@@ -22,6 +22,8 @@ QtObject {
     property CommandRunner actionTools: CommandRunner { id: actionRunner }
     property bool refreshing: false
     property var pendingRefreshCallbacks: []
+    property string _lastAppSyncSig: ""
+    property bool _autoReconcileBusy: false
 
     signal presetsMerged(var items)
 
@@ -39,7 +41,7 @@ QtObject {
         },
         helperInstalled: false,
         helperVersion: 0,
-        expectedHelperVersion: 3,
+        expectedHelperVersion: 4,
         helperOutdated: false,
         killSwitchActive: false,
         killSwitchMode: "off",
@@ -59,7 +61,7 @@ QtObject {
         "vpnTailscaleToggle", "vpnTailscaleExitNode", "vpnTailscaleOptions",
         "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats",
         "vpnPresetsFetch", "vpnPresetImport", "vpnPresetRefresh", "vpnFolderScan", "vpnFolderImport",
-        "vpnCountryConnect", "vpnMultiSplitApply", "vpnSyncApps"
+        "vpnCountryConnect", "vpnMultiSplitApply", "vpnSyncApps", "vpnReconcile", "vpnInstallHelper"
     ]
 
     function handles(action) {
@@ -100,6 +102,58 @@ QtObject {
         interval: 600
         repeat: false
         onTriggered: root.refresh()
+    }
+
+    property Timer autoSyncTimer: Timer {
+        interval: 450
+        repeat: false
+        onTriggered: root.autoSyncNow()
+    }
+
+    onPreferencesChanged: {
+        if (initialized && !demo) autoSyncTimer.restart();
+    }
+
+    function autoSyncNow() {
+        if (!initialized || demo) return;
+        const mode = String(preferences.vpnSplitMode || "off");
+        const routes = preferences.vpnAppRoutes || ({});
+        const sig = JSON.stringify({m: mode, r: routes});
+        if (sig !== _lastAppSyncSig) {
+            _lastAppSyncSig = sig;
+            runAppSync(mode, routes, null);
+        }
+        // Live shell auto-reconciles kernel rules silently when v4 helper (with scoped Polkit rule) is installed.
+        if (!settingsApp && section.ready && section.helperInstalled && !section.helperOutdated && !_autoReconcileBusy) {
+            const desired = (mode === "inclusive" || mode === "vpn-only")
+                ? VpnModel.buildActiveCountrySlots(
+                    section.activeTunnels || [],
+                    preferences.vpnCountryPresets || [],
+                    preferences.vpnDefaultCountry || ""
+                )
+                : [];
+            const active = Array.isArray(section.activeSlots) ? section.activeSlots : [];
+            const desiredFailClosed = !!preferences.vpnSplitFailClosed;
+            let mismatch = (desired.length > 0 && !section.appSplitActive)
+                || (desired.length === 0 && section.appSplitActive && section.appSplitMode === "inclusive")
+                || (desired.length !== active.length)
+                || (desired.length > 0 && !!section.appSplitFailClosed !== desiredFailClosed);
+            if (!mismatch && desired.length > 0) {
+                for (let i = 0; i < desired.length; i++) {
+                    const want = desired[i];
+                    const found = active.find(a => a && a.key === want.key && a.iface === want.iface);
+                    if (!found) { mismatch = true; break; }
+                }
+            }
+            if (mismatch) {
+                _autoReconcileBusy = true;
+                const argv = VpnPlans.helperCommand("reconcile", {uid: root.userUid});
+                actionRunner.dispatch("pkexec", argv, 25000, 65536, () => {
+                    _autoReconcileBusy = false;
+                    refresh();
+                });
+            }
+        }
     }
 
     onInitializedChanged: {
@@ -293,19 +347,43 @@ QtObject {
         if (action === "vpnSyncApps") {
             const mode = req.mode !== undefined ? String(req.mode) : String(preferences.vpnSplitMode || "off");
             const routes = req.routes !== undefined ? req.routes : (preferences.vpnAppRoutes || ({}));
+            _lastAppSyncSig = JSON.stringify({m: mode, r: routes});
             runAppSync(mode, routes, (ok, msg) => done(ok, msg));
+            return;
+        }
+        if (action === "vpnReconcile") {
+            const argv = VpnPlans.helperCommand("reconcile", {uid: root.userUid});
+            actionRunner.dispatch("pkexec", argv, 30000, 65536, (ok, _out, err) => {
+                runAppSync(String(preferences.vpnSplitMode || "off"), preferences.vpnAppRoutes || ({}), (_okSync, syncMsg) => {
+                    refresh(() => done(ok, ok ? ("VPN routes synced" + (syncMsg ? " · " + syncMsg : "")) : (err || "Failed to reconcile VPN routes")));
+                });
+            });
+            return;
+        }
+        if (action === "vpnInstallHelper") {
+            const script = Quickshell.shellPath("scripts/install-vpn-helper.sh");
+            actionRunner.dispatch("pkexec", ["pkexec", "bash", script, "--install"], 60000, 65536, (ok, _out, err) => {
+                refresh(() => done(ok, ok ? "VPN helper v4 installed and configured" : (err || "Helper installation cancelled or failed")));
+            });
             return;
         }
         if (action === "vpnPresetRefresh") {
             const provider = String(req.provider || "vpngate").toLowerCase();
             const oldUuid = String(req.oldUuid || "").trim();
             const oldId = String(req.id || "").trim();
+            const oldProf = (section.profiles || []).find(p => p && p.uuid === oldUuid);
+            let excludeHost = String(req.excludeHost || "").trim();
+            if (!excludeHost && oldProf && oldProf.name) {
+                const m = /^lme-vpngate-[a-z]{2}-(.+)$/i.exec(oldProf.name);
+                if (m) excludeHost = m[1];
+            }
             const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "import-preset", {
                 provider: provider,
                 country: req.country || "",
+                excludeHost: excludeHost,
                 location: req.location || ""
             });
-            actionRunner.dispatch("python3", argv, 35000, 131072, (ok, out, err) => {
+            actionRunner.dispatch("python3", argv, 40000, 131072, (ok, out, err) => {
                 if (!ok || !out) {
                     refresh(() => done(false, err || "Failed to fetch a fresh relay"));
                     return;
@@ -329,11 +407,19 @@ QtObject {
                     refresh(() => done(false, "Invalid relay refresh response: " + e));
                     return;
                 }
-                const finishRefreshImport = () => refresh(() => done(true, "Refreshed relay: " + (imported ? imported.label : provider)));
+                const afterDelete = () => {
+                    if (imported && imported.profileUuid) {
+                        actionRunner.dispatch("nmcli", ["nmcli", "connection", "up", "uuid", imported.profileUuid], 25000, 65536, (okUp, _uOut, uErr) => {
+                            refresh(() => done(okUp, okUp ? ("Refreshed & connected: " + imported.label) : ("Refreshed preset, connect failed: " + (uErr || "timeout"))));
+                        });
+                    } else {
+                        refresh(() => done(true, "Refreshed relay"));
+                    }
+                };
                 if (oldUuid && (!imported || oldUuid !== imported.profileUuid)) {
-                    actionRunner.dispatch("nmcli", VpnPlans.deleteArgs(oldUuid), 15000, 65536, () => finishRefreshImport());
+                    actionRunner.dispatch("nmcli", VpnPlans.deleteArgs(oldUuid), 15000, 65536, () => afterDelete());
                 } else {
-                    finishRefreshImport();
+                    afterDelete();
                 }
             });
             return;
@@ -780,7 +866,7 @@ QtObject {
             },
             helperInstalled: !!hs.helperInstalled,
             helperVersion: Number(hs.helperVersion || 0),
-            expectedHelperVersion: Number(hs.expectedHelperVersion || 3),
+            expectedHelperVersion: Number(hs.expectedHelperVersion || 4),
             helperOutdated: !!hs.helperOutdated,
             killSwitchActive: !!hs.killSwitchActive,
             killSwitchMode: hs.killSwitchMode || (hs.killSwitchActive ? (section.killSwitchMode !== "off" ? section.killSwitchMode : "allow-lan") : "off"),
@@ -795,6 +881,7 @@ QtObject {
         };
         refreshing = false;
         flushRefreshCallbacks(!state.error, state.error || "VPN status refreshed");
+        if (initialized && !demo) autoSyncTimer.restart();
     }
 
     function flushRefreshCallbacks(ok, message) {

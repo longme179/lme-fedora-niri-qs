@@ -9,6 +9,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import shutil
 import stat
@@ -18,7 +19,7 @@ import tempfile
 import time
 
 HELPER_PATH = Path('/usr/local/libexec/lme-shell-vpn')
-HELPER_VERSION = 3
+HELPER_VERSION = 4
 STATE_DIR = Path('/run/lme-shell-vpn')
 STATE_PATH = STATE_DIR / 'state.json'
 _HELPER_TRUST_CACHE = {}
@@ -34,6 +35,8 @@ _MULTI_RULE_PRIO_BASE = 4800
 _MULTI_TABLE_BASE = 51830
 _EXCLUDED_UPLINK_EXACT = frozenset({'lo', 'tailscale0'})
 _EXCLUDED_UPLINK_PREFIXES = ('tun', 'tap', 'wg')
+_PHYSICAL_IFACE_RE = re.compile(r'^(lo|wl|en|eth|eno|ens|enp|br|virbr|docker|podman)')
+_CC_TOKEN_RE = re.compile(r'^[A-Z]{2}$')
 
 
 def trusted_helper(path=HELPER_PATH, *, fresh=False):
@@ -454,22 +457,43 @@ def _read_installed_helper_version(path=HELPER_PATH):
     return int(match.group(1)) if match else 0
 
 
+def _ip_rule_has_split_mark():
+    ip_bin = shutil.which('ip')
+    if not ip_bin:
+        return False
+    try:
+        res = _run([ip_bin, 'rule', 'show'])
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if res.returncode != 0:
+        return False
+    return bool(re.search(r'\bfwmark\s+0x1e(?:000|10[0-9a-f])\b', res.stdout, re.I))
+
+
 def _status():
     nft_bin = shutil.which('nft')
     wg_bin = shutil.which('wg')
     state = _read_state()
     installed = trusted_helper()
     installed_ver = _read_installed_helper_version() if installed else 0
+    if os.geteuid() == 0:
+        ks_active = _table_exists(nft_bin, 'lme_vpn')
+        split_active = _table_exists(nft_bin, 'lme_vpn_split')
+    else:
+        # `nft list table` requires CAP_NET_ADMIN; unprivileged callers check root-owned state.json
+        # plus world-readable `ip rule show` so UI status is accurate without root.
+        ks_active = state['killSwitchMode'] != 'off'
+        split_active = state['appSplitMode'] != 'off' and _ip_rule_has_split_mark()
     return {
         'helperPath': str(HELPER_PATH),
         'helperInstalled': installed,
         'helperVersion': installed_ver,
         'expectedHelperVersion': HELPER_VERSION,
         'helperOutdated': bool(installed and installed_ver < HELPER_VERSION),
-        'killSwitchActive': _table_exists(nft_bin, 'lme_vpn'),
+        'killSwitchActive': ks_active,
         'killSwitchMode': state['killSwitchMode'],
         'allowTailscale': bool(state['allowTailscale']),
-        'appSplitActive': _table_exists(nft_bin, 'lme_vpn_split'),
+        'appSplitActive': split_active,
         'appSplitMode': state['appSplitMode'],
         'appSplitIface': state['appSplitIface'],
         'appSplitSlots': state['appSplitSlots'] if isinstance(state['appSplitSlots'], list) else [],
@@ -742,6 +766,229 @@ def _apply_multi_split(raw_specs, uid, *, fail_closed=False, block_ipv6=True, au
     }
 
 
+def _is_physical_uplink(iface):
+    dev = str(iface or '').strip()
+    return not dev or bool(_PHYSICAL_IFACE_RE.match(dev))
+
+
+def _resolve_vpn_iface(vpn, dev_ips, used):
+    cur = str(vpn.get('interface') or '').strip()
+    if vpn.get('kind') == 'wireguard' and cur and not _is_physical_uplink(cur):
+        return cur
+    if cur and not _is_physical_uplink(cur) and cur != 'tailscale0':
+        return cur
+    want_ips = [str(ip).split('/')[0] for ip in (vpn.get('activeIp4') or []) if ip]
+    for dev, ip_list in (dev_ips or {}).items():
+        if _is_physical_uplink(dev) or dev == 'tailscale0':
+            continue
+        dev_hosts = {str(ip).split('/')[0] for ip in (ip_list or [])}
+        if any(w in dev_hosts for w in want_ips):
+            return dev
+    for dev in (dev_ips or {}):
+        if dev not in used and re.match(r'^(tun|tap|ppp|vpn)[0-9A-Za-z_-]*$', dev):
+            return dev
+    return ''
+
+
+def _pick_ipv4_dns(dns_list):
+    for raw in dns_list or []:
+        try:
+            addr = ipaddress.IPv4Address(str(raw).strip())
+            if not addr.is_loopback and not addr.is_unspecified:
+                return str(addr)
+        except ValueError:
+            continue
+    return _DEFAULT_DNS
+
+
+def _infer_cc_from_vpn_name(name):
+    tokens = [t for t in re.split(r'[^A-Za-z0-9]+', str(name or '')) if t]
+    for tok in tokens:
+        up = tok.upper()
+        if _CC_TOKEN_RE.fullmatch(up) and up not in ('WG', 'NM', 'IP', 'UP', 'TO'):
+            return 'gb' if up == 'UK' else up.lower()
+    return ''
+
+
+def compute_reconcile_slot_specs(settings, active_vpns, dev_ips):
+    """Compute deterministic `<key>:<iface>@<dns>` slot specs from user settings and active NM tunnels."""
+    if not isinstance(settings, dict):
+        return []
+    mode = str(settings.get('vpnSplitMode') or 'off').strip()
+    if mode not in ('inclusive', 'vpn-only'):
+        return []
+
+    presets = settings.get('vpnCountryPresets')
+    preset_by_uuid = {}
+    if isinstance(presets, list):
+        for p in presets:
+            if isinstance(p, dict) and p.get('profileUuid'):
+                preset_by_uuid[str(p['profileUuid']).strip().lower()] = p
+
+    slots = []
+    seen_keys = set()
+    used_ifaces = set()
+    for vpn in active_vpns or []:
+        if not isinstance(vpn, dict):
+            continue
+        iface = _resolve_vpn_iface(vpn, dev_ips, used_ifaces)
+        if not iface or _is_physical_uplink(iface) or not _IFACE_RE.fullmatch(iface):
+            continue
+        used_ifaces.add(iface)
+        uuid = str(vpn.get('uuid') or '').strip().lower()
+        preset = preset_by_uuid.get(uuid)
+        cc = str((preset or {}).get('countryCode') or '').strip().lower()
+        if not cc:
+            cc = _infer_cc_from_vpn_name(vpn.get('name') or '')
+        if not cc or not _SLOT_KEY_RE.fullmatch(cc) or cc in seen_keys:
+            continue
+        seen_keys.add(cc)
+        dns = _pick_ipv4_dns(vpn.get('activeDns') or [])
+        slots.append((cc, iface, dns))
+
+    if not slots:
+        return []
+
+    def_cc = str(settings.get('vpnDefaultCountry') or '').strip().lower()
+    def_entry = next((s for s in slots if s[0] == def_cc), None) or slots[0]
+    if 'default' not in seen_keys:
+        slots.append(('default', def_entry[1], def_entry[2]))
+    return [f'{k}:{iface}@{dns}' for k, iface, dns in slots]
+
+
+def _discover_reconcile_uid(cli_uid=None):
+    if cli_uid is not None:
+        return resolve_uid(cli_uid)
+    pkexec_raw = str(os.environ.get('PKEXEC_UID') or '').strip()
+    if pkexec_raw.isdigit() and int(pkexec_raw) > 0:
+        return int(pkexec_raw)
+    state = _read_state()
+    if int(state.get('appSplitUid') or 0) > 0:
+        return int(state['appSplitUid'])
+    # Scan desktop user accounts (uid >= 1000) for an lme-shell settings.json with inclusive mode.
+    for entry in pwd.getpwall():
+        if entry.pw_uid < 1000 or entry.pw_uid >= 65534:
+            continue
+        cfg = Path(entry.pw_dir) / '.config/lme-shell/settings.json'
+        try:
+            if cfg.is_file() and not cfg.is_symlink() and cfg.stat().st_size <= 1048576:
+                data = json.loads(cfg.read_text(encoding='utf-8'))
+                if isinstance(data, dict) and data.get('vpnSplitMode') in ('inclusive', 'vpn-only'):
+                    return entry.pw_uid
+        except (OSError, json.JSONDecodeError):
+            continue
+    return 0
+
+
+def _query_live_nm_vpns_and_devs():
+    nmcli = shutil.which('nmcli')
+    ip_bin = shutil.which('ip')
+    dev_ips = {}
+    if ip_bin:
+        res = _run([ip_bin, '-j', '-4', 'addr', 'show'])
+        if res.returncode == 0 and res.stdout.strip():
+            try:
+                for item in json.loads(res.stdout):
+                    name = str(item.get('ifname') or '').strip()
+                    if not name:
+                        continue
+                    ips = [
+                        f"{ai['local']}/{ai.get('prefixlen', 32)}"
+                        for ai in (item.get('addr_info') or [])
+                        if ai.get('family') == 'inet' and ai.get('local')
+                    ]
+                    if ips:
+                        dev_ips[name] = ips
+            except json.JSONDecodeError:
+                pass
+    active_vpns = []
+    if nmcli:
+        res = _run([nmcli, '-t', '-f', 'UUID,TYPE,NAME,DEVICE,STATE', 'connection', 'show', '--active'])
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                parts = line.split(':')
+                if len(parts) < 5:
+                    continue
+                uuid, ctype, cname, dev, state = parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip(), parts[4].strip()
+                if ctype not in ('vpn', 'wireguard') or state != 'activated':
+                    continue
+                det = _run([nmcli, '-t', '-m', 'multiline', '-f', 'IP4.ADDRESS,IP4.DNS', 'connection', 'show', 'uuid', uuid])
+                act_ips = []
+                act_dns = []
+                if det.returncode == 0:
+                    for dline in det.stdout.splitlines():
+                        if ':' not in dline:
+                            continue
+                        k, v = dline.split(':', 1)
+                        v = v.strip()
+                        if not v:
+                            continue
+                        if k.startswith('IP4.ADDRESS'):
+                            act_ips.append(v)
+                        elif k.startswith('IP4.DNS'):
+                            act_dns.append(v)
+                active_vpns.append({
+                    'uuid': uuid,
+                    'name': cname,
+                    'kind': ctype,
+                    'interface': '' if dev == '--' else dev,
+                    'activeIp4': act_ips,
+                    'activeDns': act_dns,
+                })
+    return active_vpns, dev_ips
+
+
+def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
+    uid = _discover_reconcile_uid(cli_uid)
+    if uid <= 0:
+        return {'ok': True, 'dryRun': bool(dry_run), 'action': 'noop', 'reason': 'no_inclusive_user'}
+
+    if settings_path:
+        cfg_path = Path(settings_path)
+    else:
+        cfg_path = Path(pwd.getpwuid(uid).pw_dir) / '.config/lme-shell/settings.json'
+
+    settings = {}
+    try:
+        if cfg_path.is_file() and not cfg_path.is_symlink() and cfg_path.stat().st_size <= 1048576:
+            parsed = json.loads(cfg_path.read_text(encoding='utf-8'))
+            if isinstance(parsed, dict):
+                settings = parsed
+    except (OSError, json.JSONDecodeError):
+        settings = {}
+
+    active_vpns, dev_ips = _query_live_nm_vpns_and_devs()
+    specs = compute_reconcile_slot_specs(settings, active_vpns, dev_ips)
+    fail_closed = bool(settings.get('vpnSplitFailClosed', False))
+
+    if not specs:
+        state = _read_state()
+        nft_bin = shutil.which('nft')
+        if state.get('appSplitMode') != 'off' or _table_exists(nft_bin, 'lme_vpn_split'):
+            if dry_run:
+                return {'ok': True, 'dryRun': True, 'action': 'clear', 'uid': uid, 'specs': []}
+            res = _clear_split(dry_run=False)
+            return {**res, 'action': 'cleared', 'uid': uid}
+        return {'ok': True, 'dryRun': bool(dry_run), 'action': 'noop', 'uid': uid, 'specs': []}
+
+    # Fast no-op when already in exact sync.
+    state = _read_state()
+    nft_bin = shutil.which('nft')
+    cur_slots = state.get('appSplitSlots') if isinstance(state.get('appSplitSlots'), list) else []
+    cur_specs = [f"{s.get('key')}:{s.get('iface')}@{s.get('dns') or _DEFAULT_DNS}" for s in cur_slots]
+    if (
+        not dry_run
+        and _table_exists(nft_bin, 'lme_vpn_split')
+        and cur_specs == specs
+        and int(state.get('appSplitUid') or 0) == uid
+        and bool(state.get('appSplitFailClosed')) == fail_closed
+    ):
+        return {'ok': True, 'dryRun': False, 'action': 'noop', 'uid': uid, 'slots': cur_slots, 'appSplitActive': True}
+
+    res = _apply_multi_split(specs, uid, fail_closed=fail_closed, block_ipv6=True, dry_run=dry_run)
+    return {**res, 'action': 'applied'}
+
+
 def _iface_down(iface, dry_run=False):
     iface_clean = validate_iface(iface)
     state = _read_state()
@@ -881,6 +1128,11 @@ def build_parser():
     sp_down.add_argument('--iface', required=True)
     sp_down.add_argument('--dry-run', action='store_true')
 
+    rec = sub.add_parser('reconcile')
+    rec.add_argument('--uid', type=int, default=None)
+    rec.add_argument('--settings-path', default='')
+    rec.add_argument('--dry-run', action='store_true')
+
     wg = sub.add_parser('wg-stats')
     wg.add_argument('--iface', default='')
     wg.add_argument('--dry-run', action='store_true')
@@ -940,6 +1192,8 @@ def main():
             )
         elif args.cmd == 'split-iface-down':
             result = _iface_down(args.iface, dry_run=args.dry_run)
+        elif args.cmd == 'reconcile':
+            result = _reconcile(cli_uid=args.uid, settings_path=args.settings_path or None, dry_run=args.dry_run)
         elif args.cmd == 'wg-stats':
             result = _wg_stats(args.iface, args.dry_run)
         else:

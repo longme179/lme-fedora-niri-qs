@@ -57,6 +57,8 @@ GlassPanel {
         || !!ShellState.pendingActions.vpnDisconnectAll
         || !!ShellState.pendingActions.vpnCountryConnect
         || !!ShellState.pendingActions.vpnMultiSplitApply
+        || !!ShellState.pendingActions.vpnReconcile
+        || !!ShellState.pendingActions.vpnInstallHelper
         || !!ShellState.pendingActions.vpnTailscaleToggle
         || !!ShellState.pendingActions.vpnTailscaleExitNode
 

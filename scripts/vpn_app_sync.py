@@ -64,13 +64,18 @@ def extract_exec_binary(exec_line):
     idx = 0
     while idx < len(tokens):
         tok = tokens[idx]
-        if tok == 'env' or tok.endswith('/env'):
+        base = Path(tok).name.lower()
+        if base == 'env':
             idx += 1
+            continue
+        if base == 'lme-vpn-run':
+            # Skip `lme-vpn-run <country_slot>` wrapper prefix.
+            idx += 2
             continue
         if '=' in tok and not tok.startswith('/'):
             idx += 1
             continue
-        return Path(tok).name.lower()
+        return base
     return ''
 
 
@@ -259,7 +264,7 @@ def adopt_running_apps(
             fname = _desktop_filename(app_id)
             if not fname:
                 continue
-            search_dirs = (Path.home() / '.local/share/applications', *system_apps_dirs)
+            search_dirs = (*system_apps_dirs, Path.home() / '.local/share/applications')
             src = _find_system_desktop(fname, search_dirs)
             binary = ''
             if src is not None:

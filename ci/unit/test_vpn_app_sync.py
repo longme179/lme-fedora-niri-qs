@@ -84,6 +84,10 @@ class TestProcessTreeAndExecExtraction(unittest.TestCase):
     def test_extracts_binary_name_and_collects_descendants(self):
         self.assertEqual(vpn_app_sync.extract_exec_binary("Exec=/usr/bin/steam %U"), "steam")
         self.assertEqual(vpn_app_sync.extract_exec_binary("Exec=env FOO=1 /usr/bin/firefox --new-window"), "firefox")
+        self.assertEqual(
+            vpn_app_sync.extract_exec_binary("Exec=/opt/lme-shell/scripts/lme-vpn-run fr /usr/bin/steam %U"),
+            "steam",
+        )
 
         # Fake process table: 100(steam) -> 101(steamwebhelper) -> 102(network); 200(bash) unrelated
         procs = {

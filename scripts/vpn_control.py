@@ -457,22 +457,43 @@ def _read_installed_helper_version(path=HELPER_PATH):
     return int(match.group(1)) if match else 0
 
 
+def _ip_rule_has_split_mark():
+    ip_bin = shutil.which('ip')
+    if not ip_bin:
+        return False
+    try:
+        res = _run([ip_bin, 'rule', 'show'])
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if res.returncode != 0:
+        return False
+    return bool(re.search(r'\bfwmark\s+0x1e(?:000|10[0-9a-f])\b', res.stdout, re.I))
+
+
 def _status():
     nft_bin = shutil.which('nft')
     wg_bin = shutil.which('wg')
     state = _read_state()
     installed = trusted_helper()
     installed_ver = _read_installed_helper_version() if installed else 0
+    if os.geteuid() == 0:
+        ks_active = _table_exists(nft_bin, 'lme_vpn')
+        split_active = _table_exists(nft_bin, 'lme_vpn_split')
+    else:
+        # `nft list table` requires CAP_NET_ADMIN; unprivileged callers check root-owned state.json
+        # plus world-readable `ip rule show` so UI status is accurate without root.
+        ks_active = state['killSwitchMode'] != 'off'
+        split_active = state['appSplitMode'] != 'off' and _ip_rule_has_split_mark()
     return {
         'helperPath': str(HELPER_PATH),
         'helperInstalled': installed,
         'helperVersion': installed_ver,
         'expectedHelperVersion': HELPER_VERSION,
         'helperOutdated': bool(installed and installed_ver < HELPER_VERSION),
-        'killSwitchActive': _table_exists(nft_bin, 'lme_vpn'),
+        'killSwitchActive': ks_active,
         'killSwitchMode': state['killSwitchMode'],
         'allowTailscale': bool(state['allowTailscale']),
-        'appSplitActive': _table_exists(nft_bin, 'lme_vpn_split'),
+        'appSplitActive': split_active,
         'appSplitMode': state['appSplitMode'],
         'appSplitIface': state['appSplitIface'],
         'appSplitSlots': state['appSplitSlots'] if isinstance(state['appSplitSlots'], list) else [],

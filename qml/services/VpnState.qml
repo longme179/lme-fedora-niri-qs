@@ -38,6 +38,9 @@ QtObject {
             openvpn3: VpnModel.parseOptionalCliStatus("openvpn3", "")
         },
         helperInstalled: false,
+        helperVersion: 0,
+        expectedHelperVersion: 3,
+        helperOutdated: false,
         killSwitchActive: false,
         killSwitchMode: "off",
         allowTailscale: true,
@@ -55,8 +58,8 @@ QtObject {
         "vpnImport", "vpnDelete", "vpnSetAutoconnect", "vpnApplySplit",
         "vpnTailscaleToggle", "vpnTailscaleExitNode", "vpnTailscaleOptions",
         "vpnKillSwitch", "vpnAppSplitApply", "vpnAppSplitClear", "vpnWgStats",
-        "vpnPresetsFetch", "vpnPresetImport", "vpnFolderScan", "vpnFolderImport",
-        "vpnCountryConnect", "vpnMultiSplitApply"
+        "vpnPresetsFetch", "vpnPresetImport", "vpnPresetRefresh", "vpnFolderScan", "vpnFolderImport",
+        "vpnCountryConnect", "vpnMultiSplitApply", "vpnSyncApps"
     ]
 
     function handles(action) {
@@ -276,8 +279,62 @@ QtObject {
                 blockIpv6: true
             });
             actionRunner.dispatch("pkexec", argv, 30000, 65536, (ok, _out, err) => {
-                if (ok) section = Object.assign({}, section, {appSplitMode: "inclusive", appSplitFailClosed: failClosed, activeSlots: slots});
-                refresh(() => done(ok, ok ? ("Multi-country app routing applied (" + slots.length + " slots)") : (err || "Failed to apply multi-country app rules")));
+                if (ok) {
+                    section = Object.assign({}, section, {appSplitMode: "inclusive", appSplitFailClosed: failClosed, activeSlots: slots});
+                    runAppSync("inclusive", preferences.vpnAppRoutes || ({}), (_okSync, syncMsg) => {
+                        refresh(() => done(true, "Multi-country app routing applied (" + slots.length + " slots)" + (syncMsg ? " · " + syncMsg : "")));
+                    });
+                } else {
+                    refresh(() => done(false, err || "Failed to apply multi-country app rules"));
+                }
+            });
+            return;
+        }
+        if (action === "vpnSyncApps") {
+            const mode = req.mode !== undefined ? String(req.mode) : String(preferences.vpnSplitMode || "off");
+            const routes = req.routes !== undefined ? req.routes : (preferences.vpnAppRoutes || ({}));
+            runAppSync(mode, routes, (ok, msg) => done(ok, msg));
+            return;
+        }
+        if (action === "vpnPresetRefresh") {
+            const provider = String(req.provider || "vpngate").toLowerCase();
+            const oldUuid = String(req.oldUuid || "").trim();
+            const oldId = String(req.id || "").trim();
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "import-preset", {
+                provider: provider,
+                country: req.country || "",
+                location: req.location || ""
+            });
+            actionRunner.dispatch("python3", argv, 35000, 131072, (ok, out, err) => {
+                if (!ok || !out) {
+                    refresh(() => done(false, err || "Failed to fetch a fresh relay"));
+                    return;
+                }
+                let imported = null;
+                try {
+                    const parsed = JSON.parse(String(out));
+                    if (parsed && parsed.uuid) {
+                        imported = {
+                            id: oldId || (provider + "-" + String(parsed.countryCode || "xx").toLowerCase() + "-" + parsed.uuid.slice(0, 8)),
+                            countryCode: parsed.countryCode || "",
+                            countryName: parsed.countryName || parsed.countryCode || "",
+                            label: parsed.label || parsed.name || parsed.countryCode,
+                            source: provider,
+                            profileUuid: parsed.uuid,
+                            pinned: req.pinned !== false
+                        };
+                        presetsMerged([imported]);
+                    }
+                } catch (e) {
+                    refresh(() => done(false, "Invalid relay refresh response: " + e));
+                    return;
+                }
+                const finishRefreshImport = () => refresh(() => done(true, "Refreshed relay: " + (imported ? imported.label : provider)));
+                if (oldUuid && (!imported || oldUuid !== imported.profileUuid)) {
+                    actionRunner.dispatch("nmcli", VpnPlans.deleteArgs(oldUuid), 15000, 65536, () => finishRefreshImport());
+                } else {
+                    finishRefreshImport();
+                }
             });
             return;
         }
@@ -423,8 +480,12 @@ QtObject {
         if (action === "vpnAppSplitClear") {
             const argv = VpnPlans.helperCommand("split-clear", []);
             actionRunner.dispatch("pkexec", argv, 30000, 65536, (ok, _out, err) => {
-                if (ok) section = Object.assign({}, section, {appSplitMode: "off"});
-                refresh(() => done(ok, ok ? "Per-app split rules cleared" : (err || "Failed to clear per-app split rules")));
+                if (ok) {
+                    section = Object.assign({}, section, {appSplitMode: "off", activeSlots: []});
+                    runAppSync("off", ({}), () => refresh(() => done(true, "Per-app split rules cleared")));
+                } else {
+                    refresh(() => done(false, err || "Failed to clear per-app split rules"));
+                }
             });
             return;
         }
@@ -442,6 +503,29 @@ QtObject {
             return;
         }
         done(false, "Unknown VPN action: " + action);
+    }
+
+    function runAppSync(mode, appRoutes, finish) {
+        const argv = VpnPlans.appSyncCommand(
+            Quickshell.shellPath("scripts/vpn_app_sync.py"),
+            Quickshell.shellPath("scripts/lme-vpn-run"),
+            mode,
+            appRoutes
+        );
+        actionRunner.dispatch("python3", argv, 10000, 65536, (ok, out, err) => {
+            if (!ok) {
+                if (finish) finish(false, err || "App sync failed");
+                return;
+            }
+            let summary = "Apps synced";
+            try {
+                const d = JSON.parse(String(out || "{}"));
+                const w = Array.isArray(d.wrapped) ? d.wrapped.length : 0;
+                const a = d.adopted && typeof d.adopted === "object" ? Object.keys(d.adopted).length : 0;
+                summary = "Synced " + w + " launcher(s), adopted " + a + " running app(s)";
+            } catch (_) {}
+            if (finish) finish(true, summary);
+        });
     }
 
     function runSequence(name, commands, timeoutMs, finish) {
@@ -480,7 +564,7 @@ QtObject {
         };
 
         const listFields = "UUID,TYPE,NAME,DEVICE,STATE,ACTIVE-PATH,SLAVE";
-        const detailFields = "connection.uuid,connection.id,connection.interface-name,connection.autoconnect,vpn.service-type,ipv4.method,ipv4.never-default,ipv4.routes,ipv4.dns,ipv4.dns-search,ipv4.dns-priority,ipv6.method,ipv6.never-default";
+        const detailFields = "connection.uuid,connection.id,connection.interface-name,connection.autoconnect,vpn.service-type,ipv4.method,ipv4.never-default,ipv4.routes,ipv4.dns,ipv4.dns-search,ipv4.dns-priority,ipv6.method,ipv6.never-default,IP4.ADDRESS,IP4.DNS";
 
         runner.dispatch("nmcli", ["nmcli", "-t", "-f", listFields, "connection", "show"], 4000, 524288, (ok, rawList, err) => {
             if (!ok) {
@@ -498,14 +582,7 @@ QtObject {
 
             function afterDetails(rawDetails) {
                 state.profiles = VpnModel.parseNmProfiles(rawList, rawDetails);
-                const activeIfaces = [];
-                for (let i = 0; i < state.profiles.length; i++) {
-                    const p = state.profiles[i];
-                    if (p.active && p.interface && VpnModel.IFACE_RE.test(p.interface) && activeIfaces.indexOf(p.interface) < 0) {
-                        activeIfaces.push(p.interface);
-                    }
-                }
-                readDevicesAndResolvectl(state, activeIfaces);
+                readDevicesAndResolvectl(state);
             }
 
             if (!candidates.length) {
@@ -523,9 +600,23 @@ QtObject {
         });
     }
 
-    function readDevicesAndResolvectl(state, activeIfaces) {
+    function readDevicesAndResolvectl(state) {
         runner.dispatch("nmcli", ["nmcli", "-t", "-m", "multiline", "-f", "GENERAL.DEVICE,IP4.ADDRESS,IP6.ADDRESS", "device", "show"], 3000, 262144, (okDev, rawDev) => {
             if (okDev && rawDev) state.deviceIps = parseDeviceIps(rawDev);
+            const activeIfaces = [];
+            const used = {};
+            for (let i = 0; i < state.profiles.length; i++) {
+                const p = state.profiles[i];
+                if (!p.active) continue;
+                const resolved = VpnModel.resolveTunnelInterface(p, state.deviceIps, used);
+                if (resolved) {
+                    p.interface = resolved;
+                    used[resolved] = true;
+                    if (VpnModel.IFACE_RE.test(resolved) && activeIfaces.indexOf(resolved) < 0) {
+                        activeIfaces.push(resolved);
+                    }
+                }
+            }
             runner.dispatch("resolvectl", ["resolvectl", "status"], 3000, 262144, (okRes, rawRes) => {
                 if (okRes && rawRes) state.resolvectl = VpnModel.parseResolvectlDns(rawRes);
                 readSysfsForInterfaces(state, activeIfaces, 0, () => readPluginsAndProviders(state));
@@ -661,9 +752,9 @@ QtObject {
                 serviceType: p.serviceType,
                 interface: p.interface,
                 activePath: p.activePath,
-                ip4: devIp.ip4 || [],
+                ip4: (devIp.ip4 && devIp.ip4.length) ? devIp.ip4 : (p.activeIp4 || []),
                 ip6: devIp.ip6 || [],
-                dns: linkDns ? linkDns.dns : (p.ipv4Dns || []),
+                dns: (linkDns && linkDns.dns && linkDns.dns.length) ? linkDns.dns : ((p.activeDns && p.activeDns.length) ? p.activeDns : (p.ipv4Dns || [])),
                 domains: linkDns ? linkDns.domains : (p.ipv4DnsSearch || []),
                 rxBytes: stats.rxBytes,
                 txBytes: stats.txBytes,
@@ -688,6 +779,9 @@ QtObject {
                 openvpn3: state.openvpn3
             },
             helperInstalled: !!hs.helperInstalled,
+            helperVersion: Number(hs.helperVersion || 0),
+            expectedHelperVersion: Number(hs.expectedHelperVersion || 3),
+            helperOutdated: !!hs.helperOutdated,
             killSwitchActive: !!hs.killSwitchActive,
             killSwitchMode: hs.killSwitchMode || (hs.killSwitchActive ? (section.killSwitchMode !== "off" ? section.killSwitchMode : "allow-lan") : "off"),
             allowTailscale: hs.allowTailscale !== undefined ? !!hs.allowTailscale : section.allowTailscale,

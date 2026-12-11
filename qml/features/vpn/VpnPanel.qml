@@ -187,6 +187,26 @@ GlassPanel {
                 width: Math.max(0, scroll.width - (scrollBar.visible ? 12 : 0))
                 spacing: 12
 
+                // Outdated helper banner
+                Rectangle {
+                    visible: !!root.vpn.helperOutdated
+                    Layout.fillWidth: true
+                    implicitHeight: outLbl.implicitHeight + 16
+                    radius: 12
+                    color: Theme.alpha(Theme.yellow, 0.14)
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.yellow, 0.45)
+                    LabelText {
+                        id: outLbl
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        text: qsTr("VPN helper update required — open VPN Settings to copy the reinstall command.")
+                        color: Theme.yellow
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                }
+
                 // Error banner
                 Rectangle {
                     visible: !!(root.vpn.error && root.vpn.error.length)

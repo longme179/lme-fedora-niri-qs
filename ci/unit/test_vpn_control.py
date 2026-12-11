@@ -307,16 +307,18 @@ class TestMultiCountrySplit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 vpn_control.validate_slot_key(bad)
 
-        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1", "default:wg0"])
+        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1@10.42.0.1", "default:wg0"])
         self.assertEqual(len(slots), 3)
         self.assertEqual(slots[0]["key"], "jp")
         self.assertEqual(slots[0]["iface"], "tun0")
+        self.assertEqual(slots[0]["dns"], "1.1.1.1")
         self.assertEqual(slots[0]["fwmark"], 0x1e100)
         self.assertEqual(slots[0]["table"], 51830)
-        self.assertEqual(slots[0]["prio"], 5200)
+        self.assertEqual(slots[0]["prio"], 4800)
+        self.assertEqual(slots[1]["dns"], "10.42.0.1")
         self.assertEqual(slots[2]["fwmark"], 0x1e102)
         self.assertEqual(slots[2]["table"], 51832)
-        self.assertEqual(slots[2]["prio"], 5202)
+        self.assertEqual(slots[2]["prio"], 4802)
 
         with self.assertRaises(ValueError):
             vpn_control.parse_slot_specs([])
@@ -326,9 +328,18 @@ class TestMultiCountrySplit(unittest.TestCase):
             vpn_control.parse_slot_specs([f"c{i}:tun{i}" for i in range(17)])
 
     def test_build_multi_split_nft_and_routes_never_touch_main(self):
-        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1"])
+        slots = vpn_control.parse_slot_specs(["jp:tun0", "nl:tun1@10.42.0.1"])
         nft_script = vpn_control.build_multi_split_nft(slots, 1000, block_ipv6=True)
         self.assertIn("table inet lme_vpn_split {", nft_script)
+        self.assertIn("chain output_nat {", nft_script)
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_jp.slice" ip daddr 127.0.0.53 udp dport 53 dnat ip to 1.1.1.1:53',
+            nft_script,
+        )
+        self.assertIn(
+            'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_nl.slice" ip daddr 127.0.0.53 udp dport 53 dnat ip to 10.42.0.1:53',
+            nft_script,
+        )
         self.assertIn(
             'socket cgroupv2 level 5 "user.slice/user-1000.slice/user@1000.service/app.slice/app-lme_vpn_c_jp.slice" meta mark set 0x1e100',
             nft_script,
@@ -346,10 +357,11 @@ class TestMultiCountrySplit(unittest.TestCase):
         self.assertIn("ip route replace default dev tun0 table 51830", joined)
         self.assertIn("ip route replace default dev tun1 table 51831", joined)
         self.assertIn("ip route replace blackhole default metric 10000 table 51830", joined)
-        self.assertIn("ip rule add prio 5200 fwmark 0x1e100 lookup 51830", joined)
-        self.assertIn("ip rule add prio 5201 fwmark 0x1e101 lookup 51831", joined)
+        self.assertIn("ip rule add prio 4800 fwmark 0x1e100 lookup 51830", joined)
+        self.assertIn("ip rule add prio 4801 fwmark 0x1e101 lookup 51831", joined)
         self.assertIn("net.ipv4.conf.tun0.rp_filter=2", joined)
         self.assertIn("net.ipv4.conf.tun0.src_valid_mark=1", joined)
+        self.assertIn("net.ipv4.conf.tun0.route_localnet=1", joined)
         self.assertNotIn("table main", joined)
 
     def test_cli_multi_split_dry_run_and_iface_down(self):

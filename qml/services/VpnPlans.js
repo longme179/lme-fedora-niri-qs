@@ -147,7 +147,10 @@ function helperCommand(subcmd, args) {
                 if (!s) continue;
                 const key = String(s.key || "").trim().toLowerCase();
                 const iface = String(s.iface || "").trim();
-                if (key && iface) extra.push("--slot", key + ":" + iface);
+                const dns = String(s.dns || "").trim();
+                if (key && iface) {
+                    extra.push("--slot", dns && VpnModel.isIpv4Address(dns) ? (key + ":" + iface + "@" + dns) : (key + ":" + iface));
+                }
             }
             const uid = parseInt(args.uid, 10);
             if (isFinite(uid) && uid > 0) extra.push("--uid", String(uid));
@@ -202,5 +205,16 @@ function inclusiveHardenArgs(uuid) {
         "ipv4.dns-priority", "50",
         "ipv6.method", "disabled",
         "connection.autoconnect", "no"
+    ];
+}
+
+function appSyncCommand(scriptPath, lmeVpnRunPath, mode, appRoutes) {
+    return [
+        "python3",
+        String(scriptPath || "scripts/vpn_app_sync.py"),
+        "sync",
+        "--mode", String(mode || "off"),
+        "--routes-json", JSON.stringify(appRoutes && typeof appRoutes === "object" ? appRoutes : {}),
+        "--lme-vpn-run", String(lmeVpnRunPath || "scripts/lme-vpn-run")
     ];
 }

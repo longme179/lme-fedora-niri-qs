@@ -91,8 +91,10 @@ ColumnLayout {
         || !!ShellState.pendingActions.vpnMultiSplitApply
         || !!ShellState.pendingActions.vpnAppSplitClear
         || !!ShellState.pendingActions.vpnPresetImport
+        || !!ShellState.pendingActions.vpnPresetRefresh
         || !!ShellState.pendingActions.vpnFolderImport
         || !!ShellState.pendingActions.vpnCountryConnect
+        || !!ShellState.pendingActions.vpnSyncApps
 
     // Multi-country presets UI state
     property int presetTab: 0
@@ -594,6 +596,19 @@ ColumnLayout {
                                     });
                                 }
                             }
+                        }
+
+                        LiquidButton {
+                            visible: savedPreset.modelData.source === "vpngate"
+                            text: qsTr("Refresh")
+                            enabled: !root.busy && !!savedPreset.modelData.countryCode
+                            onClicked: ShellState.run("vpnPresetRefresh", {
+                                provider: "vpngate",
+                                country: savedPreset.modelData.countryCode,
+                                oldUuid: savedPreset.modelData.profileUuid,
+                                id: savedPreset.modelData.id,
+                                pinned: savedPreset.modelData.pinned !== false
+                            })
                         }
 
                         LiquidButton {
@@ -1151,14 +1166,14 @@ ColumnLayout {
         title: qsTr("Advanced kernel controls (Polkit helper)")
         description: qsTr("Firewall kill switch, WireGuard peer handshake stats, and cgroup v2 per-app split tunneling.")
 
-        // Helper status + copyable install cmd
+        // Helper status + copyable install/update cmd
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: helperCol.implicitHeight + 16
             radius: 12
-            color: root.vpn.helperInstalled ? Theme.alpha(Theme.green, 0.08) : Theme.surfaceContainerHigh
+            color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.alpha(Theme.green, 0.08) : Theme.alpha(Theme.yellow, 0.12)
             border.width: 1
-            border.color: root.vpn.helperInstalled ? Theme.alpha(Theme.green, 0.35) : Theme.border
+            border.color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.alpha(Theme.green, 0.35) : Theme.alpha(Theme.yellow, 0.45)
 
             ColumnLayout {
                 id: helperCol
@@ -1169,10 +1184,12 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     LabelText {
-                        text: root.vpn.helperInstalled
-                            ? qsTr("Privileged helper installed (/usr/local/libexec/lme-shell-vpn)")
-                            : qsTr("Privileged helper not installed")
-                        color: root.vpn.helperInstalled ? Theme.green : Theme.yellow
+                        text: root.vpn.helperOutdated
+                            ? (qsTr("Privileged helper outdated (v") + (root.vpn.helperVersion || 0) + " → v" + (root.vpn.expectedHelperVersion || 3) + qsTr(") — re-run installer below"))
+                            : (root.vpn.helperInstalled
+                                ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 3) + ", /usr/local/libexec/lme-shell-vpn)")
+                                : qsTr("Privileged helper not installed"))
+                        color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.green : Theme.yellow
                         font.weight: Font.Medium
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -1185,7 +1202,7 @@ ColumnLayout {
                 }
 
                 RowLayout {
-                    visible: !root.vpn.helperInstalled
+                    visible: !root.vpn.helperInstalled || !!root.vpn.helperOutdated
                     Layout.fillWidth: true
                     spacing: 8
                     ExpressiveField {
@@ -1380,7 +1397,7 @@ ColumnLayout {
                     : qsTr("Apply bypass kernel rules")
                 selected: isInclusive && root.desiredSlots.length > 0
                 selectionColor: Theme.cyan
-                enabled: !!root.vpn.helperInstalled && !root.busy
+                enabled: !!root.vpn.helperInstalled && !root.vpn.helperOutdated && !root.busy
                     && (ShellState.preferences.vpnSplitMode || "off") !== "off"
                     && (!isInclusive || root.desiredSlots.length > 0)
                 onClicked: {
@@ -1393,6 +1410,11 @@ ColumnLayout {
                         ShellState.run("vpnAppSplitApply", {mode: "bypass"});
                     }
                 }
+            }
+            LiquidButton {
+                text: qsTr("Sync running apps & launchers")
+                enabled: !root.busy
+                onClicked: ShellState.run("vpnSyncApps")
             }
             LiquidButton {
                 text: qsTr("Clear kernel app rules")
@@ -1417,7 +1439,7 @@ ColumnLayout {
                 color: Theme.yellow
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
-                text: qsTr("Caveats: VPN Inclusive Mode launches selected apps inside app-lme_vpn_c_<country>.slice via systemd-run --user --scope while leaving the host and unselected apps untouched. Already-running apps must be restarted to enter a new country slice. Flatpak/portal apps may move into their own cgroup scopes. Non-DoH apps querying systemd-resolved (127.0.0.53) resolve DNS via host resolver; enable DoH in browsers or use scripts/lme-vpn-run <cc> <cmd> for CLI testing.")
+                text: qsTr("How it works & caveats: VPN Inclusive Mode routes included apps via app-lme_vpn_c_<country>.slice, redirects stub DNS (127.0.0.53) through each country tunnel to prevent ISP DNS poisoning, syncs managed launchers in ~/.local/share/applications (for fuzzel/rofi/niri), and adopts already-running user processes immediately. Host traffic and unselected apps stay untouched. Flatpak apps may move into their own portal scopes; apps using glibc nss-resolve directly bypass 127.0.0.53 unless launched with DoH.")
             }
         }
     }

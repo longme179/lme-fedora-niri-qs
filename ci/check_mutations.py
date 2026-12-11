@@ -221,6 +221,20 @@ MUTANTS = [
         "new": "            const key = \"default\";",
         "test": "ci/unit/test_qml_js_logic.py",
     },
+    {
+        "name": "vpn_control.drop_dns_dnat",
+        "file": "scripts/vpn_control.py",
+        "old": "            f'        socket cgroupv2 level 5 \"{slice_path}\" ip daddr 127.0.0.53 udp dport 53 dnat ip to {dns}:53'",
+        "new": "            ''",
+        "test": "ci/unit/test_vpn_control.py",
+    },
+    {
+        "name": "VpnModel.js_allow_physical_uplink_slot",
+        "file": "qml/services/VpnModel.js",
+        "old": "        if (!t || !t.interface || !IFACE_RE.test(t.interface) || isPhysicalUplink(t.interface)) continue;",
+        "new": "        if (!t || !t.interface || !IFACE_RE.test(t.interface)) continue;",
+        "test": "ci/unit/test_qml_js_logic.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

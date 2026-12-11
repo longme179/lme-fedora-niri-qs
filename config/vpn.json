@@ -9,6 +9,7 @@
     "qml/features/vpn/VpnSettingsPage.qml",
     "scripts/vpn_control.py",
     "scripts/vpn_presets.py",
+    "scripts/vpn_app_sync.py",
     "scripts/lme-vpn-run"
   ],
   "bar": {

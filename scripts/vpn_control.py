@@ -18,17 +18,19 @@ import tempfile
 import time
 
 HELPER_PATH = Path('/usr/local/libexec/lme-shell-vpn')
+HELPER_VERSION = 3
 STATE_DIR = Path('/run/lme-shell-vpn')
 STATE_PATH = STATE_DIR / 'state.json'
 _HELPER_TRUST_CACHE = {}
 _IFACE_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,14}$')
 _SLOT_KEY_RE = re.compile(r'^[a-z0-9][a-z0-9_]{0,15}$')
+_DEFAULT_DNS = '1.1.1.1'
 _FWMARK = 0x1e000
-_RULE_PRIO = 5190
+_RULE_PRIO = 4790
 _ROUTE_TABLE = 51822
 _MAX_SLOTS = 16
 _MULTI_FWMARK_BASE = 0x1e100
-_MULTI_RULE_PRIO_BASE = 5200
+_MULTI_RULE_PRIO_BASE = 4800
 _MULTI_TABLE_BASE = 51830
 _EXCLUDED_UPLINK_EXACT = frozenset({'lo', 'tailscale0'})
 _EXCLUDED_UPLINK_PREFIXES = ('tun', 'tap', 'wg')
@@ -71,7 +73,7 @@ def validate_slot_key(key):
 
 
 def parse_slot_specs(raw_specs):
-    """Parse repeatable `<slot_key>:<iface>` specs into deterministic multi-country slots."""
+    """Parse repeatable `<slot_key>:<iface>[@<dns_ipv4>]` specs into deterministic multi-country slots."""
     if not raw_specs or not isinstance(raw_specs, (list, tuple)):
         raise ValueError('At least one --slot <key>:<iface> is required.')
     if len(raw_specs) > _MAX_SLOTS:
@@ -81,16 +83,27 @@ def parse_slot_specs(raw_specs):
     for idx, spec in enumerate(raw_specs):
         text = str(spec or '').strip()
         if ':' not in text:
-            raise ValueError(f'Invalid slot spec (expected <key>:<iface>): {spec!r}')
-        raw_key, raw_iface = text.split(':', 1)
+            raise ValueError(f'Invalid slot spec (expected <key>:<iface>[@<dns>]): {spec!r}')
+        raw_key, raw_rhs = text.split(':', 1)
+        if '@' in raw_rhs:
+            raw_iface, raw_dns = raw_rhs.split('@', 1)
+        else:
+            raw_iface, raw_dns = raw_rhs, ''
         key = validate_slot_key(raw_key)
         iface = validate_iface(raw_iface)
+        dns = _DEFAULT_DNS
+        if raw_dns.strip():
+            dns_addr = ipaddress.IPv4Address(raw_dns.strip())
+            if dns_addr.is_loopback or dns_addr.is_unspecified:
+                raise ValueError(f'Invalid VPN slot DNS address: {raw_dns!r}')
+            dns = str(dns_addr)
         if key in seen_keys:
             raise ValueError(f'Duplicate VPN slot key: {key!r}')
         seen_keys.add(key)
         slots.append({
             'key': key,
             'iface': iface,
+            'dns': dns,
             'fwmark': _MULTI_FWMARK_BASE + idx,
             'prio': _MULTI_RULE_PRIO_BASE + idx,
             'table': _MULTI_TABLE_BASE + idx,
@@ -105,17 +118,25 @@ def build_multi_split_nft(slots, uid, *, block_ipv6=True):
         raise ValueError(f'Invalid uid: {uid!r}')
 
     output_rules = []
+    dns_nat_rules = []
     ipv6_rules = []
     nat_rules = []
     for slot in slots:
         key = validate_slot_key(slot['key'])
         iface = validate_iface(slot['iface'])
+        dns = str(ipaddress.IPv4Address(slot.get('dns') or _DEFAULT_DNS))
         fwmark = int(slot['fwmark'])
         if not 0 < fwmark <= 0xffffffff:
             raise ValueError(f'Invalid fwmark: {fwmark!r}')
         slice_path = f'user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-lme_vpn_c_{key}.slice'
         mark_hex = f'0x{fwmark:x}'
         output_rules.append(f'        socket cgroupv2 level 5 "{slice_path}" meta mark set {mark_hex}')
+        dns_nat_rules.append(
+            f'        socket cgroupv2 level 5 "{slice_path}" ip daddr 127.0.0.53 udp dport 53 dnat ip to {dns}:53'
+        )
+        dns_nat_rules.append(
+            f'        socket cgroupv2 level 5 "{slice_path}" ip daddr 127.0.0.53 tcp dport 53 dnat ip to {dns}:53'
+        )
         if block_ipv6:
             ipv6_rules.append(
                 f'        socket cgroupv2 level 5 "{slice_path}" meta nfproto ipv6 ip6 daddr != {{ ::1, fe80::/10, fc00::/7 }} reject'
@@ -129,6 +150,10 @@ def build_multi_split_nft(slots, uid, *, block_ipv6=True):
         '    chain output {',
         '        type route hook output priority mangle; policy accept;',
         *output_rules,
+        '    }',
+        '    chain output_nat {',
+        '        type nat hook output priority dstnat; policy accept;',
+        *dns_nat_rules,
         '    }',
     ]
     if ipv6_rules:
@@ -167,6 +192,7 @@ def build_multi_split_route_commands(slots, *, fail_closed=False):
             seen_ifaces.add(iface)
             sysctls.append(['sysctl', '-w', f'net.ipv4.conf.{iface}.rp_filter=2'])
             sysctls.append(['sysctl', '-w', f'net.ipv4.conf.{iface}.src_valid_mark=1'])
+            sysctls.append(['sysctl', '-w', f'net.ipv4.conf.{iface}.route_localnet=1'])
     return {
         'routes': routes,
         'rules': rules,
@@ -419,13 +445,27 @@ def _table_exists(nft_bin, table_name):
         return False
 
 
+def _read_installed_helper_version(path=HELPER_PATH):
+    try:
+        head = Path(path).read_text(encoding='utf-8', errors='replace')[:4096]
+    except OSError:
+        return 0
+    match = re.search(r'^HELPER_VERSION\s*=\s*([0-9]+)', head, re.M)
+    return int(match.group(1)) if match else 0
+
+
 def _status():
     nft_bin = shutil.which('nft')
     wg_bin = shutil.which('wg')
     state = _read_state()
+    installed = trusted_helper()
+    installed_ver = _read_installed_helper_version() if installed else 0
     return {
         'helperPath': str(HELPER_PATH),
-        'helperInstalled': trusted_helper(),
+        'helperInstalled': installed,
+        'helperVersion': installed_ver,
+        'expectedHelperVersion': HELPER_VERSION,
+        'helperOutdated': bool(installed and installed_ver < HELPER_VERSION),
         'killSwitchActive': _table_exists(nft_bin, 'lme_vpn'),
         'killSwitchMode': state['killSwitchMode'],
         'allowTailscale': bool(state['allowTailscale']),
@@ -487,7 +527,9 @@ def _clear_ip_rule():
     ip_bin = shutil.which('ip')
     if not ip_bin:
         return
-    _run([ip_bin, 'rule', 'del', 'prio', str(_RULE_PRIO)])
+    # Clean current rules + legacy 5190/5200..5209 without ever touching Tailscale's 5210..5270.
+    for prio in (_RULE_PRIO, 5190, *range(5200, 5210)):
+        _run([ip_bin, 'rule', 'del', 'prio', str(prio)])
     for idx in range(_MAX_SLOTS):
         _run([ip_bin, 'rule', 'del', 'prio', str(_MULTI_RULE_PRIO_BASE + idx)])
 
@@ -735,7 +777,7 @@ def _iface_down(iface, dry_run=False):
         uid = int(state.get('appSplitUid') or 0)
         if uid <= 0:
             return _clear_split(dry_run=False)
-        specs = [f"{s['key']}:{s['iface']}" for s in remaining]
+        specs = [f"{s['key']}:{s['iface']}@{s.get('dns') or _DEFAULT_DNS}" for s in remaining]
         return _apply_multi_split(
             specs,
             uid,

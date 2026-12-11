@@ -259,6 +259,14 @@ function parseNmProfiles(rawList, rawDetails) {
         const prioStr = d["ipv4.dns-priority"];
         const dnsPriority = prioStr !== undefined && prioStr !== "" && /^-?[0-9]+$/.test(prioStr)
             ? parseInt(prioStr, 10) : null;
+        const activeIp4 = [];
+        const activeDns = [];
+        const dKeys = Object.keys(d);
+        for (let dk = 0; dk < dKeys.length; dk++) {
+            const k = dKeys[dk];
+            if (k.indexOf("IP4.ADDRESS") === 0 && d[k]) activeIp4.push(d[k]);
+            else if (k.indexOf("IP4.DNS") === 0 && d[k]) activeDns.push(d[k]);
+        }
         const profile = {
             uuid: entry.uuid,
             name: d["connection.id"] || entry.name || entry.uuid,
@@ -266,6 +274,8 @@ function parseNmProfiles(rawList, rawDetails) {
             serviceType: entry.kind === "wireguard" ? "wireguard" : (d["vpn.service-type"] || "vpn"),
             interface: iface,
             boundInterface: boundIface,
+            activeIp4: activeIp4,
+            activeDns: activeDns,
             autoconnect: d["connection.autoconnect"] === "yes",
             active: !!activeByUuid[entry.uuid],
             state: act.state,
@@ -671,6 +681,70 @@ function resolveAppSlice(appId, splitMode, appRoutes, legacySplitApps) {
     return "";
 }
 
+function isPhysicalUplink(iface) {
+    const dev = String(iface || "").trim();
+    if (!dev) return true;
+    return dev === "lo"
+        || /^(wl|en|eth|eno|ens|enp|br|virbr|docker|podman)/.test(dev);
+}
+
+function isIpv4Address(addr) {
+    const s = String(addr || "").trim();
+    const octets = s.split(".");
+    if (octets.length !== 4) return false;
+    for (let i = 0; i < 4; i++) {
+        if (!/^[0-9]{1,3}$/.test(octets[i])) return false;
+        const n = parseInt(octets[i], 10);
+        if (n < 0 || n > 255) return false;
+    }
+    return true;
+}
+
+// NetworkManager reports the parent uplink (e.g. wlo1) as DEVICE for active OpenVPN (`type=vpn`)
+// connections while creating a separate `tun0` device with the VPN's IP4.ADDRESS. Match by IP4
+// address first so multi-country OpenVPN tunnels always map to their exact `tun*` interface.
+function resolveTunnelInterface(profile, deviceIps, usedIfaces) {
+    const p = profile || {};
+    const devs = deviceIps && typeof deviceIps === "object" ? deviceIps : {};
+    const used = usedIfaces && typeof usedIfaces === "object" ? usedIfaces : {};
+    const cur = String(p.interface || "").trim();
+    if (p.kind === "wireguard" && cur && !isPhysicalUplink(cur)) return cur;
+    if (cur && !isPhysicalUplink(cur) && cur !== "tailscale0") return cur;
+
+    const wantIps = Array.isArray(p.activeIp4) ? p.activeIp4 : [];
+    const devNames = Object.keys(devs);
+    if (wantIps.length) {
+        for (let i = 0; i < devNames.length; i++) {
+            const dev = devNames[i];
+            if (isPhysicalUplink(dev) || dev === "tailscale0") continue;
+            const ipList = (devs[dev] && Array.isArray(devs[dev].ip4)) ? devs[dev].ip4 : [];
+            for (let w = 0; w < wantIps.length; w++) {
+                const wantHost = String(wantIps[w]).split("/")[0];
+                for (let j = 0; j < ipList.length; j++) {
+                    if (ipList[j] === wantIps[w] || String(ipList[j]).split("/")[0] === wantHost) {
+                        return dev;
+                    }
+                }
+            }
+        }
+    }
+    // Fallback: pick first unclaimed tun/tap/ppp device if activeIp4 was not reported.
+    for (let i = 0; i < devNames.length; i++) {
+        const dev = devNames[i];
+        if (!used[dev] && /^(tun|tap|ppp|vpn)[0-9A-Za-z_-]*$/.test(dev)) return dev;
+    }
+    return isPhysicalUplink(cur) ? "" : cur;
+}
+
+function _pickIpv4Dns(dnsList) {
+    const list = Array.isArray(dnsList) ? dnsList : [];
+    for (let i = 0; i < list.length; i++) {
+        const cand = String(list[i] || "").trim();
+        if (isIpv4Address(cand) && cand.indexOf("127.") !== 0 && cand !== "0.0.0.0") return cand;
+    }
+    return "";
+}
+
 function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) {
     const tunnels = Array.isArray(activeTunnels) ? activeTunnels : [];
     const presets = Array.isArray(countryPresets) ? countryPresets : [];
@@ -684,7 +758,7 @@ function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) 
     const seen = {};
     for (let i = 0; i < tunnels.length; i++) {
         const t = tunnels[i];
-        if (!t || !t.interface || !IFACE_RE.test(t.interface)) continue;
+        if (!t || !t.interface || !IFACE_RE.test(t.interface) || isPhysicalUplink(t.interface)) continue;
         const uuid = String(t.uuid || "").toLowerCase();
         const preset = presetByUuid[uuid];
         const cc = preset && preset.countryCode ? preset.countryCode : inferCountryCode(t.name);
@@ -697,6 +771,7 @@ function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) 
             countryCode: cc,
             label: preset ? preset.label : (countryName(cc) + " · " + t.name),
             iface: t.interface,
+            dns: _pickIpv4Dns(t.dns),
             uuid: t.uuid
         });
     }
@@ -709,12 +784,13 @@ function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) 
         }
     }
     if (!defSlot && slots.length) defSlot = slots[0];
-    if (!defSlot && tunnels.length && tunnels[0].interface && IFACE_RE.test(tunnels[0].interface)) {
+    if (!defSlot && tunnels.length && tunnels[0].interface && IFACE_RE.test(tunnels[0].interface) && !isPhysicalUplink(tunnels[0].interface)) {
         defSlot = {
             key: "default",
             countryCode: "",
             label: tunnels[0].name,
             iface: tunnels[0].interface,
+            dns: _pickIpv4Dns(tunnels[0].dns),
             uuid: tunnels[0].uuid
         };
     }
@@ -724,6 +800,7 @@ function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) 
             countryCode: defSlot.countryCode,
             label: "Default (" + (defSlot.countryCode || defSlot.label) + ")",
             iface: defSlot.iface,
+            dns: defSlot.dns || "",
             uuid: defSlot.uuid
         });
     }

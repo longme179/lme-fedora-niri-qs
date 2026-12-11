@@ -1258,9 +1258,14 @@ class TestVpnModelJs(unittest.TestCase):
             "  sliceLegacy: resolveAppSlice('steam.desktop', 'inclusive', {}, ['steam.desktop']),"
             "  sliceBypass: resolveAppSlice('steam.desktop', 'bypass', {}, ['steam.desktop']),"
             "  slots: buildActiveCountrySlots("
-            "    [{uuid: 'u-jp', name: 'lme-vpngate-jp', interface: 'tun0'}, {uuid: 'u-nl', name: 'lme-riseup-nl', interface: 'tun1'}],"
-            "    [{profileUuid: 'u-jp', countryCode: 'JP', label: 'Japan'}, {profileUuid: 'u-nl', countryCode: 'NL', label: 'Netherlands'}],"
+            "    [{uuid: 'u-jp', name: 'lme-vpngate-jp', interface: 'tun0', dns: []}, {uuid: 'u-nl', name: 'lme-riseup-nl', interface: 'tun1', dns: ['10.42.0.1']}, {uuid: 'u-bad', name: 'lme-bad-de', interface: 'wlo1', dns: []}],"
+            "    [{profileUuid: 'u-jp', countryCode: 'JP', label: 'Japan'}, {profileUuid: 'u-nl', countryCode: 'NL', label: 'Netherlands'}, {profileUuid: 'u-bad', countryCode: 'DE', label: 'Germany'}],"
             "    'nl'"
+            "  ),"
+            "  resolvedTun: resolveTunnelInterface("
+            "    {kind: 'vpn', interface: 'wlo1', activeIp4: ['10.42.0.53/21']},"
+            "    {wlo1: {ip4: ['192.168.1.207/24']}, tun0: {ip4: ['10.42.0.53/21']}},"
+            "    {}"
             "  )"
             "}))()",
         )
@@ -1274,10 +1279,13 @@ class TestVpnModelJs(unittest.TestCase):
         self.assertEqual(res["sliceOff"], "")
         self.assertEqual(res["sliceLegacy"], "app-lme_vpn_c_default.slice")
         self.assertEqual(res["sliceBypass"], "app-lme_vpn_bypass.slice")
+        self.assertEqual(res["resolvedTun"], "tun0")
         by_key = {s["key"]: s for s in res["slots"]}
         self.assertEqual(by_key["jp"]["iface"], "tun0")
         self.assertEqual(by_key["nl"]["iface"], "tun1")
+        self.assertEqual(by_key["nl"]["dns"], "10.42.0.1")
         self.assertEqual(by_key["default"]["iface"], "tun1")
+        self.assertNotIn("de", by_key)
 
 
 class TestVpnPlansJs(unittest.TestCase):
@@ -1406,7 +1414,8 @@ class TestVpnPlansJs(unittest.TestCase):
         res = _run_node(
             self.MOD,
             "(() => ({"
-            "  multi: helperCommand('multi-split-apply', {slots: [{key: 'jp', iface: 'tun0'}, {key: 'nl', iface: 'tun1'}], uid: 1000, failClosed: true, blockIpv6: true}),"
+            "  multi: helperCommand('multi-split-apply', {slots: [{key: 'jp', iface: 'tun0'}, {key: 'nl', iface: 'tun1', dns: '10.42.0.1'}], uid: 1000, failClosed: true, blockIpv6: true}),"
+            "  sync: appSyncCommand('/opt/shell/scripts/vpn_app_sync.py', '/opt/shell/scripts/lme-vpn-run', 'inclusive', {'steam.desktop': {enabled: true, country: 'nl'}}),"
             "  fetch: presetCommand('/opt/shell/scripts/vpn_presets.py', 'fetch', {provider: 'vpngate', limit: 25}),"
             "  imp: presetCommand('/opt/shell/scripts/vpn_presets.py', 'import-preset', {provider: 'riseup', country: 'NL', location: 'Amsterdam'}),"
             "  harden: inclusiveHardenArgs('11111111-1111-4111-8111-111111111111')"
@@ -1416,9 +1425,13 @@ class TestVpnPlansJs(unittest.TestCase):
             res["multi"],
             [
                 "pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-vpn",
-                "multi-split-apply", "--slot", "jp:tun0", "--slot", "nl:tun1",
+                "multi-split-apply", "--slot", "jp:tun0", "--slot", "nl:tun1@10.42.0.1",
                 "--uid", "1000", "--fail-closed", "--block-ipv6",
             ],
+        )
+        self.assertEqual(
+            res["sync"][:5],
+            ["python3", "/opt/shell/scripts/vpn_app_sync.py", "sync", "--mode", "inclusive"],
         )
         self.assertEqual(
             res["fetch"],

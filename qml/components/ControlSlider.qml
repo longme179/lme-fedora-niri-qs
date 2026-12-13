@@ -36,6 +36,9 @@ Rectangle {
         function onLastResultChanged() {
             if (ShellState.lastResult && ShellState.lastResult.action === root.action && !ShellState.lastResult.pending) root.awaiting = false;
         }
+        function onPendingActionsChanged() {
+            if (root.awaiting && !ShellState.pendingActions[root.action]) root.awaiting = false;
+        }
     }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: Theme.compact ? 8 : 10; spacing: 0

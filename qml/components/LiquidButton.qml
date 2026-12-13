@@ -9,7 +9,7 @@ Button {
     property bool selected: checked
     property bool selectionFill: true
     property color selectionColor: Theme.buttonSelected
-    property bool glassBackground: !flat && (selected || plateRect.targetFill.a > 0)
+    property bool glassBackground: !flat && (selected || (plate && "targetFill" in plate ? plate.targetFill.a > 0 : false))
     property real cornerRadius: height / 2
     readonly property Rectangle plate: background as Rectangle
     implicitWidth: Math.max(36, contentItem.implicitWidth + leftPadding + rightPadding)

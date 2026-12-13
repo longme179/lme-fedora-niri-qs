@@ -123,8 +123,7 @@ blur {
 // false blocks its map-time fullscreen request so tiled apps stay put.
 window-rule {
     match app-id="^flameshot$"
-    match title="^flameshot$"
-    match title="^Screenshot (.*)$"
+    match app-id="^flameshot$" title="^Screenshot (.*)$"
     open-floating true
     open-fullscreen false
     open-maximized false

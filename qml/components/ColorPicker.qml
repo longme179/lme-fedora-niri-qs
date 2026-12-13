@@ -57,9 +57,15 @@ MotionPopup {
                 MouseArea { anchors.fill: parent; onPressed: event => { sv.forceActiveFocus(); sv.pick(event.x, event.y); } onPositionChanged: event => { if (pressed) sv.pick(event.x, event.y); } }
             }
             LabelText { text: "Hue"; font.weight: Font.Bold }
-            LiquidSlider { id: h; Layout.fillWidth: true; from: 0; to: 1; stepSize: .001; value: root.hue; Accessible.name: "Hue"; onMoved: root.hue = value }
+            LiquidSlider {
+                id: h; Layout.fillWidth: true; from: 0; to: 1; stepSize: .001; value: root.hue; Accessible.name: "Hue"
+                onMoved: { root.hue = value; value = Qt.binding(() => root.hue); }
+            }
             LabelText { text: "Opacity · " + Math.round(root.alpha * 100) + "%"; font.weight: Font.Bold }
-            LiquidSlider { Layout.fillWidth: true; from: 0; to: 1; stepSize: .01; value: root.alpha; Accessible.name: "Color opacity"; onMoved: root.alpha = value }
+            LiquidSlider {
+                Layout.fillWidth: true; from: 0; to: 1; stepSize: .01; value: root.alpha; Accessible.name: "Color opacity"
+                onMoved: { root.alpha = value; value = Qt.binding(() => root.alpha); }
+            }
             RowLayout {
                 Rectangle { Layout.preferredWidth: 38; Layout.preferredHeight: 38; radius: 12; color: root.selectedColor; border.width: 1; border.color: Theme.border }
                 ExpressiveField {

@@ -38,7 +38,6 @@ Rectangle {
                 onClicked: {
                     if (root.currentIndex === segment.index)
                         return;
-                    root.currentIndex = segment.index;
                     root.activated(segment.index);
                 }
 

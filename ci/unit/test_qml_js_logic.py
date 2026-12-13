@@ -636,6 +636,26 @@ class TestDisplayModelJs(unittest.TestCase):
         self.assertEqual(res["edpModes"], 1)
         self.assertEqual(res["dpScale"], 1)
 
+    def test_current_mode_index_survives_malformed_prefix(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const raw = {"
+            "    'DP-2': {"
+            "      make: 'LG', model: 'OLED', current_mode: 1,"
+            "      modes: [{width: 0, height: 1080, refresh_rate: 60000}, {width: 2560, height: 1440, refresh_rate: 120000}],"
+            "      logical: {scale: 1, x: 0, y: 0, width: 2560, height: 1440}"
+            "    }"
+            "  };"
+            "  const out = normalizedOutputs(raw);"
+            "  return {enabled: out[0].enabled, cur: out[0].current, count: out[0].modes.length};"
+            "})()",
+        )
+        self.assertTrue(res["enabled"])
+        self.assertEqual(res["count"], 1)
+        self.assertEqual(res["cur"]["width"], 2560)
+        self.assertEqual(res["cur"]["refresh"], 120000)
+
 
 class TestNiriModelJs(unittest.TestCase):
     MOD = "qml/services/NiriModel.js"

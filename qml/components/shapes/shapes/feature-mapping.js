@@ -53,8 +53,20 @@ class MappingHelper {
             return;
         }
 
-        const index = this.mapping.findIndex(x => x.a === f1.progress);
-        const insertionIndex = -index - 1;
+        let lo = 0;
+        let hi = this.mapping.length - 1;
+        while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            if (this.mapping[mid].a === f1.progress) {
+                return;
+            }
+            if (this.mapping[mid].a < f1.progress) {
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        const insertionIndex = lo;
         const n = this.mapping.length;
 
         if (n >= 1) {

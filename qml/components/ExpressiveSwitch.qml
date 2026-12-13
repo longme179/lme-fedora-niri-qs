@@ -14,7 +14,7 @@ Switch {
         x: root.leftPadding; y: (root.height - height) / 2
         width: 54; height: 32; radius: 16
         color: root.checked ? Theme.switchTrack : Theme.surfaceContainerHigh
-        border.width: root.checked ? 0 : 2
+        border.width: root.visualFocus || !root.checked ? 2 : 0
         border.color: root.visualFocus ? Theme.text : Theme.muted
         opacity: root.enabled ? 1 : 0.4
         LiquidFeedback { hovered: root.hovered; pressed: root.down; radius: 16 }

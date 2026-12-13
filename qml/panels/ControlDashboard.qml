@@ -226,7 +226,7 @@ Item {
         Tile {
             readonly property var vpn: ShellState.vpn || {}
             readonly property int count: vpn.activeCount || 0
-            readonly property bool tsConnected: !!(vpn.tailscale && vpn.tailscale.connected)
+            readonly property bool tsConnected: !!(vpn.tailscale && vpn.tailscale.running)
             label: "VPN"
             iconName: count > 0 || tsConnected ? "shield-check" : (vpn.error ? "shield-alert" : "shield")
             accent: Theme.green

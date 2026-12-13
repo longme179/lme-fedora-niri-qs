@@ -3,7 +3,6 @@
 import QtQuick
 import "../components"
 import "../services"
-import "../theme"
 
 IconButton {
     id: root
@@ -15,5 +14,8 @@ IconButton {
     tooltip: BarRegistry.info("equalizer").title
     Accessible.name: BarRegistry.info("equalizer").title
     active: ShellState.isPanelOpen("equalizer")
-    onClicked: ShellState.togglePanel("equalizer", screenInfo)
+    onClicked: {
+        if (BarGestures.perform("equalizer", "left", screenInfo)) return;
+        ShellState.togglePanel("equalizer", screenInfo);
+    }
 }

@@ -87,16 +87,18 @@ Item {
                     opacity: enabled ? 1 : 0.35
 
                     Component.onCompleted: {
-                        const initial = Number(root.eqData["b" + modelData.idx]);
+                        const data = root.eqData;
+                        const initial = data ? Number(data["b" + modelData.idx]) : NaN;
                         if (Number.isFinite(initial))
                             value = initial;
                     }
                     Connections {
                         target: root
                         function onEqDataChanged() {
-                            if (bandSlider.pressed)
+                            const data = root.eqData;
+                            if (bandSlider.pressed || !data)
                                 return;
-                            const next = Number(root.eqData["b" + modelData.idx]);
+                            const next = Number(data["b" + modelData.idx]);
                             if (Number.isFinite(next))
                                 bandSlider.value = next;
                         }
@@ -283,13 +285,13 @@ Item {
         property color accentColor: root.accentColor
 
         property vector4d bands0: Qt.vector4d(
-            Number(root.eqData.b1) || 0, Number(root.eqData.b2) || 0,
-            Number(root.eqData.b3) || 0, Number(root.eqData.b4) || 0)
+            root.eqData ? (Number(root.eqData.b1) || 0) : 0, root.eqData ? (Number(root.eqData.b2) || 0) : 0,
+            root.eqData ? (Number(root.eqData.b3) || 0) : 0, root.eqData ? (Number(root.eqData.b4) || 0) : 0)
         property vector4d bands1: Qt.vector4d(
-            Number(root.eqData.b5) || 0, Number(root.eqData.b6) || 0,
-            Number(root.eqData.b7) || 0, Number(root.eqData.b8) || 0)
+            root.eqData ? (Number(root.eqData.b5) || 0) : 0, root.eqData ? (Number(root.eqData.b6) || 0) : 0,
+            root.eqData ? (Number(root.eqData.b7) || 0) : 0, root.eqData ? (Number(root.eqData.b8) || 0) : 0)
         property vector4d bands2: Qt.vector4d(
-            Number(root.eqData.b9) || 0, Number(root.eqData.b10) || 0, 0, 16)
+            root.eqData ? (Number(root.eqData.b9) || 0) : 0, root.eqData ? (Number(root.eqData.b10) || 0) : 0, 0, 16)
 
         fragmentShader: Qt.resolvedUrl("shaders/eq-lightning.frag.qsb")
     }

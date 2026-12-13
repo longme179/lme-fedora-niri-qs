@@ -263,7 +263,7 @@ ColumnLayout {
         title: qsTr("Select folder with WireGuard (.conf) or OpenVPN (.ovpn) files")
         onAccepted: {
             const urlStr = String(selectedFolder || "");
-            const dir = urlStr.replace(/^file:\/\//, "");
+            const dir = decodeURIComponent(urlStr.replace(/^file:\/\//, ""));
             if (dir) ShellState.run("vpnFolderScan", {dir: dir});
         }
     }
@@ -274,7 +274,7 @@ ColumnLayout {
         nameFilters: [qsTr("VPN configs (*.conf *.ovpn)"), qsTr("WireGuard (*.conf)"), qsTr("OpenVPN (*.ovpn)")]
         onAccepted: {
             const urlStr = String(selectedFile || "");
-            const path = urlStr.replace(/^file:\/\//, "");
+            const path = decodeURIComponent(urlStr.replace(/^file:\/\//, ""));
             root.importPath = path;
             root.importPreview = null;
             importFileView.path = "";

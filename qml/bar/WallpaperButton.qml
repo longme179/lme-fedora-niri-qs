@@ -3,7 +3,6 @@
 import QtQuick
 import "../components"
 import "../services"
-import "../theme"
 
 IconButton {
     id: root
@@ -16,5 +15,8 @@ IconButton {
     Accessible.name: BarRegistry.info("wallpaper").title
     enabled: (ShellState.preferences.wallpaperPlaylist || []).length > 0
         && !ShellState.pendingActions.wallpaperNext
-    onClicked: ShellState.run("wallpaperNext", {output: ShellState.preferences.wallpaperPlaylistOutput || ""})
+    onClicked: {
+        if (BarGestures.perform("wallpaper", "left", screenInfo)) return;
+        ShellState.run("wallpaperNext", {output: ShellState.preferences.wallpaperPlaylistOutput || ""});
+    }
 }

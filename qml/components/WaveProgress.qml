@@ -78,10 +78,12 @@ Item {
             }
         }
     }
-    FrameAnimation {
+    Timer {
+        interval: 33
+        repeat: true
         running: root.animating
         onTriggered: {
-            root.phase = (root.phase + 1.8 * frameTime) % (2 * Math.PI);
+            root.phase = (root.phase + 1.8 * 0.033) % (2 * Math.PI);
             root.frameTicked();
         }
     }

@@ -1330,86 +1330,82 @@ ColumnLayout {
             onTextChanged: root.appSearchQuery = text
         }
 
-        Flickable {
+        LabelText {
+            visible: root.filteredApps.length === 0
+            text: qsTr("No matching applications found.")
+            color: Theme.muted
+            font.pixelSize: 12
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(260, Math.max(48, appListCol.implicitHeight + 8))
-            contentWidth: width
-            contentHeight: appListCol.implicitHeight
+        }
+
+        ListView {
+            id: appListView
+            visible: root.filteredApps.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(260, Math.max(48, contentHeight + 8))
             clip: true
+            spacing: 6
+            reuseItems: true
+            cacheBuffer: 180
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
-
-            ColumnLayout {
-                id: appListCol
-                width: parent.width - 10
-                spacing: 6
-
-                LabelText {
-                    visible: root.filteredApps.length === 0
-                    text: qsTr("No matching applications found.")
-                    color: Theme.muted
-                    font.pixelSize: 12
+            ScrollBar.vertical: ScrollBar { id: appScrollBar }
+            model: root.filteredApps
+            delegate: RowLayout {
+                id: appRow
+                required property var modelData
+                readonly property bool inclusiveActive: (ShellState.preferences.vpnSplitMode || "off") === "inclusive"
+                    || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only"
+                readonly property bool included: appRow.inclusiveActive
+                    ? root.isAppIncluded(appRow.modelData.id)
+                    : ((ShellState.preferences.vpnSplitApps || []).indexOf(appRow.modelData.id) >= 0)
+                readonly property string assignedCountry: root.appRouteCountry(appRow.modelData.id)
+                readonly property var liveSlot: appRow.inclusiveActive && appRow.included ? root.activeSlotForCountry(appRow.assignedCountry) : null
+                width: Math.max(0, appListView.width - (appScrollBar.visible ? 12 : 0))
+                spacing: 8
+                ColumnLayout {
                     Layout.fillWidth: true
-                }
-
-                Repeater {
-                    model: root.filteredApps
-                    delegate: RowLayout {
-                        id: appRow
-                        required property var modelData
-                        readonly property bool inclusiveActive: (ShellState.preferences.vpnSplitMode || "off") === "inclusive"
-                            || (ShellState.preferences.vpnSplitMode || "off") === "vpn-only"
-                        readonly property bool included: appRow.inclusiveActive
-                            ? root.isAppIncluded(appRow.modelData.id)
-                            : ((ShellState.preferences.vpnSplitApps || []).indexOf(appRow.modelData.id) >= 0)
-                        readonly property string assignedCountry: root.appRouteCountry(appRow.modelData.id)
-                        readonly property var liveSlot: appRow.inclusiveActive && appRow.included ? root.activeSlotForCountry(appRow.assignedCountry) : null
+                    spacing: 1
+                    LabelText {
+                        text: appRow.modelData.name
                         Layout.fillWidth: true
-                        spacing: 8
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-                            LabelText {
-                                text: appRow.modelData.name
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                font.pixelSize: 12
-                            }
-                            LabelText {
-                                visible: appRow.inclusiveActive && appRow.included
-                                text: (root.vpn.appSplitActive && appRow.liveSlot)
-                                    ? (qsTr("Active · ") + appRow.liveSlot.key.toUpperCase() + " (" + appRow.liveSlot.iface + ")")
-                                    : (qsTr("Waiting for ") + appRow.assignedCountry.toUpperCase() + qsTr(" tunnel"))
-                                color: (root.vpn.appSplitActive && appRow.liveSlot) ? Theme.cyan : Theme.yellow
-                                font.pixelSize: 10
-                                Layout.fillWidth: true
-                            }
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                    }
+                    LabelText {
+                        visible: appRow.inclusiveActive && appRow.included
+                        text: (root.vpn.appSplitActive && appRow.liveSlot)
+                            ? (qsTr("Active · ") + appRow.liveSlot.key.toUpperCase() + " (" + appRow.liveSlot.iface + ")")
+                            : (qsTr("Waiting for ") + appRow.assignedCountry.toUpperCase() + qsTr(" tunnel"))
+                        color: (root.vpn.appSplitActive && appRow.liveSlot) ? Theme.cyan : Theme.yellow
+                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                    }
+                }
+                LiquidComboBox {
+                    visible: appRow.inclusiveActive
+                    enabled: appRow.included
+                    Layout.preferredWidth: 168
+                    model: root.countryChoices.map(c => c.label)
+                    currentIndex: {
+                        for (let i = 0; i < root.countryChoices.length; i++) {
+                            if (root.countryChoices[i].key === appRow.assignedCountry) return i;
                         }
-                        LiquidComboBox {
-                            visible: appRow.inclusiveActive
-                            enabled: appRow.included
-                            Layout.preferredWidth: 168
-                            model: root.countryChoices.map(c => c.label)
-                            currentIndex: {
-                                for (let i = 0; i < root.countryChoices.length; i++) {
-                                    if (root.countryChoices[i].key === appRow.assignedCountry) return i;
-                                }
-                                return 0;
-                            }
-                            onActivated: idx => {
-                                const chosen = root.countryChoices[idx];
-                                if (chosen) root.setAppRoute(appRow.modelData.id, true, chosen.key);
-                            }
-                        }
-                        ExpressiveSwitch {
-                            checked: appRow.included
-                            onToggled: {
-                                if (appRow.inclusiveActive) {
-                                    root.setAppRoute(appRow.modelData.id, checked, appRow.assignedCountry);
-                                } else {
-                                    root.toggleSplitApp(appRow.modelData.id);
-                                }
-                            }
+                        return 0;
+                    }
+                    onActivated: idx => {
+                        const chosen = root.countryChoices[idx];
+                        if (chosen) root.setAppRoute(appRow.modelData.id, true, chosen.key);
+                    }
+                }
+                ExpressiveSwitch {
+                    checked: appRow.included
+                    onToggled: {
+                        const next = checked;
+                        checked = Qt.binding(() => appRow.included);
+                        if (appRow.inclusiveActive) {
+                            root.setAppRoute(appRow.modelData.id, next, appRow.assignedCountry);
+                        } else {
+                            root.toggleSplitApp(appRow.modelData.id);
                         }
                     }
                 }

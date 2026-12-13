@@ -230,8 +230,7 @@ class History:
         if type(include_pinned) is not bool: raise ValueError("Clear mode must be true or false")
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            ids = self.db.execute("SELECT id FROM entries" + ("" if include_pinned else " WHERE pinned=0")).fetchall()
-            rows = [self.item(row['id']) for row in ids]
+            rows = self.db.execute("SELECT * FROM entries" + ("" if include_pinned else " WHERE pinned=0")).fetchall()
             batch = self._new_batch()
             self._park(batch, rows)
             self.remove_rows(rows)
@@ -252,6 +251,16 @@ class History:
             self.db.execute("INSERT OR REPLACE INTO trash VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (batch, row['id'], row['kind'], row['mime'], row['data'], row['preview'],
                  row['search'], row['suffix'], row['created'], row['pinned'], time.time()))
+        # Bound total trash storage to 2x MAX_TOTAL (128 MiB) while keeping the newest batch.
+        max_trash_bytes = MAX_TOTAL * 2
+        while True:
+            total_bytes = self.db.execute("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM trash").fetchone()[0]
+            if total_bytes <= max_trash_bytes:
+                break
+            oldest = self.db.execute("SELECT MIN(batch) FROM trash WHERE batch < ?", (batch,)).fetchone()[0]
+            if oldest is None:
+                break
+            self.db.execute("DELETE FROM trash WHERE batch=?", (oldest,))
 
     def restore(self, batch: int) -> int:
         """Take a trash batch back into history (trim keeps the size invariants)."""

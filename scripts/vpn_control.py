@@ -556,10 +556,9 @@ def _clear_ip_rule():
     if not ip_bin:
         return
     # Clean current rules + legacy 5190/5200..5209 without ever touching Tailscale's 5210..5270.
-    for prio in (_RULE_PRIO, 5190, *range(5200, 5210)):
-        _run([ip_bin, 'rule', 'del', 'prio', str(prio)])
-    for idx in range(_MAX_SLOTS):
-        _run([ip_bin, 'rule', 'del', 'prio', str(_MULTI_RULE_PRIO_BASE + idx)])
+    lines = [f'rule del prio {prio}' for prio in (_RULE_PRIO, 5190, *range(5200, 5210))]
+    lines.extend(f'rule del prio {_MULTI_RULE_PRIO_BASE + idx}' for idx in range(_MAX_SLOTS))
+    _run([ip_bin, '-force', '-batch', '-'], stdin_text='\n'.join(lines) + '\n')
 
 
 def _flush_route_table(table_id=_ROUTE_TABLE):
@@ -575,9 +574,14 @@ def _flush_route_table(table_id=_ROUTE_TABLE):
 
 
 def _flush_all_split_tables():
-    _flush_route_table(_ROUTE_TABLE)
-    for idx in range(_MAX_SLOTS):
-        _flush_route_table(_MULTI_TABLE_BASE + idx)
+    ip_bin = shutil.which('ip')
+    if not ip_bin:
+        return
+    tables = [_ROUTE_TABLE, *(_MULTI_TABLE_BASE + idx for idx in range(_MAX_SLOTS))]
+    v4_lines = [f'route flush table {tid}' for tid in tables]
+    v6_lines = [f'route flush table {tid}' for tid in tables]
+    _run([ip_bin, '-force', '-batch', '-'], stdin_text='\n'.join(v4_lines) + '\n')
+    _run([ip_bin, '-6', '-force', '-batch', '-'], stdin_text='\n'.join(v6_lines) + '\n')
 
 
 def _query_default_uplink(ip_bin, vpn_iface='', *, ipv6=False):

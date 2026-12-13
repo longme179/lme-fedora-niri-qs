@@ -4,13 +4,14 @@
 // Rotation lifecycle inspired by iNiR's MaterialLoadingIndicator; see THIRD_PARTY.md.
 import QtQuick
 import QtQuick.Window
+import "../services"
 import "../theme"
 
 Item {
     id: root
     property bool animate: true
     property color accent: Theme.notificationAccent
-    readonly property bool animating: animate && Theme.animations && visible && (Window.window?.visible ?? false)
+    readonly property bool animating: animate && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.ambientActive
     implicitWidth: 36; implicitHeight: 36
     MorphShape {
         anchors.fill: parent

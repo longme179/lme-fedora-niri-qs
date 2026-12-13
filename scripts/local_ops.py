@@ -11,13 +11,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from command_runner import CommandRunner
 from content_types import MAX_TEXT
 from desktop_features import calculate
-from launcher_history import LauncherHistory
-from launchpad import Launchpad
-from prefs_store import Preferences
-import storage
 
 
 def valid_notifications(value: object) -> list[dict]:
@@ -74,6 +69,7 @@ def _prepare_notes() -> str:
 
 
 def _notification_history_path() -> Path:
+    from prefs_store import Preferences
     return Preferences().path.parent / "notification-history.json"
 
 
@@ -84,6 +80,7 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": result, "query": query}
 
     if op == "copyText":
+        from command_runner import CommandRunner
         text = payload.get("text")
         if not isinstance(text, str) or len(text.encode()) > MAX_TEXT:
             raise ValueError("Invalid copy text")
@@ -94,6 +91,7 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": _prepare_notes()}
 
     if op == "notificationSave":
+        import storage
         entries = payload.get("entries")
         if not isinstance(entries, list):
             raise ValueError("Invalid notification history")
@@ -102,10 +100,13 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": ""}
 
     if op == "notificationLoad":
+        import storage
         raw = storage.read_json(_notification_history_path(), [])
         return {"ok": True, "notificationHistory": valid_notifications(raw)}
 
     if op == "launchpadRun":
+        from launchpad import Launchpad
+        from prefs_store import Preferences
         prefs = Preferences()
         if not prefs.values["launchpadEnabled"]:
             raise ValueError("Launchpad is disabled")
@@ -163,6 +164,7 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": "Test notification sent"}
 
     if op == "launcherHistoryClear":
+        from launcher_history import LauncherHistory
         LauncherHistory().clear()
         return {"ok": True, "message": "Launcher usage history cleared"}
 

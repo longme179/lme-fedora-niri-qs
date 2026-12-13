@@ -110,7 +110,11 @@ QtObject {
         onTriggered: root.autoSyncNow()
     }
 
+    property string _lastAutoReconcileSig: ""
+    property double _autoReconcileBlockedUntil: 0
+
     onPreferencesChanged: {
+        _autoReconcileBlockedUntil = 0;
         if (initialized && !demo) autoSyncTimer.restart();
     }
 
@@ -123,7 +127,7 @@ QtObject {
             _lastAppSyncSig = sig;
             runAppSync(mode, routes, null);
         }
-        // Live shell auto-reconciles kernel rules silently when v4 helper (with scoped Polkit rule) is installed.
+        // Live shell auto-reconciles kernel rules silently when v5 helper (with hardened Polkit rule) is installed.
         if (!settingsApp && section.ready && section.helperInstalled && !section.helperOutdated && !_autoReconcileBusy) {
             const desired = (mode === "inclusive" || mode === "vpn-only")
                 ? VpnModel.buildActiveCountrySlots(
@@ -134,9 +138,11 @@ QtObject {
                 : [];
             const active = Array.isArray(section.activeSlots) ? section.activeSlots : [];
             const desiredFailClosed = !!preferences.vpnSplitFailClosed;
+            const keepingFailClosed = desired.length === 0 && desiredFailClosed
+                && (mode === "inclusive" || mode === "vpn-only") && !!section.appSplitFailClosed;
             let mismatch = (desired.length > 0 && !section.appSplitActive)
-                || (desired.length === 0 && section.appSplitActive && section.appSplitMode === "inclusive")
-                || (desired.length !== active.length)
+                || (desired.length === 0 && !keepingFailClosed && section.appSplitActive && section.appSplitMode === "inclusive")
+                || (!keepingFailClosed && desired.length !== active.length)
                 || (desired.length > 0 && !!section.appSplitFailClosed !== desiredFailClosed);
             if (!mismatch && desired.length > 0) {
                 for (let i = 0; i < desired.length; i++) {
@@ -146,10 +152,20 @@ QtObject {
                 }
             }
             if (mismatch) {
+                const desiredSig = JSON.stringify({d: desired, f: desiredFailClosed, m: mode});
+                if (desiredSig === _lastAutoReconcileSig && Date.now() < _autoReconcileBlockedUntil)
+                    return;
                 _autoReconcileBusy = true;
+                _lastAutoReconcileSig = desiredSig;
                 const argv = VpnPlans.helperCommand("reconcile", {uid: root.userUid});
-                actionRunner.dispatch("pkexec", argv, 25000, 65536, () => {
+                actionRunner.dispatch("pkexec", argv, 25000, 65536, ok => {
                     _autoReconcileBusy = false;
+                    if (!ok) {
+                        // Back off for 60s on failure/denial to avoid a 500ms pkexec storm.
+                        _autoReconcileBlockedUntil = Date.now() + 60000;
+                        return;
+                    }
+                    _autoReconcileBlockedUntil = Date.now() + 5000;
                     refresh();
                 });
             }

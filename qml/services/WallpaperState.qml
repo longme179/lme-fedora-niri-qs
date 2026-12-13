@@ -44,51 +44,13 @@ QtObject {
         return output ? (outputs[output] || lastPreferences.wallpaper || "") : (lastPreferences.wallpaper || "");
     }
 
-    // ---- awww plumbing -------------------------------------------------------------
-    // The default one-shot transport: a queued awww invocation with a watchdog timer (the
-    // Python run() timeouts become kills of the running process).
-    property Process tool: Process {
-        id: awww
-        stdinEnabled: false
-        property var reply: null
-        property string collected: ""
-        stdout: SplitParser { onRead: line => { awww.collected += line + "\n"; } }
-        stderr: SplitParser { onRead: line => { } }
-        onExited: (code, status) => {
-            watchdog.stop();
-            const done = awww.reply;
-            awww.reply = null;
-            root.busy = false;
-            if (done) done(code === 0, awww.collected);
-            root.flush();
-        }
-    }
-    property Timer watchdog: Timer {
-        onTriggered: {
-            const done = awww.reply;
-            awww.reply = null;
-            awww.running = false;  // the watchdog kill: the queued job settles as a failure
-            root.busy = false;
-            if (done) done(false, "");
-            root.flush();
-        }
-    }
-    property var queue: []
+    // ---- awww plumbing (delegated to CommandRunner to avoid watchdog/onExited races) ---
+    property CommandRunner toolRunner: CommandRunner {}
     function runTool(args, seconds, done) {
         if (runner) return runner(args, seconds, done);
-        if (busy) { queue.push([args, seconds, done]); return; }
-        busy = true;
-        tool.reply = done;
-        tool.collected = "";
-        tool.command = ["awww"].concat(args);
-        tool.running = true;
-        watchdog.interval = seconds * 1000;
-        watchdog.restart();
-    }
-    function flush() {
-        if (busy || !queue.length) return;
-        const next = queue.shift();
-        runTool(next[0], next[1], next[2]);
+        toolRunner.dispatch("awww", ["awww"].concat(args), Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
+            if (done) done(ok, text);
+        });
     }
 
     // ready(): query; on failure spawn the daemon once and poll for 4 s (the Python deadline).

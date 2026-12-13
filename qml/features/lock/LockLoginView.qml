@@ -26,11 +26,11 @@ ColumnLayout {
         passwordField.forceActiveFocus();
     }
 
-    function submit(): void {
+    function submit(keepAwake): void {
         if (root.context.currentText.length === 0 || root.context.unlockInProgress)
             return;
         root.hasAttemptedUnlock = true;
-        root.context.tryUnlock(false); // Ctrl+Enter goes through the surface's key handler
+        root.context.tryUnlock(keepAwake === true);
     }
 
     function requestTarget(action): void {
@@ -90,7 +90,13 @@ ColumnLayout {
                     activeFocusOnPress: true
                     text: root.context.currentText
                     onTextEdited: root.context.currentText = text
-                    onAccepted: root.submit()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            root.submit(!!(event.modifiers & Qt.ControlModifier));
+                            event.accepted = true;
+                        }
+                    }
+                    onAccepted: root.submit(false)
                     onActiveFocusChanged: if (activeFocus) cursorPosition = length
                     // A failed attempt clears the field but keeps focus, so the blinking
                     // caret sat at position 0 right beside "Incorrect password" and read

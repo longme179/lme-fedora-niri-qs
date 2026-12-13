@@ -38,12 +38,19 @@ QtObject {
     readonly property var baseSections: {
         if (backendDemo || settingsApp) return null;
         const bluetooth = BluetoothState.sectionFor(bluetoothAdapter);
+        const rfkill = PlatformState.rfkill || {};
+        const btWithRfkill = Object.assign({}, bluetooth, {
+            softBlocked: rfkill.softBlocked === true,
+            hardBlocked: rfkill.hardBlocked === true});
         const fields = MonitorState.systemFields; // Q2: reading it here keys the merge cache to the monitor tick
         const next = {audio: stable("audio", AudioState.state), microphone: stable("microphone", AudioState.microphone),
                 battery: stable("battery", PowerState.battery), powerProfile: stable("powerProfile", PowerState.profile),
                 powerProfiles: stable("powerProfiles", PowerState.profiles),
-                bluetooth: stable("bluetooth", bluetooth), peripheralBatteries: stable("peripheralBatteries", mergePeripherals(bluetooth.batteries)),
+                bluetooth: stable("bluetooth", btWithRfkill), peripheralBatteries: stable("peripheralBatteries", mergePeripherals(bluetooth.batteries)),
                 network: stable("network", NetworkState.state),
+                tempC: PlatformState.tempC,
+                brightness: stable("brightness", PlatformState.brightness),
+                charging: stable("charging", PlatformState.charging),
                 cpu: fields.cpu, memoryPercent: fields.memoryPercent,
                 memoryUsedGiB: fields.memoryUsedGiB, memoryTotalGiB: fields.memoryTotalGiB};
         return NativeCache.sameBase(next);
@@ -65,17 +72,11 @@ QtObject {
 
     function passthrough(backend, base) { return {}; }
 
-    // PlatformState-fed hardware keys: rfkill block flags, temperature, brightness, and charging.
+    // PlatformState hardware keys are folded into baseSections above so SystemMerge
+    // cache keys always invalidate when PlatformState changes (and QML never drops
+    // the reactive dependencies on cache hits).
     function compose(backend, base) {
-        const rfkill = PlatformState.rfkill || {};
-        return Object.assign({}, base, {
-            tempC: PlatformState.tempC,
-            brightness: PlatformState.brightness,
-            charging: PlatformState.charging,
-            bluetooth: Object.assign({}, base.bluetooth, {
-                softBlocked: rfkill.softBlocked === true,
-                hardBlocked: rfkill.hardBlocked === true})
-        });
+        return base || {};
     }
 
     // Q2 top-level keys: the app list and usage scores come from LauncherState in real sessions;

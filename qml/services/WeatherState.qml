@@ -120,7 +120,7 @@ QtObject {
         const automatic = lastPreferences.weatherAutoLocation === undefined || lastPreferences.weatherAutoLocation === true;
         const spot = place(), key = keyOf(spot);
         const matches = key !== "" && key === forecastKey;
-        built = Object.assign(matches ? data : {}, {
+        built = Object.assign({}, matches ? data : {}, {
             available: matches && Object.keys(data).length > 0, configured: automatic || !!spot, automatic: automatic,
             location: spot || {}, loading: geoPending || forecastPending,
             stale: !!error || (automatic && !!geoError), error: automatic && geoError ? geoError : error,

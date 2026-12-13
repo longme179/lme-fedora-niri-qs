@@ -256,57 +256,14 @@ Singleton {
         }
     }
 
-    // ---- the daemon transport (queued one-shot Process + watchdog) --------------------
-    property var toolQueue: []
-    property bool toolBusy: false
-    property Process tool: Process {
-        id: serp
-        stdinEnabled: false
-        property var reply: null
-        property string collected: ""
-        property bool startedOnce: false
-        property bool timedOut: false
-        stdout: SplitParser { onRead: line => { serp.collected += line + "\n"; } }
-        stderr: SplitParser { onRead: line => { } }
-        onStarted: startedOnce = true
-        onExited: (code, status) => {
-            toolWatchdog.stop();
-            const done = serp.reply;
-            serp.reply = null;
-            const ok = code === 0 && serp.startedOnce && !serp.timedOut;
-            root.toolBusy = false;
-            if (done) done(ok, serp.collected, serp.timedOut);
-            root.pumpTool();
-        }
-    }
-    property Timer toolWatchdog: Timer {
-        onTriggered: {
-            const done = tool.reply;
-            tool.timedOut = true;
-            tool.reply = null;
-            tool.running = false;
-            root.toolBusy = false;
-            if (done) done(false, "", true);
-            root.pumpTool();
-        }
-    }
+    // ---- the daemon transport (delegated to CommandRunner) ----------------------------
+    property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
-        if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }
-        toolBusy = true;
-        tool.reply = done;
-        tool.collected = "";
-        tool.startedOnce = false;
-        tool.timedOut = false;
-        tool.command = argv;
-        tool.running = true;
-        toolWatchdog.interval = seconds * 1000;
-        toolWatchdog.restart();
-    }
-    function pumpTool() {
-        if (toolBusy || !toolQueue.length) return;
-        const next = toolQueue.shift();
-        runTool(next[0], next[1], next[2]);
+        const name = (argv && argv.length) ? String(argv[0]) : "serpantinum-audio";
+        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text, err) => {
+            if (done) done(ok, text, /timed out$/.test(String(err || "")));
+        });
     }
 
     // ---- the document store (json_store.py helper, serialized) ------------------------

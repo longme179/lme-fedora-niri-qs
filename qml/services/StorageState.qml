@@ -21,8 +21,6 @@ QtObject {
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
         || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
     property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
-    property var toolQueue: []
-    property bool toolBusy: false
     property var defaults: null
     property string lastValuesJson: ""
     property bool documentSeen: false
@@ -69,55 +67,14 @@ QtObject {
         }
     }
 
-    // ---- the writer tool (one-shot Process + watchdog + queue — the eq/clipboard pattern) ----
-    property Process tool: Process {
-        id: store
-        stdinEnabled: false
-        property var reply: null
-        property string collected: ""
-        property bool startedOnce: false
-        property bool timedOut: false
-        stdout: SplitParser { onRead: line => { store.collected += line + "\n"; } }
-        stderr: SplitParser { onRead: line => { } }
-        onStarted: startedOnce = true
-        onExited: (code, status) => {
-            toolWatchdog.stop();
-            const done = store.reply;
-            store.reply = null;
-            const ok = code === 0 && store.startedOnce && !store.timedOut;
-            root.toolBusy = false;
-            if (done) done(ok, store.collected);
-            root.pumpTool();
-        }
-    }
-    property Timer toolWatchdog: Timer {
-        onTriggered: {
-            const done = tool.reply;
-            tool.timedOut = true;
-            tool.reply = null;
-            tool.running = false;
-            root.toolBusy = false;
-            if (done) done(false, "");
-            root.pumpTool();
-        }
-    }
+    // ---- the writer tool (delegated to CommandRunner) ----------------------------------
+    property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
-        if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }
-        toolBusy = true;
-        tool.reply = done;
-        tool.collected = "";
-        tool.startedOnce = false;
-        tool.timedOut = false;
-        tool.command = argv;
-        tool.running = true;
-        toolWatchdog.interval = seconds * 1000;
-        toolWatchdog.restart();
-    }
-    function pumpTool() {
-        if (toolBusy || !toolQueue.length) return;
-        const next = toolQueue.shift();
-        runTool(next[0], next[1], next[2]);
+        const name = (argv && argv.length) ? String(argv[0]) : "prefs_store";
+        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
+            if (done) done(ok, text);
+        });
     }
     function parseReply(text) {
         const lines = String(text || "").split("\n").filter(line => line.length > 0);

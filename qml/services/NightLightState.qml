@@ -31,6 +31,7 @@ QtObject {
     property string error: ""
     property string tail: ""           // the last 2048 characters of the child's stderr
     property bool stopping: false
+    property bool pendingRestart: false
     property bool probeSettled: false
     property bool probeAvailable: true
 
@@ -87,8 +88,17 @@ QtObject {
         const temperature = lastPreferences.nightLightTemperature;
         const signature = active + "\u0000" + temperature;
         if (signature !== root.signature && !(active && !probeSettled)) {
+            // If wlsunset is currently running, stop it first and respawn in childExited()
+            // so the old process's async onExited can never clear the new command.
+            if (active && probeAvailable && wlsunset.running) {
+                pendingRestart = true;
+                close();
+                publish(scheduleError, start, end);
+                return;
+            }
             // The enable decision holds one sync round while the probe settles; the
             // signature only commits once the spawn decision is final.
+            pendingRestart = false;
             close();
             root.signature = signature;
             error = "";
@@ -113,7 +123,7 @@ QtObject {
         runner.dispatch("python3", ["python3", helper, "probe", "wlsunset"], 3000, 8388608, (ok, text, error) => {
             probeSettled = true;
             probeAvailable = ok && String(text || "").trim() === "";
-            publish("", section.start, section.end);
+            sync(lastPreferences, lastPlace);
         });
     }
 
@@ -127,12 +137,18 @@ QtObject {
     }
 
     function childExited() {
+        const shouldRestart = pendingRestart;
+        pendingRestart = false;
         if (wlsunset.command.length) {
             wlsunset.command = [];
             if (!stopping)
                 error = "wlsunset stopped. Gamma control may be unavailable or owned by another app.";
         }
         stopping = false;
+        if (shouldRestart) {
+            sync(lastPreferences, lastPlace);
+            return;
+        }
         publish("", section.start, section.end);
     }
 

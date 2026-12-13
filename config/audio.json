@@ -5,8 +5,6 @@
     "qml/panels/AudioChoice.qml",
     "qml/panels/AudioHardware.qml",
     "qml/panels/AudioRoute.qml",
-    "qml/services/VisualizerState.qml",
-    "scripts/audio_visualizer.py",
-    "scripts/audio_pipewire.py"
+    "qml/services/VisualizerState.qml"
   ]
 }

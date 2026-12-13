@@ -24,8 +24,7 @@
   ],
   "audio": [
    "qml/panels/AudioMixer.qml",
-   "qml/services/VisualizerState.qml",
-   "scripts/audio_visualizer.py"
+   "qml/services/VisualizerState.qml"
   ],
   "bluetooth": [
    "qml/panels/DeviceControls.qml",
@@ -179,7 +178,6 @@
   "scripts/perf/analyze.py",
   "scripts/perf/run.py",
   "scripts/perf/eyes.py",
-  "scripts/perf/eyes_patch_repo.py",
   "scripts/perf/selftest.py"
  ],
  "toolingFiles": [
@@ -211,7 +209,6 @@
   "scripts/perf/run.py",
   "scripts/perf/README.md",
   "scripts/perf/eyes.py",
-  "scripts/perf/eyes_patch_repo.py",
   "scripts/perf/selftest.py"
  ],
  "legacyEdges": [

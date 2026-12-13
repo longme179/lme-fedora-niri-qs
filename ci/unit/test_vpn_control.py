@@ -508,6 +508,26 @@ class TestMultiCountrySplit(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     vpn_control._read_user_settings_safe(1000, settings_path=str(evil))
 
+    def test_clear_rules_and_flush_tables_use_ip_batch(self):
+        calls = []
+
+        def fake_run(argv, *, stdin_text=None):
+            calls.append((argv, stdin_text or ""))
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with mock.patch.object(vpn_control.shutil, "which", return_value="/usr/sbin/ip"), \
+             mock.patch.object(vpn_control, "_run", side_effect=fake_run):
+            vpn_control._clear_ip_rule()
+            vpn_control._flush_all_split_tables()
+
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0][0], ["/usr/sbin/ip", "-force", "-batch", "-"])
+        self.assertIn("rule del prio 4790", calls[0][1])
+        self.assertIn("rule del prio 4800", calls[0][1])
+        self.assertEqual(calls[1][0], ["/usr/sbin/ip", "-force", "-batch", "-"])
+        self.assertIn("route flush table 51830", calls[1][1])
+        self.assertEqual(calls[2][0], ["/usr/sbin/ip", "-6", "-force", "-batch", "-"])
+
 
 if __name__ == "__main__":
     unittest.main()

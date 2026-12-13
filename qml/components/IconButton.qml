@@ -38,7 +38,7 @@ AbstractButton {
         color: Theme.shapeMorph ? "transparent" : stateFill
         Loader {
             anchors.fill: parent
-            active: Theme.shapeMorph
+            active: Theme.shapeMorph && (root.hovered || root.down || root.active || root.visualFocus)
             visible: active
             sourceComponent: MorphShape {
                 shape: root.down && Theme.animations ? "flower" : root.hovered && Theme.animations ? "square" : "circle"

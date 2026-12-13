@@ -214,6 +214,24 @@ class LocalOpsTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertFalse(victim.exists())
 
+    def test_managed_command_exits_promptly_on_sigterm_without_polling(self):
+        import signal
+        import time
+        repo = pathlib.Path(__file__).resolve().parents[2]
+        proc = subprocess.Popen(
+            [sys.executable, str(repo / "scripts" / "managed_command.py"),
+             "--parent", str(os.getpid()), "--", sys.executable, "-c", "import time; time.sleep(30)"],
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(0.15)
+        t0 = time.monotonic()
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=2.0)
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

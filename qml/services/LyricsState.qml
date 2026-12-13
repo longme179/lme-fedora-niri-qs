@@ -142,6 +142,7 @@ QtObject {
         printErrors: false
         property var callback: null
         onLoaded: root.readerSettled(text())
+        onLoadFailed: root.readerSettled("")
     }
     property Timer readerFallback: Timer {
         interval: 400

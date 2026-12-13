@@ -41,7 +41,12 @@ ColumnLayout {
                 readonly property bool isToday: valid && day === root.today.getDate() && root.month.getMonth() === root.today.getMonth() && root.month.getFullYear() === root.today.getFullYear()
                 Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 48
                 radius: 14; color: isToday ? Theme.accent : valid ? Theme.surface : "transparent"
-                GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: dayCell.isToday }
+                Loader {
+                    anchors.fill: parent
+                    active: dayCell.isToday
+                    visible: active
+                    sourceComponent: GlassMaterial { radius: dayCell.radius }
+                }
                 LabelText { anchors.centerIn: parent; text: dayCell.valid ? dayCell.day : ""; color: dayCell.isToday ? Theme.onPrimary : Theme.text }
             }
         }

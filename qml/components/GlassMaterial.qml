@@ -22,7 +22,7 @@ Item {
     property bool pressed: false
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var hostWindow: Window.window
-    readonly property bool active: Theme.liquidGlass && visible && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
+    readonly property bool active: allowed && Theme.liquidGlass && visible && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
     // Glass-on-glass nesting (Liquid Glass 2.0, gap G1): every ancestor stratum
     // carrying a glass surface below this one attenuates its rim and grain
     // instead of compounding them.

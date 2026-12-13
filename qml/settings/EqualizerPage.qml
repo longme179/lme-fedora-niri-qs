@@ -8,6 +8,7 @@ import "../theme"
 // daemon, stage band edits with presets, and tune the audio view.
 ColumnLayout {
     id: root
+    property bool presented: true
     spacing: 20
 
     Component.onCompleted: EqualizerState.refresh()
@@ -86,6 +87,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 8
             Layout.rightMargin: 8
+            presented: root.presented
             eqData: EqualizerState.eqData
             onBandMoved: (band, value) => EqualizerState.setBand(band, value)
         }

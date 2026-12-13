@@ -80,21 +80,25 @@ Process {
         return true;
     }
 
+    property Process detachedProc: Process {
+        stdinEnabled: false
+    }
+
     function spawnDetached(argv) {
-        command = argv;
-        startDetached();
+        detachedProc.command = argv;
+        detachedProc.startDetached();
     }
 
     function settle(request, ok, text, error) {
         current = null; timedOut = false; cancelled = null;
         watchdog.stop(); killer.stop();
         if (request) request.done(ok, text, error);
-        if (queue.length) start(queue.shift());
+        if (!current && queue.length) start(queue.shift());
     }
     function finishWith(handler, request) {
         current = null; timedOut = false; cancelled = null;
         watchdog.stop(); killer.stop();
         handler(request);
-        if (queue.length) start(queue.shift());
+        if (!current && queue.length) start(queue.shift());
     }
 }

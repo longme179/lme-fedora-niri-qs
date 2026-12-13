@@ -239,15 +239,58 @@ def wait_lock_status(states, attempts, delay=0.05, timeout=1.0, deadline=None):
     return False
 
 
+from contextlib import contextmanager
+
+
+@contextmanager
+def _lock_op_guard():
+    """Serialize native_lock() and prepare_sleep() so neither can deactivate the other's lock."""
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        yield
+        return
+    directory = Path(runtime) / 'lme-shell'
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(directory / 'lock-op.guard', 'a+') as guard:
+        os.chmod(guard.name, 0o600)
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        yield
+
+
+def _stamp_prepare_sleep():
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        return
+    try:
+        stamp = Path(runtime) / 'lme-shell/prepare-sleep.stamp'
+        stamp.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        stamp.write_text(repr(time.time()), encoding='utf-8')
+        os.chmod(stamp, 0o600)
+    except OSError:
+        pass
+
+
+def _recent_prepare_sleep(window=3.0):
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        return False
+    try:
+        ts = float((Path(runtime) / 'lme-shell/prepare-sleep.stamp').read_text(encoding='utf-8').strip())
+        return 0.0 <= (time.time() - ts) < window
+    except (OSError, ValueError):
+        return False
+
+
 def native_lock():
     """The idle-timeout lock: engage the shell's native lock, fall back to swaylock.
     Mirrors Super+L — no secure handshake needed, nothing downstream waits on it."""
-    if swaylock_engaged(): return
-    response = lock_ipc('activate')
-    if response is not None and wait_lock_status(('locked', 'secure'), 20): return
-    lock_ipc('deactivate')  # do not stack swaylock over a half-engaged native lock
-    wait_lock_status(('unlocked',), 10)
-    secure_lock()  # fail closed: raises when neither locker can take the session
+    with _lock_op_guard():
+        if swaylock_engaged(): return
+        response = lock_ipc('activate')
+        if response is not None and wait_lock_status(('locked', 'secure'), 20): return
+        lock_ipc('deactivate')  # do not stack swaylock over a half-engaged native lock
+        wait_lock_status(('unlocked',), 10)
+        secure_lock()  # fail closed: raises when neither locker can take the session
 
 
 def prepare_sleep():
@@ -257,48 +300,60 @@ def prepare_sleep():
     keeps running after resume (man swayidle). The shared budget below keeps the
     secure-or-swaylock decision inside that window; the exit code only reports
     whether the session got protected — swayidle releases the inhibitor either way."""
-    deadline = time.monotonic() + HANDSHAKE_BUDGET
-    if swaylock_engaged(): return
-    have_swaylock = shutil.which('swaylock') is not None
-    # Boot window: the lock IPC registers after the first shell frame — a fast-failing
-    # call retries for the whole budget (a lid close during boot still fails closed
-    # below); a hung call burns its timeout against the same budget and falls back.
-    response = lock_ipc('prepareSleep', timeout=1.0)
-    while response is None and time.monotonic() < deadline:
-        time.sleep(0.1)
-        response = lock_ipc('prepareSleep', timeout=1.0)
-    if response is None:
-        if have_swaylock: secure_lock(); return
-        raise RuntimeError('Lock IPC was unavailable before sleep and no fallback could secure the session')
-    if response == 'secure':
-        wait_lock_ready(deadline)
-        wait_post_lock_settle(deadline, POST_SECURE_INPUT_SETTLE)
-        return
-    # 'unlocked' = the demo/env gates keep the native lock inert → the swaylock path.
-    if response != 'unlocked' and wait_lock_status(('secure',), 20, deadline=deadline):
-        wait_lock_ready(deadline)
-        wait_post_lock_settle(deadline, POST_LOCK_SETTLE)
-        return
-    if have_swaylock:
-        lock_ipc('deactivate', timeout=1.0)  # do not race a second ext-session-lock client against QS
-        wait_lock_status(('unlocked',), 10, deadline=deadline)
-        try:
-            secure_lock()
-            wait_post_lock_settle(deadline, 0.35)
+    with _lock_op_guard():
+        start = time.monotonic()
+        deadline = start + HANDSHAKE_BUDGET
+        max_deadline = start + 4.5  # strictly below systemd-logind InhibitDelayMaxSec=5s
+        if swaylock_engaged(): return
+        if _recent_prepare_sleep() and lock_ipc('status', timeout=0.5) == 'secure':
             return
-        except (OSError, RuntimeError):
-            lock_ipc('prepareSleep', timeout=1.0)  # restore the QS lock request, keep waiting
-    else:
-        # Not inert, not secure, no fallback: raise swaylock's own guidance if absent.
-        secure_lock()
-        wait_post_lock_settle(deadline, 0.35)
-        return
-    # Past the budget this may already be running post-resume — confirming the
-    # restored request (or failing loud) still beats returning silently.
-    if wait_lock_status(('secure',), 40, deadline=deadline + 2.0):
-        wait_post_lock_settle(deadline + 2.0, POST_LOCK_SETTLE)
-        return
-    raise RuntimeError('Lock did not become secure before sleep')
+        have_swaylock = shutil.which('swaylock') is not None
+        # Boot window: the lock IPC registers after the first shell frame — a fast-failing
+        # call retries for the whole budget (a lid close during boot still fails closed
+        # below); a hung call burns its timeout against the same budget and falls back.
+        response = lock_ipc('prepareSleep', timeout=1.0)
+        while response is None and time.monotonic() < deadline:
+            time.sleep(0.1)
+            response = lock_ipc('prepareSleep', timeout=1.0)
+        if response is None:
+            if have_swaylock:
+                secure_lock()
+                _stamp_prepare_sleep()
+                return
+            raise RuntimeError('Lock IPC was unavailable before sleep and no fallback could secure the session')
+        if response == 'secure':
+            wait_lock_ready(deadline)
+            wait_post_lock_settle(deadline, POST_SECURE_INPUT_SETTLE)
+            _stamp_prepare_sleep()
+            return
+        # 'unlocked' = the demo/env gates keep the native lock inert → the swaylock path.
+        if response != 'unlocked' and wait_lock_status(('secure',), 20, deadline=deadline):
+            wait_lock_ready(deadline)
+            wait_post_lock_settle(deadline, POST_LOCK_SETTLE)
+            _stamp_prepare_sleep()
+            return
+        if have_swaylock:
+            lock_ipc('deactivate', timeout=1.0)  # do not race a second ext-session-lock client against QS
+            wait_lock_status(('unlocked',), 10, deadline=deadline)
+            try:
+                secure_lock()
+                wait_post_lock_settle(max_deadline, 0.35)
+                _stamp_prepare_sleep()
+                return
+            except (OSError, RuntimeError):
+                lock_ipc('prepareSleep', timeout=1.0)  # restore the QS lock request, keep waiting
+        else:
+            # Not inert, not secure, no fallback: raise swaylock's own guidance if absent.
+            secure_lock()
+            wait_post_lock_settle(max_deadline, 0.35)
+            _stamp_prepare_sleep()
+            return
+        # Stay strictly below InhibitDelayMaxSec (5s) even on recovery.
+        if wait_lock_status(('secure',), 20, deadline=max_deadline):
+            wait_post_lock_settle(max_deadline, POST_LOCK_SETTLE)
+            _stamp_prepare_sleep()
+            return
+        raise RuntimeError('Lock did not become secure before sleep')
 
 
 def resume():

@@ -16,8 +16,6 @@ QtObject {
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
         || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
     property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
-    property var toolQueue: []
-    property bool toolBusy: false
 
     property var platform: ({niriVersion: "Checking…", popupBlurSupported: false})
     property var batterySaver: ({active: false, busy: false, error: "", warnings: []})
@@ -54,57 +52,14 @@ QtObject {
         if (!inert) perform("processTable", {}, null, null);
     }
 
-    property Process tool: Process {
-        id: platformTool
-        stdinEnabled: false
-        property var reply: null
-        property string collected: ""
-        property bool startedOnce: false
-        property bool timedOut: false
-        stdout: SplitParser { onRead: line => { platformTool.collected += line + "\n"; } }
-        stderr: SplitParser { onRead: line => { } }
-        onStarted: startedOnce = true
-        onExited: (code, status) => {
-            toolWatchdog.stop();
-            const done = platformTool.reply;
-            platformTool.reply = null;
-            const ok = code === 0 && platformTool.startedOnce && !platformTool.timedOut;
-            root.toolBusy = false;
-            if (done) done(ok, platformTool.collected);
-            root.pumpTool();
-        }
-    }
-
-    property Timer toolWatchdog: Timer {
-        onTriggered: {
-            const done = tool.reply;
-            tool.timedOut = true;
-            tool.reply = null;
-            tool.running = false;
-            root.toolBusy = false;
-            if (done) done(false, "");
-            root.pumpTool();
-        }
-    }
+    property CommandRunner toolRunner: CommandRunner {}
 
     function runTool(argv, seconds, done) {
         if (runner) return runner(argv, seconds, done);
-        if (toolBusy) { toolQueue.push([argv, seconds, done]); return; }
-        toolBusy = true;
-        tool.reply = done;
-        tool.collected = "";
-        tool.startedOnce = false;
-        tool.timedOut = false;
-        tool.command = argv;
-        tool.running = true;
-        toolWatchdog.interval = seconds * 1000;
-        toolWatchdog.restart();
-    }
-
-    function pumpTool() {
-        if (toolBusy || !toolQueue.length) return;
-        const next = toolQueue.shift();
-        runTool(next[0], next[1], next[2]);
+        const name = (argv && argv.length) ? String(argv[0]) : "platform_ops";
+        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
+            if (done) done(ok, text);
+        });
     }
 
     function parseReply(text) {

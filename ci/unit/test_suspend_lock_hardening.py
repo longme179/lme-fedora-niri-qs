@@ -26,6 +26,17 @@ class WaitPostLockSettleTests(unittest.TestCase):
 
 
 class PrepareSleepTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self._env = mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": self._tmp.name})
+        self._env.start()
+
+    def tearDown(self):
+        self._env.stop()
+        self._tmp.cleanup()
+
     def test_waits_for_ready_and_post_lock_settle_within_budget(self):
         ipc_calls = []
 
@@ -64,6 +75,20 @@ class PrepareSleepTests(unittest.TestCase):
 
         settle_mock.assert_called_once()
         self.assertEqual(settle_mock.call_args[0][1], idle_control.POST_SECURE_INPUT_SETTLE)
+
+    def test_duplicate_prepare_sleep_within_window_skips_second_handshake(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": tmp}), \
+             mock.patch("idle_control.swaylock_engaged", return_value=False), \
+             mock.patch("idle_control.shutil.which", return_value="/usr/bin/swaylock"), \
+             mock.patch("idle_control.lock_ipc", side_effect=["secure", "ready", "secure"]) as ipc_mock, \
+             mock.patch("idle_control.wait_post_lock_settle") as settle_mock:
+            idle_control.prepare_sleep()
+            idle_control.prepare_sleep()
+        self.assertEqual(settle_mock.call_count, 1)
+        self.assertEqual([c[0][0] for c in ipc_mock.call_args_list], ["prepareSleep", "ready", "status"])
 
 
 class PlatformOpsSuspendTests(unittest.TestCase):

@@ -184,7 +184,7 @@ MouseArea {
         forceFieldFocus();
     }
 
-    onClicked: forceFieldFocus()
+    onClicked: root.showLoginView ? forceFieldFocus() : switchToLogin()
 
     Component.onCompleted: {
         root.currentView = "clock";

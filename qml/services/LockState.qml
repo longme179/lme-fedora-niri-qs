@@ -80,6 +80,7 @@ QtObject {
     function useFallbackLock(): void {
         if (!screenLocked && !activateDelay.running)
             return;
+        activateDelay.stop();
         recedeRelease.stop();
         surfaceReady = false;
         screenLocked = false;
@@ -160,11 +161,13 @@ QtObject {
         // real keyring script (it unlocks the real session's gnome-keyring-daemon).
         if (!keyringEnabled || Quickshell.env("LME_SHELL_LOCK_KEYRING") === "0")
             return;
+        const secret = lockContext.currentText;
         keyringWatchdog.restart();
-        keyringProc.exec({
-            environment: ({UNLOCK_PASSWORD: lockContext.currentText}),
-            command: ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")]
-        });
+        keyringProc.stdinEnabled = true;
+        keyringProc.command = ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")];
+        keyringProc.running = true;
+        keyringProc.write(secret + "\n");
+        keyringProc.stdinEnabled = false;
     }
 
     // ---- the 150ms activate debounce ------------------------------------------

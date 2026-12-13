@@ -36,11 +36,20 @@ QtObject {
         WlSessionLock {
             id: lock
             locked: LockState.screenLocked
+            property int readySurfaces: 0
             onSecureChanged: LockState.secure = lock.secure
+            onReadySurfacesChanged: LockState.surfaceReady = readySurfaces > 0
 
             WlSessionLockSurface {
                 id: lockSurface
                 color: "#22212c"
+                property bool countedReady: false
+                Component.onDestruction: {
+                    if (countedReady) {
+                        countedReady = false;
+                        lock.readySurfaces = Math.max(0, lock.readySurfaces - 1);
+                    }
+                }
 
                 Loader {
                     id: surfaceLoader
@@ -48,8 +57,10 @@ QtObject {
                     active: LockState.screenLocked
                     sourceComponent: lockSurfaceComponent
                     onStatusChanged: {
-                        if (status !== Loader.Ready)
-                            LockState.surfaceReady = false;
+                        if (status !== Loader.Ready && lockSurface.countedReady) {
+                            lockSurface.countedReady = false;
+                            lock.readySurfaces = Math.max(0, lock.readySurfaces - 1);
+                        }
                         if (status === Loader.Error) {
                             console.error("[LockMechanism] lock surface failed to load");
                             LockState.useFallbackLock();
@@ -57,11 +68,14 @@ QtObject {
                     }
                     onLoaded: {
                         if (item) {
-                            item.forceActiveFocus();
+                            if (lock.readySurfaces === 0)
+                                item.forceActiveFocus();
                             fallbackTimer.stop();
                             Qt.callLater(() => {
-                                if (LockState.screenLocked && surfaceLoader.item)
-                                    LockState.surfaceReady = true;
+                                if (LockState.screenLocked && surfaceLoader.item && !lockSurface.countedReady) {
+                                    lockSurface.countedReady = true;
+                                    lock.readySurfaces++;
+                                }
                             });
                         }
                     }

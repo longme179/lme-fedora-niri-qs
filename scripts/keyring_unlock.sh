@@ -8,10 +8,17 @@
 # never prompts, so a caller bug cannot block the unlock path.
 
 set -euo pipefail
-trap 'unset UNLOCK_PASSWORD' EXIT
+pw=""
+trap 'unset pw UNLOCK_PASSWORD' EXIT
 
-if [[ -z "${UNLOCK_PASSWORD:-}" ]]; then
-    printf 'keyring_unlock.sh: UNLOCK_PASSWORD is required\n' >&2
+if [[ -n "${UNLOCK_PASSWORD:-}" ]]; then
+    pw="${UNLOCK_PASSWORD}"
+elif [[ ! -t 0 ]]; then
+    IFS= read -r pw || true
+fi
+
+if [[ -z "${pw}" ]]; then
+    printf 'keyring_unlock.sh: password on stdin (or UNLOCK_PASSWORD) is required\n' >&2
     exit 2
 fi
 
@@ -32,5 +39,5 @@ fi
 # gnome-keyring-daemon.service or spawn a detached daemon inside a subshell
 # whose D-Bus/SSH exports would be discarded on exit).
 if command -v pgrep >/dev/null 2>&1 && pgrep -u "$(id -u)" -x gnome-keyring-daemon >/dev/null 2>&1; then
-    printf '%s' "${UNLOCK_PASSWORD}" | gnome-keyring-daemon --unlock >/dev/null 2>&1 || true
+    printf '%s' "${pw}" | gnome-keyring-daemon --unlock >/dev/null 2>&1 || true
 fi

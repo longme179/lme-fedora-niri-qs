@@ -144,8 +144,8 @@ GlassPanel {
                         readonly property bool now: cal.offset === 0 && index >= cal.lead && day === cal.today.getDate()
                         width: month.width / 7 - 2; height: width; radius: 10
                         color: now ? Theme.alpha(Theme.accent, .8) : "transparent"
-                        visible: index >= cal.lead
-                        LabelText { anchors.centerIn: parent; text: String(parent.day); color: parent.now ? "#ffffff" : Theme.muted; font.pixelSize: 11 }
+                        opacity: index >= cal.lead ? 1 : 0
+                        LabelText { anchors.centerIn: parent; text: parent.index >= cal.lead ? String(parent.day) : ""; color: parent.now ? "#ffffff" : Theme.muted; font.pixelSize: 11 }
                     }
                 }
             }

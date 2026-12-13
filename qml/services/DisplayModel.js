@@ -23,18 +23,22 @@ function normalizedOutputs(raw) {
     for (const name of Object.keys(raw)) {
         const output = raw[name];
         if (typeof output !== "object" || output === null) continue;
+        const rawModes = Array.isArray(output.modes) ? output.modes : [];
+        const index = output.current_mode;
+        const validIndex = typeof index === "number" && Number.isInteger(index) && index >= 0 && index < rawModes.length;
         const modes = [];
-        for (const mode of (output.modes || [])) {
+        let current = null;
+        for (let i = 0; i < rawModes.length; i++) {
+            const mode = rawModes[i];
             if (typeof mode !== "object" || mode === null) continue;
             if (!Number.isInteger(mode.width) || !Number.isInteger(mode.height) || !Number.isInteger(mode.refresh_rate)) continue;
             if (mode.width <= 0 || mode.height <= 0 || mode.refresh_rate <= 0) continue;
-            modes.push({width: mode.width, height: mode.height, refresh: mode.refresh_rate,
-                        label: mode.width + " × " + mode.height + " · " + gFormat(mode.refresh_rate / 1000) + " Hz"});
+            const entry = {width: mode.width, height: mode.height, refresh: mode.refresh_rate,
+                           label: mode.width + " × " + mode.height + " · " + gFormat(mode.refresh_rate / 1000) + " Hz"};
+            modes.push(entry);
+            if (validIndex && i === index) current = entry;
         }
-        const index = output.current_mode;
         const logical = output.logical || {};
-        const current = (typeof index === "number" && Number.isInteger(index) && index >= 0 && index < modes.length)
-            ? modes[index] : null;
         outputs.push({name: name,
                       description: [String(output.make || ""), String(output.model || "")].join(" ").trim(),
                       modes: modes, current: current, enabled: current !== null,

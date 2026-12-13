@@ -173,7 +173,7 @@ class LengthMeasurer {
         let remainder = threshold
         let prev = new Point.Point(cubic.anchor0X, cubic.anchor0Y)
 
-        for (let i = 1; i < this.segments; i++) {
+        for (let i = 1; i <= this.segments; i++) {
             const progress = i / this.segments
             const point = cubic.pointOnCurve(progress)
             const segment = point.minus(prev).getDistance()

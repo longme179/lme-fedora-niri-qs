@@ -19,7 +19,7 @@ from feature_catalog import load_catalog
 from memory_report import collect, read_identity
 
 PANELS = ('clipboard', 'control', 'activity', 'notifications', 'launcher', 'power')
-CORE = {'Quickshell', 'backend', 'clipboard worker'}
+CORE = {'Quickshell', 'clipboard worker'}
 
 
 def timing(value):
@@ -76,10 +76,10 @@ class Session:
         if {pid for pid,role,_ in core if role=='Quickshell'} != {v['pid'] for v in expected}:
             raise ValueError('Instance PIDs do not match the memory inventory')
         counts = Counter(role for _,role,_ in core)
-        if counts['backend'] != len(expected) or counts['clipboard worker']>1: raise ValueError('Unexpected backend/history ownership')
+        if counts['clipboard worker'] > 1: raise ValueError('Unexpected history worker ownership')
         if self.baseline is not None:
             extras = core-self.baseline
-            wanted = Counter({'Quickshell':1,'backend':1}) if self.settings else Counter()
+            wanted = Counter({'Quickshell': 1}) if self.settings else Counter()
             if not self.baseline<=core or Counter(role for _,role,_ in extras)!=wanted:
                 raise ValueError('Persistent process identity changed; repeat with a stable session')
             if self.settings: self.settings_core = extras

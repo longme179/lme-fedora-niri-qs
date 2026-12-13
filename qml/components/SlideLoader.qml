@@ -351,7 +351,8 @@ Loader {
                 exitSpringX.snapTo(0); exitSpringY.snapTo(0); root.exitX = 0; root.exitY = 0;
                 if (Theme.springMotion) spring.snapTo(root.shown ? 1 : 0);
                 else root.progress = root.shown ? 1 : 0;
-                root.mounted = root.shown;
+                if (root.shown) { root.dormant = false; root.mounted = true; }
+                else { root.finishClose(); }
             }
         }
     }

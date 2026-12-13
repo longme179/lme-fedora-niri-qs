@@ -233,8 +233,10 @@ Singleton {
         notification.tracked = true;
         const wrapper = watcherComponent.createObject(root, { notification: notification });
         const next = Object.assign({}, live);
+        const previousWrapper = next[notification.id];
         next[notification.id] = wrapper;
         live = next;
+        if (previousWrapper) Qt.callLater(() => previousWrapper.destroy());
         history = [snapshot(notification, Date.now(), !effectiveDnd && !quietHoursActive && !mutedApps.includes(notification.appName) && !notification.lastGeneration && !ShellState.notificationsOpen), ...history.filter(entry => entry.id !== notification.id)].slice(0, 200);
         if (!notification.lastGeneration && !ShellState.notificationsOpen) unreadCount++;
         schedulePersist();

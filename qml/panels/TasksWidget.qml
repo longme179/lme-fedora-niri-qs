@@ -55,7 +55,11 @@ ColumnLayout {
                         border.color: completion.checked || completion.visualFocus ? Theme.accent : Theme.border
                         LabelText { anchors.centerIn: parent; text: "✓"; color: Theme.background; visible: completion.checked }
                     }
-                    onToggled: root.save(root.tasks.map(item => item.id === task.modelData.id ? Object.assign({}, item, {done: checked}) : item))
+                    onToggled: {
+                        const next = checked;
+                        checked = Qt.binding(() => !!task.modelData.done);
+                        root.save(root.tasks.map(item => item.id === task.modelData.id ? Object.assign({}, item, {done: next}) : item));
+                    }
                 }
                 LabelText { id: taskText; text: task.modelData.text; Layout.fillWidth: true; wrapMode: Text.Wrap; font.strikeout: task.modelData.done; color: task.modelData.done ? Theme.muted : Theme.text }
                 IconButton { glyph: "×"; tooltip: "Delete task"; enabled: !ShellState.pendingActions.setting; onClicked: root.save(root.tasks.filter(item => item.id !== task.modelData.id)) }

@@ -28,9 +28,10 @@ PanelWindow {
     PopupBackdrop { anchors.fill: parent; shown: root.pending; strength: .48 }
     // Outside clicks stay on this modal surface; only Cancel/Escape cancels.
     MouseArea { anchors.fill: parent }
+    readonly property var activeScreen: root.screen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     Item {
-        width: (root.screen || Quickshell.screens[0]).width
-        height: (root.screen || Quickshell.screens[0]).height
+        width: root.activeScreen ? root.activeScreen.width : 0
+        height: root.activeScreen ? root.activeScreen.height : 0
         SlideLoader {
                 id: dialog
                 readonly property AuthenticationDialog contentDialog: item as AuthenticationDialog

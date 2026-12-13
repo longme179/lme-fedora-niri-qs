@@ -9,10 +9,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-import vpn_control
-
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "vpn_control.py"
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import vpn_control  # noqa: E402
 
 
 class TestBuildKillswitchNft(unittest.TestCase):
@@ -455,11 +457,56 @@ class TestMultiCountrySplit(unittest.TestCase):
             fake_proc = subprocess.CompletedProcess(["ip", "rule", "show"], 0, fake_rules, "")
             with mock.patch.object(vpn_control, "STATE_PATH", state_path), \
                  mock.patch.object(os, "geteuid", return_value=1000), \
+                 mock.patch.object(vpn_control.shutil, "which", return_value="/usr/sbin/ip"), \
                  mock.patch.object(vpn_control, "_run", return_value=fake_proc), \
                  mock.patch.object(vpn_control, "trusted_helper", return_value=True):
                 st = vpn_control._status()
             self.assertTrue(st["appSplitActive"])
             self.assertEqual(st["appSplitMode"], "inclusive")
+
+    def test_multi_split_rejects_physical_uplink_and_root_uid(self):
+        for bad_spec in ("us:wlo1", "us:eth0", "us:enp3s0", "us:lo", "us:tailscale0"):
+            with self.assertRaises(ValueError):
+                vpn_control.parse_slot_specs([bad_spec])
+        slots = vpn_control.parse_slot_specs(["fr:tun0@10.42.0.1"])
+        with self.assertRaises(ValueError):
+            vpn_control.build_multi_split_nft(slots, 0)
+
+    def test_nmcli_terse_parser_handles_escaped_colons(self):
+        line = r"uuid-1:vpn:Paris\: FR (Riseup):tun0:activated"
+        parts = vpn_control._split_nmcli_terse(line)
+        self.assertEqual(parts, ["uuid-1", "vpn", "Paris: FR (Riseup)", "tun0", "activated"])
+
+    def test_reconcile_preserves_fail_closed_blackhole_when_vpn_drops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = pathlib.Path(tmp) / "state.json"
+            settings_path = pathlib.Path(tmp) / "settings.json"
+            slots = vpn_control.parse_slot_specs(["fr:tun0@10.42.0.1"])
+            vpn_control._write_state(
+                {"appSplitMode": "inclusive", "appSplitSlots": slots, "appSplitFailClosed": True, "appSplitUid": 1000},
+                path=state_path,
+            )
+            settings_path.write_text(json.dumps({
+                "vpnSplitMode": "inclusive",
+                "vpnSplitFailClosed": True,
+                "vpnAppRoutes": {"steam.desktop": "fr"},
+            }), encoding="utf-8")
+            with mock.patch.object(vpn_control, "STATE_PATH", state_path), \
+                 mock.patch.object(vpn_control, "_query_live_nm_vpns_and_devs", return_value=([], {})), \
+                 mock.patch.object(vpn_control, "_clear_split") as clear_mock:
+                res = vpn_control._reconcile(cli_uid=1000, settings_path=str(settings_path), dry_run=True)
+            self.assertEqual(res["action"], "preserved_fail_closed")
+            clear_mock.assert_not_called()
+
+    def test_reconcile_as_root_rejects_arbitrary_settings_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evil = pathlib.Path(tmp) / "shadow.json"
+            evil.write_text("{}", encoding="utf-8")
+            fake_pw = mock.Mock(pw_dir=str(pathlib.Path(tmp) / "user_home"))
+            with mock.patch.object(os, "geteuid", return_value=0), \
+                 mock.patch.object(vpn_control.pwd, "getpwuid", return_value=fake_pw):
+                with self.assertRaises(PermissionError):
+                    vpn_control._read_user_settings_safe(1000, settings_path=str(evil))
 
 
 if __name__ == "__main__":

@@ -1025,7 +1025,7 @@ class TestShellIconPathsJs(unittest.TestCase):
         )
         self.assertTrue(len(res["power"]["stroke"]) > 0)
         self.assertTrue(len(res["weatherSun"]["stroke"]) > 0)
-        self.assertEqual(res["weatherUnknown"]["stroke"], res["weatherUnknown"]["stroke"])
+        self.assertNotEqual(res["weatherUnknown"]["stroke"], res["fallback"]["stroke"])
         self.assertIn("M 6.5 16.5", res["weatherUnknown"]["stroke"])
         self.assertTrue(len(res["shield"]["stroke"]) > 0)
         self.assertEqual(res["shield"]["fill"], "")

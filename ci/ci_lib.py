@@ -192,11 +192,25 @@ def _attr_chain(node):
     return ()
 
 
+def _is_pure_expr(node):
+    if isinstance(node, (ast.Constant, ast.Name)):
+        return True
+    if isinstance(node, ast.Attribute):
+        return _is_pure_expr(node.value)
+    if isinstance(node, ast.Subscript):
+        return _is_pure_expr(node.value) and _is_pure_expr(node.slice)
+    if isinstance(node, ast.Tuple):
+        return all(_is_pure_expr(elt) for elt in node.elts)
+    return False
+
+
 def _same_const_or_name(left, right):
     if isinstance(left, ast.Constant) and isinstance(right, ast.Constant):
         return type(left.value) is type(right.value) and left.value == right.value
     if isinstance(left, ast.Name) and isinstance(right, ast.Name):
         return left.id == right.id
+    if _is_pure_expr(left) and _is_pure_expr(right):
+        return ast.dump(left) == ast.dump(right)
     return False
 
 

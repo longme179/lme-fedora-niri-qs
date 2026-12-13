@@ -132,11 +132,26 @@ def store():
         raw = sys.stdin.buffer.readline(MAX_BYTES + 16384)
         if len(raw) >= MAX_BYTES + 16384: raise ValueError('Lyrics request is too large')
         value = json.loads(raw)
-        directory, filename = Path(value['directory']), value['filename']
-        if not isinstance(filename, str) or not 1 <= len(filename) <= 400 or '/' in filename:
+        raw_dir, filename = value['directory'], value['filename']
+        if not isinstance(raw_dir, str) or not raw_dir.strip():
+            raise ValueError('Invalid cache directory')
+        if not isinstance(filename, str) or not 1 <= len(filename) <= 400 or '/' in filename or '\\' in filename or '..' in filename:
             raise ValueError('Invalid cache filename')
-        write_json(directory / (filename + '.json'), {'storedAt': time.time(), 'raw': value['raw'], 'status': value['status']})
-        entries = sorted(directory.glob('*.json'), key=lambda item: item.stat().st_mtime, reverse=True)
+        allowed_root = (Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'lme-shell' / 'lyrics').resolve()
+        directory = Path(raw_dir).expanduser().resolve()
+        if directory != allowed_root and allowed_root not in directory.parents:
+            raise ValueError('Cache directory outside lyrics cache root')
+        if directory.is_symlink():
+            raise ValueError('Cache directory must not be a symlink')
+        target = directory / (filename + '.json')
+        if target.is_symlink():
+            raise ValueError('Cache target must not be a symlink')
+        write_json(target, {'storedAt': time.time(), 'raw': value['raw'], 'status': value['status']})
+        entries = sorted(
+            (item for item in directory.glob('*.json') if not item.is_symlink() and item.is_file()),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
         for old in entries[128:]: old.unlink(missing_ok=True)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         pass  # Cache writes never fail the lookup.

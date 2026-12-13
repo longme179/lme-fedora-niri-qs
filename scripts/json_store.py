@@ -29,6 +29,8 @@ def main():
     if not isinstance(value, dict):
         raise ValueError("A JSON object is required")
     target = Path(args.path).expanduser()
+    if target.is_symlink() or target.parent.is_symlink():
+        raise ValueError("Refusing to write through symlink path")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = None
     try:

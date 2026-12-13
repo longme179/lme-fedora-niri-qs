@@ -289,14 +289,15 @@ def culprit(marks):
     return " ".join(words[:3] if "." in words[0] else words[:2])
 
 
-def frame_gaps(events, since_ms):
+def frame_gaps(events, since_ms=0.0, budget_ms=None):
     """Per window: the gaps between two frame swaps, as long as they are frames of an animation.
 
-    A gap is a frame of an animation only up to two refreshes (16.7 ms at 120 Hz): one
+    A gap is a frame of an animation only up to two refreshes (2 * budget_ms): one
     refresh is a frame, two is one dropped frame, and anything longer between two frame
     marks is more likely the pause between two animations (the window closed and opened
     again) than one very late frame — the log cannot tell the two apart, so the criterion
     counts only what is certainly a frame. Longer gaps are listed as hitches and pauses."""
+    budget = budget_ms if budget_ms is not None else FRAME_BUDGET_MS
     per_window = {}
     for event in events:
         if event.kind == "F" and event.epoch >= since_ms:
@@ -305,10 +306,10 @@ def frame_gaps(events, since_ms):
     for window, times in per_window.items():
         times.sort()
         gaps = [b - a for a, b in zip(times, times[1:])]
-        frames = [gap for gap in gaps if gap <= 2 * FRAME_BUDGET_MS + FRAME_TOLERANCE_MS]
+        frames = [gap for gap in gaps if gap <= 2 * budget + FRAME_TOLERANCE_MS]
         out[window] = {"frames": len(frames), "frame_ms": stats(frames), "max_ms": round(max(frames), 2) if frames else None,
-                       "over_16.6": sum(1 for gap in frames if gap > 2 * FRAME_BUDGET_MS),
-                       "hitches_50_250": sum(1 for gap in gaps if 2 * FRAME_BUDGET_MS < gap <= 250),
+                       "over_16.6": sum(1 for gap in frames if gap > 2 * budget),
+                       "hitches_50_250": sum(1 for gap in gaps if 2 * budget < gap <= 250),
                        "pauses_over_250": sum(1 for gap in gaps if gap > 250)}
     return out
 
@@ -546,7 +547,7 @@ def warm_boundary(meta, records):
     return max(boundary, float(meta.get("epoch_ms") or 0.0))
 
 
-def global_block(run_dir, records, warm_ms):
+def global_block(run_dir, records, warm_ms, budget_ms=None):
     run_dir = Path(run_dir)
     shell = read_log(run_dir / "probe/probe.shell.log")
     settings = read_log(run_dir / "probe/probe.settings.log")
@@ -564,7 +565,7 @@ def global_block(run_dir, records, warm_ms):
         culprits[name][0] += 1
         culprits[name][1] += stall.data["late"]
     worst = sorted(unique, key=lambda stall: -stall.data["late"])[:15]
-    frames = frame_gaps(shell + settings, warm_ms)
+    frames = frame_gaps(shell + settings, warm_ms, budget_ms=budget_ms)
     last = max((event.epoch for event in shell + settings), default=warm_ms)
     minutes = max((last - warm_ms) / 60000.0, 0.0)
     reference = ref_gaps(run_dir / "ref.log", unique)
@@ -758,6 +759,7 @@ def summarize(run_dir):
         else {"records": [], "problems": [], "meta": {}}
     meta = json.loads((run_dir / "meta.json").read_text()) if (run_dir / "meta.json").is_file() else {}
     records = data.get("records", [])
+    budget_ms = frame_budget(meta)
     summary = {
         "run": {"dir": str(run_dir), "label": meta.get("label", run_dir.name), "tree": meta.get("tree"),
                 "ref": meta.get("ref"), "started": meta.get("started"), "simulated": meta.get("simulated", False),
@@ -769,10 +771,10 @@ def summarize(run_dir):
         "s1": summarize_s1([rec for rec in records if rec["scenario"] == "s1"]),
         "s3": summarize_s3([rec for rec in records if rec["scenario"] == "s3"]),
         "problems": data.get("problems", []),
-        "global": global_block(run_dir, records, warm_boundary(meta, records)),
+        "global": global_block(run_dir, records, warm_boundary(meta, records), budget_ms=budget_ms),
     }
     summary["metrics"] = metrics(summary, records)
-    summary["frame_budget_ms"] = frame_budget(meta)
+    summary["frame_budget_ms"] = budget_ms
     summary["criteria"] = criteria(summary, budget_ms=summary["frame_budget_ms"])
     summary["verdict"] = verdict(summary, meta)
     return summary
@@ -982,15 +984,18 @@ AB_REGRESSION_REL = 0.05
 AB_REGRESSION_FLOOR = {"default": 0.2}   # percent-of-one-core units; ms metrics use their own
 
 
+_MS_METRIC_RE = re.compile(r"(?:_ms|\.ms)(?:\.(?:p50|p95|p99|max|median|mean|min))?$")
+
+
 def ab_regressions(a, b, rel=AB_REGRESSION_REL):
     """Metrics where B is meaningfully worse than A (lower is better for every one of them)."""
     out = []
-    counts = ("cycles", "reps", "steps", "minutes")   # higher is not worse here
+    volume_suffixes = (".cycles", ".reps", ".steps", ".minutes")   # workload counts, not failures
     for key in sorted(set(a["metrics"]) & set(b["metrics"])):
         left, right = a["metrics"].get(key), b["metrics"].get(key)
         if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
             continue
-        if any(word in key for word in counts):
+        if key.endswith(volume_suffixes):
             continue
         delta = right - left
         if delta <= 0:
@@ -998,10 +1003,10 @@ def ab_regressions(a, b, rel=AB_REGRESSION_REL):
         floor = AB_REGRESSION_FLOOR["default"]
         if key.endswith(".cpu_percent_one_core") or ".cpu_" in key and key.endswith("_percent_one_core"):
             floor = 0.2      # percent of one core (plan's abs_floor example)
-        elif key.endswith("_ms") or key.endswith(".ms"):
+        elif _MS_METRIC_RE.search(key) or ".frame_p99_ms." in key:
             floor = 2.0      # ms (plan's abs_floor example for interactions)
-        elif "failure" in key or "violation" in key or "stalls" in key:
-            floor = 0        # any functional failure counts
+        elif any(tag in key for tag in ("failure", "failed", "freeze", "violation", "stalls")):
+            floor = 0        # any functional failure/freeze counts
         if delta > max(rel * abs(left), floor):
             out.append([key, left, right, round(delta, 4), f">{max(rel * abs(left), floor):g}"])
     return out

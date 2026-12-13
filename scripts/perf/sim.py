@@ -329,7 +329,7 @@ class SimShell:
                                  "proc": {"child_ms": 0, "voluntary": 0, "nonvoluntary": 0, "sched_ns": 0,
                                           "starttime": "34"},
                                  "thread_extras": {}}
-        self.sampler.write(json.dumps({"t": round(self.origin + now, 3), "kind": "threads", "procs": procs},
+        self.sampler.write(json.dumps({"t": round(now, 3), "kind": "threads", "procs": procs},
                                        separators=(",", ":")) + "\n")
 
     # ---- what the probe answers ------------------------------------------------------------------

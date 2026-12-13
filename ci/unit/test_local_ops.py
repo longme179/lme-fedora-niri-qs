@@ -187,6 +187,33 @@ class LocalOpsTests(unittest.TestCase):
                 close_fds=True,
             )
 
+    def test_lyrics_store_and_json_store_refuse_escape_and_symlinks(self):
+        repo = pathlib.Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cache = root / "cache"
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "keep.json").write_text("{}", encoding="utf-8")
+            env = {**os.environ, "XDG_CACHE_HOME": str(cache)}
+            payload = json.dumps({"directory": str(outside), "filename": "x", "raw": "", "status": "none"})
+            subprocess.run(
+                [sys.executable, str(repo / "scripts" / "lyrics.py"), "--store"],
+                input=payload + "\n", text=True, env=env, capture_output=True, check=False,
+            )
+            self.assertFalse((outside / "x.json").exists())
+            self.assertTrue((outside / "keep.json").exists())
+
+            victim = root / "victim.json"
+            link = root / "link.json"
+            link.symlink_to(victim)
+            proc = subprocess.run(
+                [sys.executable, str(repo / "scripts" / "json_store.py"), "--path", str(link)],
+                input='{"a":1}', text=True, capture_output=True, check=False,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertFalse(victim.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

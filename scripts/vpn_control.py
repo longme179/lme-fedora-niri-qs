@@ -19,7 +19,7 @@ import tempfile
 import time
 
 HELPER_PATH = Path('/usr/local/libexec/lme-shell-vpn')
-HELPER_VERSION = 4
+HELPER_VERSION = 5
 STATE_DIR = Path('/run/lme-shell-vpn')
 STATE_PATH = STATE_DIR / 'state.json'
 _HELPER_TRUST_CACHE = {}
@@ -94,6 +94,8 @@ def parse_slot_specs(raw_specs):
             raw_iface, raw_dns = raw_rhs, ''
         key = validate_slot_key(raw_key)
         iface = validate_iface(raw_iface)
+        if _is_physical_uplink(iface) or iface == 'tailscale0':
+            raise ValueError(f'Refusing physical or tailscale interface as VPN slot target: {iface!r}')
         dns = _DEFAULT_DNS
         if raw_dns.strip():
             dns_addr = ipaddress.IPv4Address(raw_dns.strip())
@@ -117,8 +119,8 @@ def parse_slot_specs(raw_specs):
 def build_multi_split_nft(slots, uid, *, block_ipv6=True):
     if not slots:
         raise ValueError('At least one country slot is required.')
-    if type(uid) is not int or not 0 <= uid <= 2147483647:
-        raise ValueError(f'Invalid uid: {uid!r}')
+    if type(uid) is not int or not 1 <= uid <= 2147483647:
+        raise ValueError(f'Invalid uid (must be positive non-root user id): {uid!r}')
 
     output_rules = []
     dns_nat_rules = []
@@ -517,13 +519,15 @@ def _ensure_slice_cgroups(slice_paths, *, cgroup_root=Path('/sys/fs/cgroup')):
     for rel in slice_paths:
         target = Path(cgroup_root) / rel
         parent = target.parent
-        if not parent.is_dir():
+        if parent.is_symlink() or not parent.is_dir():
             raise RuntimeError(f'User cgroupv2 parent slice not found: {parent}')
+        if target.is_symlink():
+            raise RuntimeError(f'Refusing symlink cgroupv2 slice path: {target}')
         if not target.exists():
             target.mkdir(mode=0o755, exist_ok=True)
             try:
                 pstat = parent.stat()
-                os.chown(target, pstat.st_uid, pstat.st_gid)
+                os.chown(target, pstat.st_uid, pstat.st_gid, follow_symlinks=False)
             except OSError:
                 pass
 
@@ -906,7 +910,7 @@ def _query_live_nm_vpns_and_devs():
         res = _run([nmcli, '-t', '-f', 'UUID,TYPE,NAME,DEVICE,STATE', 'connection', 'show', '--active'])
         if res.returncode == 0:
             for line in res.stdout.splitlines():
-                parts = line.split(':')
+                parts = _split_nmcli_terse(line)
                 if len(parts) < 5:
                     continue
                 uuid, ctype, cname, dev, state = parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip(), parts[4].strip()
@@ -938,32 +942,87 @@ def _query_live_nm_vpns_and_devs():
     return active_vpns, dev_ips
 
 
+def _split_nmcli_terse(line):
+    """Split a `nmcli -t` colon-delimited line, respecting `\\:` and `\\\\` escapes."""
+    fields = []
+    buf = []
+    escaped = False
+    for ch in str(line or ''):
+        if escaped:
+            buf.append(ch)
+            escaped = False
+        elif ch == '\\':
+            escaped = True
+        elif ch == ':':
+            fields.append(''.join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if escaped:
+        buf.append('\\')
+    fields.append(''.join(buf))
+    return fields
+
+
+def _read_user_settings_safe(uid, settings_path=None):
+    """Read a user's lme-shell settings.json safely (restricting root callers to uid's config dir)."""
+    pw = pwd.getpwuid(uid)
+    default_cfg = Path(pw.pw_dir) / '.config/lme-shell/settings.json'
+    if settings_path:
+        cfg_path = Path(settings_path)
+        if os.geteuid() == 0:
+            allowed_dir = (Path(pw.pw_dir) / '.config/lme-shell').resolve()
+            resolved = cfg_path.resolve()
+            if resolved.parent != allowed_dir or resolved.name != 'settings.json':
+                raise PermissionError('Refusing --settings-path outside user lme-shell config directory')
+    else:
+        cfg_path = default_cfg
+
+    settings = {}
+    try:
+        if cfg_path.is_symlink():
+            return {}
+        fd = os.open(cfg_path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 1048576:
+                return {}
+            if os.geteuid() == 0 and st.st_uid != uid:
+                return {}
+            with os.fdopen(fd, 'r', encoding='utf-8') as stream:
+                fd = -1
+                parsed = json.load(stream)
+            if isinstance(parsed, dict):
+                settings = parsed
+        finally:
+            if fd >= 0:
+                os.close(fd)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        settings = {}
+    return settings
 def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
     uid = _discover_reconcile_uid(cli_uid)
     if uid <= 0:
         return {'ok': True, 'dryRun': bool(dry_run), 'action': 'noop', 'reason': 'no_inclusive_user'}
 
-    if settings_path:
-        cfg_path = Path(settings_path)
-    else:
-        cfg_path = Path(pwd.getpwuid(uid).pw_dir) / '.config/lme-shell/settings.json'
-
-    settings = {}
-    try:
-        if cfg_path.is_file() and not cfg_path.is_symlink() and cfg_path.stat().st_size <= 1048576:
-            parsed = json.loads(cfg_path.read_text(encoding='utf-8'))
-            if isinstance(parsed, dict):
-                settings = parsed
-    except (OSError, json.JSONDecodeError):
-        settings = {}
+    settings = _read_user_settings_safe(uid, settings_path=settings_path)
 
     active_vpns, dev_ips = _query_live_nm_vpns_and_devs()
     specs = compute_reconcile_slot_specs(settings, active_vpns, dev_ips)
     fail_closed = bool(settings.get('vpnSplitFailClosed', False))
+    mode = str(settings.get('vpnSplitMode') or 'off').strip()
 
     if not specs:
         state = _read_state()
         nft_bin = shutil.which('nft')
+        if (
+            fail_closed
+            and mode in ('inclusive', 'vpn-only')
+            and state.get('appSplitFailClosed')
+            and (dry_run or _table_exists(nft_bin, 'lme_vpn_split'))
+        ):
+            # Preserve active fail-closed blackhole routes when the last VPN tunnel drops.
+            return {'ok': True, 'dryRun': bool(dry_run), 'action': 'preserved_fail_closed', 'uid': uid, 'specs': []}
         if state.get('appSplitMode') != 'off' or _table_exists(nft_bin, 'lme_vpn_split'):
             if dry_run:
                 return {'ok': True, 'dryRun': True, 'action': 'clear', 'uid': uid, 'specs': []}
@@ -1060,9 +1119,17 @@ def _clear_split(dry_run):
             'commands': [['nft', 'delete', 'table', 'inet', 'lme_vpn_split'], *rule_dels, *flush_cmds],
         }
     _require_root()
+    prev_state = _read_state()
+    prev_slots = prev_state.get('appSplitSlots') if isinstance(prev_state.get('appSplitSlots'), list) else []
     _delete_table('lme_vpn_split')
     _clear_ip_rule()
     _flush_all_split_tables()
+    sysctl_bin = shutil.which('sysctl')
+    if sysctl_bin:
+        for slot in prev_slots:
+            iface = str((slot or {}).get('iface') or '').strip()
+            if iface and _IFACE_RE.fullmatch(iface) and not _is_physical_uplink(iface):
+                _run([sysctl_bin, '-w', f'net.ipv4.conf.{iface}.route_localnet=0'])
     _write_state({
         'appSplitMode': 'off',
         'appSplitIface': '',

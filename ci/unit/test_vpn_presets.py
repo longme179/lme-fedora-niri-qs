@@ -2,11 +2,16 @@
 import base64
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 
-import prefs_store
-import vpn_presets
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parents[2] / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import prefs_store  # noqa: E402
+import vpn_presets  # noqa: E402
 
 SAMPLE_CA = "-----BEGIN CERTIFICATE-----\nMIIFakeCaCert==\n-----END CERTIFICATE-----"
 SAMPLE_CERT = "-----BEGIN CERTIFICATE-----\nMIIFakeClientCert==\n-----END CERTIFICATE-----"
@@ -242,6 +247,29 @@ class TestVpnPreferencesValidation(unittest.TestCase):
             prefs_store.validate_preference("vpnAppRoutes", {"bad id!": {"enabled": True, "country": "jp"}})
         with self.assertRaises(ValueError):
             prefs_store.validate_preference("vpnCountryPresets", [{"id": "x", "source": "evil"}])
+
+    def test_ovpn_sanitizer_strips_proxy_and_riseup_rejects_injected_fields(self):
+        ovpn = (
+            f"client\ndev tun\nremote 203.0.113.5 1194\n"
+            f"http-proxy 198.51.100.1 8080\nsocks-proxy 198.51.100.1 1080\n"
+            f"dhcp-option DNS 9.9.9.9\nlog /tmp/pwn.log\n<ca>\n{SAMPLE_CA}\n</ca>\n"
+        )
+        cleaned = vpn_presets.sanitize_ovpn_text(ovpn)
+        for forbidden in ("http-proxy", "socks-proxy", "dhcp-option", "log /tmp/pwn.log"):
+            self.assertNotIn(forbidden, cleaned)
+        with self.assertRaises(ValueError):
+            vpn_presets.build_riseup_ovpn(
+                {"ip": "203.0.113.5\nhttp-proxy 198.51.100.1 8080", "port": 1194, "proto": "udp"},
+                SAMPLE_CA,
+                SAMPLE_CERT + "\n" + SAMPLE_KEY,
+            )
+        with self.assertRaises(ValueError):
+            vpn_presets.build_riseup_ovpn(
+                {"ip": "203.0.113.5", "port": 1194, "proto": "udp"},
+                SAMPLE_CA,
+                SAMPLE_CERT + "\n" + SAMPLE_KEY,
+                openvpn_cfg={"cipher": "AES-256-GCM\nremote 198.51.100.1 1194"},
+            )
 
 
 if __name__ == "__main__":

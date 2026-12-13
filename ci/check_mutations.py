@@ -252,7 +252,7 @@ def _copy_sandbox(dst_root: pathlib.Path) -> None:
     for rel in COPY_DIRS:
         src = REPO_ROOT / rel
         if src.is_dir():
-            shutil.copytree(src, dst_root / rel)
+            shutil.copytree(src, dst_root / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for rel in COPY_FILES:
         src = REPO_ROOT / rel
         if src.is_file():

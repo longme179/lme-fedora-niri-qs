@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 
 SCRIPTS = {'prefs_store.py', 'platform_ops.py', 'media_ops.py', 'local_ops.py',
-           'clipboard.py', 'clipboard_watch.py', 'audio_visualizer.py', 'bluetooth_agent.py',
+           'clipboard.py', 'clipboard_watch.py', 'bluetooth_agent.py',
            'lyrics.py', 'display_control.py', 'idle_control.py', 'detached_log.py',
            'managed_command.py', 'shell_update.py', 'session_restore.py'}
 MARKER = b"LME shell's unprivileged JSON-lines backend"

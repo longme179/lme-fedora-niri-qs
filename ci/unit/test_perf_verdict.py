@@ -170,6 +170,25 @@ class TestABRegressions(unittest.TestCase):
         b = self.metrics_summary(5.0, 500.0)
         self.assertEqual(analyze.ab_regressions(a, b), [])
 
+    def test_freeze_reps_and_failed_steps_are_never_skipped(self):
+        a = {"metrics": {"s1.fast.freeze_reps": 0, "s3.failed_steps": 0, "s4.close_ms.p95": 10.0, "s1.fast.reps": 10}}
+        b = {"metrics": {"s1.fast.freeze_reps": 1, "s3.failed_steps": 2, "s4.close_ms.p95": 11.0, "s1.fast.reps": 20}}
+        rows = analyze.ab_regressions(a, b)
+        keys = [row[0] for row in rows]
+        self.assertIn("s1.fast.freeze_reps", keys)
+        self.assertIn("s3.failed_steps", keys)
+        self.assertNotIn("s1.fast.reps", keys)
+        self.assertNotIn("s4.close_ms.p95", keys)  # +1.0 ms is below the 2.0 ms floor
+
+    def test_frame_gaps_scales_with_60hz_budget(self):
+        from types import SimpleNamespace
+        events = [SimpleNamespace(epoch=i * 17.0, kind="F", text="bar") for i in range(1, 8)]
+        g60 = analyze.frame_gaps(events, since_ms=0.0, budget_ms=16.67)
+        self.assertEqual(g60["bar"]["frames"], 6)
+        self.assertEqual(g60["bar"]["over_16.6"], 0)
+        g120 = analyze.frame_gaps(events, since_ms=0.0, budget_ms=8.33)
+        self.assertEqual(g120["bar"]["over_16.6"], 6)
+
 
 class TestSamplerRecord(unittest.TestCase):
     def test_sim_shaped_thread_record_aggregates(self):

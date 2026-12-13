@@ -222,6 +222,21 @@ class TestScanTestTampering(unittest.TestCase):
             }
             self.assertTrue(expected.issubset(names), f'missing markers: {expected - names}')
 
+    def test_catches_subscript_tautological_assert_equal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            unit_dir = root / 'ci' / 'unit'
+            unit_dir.mkdir(parents=True)
+            (unit_dir / 'test_sub.py').write_text(
+                'import unittest\nclass T(unittest.TestCase):\n'
+                '    def test_x(self):\n'
+                '        self.assertEqual(res["k"]["v"], res["k"]["v"])\n',
+                encoding='utf-8',
+            )
+            hits = ci_lib.scan_test_tampering(root)
+            self.assertEqual([(rel, marker) for rel, marker, _ in hits],
+                             [('ci/unit/test_sub.py', 'tautological-assert-equal')])
+
 
 if __name__ == '__main__':
     unittest.main()

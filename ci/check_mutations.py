@@ -284,8 +284,36 @@ def _run_mutant(mutant: dict) -> tuple[str, str]:
         return mutant["name"], "SURVIVED"
 
 
+def _check_baseline(test_path: str) -> tuple[str, bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        _copy_sandbox(root)
+        env = os.environ.copy()
+        env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
+        proc = subprocess.run(
+            [sys.executable, "-m", "unittest", test_path],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:]
+            return test_path, False, detail[0] if detail else f"rc={proc.returncode}"
+        return test_path, True, ""
+
+
 def main() -> int:
     started = time.monotonic()
+    baseline_tests = sorted({m["test"] for m in MUTANTS})
+    baseline_workers = min(len(baseline_tests), max(4, os.cpu_count() or 4))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=baseline_workers) as pool:
+        for test_path, ok, detail in pool.map(_check_baseline, baseline_tests):
+            if not ok:
+                print(f"BASELINE FAILED: {test_path}: {detail}")
+                return 2
+
     max_workers = min(len(MUTANTS), max(4, os.cpu_count() or 4))
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:

@@ -137,8 +137,13 @@ def sync_desktop_wrappers(
                 pass
 
     # 2. Create or update managed wrappers for active apps (never overwrite unmanaged user overrides).
+    if user_dir.is_symlink():
+        return {'wrapped': wrapped, 'removed': removed, 'skipped': sorted(active_targets.keys())}
     for fname, slot in sorted(active_targets.items()):
         dest = user_dir / fname
+        if dest.is_symlink():
+            skipped.append(fname)
+            continue
         if dest.exists():
             try:
                 cur_text = dest.read_text(encoding='utf-8', errors='replace')

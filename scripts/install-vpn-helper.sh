@@ -96,7 +96,7 @@ polkit.addRule(function(action, subject) {
         && subject.isInGroup("wheel")
         && action.lookup("program") === "/usr/bin/python3") {
         var cmdline = action.lookup("command_line") || "";
-        if (/^\/usr\/bin\/python3 -I \/usr\/local\/libexec\/lme-shell-vpn (reconcile|multi-split-apply|split-clear|wg-stats)(\s|$)/.test(cmdline)) {
+        if (/^\/usr\/bin\/python3 -I \/usr\/local\/libexec\/lme-shell-vpn (?:reconcile(?: --uid [1-9][0-9]{0,9})?|split-clear|wg-stats(?: --iface [A-Za-z0-9_][A-Za-z0-9_.:-]{0,14})?|multi-split-apply(?: (?:--slot [a-z0-9][a-z0-9_]{0,15}:[A-Za-z0-9_][A-Za-z0-9_.:-]{0,14}(?:@[0-9.]{7,15})?|--uid [1-9][0-9]{0,9}|--(?:no-)?fail-closed|--(?:no-)?block-ipv6))+)$/.test(cmdline)) {
             return polkit.Result.YES;
         }
     }
@@ -106,4 +106,4 @@ EOF
     rm -f -- "$tmp_pk"
 fi
 
-printf 'Installed v4 helper, two-way NM dispatcher sync, and scoped Polkit rule.\n'
+printf 'Installed v5 helper, two-way NM dispatcher sync, and hardened Polkit rule.\n'

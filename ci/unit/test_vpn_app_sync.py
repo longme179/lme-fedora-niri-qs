@@ -1,9 +1,14 @@
 """Offline real-boundary unit tests for scripts/vpn_app_sync.py."""
 import pathlib
+import sys
 import tempfile
 import unittest
 
-import vpn_app_sync
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parents[2] / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import vpn_app_sync  # noqa: E402
 
 
 SAMPLE_STEAM_DESKTOP = """[Desktop Entry]
@@ -98,6 +103,26 @@ class TestProcessTreeAndExecExtraction(unittest.TestCase):
         }
         matched = vpn_app_sync.find_matching_pids("steam", procs)
         self.assertEqual(matched, [100, 101, 102])
+
+    def test_sync_desktop_wrappers_refuses_dangling_symlink_dest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            sys_apps = root / "sys_apps"
+            user_apps = root / "user_apps"
+            sys_apps.mkdir()
+            user_apps.mkdir()
+            (sys_apps / "steam.desktop").write_text(SAMPLE_STEAM_DESKTOP, encoding="utf-8")
+            victim = root / "victim.txt"
+            (user_apps / "steam.desktop").symlink_to(victim)
+            res = vpn_app_sync.sync_desktop_wrappers(
+                mode="inclusive",
+                app_routes={"steam.desktop": {"enabled": True, "country": "fr"}},
+                user_apps_dir=user_apps,
+                system_apps_dirs=[sys_apps],
+                lme_vpn_run="/opt/lme-shell/scripts/lme-vpn-run",
+            )
+            self.assertIn("steam.desktop", res["skipped"])
+            self.assertFalse(victim.exists())
 
     def test_recycles_only_moved_chromium_network_service_pids(self):
         procs = {

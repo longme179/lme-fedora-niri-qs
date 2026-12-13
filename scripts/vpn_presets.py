@@ -12,6 +12,7 @@ import argparse
 import base64
 import csv
 import io
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,8 @@ MAX_FOLDER_FILES = 100
 _UUID_RE = re.compile(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
 _WG_BASENAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,15}$')
 _SAFE_NAME_RE = re.compile(r'[^A-Za-z0-9_.-]+')
+_CIPHER_TOKEN_RE = re.compile(r'^[A-Za-z0-9_.:-]{1,128}$')
+_TLS_VER_RE = re.compile(r'^[0-9]+(?:\.[0-9]+)?$')
 
 _FORBIDDEN_OVPN_DIRECTIVES = frozenset({
     'script-security',
@@ -63,6 +66,14 @@ _FORBIDDEN_OVPN_DIRECTIVES = frozenset({
     'group',
     'crl-verify',
     'askpass',
+    'http-proxy',
+    'http-proxy-option',
+    'http-proxy-user-pass',
+    'socks-proxy',
+    'dhcp-option',
+    'log',
+    'log-append',
+    'status',
 })
 
 _ALLOWED_INLINE_BLOCKS = frozenset({'ca', 'cert', 'key', 'tls-auth', 'tls-crypt', 'tls-crypt-v2'})
@@ -391,6 +402,10 @@ def build_riseup_ovpn(loc_entry, ca_pem, combined_cert_pem, openvpn_cfg=None):
     proto = str(loc_entry.get('proto') or 'udp').strip().lower()
     if not ip or proto not in ('udp', 'tcp') or not (1 <= port <= 65535):
         raise ValueError('Invalid Riseup gateway parameters.')
+    try:
+        ip = str(ipaddress.ip_address(ip))
+    except ValueError as exc:
+        raise ValueError(f'Invalid Riseup gateway IP: {ip!r}') from exc
     ca_clean = _extract_pem_block(ca_pem, 'CERTIFICATE')
     cert_clean = _extract_pem_block(combined_cert_pem, 'CERTIFICATE')
     key_clean = _extract_pem_block(combined_cert_pem, 'PRIVATE KEY')
@@ -402,6 +417,13 @@ def build_riseup_ovpn(loc_entry, ca_pem, combined_cert_pem, openvpn_cfg=None):
     data_ciphers = str(cfg.get('data-ciphers') or cipher).strip()
     auth = str(cfg.get('auth') or 'SHA512').strip()
     tls_min = str(cfg.get('tls-version-min') or '1.2').strip()
+    if (
+        not _CIPHER_TOKEN_RE.fullmatch(cipher)
+        or not _CIPHER_TOKEN_RE.fullmatch(data_ciphers)
+        or not _CIPHER_TOKEN_RE.fullmatch(auth)
+        or not _TLS_VER_RE.fullmatch(tls_min)
+    ):
+        raise ValueError('Invalid Riseup OpenVPN crypto/TLS parameters.')
 
     lines = [
         'client',

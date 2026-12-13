@@ -282,8 +282,8 @@ static int handle_line(char *original) {
         if (!xs || !ys) bad = 1;
         else {
             long x = clamp_long(atol(xs), 0, out_w - 1), y = clamp_long(atol(ys), 0, out_h - 1);
-            emit(ptr_fd, EV_ABS, ABS_X, (__s32)(x * ABS_RANGE / (out_w - 1)));
-            emit(ptr_fd, EV_ABS, ABS_Y, (__s32)(y * ABS_RANGE / (out_h - 1)));
+            emit(ptr_fd, EV_ABS, ABS_X, (__s32)(x * ABS_RANGE / (out_w > 1 ? out_w - 1 : 1)));
+            emit(ptr_fd, EV_ABS, ABS_Y, (__s32)(y * ABS_RANGE / (out_h > 1 ? out_h - 1 : 1)));
             flush();
         }
     } else if (!strcmp(cmd, "click")) {
@@ -333,6 +333,10 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--settle-ms") && i + 1 < argc) settle_ms = atol(argv[++i]);
         else if (!strcmp(argv[i], "--hold-ms") && i + 1 < argc) click_hold_ms = atol(argv[++i]);
         else { fprintf(stderr, "usage: uinput_inject [--width W] [--height H] [--deadman-ms MS] [--settle-ms MS] [--hold-ms MS]\n"); return 2; }
+    }
+    if (out_w < 2 || out_h < 2) {
+        fprintf(stderr, "uinput_inject: --width and --height must be >= 2\n");
+        return 2;
     }
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);

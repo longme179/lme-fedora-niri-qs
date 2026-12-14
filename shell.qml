@@ -121,9 +121,10 @@ ShellRoot {
             if (!surfaceLive && !activityIsland.warmupActive && !panelLoader.warmupActive) return Qt.rect(0, 0, 1, 1);
             if (!ShellState.liquidBlurEnabled) return Qt.rect(0, 0, w, h);
             const frames = [];
+            const liquidPad = Theme.liquidBlend ? Math.ceil(activityIsland.liquidSmoothFactor) : 0;
             function reserve(x, y, width, height, edge) {
-                const px = edge < 0 ? Math.max(48, width * .12) : (edge < 2 ? width * .25 : 0) + 32;
-                const py = edge < 0 ? Math.max(48, height * .12) : (edge >= 2 ? height * .25 : 0) + 32;
+                const px = (edge < 0 ? Math.max(48, width * .12) : (edge < 2 ? width * .25 : 0) + 32) + liquidPad;
+                const py = (edge < 0 ? Math.max(48, height * .12) : (edge >= 2 ? height * .25 : 0) + 32) + liquidPad;
                 frames.push({left: edge === 0 ? 0 : x - px, right: edge === 1 ? w : x + width + px,
                     top: edge === 2 ? 0 : y - py, bottom: edge === 3 ? h : y + height + py});
             }
@@ -134,7 +135,19 @@ ShellRoot {
                 reserve(x, Theme.barBottom ? h - activityIsland.edgeInset - height : activityIsland.edgeInset,
                     width, height, Theme.barBottom ? 3 : 2);
             }
-            if (panelLoader.mounted && !panelLoader.dormant) reserve(panelLoader.x, panelLoader.y, panelLoader.width, panelLoader.height, panelLoader.localReveal ? -1 : panelLoader.travelEdge);
+            if (panelLoader.mounted && !panelLoader.dormant) {
+                const pw = panelLoader.morphEnvelopeWidth > 0 ? Math.max(panelLoader.morphEnvelopeWidth, panelLoader.targetWidth) : panelLoader.width;
+                const ph = panelLoader.morphEnvelopeHeight > 0 ? Math.max(panelLoader.morphEnvelopeHeight, panelLoader.targetHeight) : panelLoader.height;
+                const px = panelLoader.morphEnvelopeWidth > 0
+                    ? (panelLoader.centered ? (w - pw) / 2
+                        : ShellState.panelKind === "tray" && ShellState.trayAnchorX >= 0 ? Math.max(14, Math.min(w - pw - 14, ShellState.trayAnchorX - pw))
+                        : w - pw - 14)
+                    : panelLoader.x;
+                const py = panelLoader.morphEnvelopeHeight > 0
+                    ? (panelLoader.centered ? (h - ph) / 2 : Theme.barBottom ? h - ph - Theme.panelTopMargin : Theme.panelTopMargin)
+                    : panelLoader.y;
+                reserve(px, py, pw, ph, panelLoader.localReveal ? -1 : panelLoader.travelEdge);
+            }
             if (panelLoader.warmupActive && panelLoader.mounted && panelLoader.item) {
                 const cw = Math.min(panelLoader.item.implicitWidth || panelLoader.rememberedWidth || 400, w - 32), ch = Math.min(panelLoader.item.implicitHeight || panelLoader.rememberedHeight || 500, h - Theme.panelTopMargin - 16);
                 reserve(w - cw - 14, Theme.barBottom ? h - ch - Theme.panelTopMargin : Theme.panelTopMargin, cw, ch, 1);
@@ -161,7 +174,11 @@ ShellRoot {
         BackgroundEffect.blurRegion: !visible || !surfaceLive ? null : (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassPopupBlur : null
         Region { id: glassPopupBlur; regions: [islandBlur, panelBlur, ...GlassState.popupsFor(overlay)] }
         SurfaceBlurRegion { id: islandBlur; surface: activityIsland.panel }
-        SurfaceBlurRegion { id: panelBlur; surface: panelLoader.mounted && !panelLoader.dormant && panelLoader.item ? (panelLoader.item as PageHost).item as Item : null }
+        SurfaceBlurRegion {
+            id: panelBlur
+            surface: panelLoader.mounted && !panelLoader.dormant && panelLoader.item ? (panelLoader.item as PageHost).item as Item : null
+            opacityThreshold: panelLoader.mounted && panelLoader.item && (panelLoader.item as PageHost).crossfading ? 0 : 0.35
+        }
         // Closing visuals must not block another bar click or the application beneath.
         mask: Region { item: ShellState.panelOpen ? overlay.contentItem : null }
         WlrLayershell.keyboardFocus: ShellState.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -188,6 +205,29 @@ ShellRoot {
                 id: panelLoader
                 readonly property bool centered: FeatureCatalog.panel(ShellState.panelKind)?.centered === true || ["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind)
                 readonly property bool trayPanel: ShellState.panelKind === "tray"
+                function anchorClassFor(kind) {
+                    if (kind === "activity") return "activity";
+                    if (kind === "tray") return "tray";
+                    if (FeatureCatalog.panel(kind)?.centered === true || ["launchpad", "launcher", "power", "overview"].includes(kind)) return "center";
+                    return "side";
+                }
+                readonly property real targetWidth: item ? Math.min(item.implicitWidth, parent.width - 32) : rememberedWidth || 400
+                readonly property real targetHeight: item ? Math.min(item.implicitHeight, parent.height - Theme.panelTopMargin - 16) : rememberedHeight || 500
+                // Static union envelope during morph resizes so overlay.viewport never reallocates per frame.
+                property real morphEnvelopeWidth: 0
+                property real morphEnvelopeHeight: 0
+                onResizeRunningChanged: {
+                    if (resizeRunning) {
+                        morphEnvelopeWidth = Math.max(morphEnvelopeWidth, width, targetWidth);
+                        morphEnvelopeHeight = Math.max(morphEnvelopeHeight, height, targetHeight);
+                    } else {
+                        morphEnvelopeWidth = 0;
+                        morphEnvelopeHeight = 0;
+                    }
+                }
+                onTargetWidthChanged: if (resizeRunning) morphEnvelopeWidth = Math.max(morphEnvelopeWidth, width, targetWidth)
+                onTargetHeightChanged: if (resizeRunning) morphEnvelopeHeight = Math.max(morphEnvelopeHeight, height, targetHeight)
+                onDormantChanged: if (dormant) { morphEnvelopeWidth = 0; morphEnvelopeHeight = 0; }
                 exitToEdge: !centered && !trayPanel
                 exitEdge: trayPanel ? (Theme.barBottom ? "bottom" : "top") : centered ? "nearest" : "right"
                 localTravel: trayPanel ? 18 : 0
@@ -200,9 +240,11 @@ ShellRoot {
                 // finishes until the first open pays it. The stage is built once, off the
                 // critical path (prewarm timer) or on first click at worst.
                 asynchronous: false
-                content: PanelStage { windowInfo: overlay; hostPresented: !panelLoader.dormant && !panelLoader.warmupActive }
-                width: item ? Math.min(item.implicitWidth, parent.width - 32) : rememberedWidth || 400
-                height: item ? Math.min(item.implicitHeight, parent.height - Theme.panelTopMargin - 16) : rememberedHeight || 500
+                content: PanelStage { windowInfo: overlay; hostPresented: !panelLoader.dormant && !panelLoader.warmupActive && !panelLoader.pendingSwap }
+                morphTargetWidth: targetWidth
+                morphTargetHeight: targetHeight
+                width: springResizeActive ? Math.min(morphedWidth, parent.width - 16) : targetWidth
+                height: springResizeActive ? Math.min(morphedHeight, parent.height - Theme.panelTopMargin - 8) : targetHeight
                 x: centered ? (parent.width - width) / 2
                    : ShellState.panelKind === "tray" && ShellState.trayAnchorX >= 0 ? Math.max(14, Math.min(parent.width - width - 14, ShellState.trayAnchorX - width))
                    : parent.width - width - 14
@@ -210,11 +252,25 @@ ShellRoot {
                 MouseArea { anchors.fill: parent; z: -1; onClicked: mouse => mouse.accepted = true }
                 Connections {
                     target: ShellState
-                    function onPanelWillSwapChanged() { if (panelLoader.shown) panelLoader.prepareSwap(); }
+                    function onPanelWillSwapChanged() {
+                        if (!panelLoader.shown) return;
+                        const nextKind = ShellState.nextPanelKind;
+                        const sameAnchor = Theme.panelSwapMode === "morph" && Theme.animations
+                            && nextKind !== "" && nextKind !== "activity"
+                            && panelLoader.anchorClassFor(ShellState.panelKind) === panelLoader.anchorClassFor(nextKind);
+                        if (sameAnchor) {
+                            panelLoader.morphEnvelopeWidth = Math.max(panelLoader.width, panelLoader.targetWidth);
+                            panelLoader.morphEnvelopeHeight = Math.max(panelLoader.height, panelLoader.targetHeight);
+                            return;
+                        }
+                        panelLoader.prepareSwap();
+                    }
                     function onPanelSwapChanged() {
                         activityIsland.snapOut();
                         panelLoader.snapOut();
                         if (panelLoader.pendingSwap) Qt.callLater(() => panelLoader.finishSwap());
+                        else if (panelLoader.morphEnvelopeWidth > 0 || panelLoader.morphEnvelopeHeight > 0)
+                            Qt.callLater(() => { if (!panelLoader.resizeRunning) { panelLoader.morphEnvelopeWidth = 0; panelLoader.morphEnvelopeHeight = 0; } });
                     }
                     function onPanelOpenChanged() {
                         if (ShellState.panelOpen) {

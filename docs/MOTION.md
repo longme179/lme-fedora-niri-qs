@@ -3,7 +3,7 @@
 How the shell standardizes movement: one token singleton, one data-driven
 preset registry, four curve roles, and factory components every new animation
 is born from. User-facing preset behavior (Smooth, Expressive, Jelly, Jelly-v2,
-Aperture, speed, bounce) lives in
+Aperture, Fluid, speed, bounce) lives in
 [CAPTURE_NIGHT_MOTION.md](CAPTURE_NIGHT_MOTION.md#motion-presets).
 
 ## Single-registry motion profiles (`config/motion-presets.json`)
@@ -46,6 +46,19 @@ fields below — **no QML or Python edits are required**:
 | `localTravelPx` | Local slide distance in pixels when `travelMode` is `"local"` or `exitToEdge` is false |
 | `entryAxisScale`, `entryCrossScale`, `centeredScale` | Edge-anchored and centered starting scales for local reveals |
 | `fadeWindow` | Fraction of `progress` (`(0, 1]`) over which local-reveal opacity reaches `1.0` |
+| `panelSwapMode` | `"reenter"` (edge swap) or `"morph"` (continuous same-anchor container morph + fast crossfade) |
+| `liquidBlend` | Boolean opt-in for 2D SDF circular `smin` liquid blending (`LiquidBlobSurface`) |
+
+### The `Fluid` profile
+
+`Fluid` (`id: "fluid"`) pairs Caelestia-inspired continuous same-anchor panel
+morphing (`panelSwapMode: "morph"`, spatial `MotionValue` width/height springs
+with a 135 ms monotonic `PageHost` opacity crossfade and capped resize
+elasticity in `PopupElasticity`) with opt-in 2D SDF liquid blending
+(`liquidBlend: true` via `qml/components/LiquidBlobSurface.qml` and
+`qml/components/shaders/liquid-blob.frag.qsb`) on `ActivityIsland` droplet
+detach and adjacent `Bar` pills. All GPU shaders unload at rest and fall back
+cleanly when `!Theme.animations`, `Theme.batterySaver`, or `GraphicsInfo.Software`.
 
 ### The `Aperture` profile
 

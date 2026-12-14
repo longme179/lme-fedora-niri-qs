@@ -27,7 +27,7 @@ Item {
 
     Behavior on currentAmp {
         enabled: Theme.animations
-        NumberAnimation { duration: Math.round(300 / Theme.motionSpeed); easing.type: Easing.OutCubic }
+        MotionAnimation { role: "effects"; ms: 300 }
     }
     ShaderEffect {
         anchors.fill: parent; visible: !root.software

@@ -1,4 +1,4 @@
-# Agent state (2026-12-08)
+# Agent state (2026-12-14)
 
 Read this file first; use [INDEX.md](INDEX.md) for docs, [ARCHITECTURE.md](ARCHITECTURE.md) for
 contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do not read
@@ -25,11 +25,15 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   `.agents/skills/honest-testing/SKILL.md`, AST `ci_lib.scan_test_tampering`,
   `ci/check_pr_integrity.py`, `ci/qml_lint_baseline.json` (`211` findings), and Node.js QML JS
   unit tests.
-- **Current branch (`feat/vpn-and-split-tunneling`)**: Added `qml/services/VpnModel.js`,
-  `qml/services/VpnPlans.js`, `scripts/vpn_control.py` (nftables kill switch, cgroupv2 app
-  split, WireGuard dump, `trusted_helper`), `ci/unit/test_vpn_control.py`,
-  `TestVpnModelJs`/`TestVpnPlansJs` in `ci/unit/test_qml_js_logic.py`, and 3 VPN mutants in
-  `ci/check_mutations.py` (`26/26` kill gate).
+- **PRs #235–#239**: Hardened CI honesty, VPN/file security, QML reactivity/watchdogs/lock,
+  safe perf optimizations, dead-code cleanup, and 14-invariant stdlib property tests.
+- **Current branch (`feat/fluid-motion-sdf`)**: Added opt-in `"fluid"` motion preset
+  (`config/motion-presets.json`: `panelSwapMode: "morph"`, `liquidBlend: true`), continuous
+  same-anchor container morphing + 135 ms `PageHost` crossfade (`shell.qml`, `SlideLoader.qml`,
+  `PageHost.qml`, `PanelStage.qml`), 2D SDF circular `smin` liquid blending
+  (`qml/components/LiquidBlobSurface.qml` + `qml/components/shaders/liquid-blob.frag.qsb`) on
+  `ActivityIsland` droplet detach and `Bar` pill bridging, plus capped resize elasticity in
+  `PopupElasticity.qml` and Motion token timing hygiene.
 
 ## Completed Q6 architecture
 

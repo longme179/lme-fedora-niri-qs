@@ -13,13 +13,14 @@ Item {
     property bool compact: false
     property string zone: "left"
     property bool island: true
+    property bool suppressSurface: false
     property alias blurRegion: surface.blurRegion
     implicitWidth: Math.min(budget, row.implicitWidth > 0 ? row.implicitWidth + 20 : 0)
     implicitHeight: Theme.barHeight
     visible: implicitWidth > 0
     onXChanged: blurRegion.changed()
     onYChanged: blurRegion.changed()
-    BarSurface { id: surface; zone: root.zone; anchors.fill: parent; visible: root.island }
+    BarSurface { id: surface; zone: root.zone; anchors.fill: parent; visible: root.island; suppressVisual: root.suppressSurface }
     Flickable {
         id: scroller
         objectName: "barModuleViewport"

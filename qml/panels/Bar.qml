@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import "../bar"
+import "../components"
 import "../services"
 import "../theme"
 
@@ -13,14 +14,50 @@ Item {
     readonly property var layout: ShellState.preferences.barLayout || BarRegistry.defaults
     readonly property bool islands: ShellState.preferences.barStyle === "islands"
     readonly property Region blurRegion: Region { regions: [surface.blurRegion, leftGroup.blurRegion, centerGroup.blurRegion, rightGroup.blurRegion] }
+    readonly property real liquidSmoothFactor: 20
+    readonly property bool hasLeft: leftGroup.visible && leftGroup.width > 0
+    readonly property bool hasCenter: centerGroup.visible && centerGroup.width > 0
+    readonly property bool hasRight: rightGroup.visible && rightGroup.width > 0
+    readonly property real minIslandGap: {
+        let gap = 1e6;
+        if (hasLeft && hasCenter) gap = Math.min(gap, centerGroup.x - (leftGroup.x + leftGroup.width));
+        if (hasCenter && hasRight) gap = Math.min(gap, rightGroup.x - (centerGroup.x + centerGroup.width));
+        if (hasLeft && !hasCenter && hasRight) gap = Math.min(gap, rightGroup.x - (leftGroup.x + leftGroup.width));
+        return gap;
+    }
+    // Bridge adjacent islands with 2D SDF circular smin when fluid blend is active and pills approach.
+    readonly property bool liquidBridgeActive: islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software && minIslandGap <= liquidSmoothFactor * 2.4
     implicitHeight: Theme.barHeight
     BarSurface { id: surface; anchors.fill: parent; visible: !root.islands }
+    LiquidBlobSurface {
+        id: barBlob
+        z: -1
+        readonly property real pad: Theme.barShadowPad
+        x: -pad; y: -pad
+        width: root.width + pad * 2
+        height: root.height + pad * 2
+        allowed: root.liquidBridgeActive
+        smoothFactor: root.liquidSmoothFactor
+        shadow: Theme.glassPillShadow
+        bezelReference: root.height
+        tintColor: Theme.barFill
+        borderColor: Theme.barBorder
+        borderWidth: Theme.barBorderWidth
+        rectCount: 3
+        rect0: root.hasLeft ? Qt.vector4d(pad + leftGroup.x + leftGroup.width / 2, pad + leftGroup.y + leftGroup.height / 2, leftGroup.width / 2, leftGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii0: Qt.vector4d(Theme.barCornerRadius("topLeft", leftGroup.height, "left"), Theme.barCornerRadius("topRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomLeft", leftGroup.height, "left"))
+        rect1: root.hasCenter ? Qt.vector4d(pad + centerGroup.x + centerGroup.width / 2, pad + centerGroup.y + centerGroup.height / 2, centerGroup.width / 2, centerGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii1: Qt.vector4d(Theme.barCornerRadius("topLeft", centerGroup.height, "center"), Theme.barCornerRadius("topRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomLeft", centerGroup.height, "center"))
+        rect2: root.hasRight ? Qt.vector4d(pad + rightGroup.x + rightGroup.width / 2, pad + rightGroup.y + rightGroup.height / 2, rightGroup.width / 2, rightGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii2: Qt.vector4d(Theme.barCornerRadius("topLeft", rightGroup.height, "right"), Theme.barCornerRadius("topRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomLeft", rightGroup.height, "right"))
+    }
     BarGroup {
         id: leftGroup; zone: "left"
         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
         width: implicitWidth; height: parent.height
         modules: root.layout.left; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: root.width * 0.39; compact: root.width < 1200; island: root.islands
+        suppressSurface: root.liquidBridgeActive
     }
     BarGroup {
         id: rightGroup; zone: "right"
@@ -28,6 +65,7 @@ Item {
         width: implicitWidth; height: parent.height
         modules: root.layout.right; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: root.width * 0.58; compact: root.width < 1200; island: root.islands
+        suppressSurface: root.liquidBridgeActive
     }
     BarGroup {
         id: centerGroup
@@ -37,5 +75,6 @@ Item {
         x: Math.max(leftGroup.width + 12, Math.min((root.width - width) / 2, rightGroup.x - width - 12))
         modules: root.layout.center; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: freeWidth; compact: root.width < 1200; island: root.islands
+        suppressSurface: root.liquidBridgeActive
     }
 }

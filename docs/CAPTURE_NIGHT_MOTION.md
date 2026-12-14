@@ -82,6 +82,10 @@ Open **Settings → Appearance → Glass and motion**:
 - **Jelly-v2** pairs Jelly physics with GPU mesh shear for elastic glass surfaces.
 - **Aperture** uses an origin-anchored optical unfurl (`travelMode: "local"`)
   with taut springs, decoupled fast opacity, and a swift zero-overshoot exit.
+- **Fluid** adds Caelestia-inspired continuous same-anchor container morphing
+  (`panelSwapMode: "morph"`), subtle capped resize elasticity, and 2D SDF
+  circular `smin` liquid blending (`liquidBlend: true`) on Activity Island
+  droplet detach and approaching bar pills.
 
 Presets are defined declaratively in `config/motion-presets.json` (see
 [MOTION.md](MOTION.md#single-registry-motion-profiles-configmotion-presetsjson)).

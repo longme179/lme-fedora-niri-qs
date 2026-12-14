@@ -19,6 +19,12 @@ Item {
     // key => Component; a null result leaves the shown page in place.
     property var resolve: null
     property bool animate: true
+    // Opt-in fast monotonic opacity crossfade for continuous morph swaps (parks outgoing page on finish).
+    property bool crossfade: false
+    property int crossfadeMs: 135
+    property Loader fadingOut: null
+    property real crossfadeProgress: 1
+    readonly property bool crossfading: fadingOut !== null && crossfadeProgress < 1
     // false hides the shown page as well (a closed window keeps no page timers alive).
     property bool active: true
     // Decoupled presentation gate: defaults to `active`, or bound separately by overlay hosts
@@ -55,7 +61,7 @@ Item {
         for (let i = 0; order.length > maxPages && i < order.length;) {
             const victim = order[i];
             const page = entries[victim];
-            if (!page || page === shown || page === prewarming || page === pending || victim === key) { i++; continue; }
+            if (!page || page === shown || page === fadingOut || page === prewarming || page === pending || victim === key) { i++; continue; }
             order.splice(i, 1);
             delete entries[victim];
             pageCount--;
@@ -126,6 +132,17 @@ Item {
     function present(page) {
         unrecede();
         if (shown === page) return;
+        const prev = shown;
+        const doCrossfade = crossfade && Theme.animations && hostPresented && prev && prev !== page;
+        if (doCrossfade) {
+            crossfadeMotion.stop();
+            fadingOut = prev;
+            crossfadeProgress = 0;
+        } else {
+            crossfadeMotion.stop();
+            fadingOut = null;
+            crossfadeProgress = 1;
+        }
         touch(page.pageKey);
         const hadFocus = !!shown && shown.activeFocus;
         shown = page;
@@ -133,7 +150,8 @@ Item {
         syncPresented(shown, null);
         page.focus = true;
         if (hadFocus) page.forceActiveFocus();
-        if (animate && Theme.animations) { enter = 0; enterMotion.restart(); }
+        if (doCrossfade) { enter = 1; crossfadeMotion.restart(); }
+        else if (animate && Theme.animations) { enter = 0; enterMotion.restart(); }
         else enter = 1;
     }
     // Keeps every built page's `presented` flag truthful (P2b): exactly the shown page
@@ -150,6 +168,7 @@ Item {
     onHostPresentedChanged: {
         // A closed panel or window keeps no page timers/watchers alive: presented follows
         // hostPresented down, and reopening the same page re-presents it without a switch.
+        if (!hostPresented) { crossfadeMotion.stop(); fadingOut = null; crossfadeProgress = 1; }
         if (shown && shown.item && "presented" in shown.item) shown.item.presented = hostPresented;
     }
     // Cancels an incubating page and forgets it; a background page goes back to the queue.
@@ -214,8 +233,14 @@ Item {
             asynchronous: false
             // Park out of view instead of toggling Item.visible: visibility propagation through a
             // large built tree costs ~0.5 s in LME, while an offset change is free.
+            readonly property bool isShown: root.shown === page
+            readonly property bool isFadingOut: root.fadingOut === page && root.crossfadeProgress < 1
             visible: root.active
-            x: root.shown === page ? 0 : root.width + 8
+            enabled: isShown
+            x: isShown || isFadingOut ? 0 : root.width + 8
+            z: isShown ? 2 : isFadingOut ? 1 : 0
+            // Keep incoming opacity strictly > 0 during crossfade so SurfaceBlurRegion never drops blur.
+            opacity: isFadingOut ? Math.max(0, 1 - root.crossfadeProgress) : (isShown && root.crossfading ? 0.01 + 0.99 * root.crossfadeProgress : 1)
             onStatusChanged: {
                 if (status === Loader.Loading) return;
                 // The walk resumes / the request settles once an incubated page is ready or has failed.
@@ -243,4 +268,11 @@ Item {
     opacity: (.35 + .65 * root.enter) * (1 - .55 * root.leaving)
     MotionAnimation { id: enterMotion; target: root; property: "enter"; to: 1; easing.bezierCurve: Theme.effectsCurve }
     MotionAnimation { id: leaveMotion; target: root; property: "leaving"; to: 1; easing.bezierCurve: Theme.effectsCurve }
+    NumberAnimation {
+        id: crossfadeMotion
+        target: root; property: "crossfadeProgress"; to: 1
+        duration: Motion.scaled(root.crossfadeMs)
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.effectsCurve
+        onFinished: { root.fadingOut = null; root.crossfadeProgress = 1; }
+    }
 }

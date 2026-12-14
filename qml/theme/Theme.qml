@@ -220,7 +220,7 @@ QtObject {
     readonly property bool springMotion: ShellState.preferences.springMotion !== false
     property string defaultMotionPreset: "expressive"
     property var motionPresets: [
-        {id: "expressive", label: "Expressive", description: "Material-inspired spring slides with subtle, tunable overshoot.", supportsBounce: true, slideMs: 460, exitMs: 200, spatialCurve: [.38, 1, .22, 1, 1, 1], spatialOvershoot: .6, fastSpatialCurve: [.42, 1, .21, .9, 1, 1], fastSpatialOvershoot: .67, springStiffnessScale: 1, springDampingBase: .86, springDampingBounce: .22, exitStiffnessScale: 1, deformation: 0, elasticity: "none", travelMode: "edge", localTravelPx: 24, entryAxisScale: 1, entryCrossScale: 1, centeredScale: .94, fadeWindow: .35}
+        {id: "expressive", label: "Expressive", description: "Material-inspired spring slides with subtle, tunable overshoot.", supportsBounce: true, slideMs: 460, exitMs: 200, spatialCurve: [.38, 1, .22, 1, 1, 1], spatialOvershoot: .6, fastSpatialCurve: [.42, 1, .21, .9, 1, 1], fastSpatialOvershoot: .67, springStiffnessScale: 1, springDampingBase: .86, springDampingBounce: .22, exitStiffnessScale: 1, deformation: 0, elasticity: "none", travelMode: "edge", localTravelPx: 24, entryAxisScale: 1, entryCrossScale: 1, centeredScale: .94, fadeWindow: .35, panelSwapMode: "reenter", liquidBlend: false}
     ]
     property FileView motionPresetsFile: FileView {
         id: motionPresetsConfig
@@ -242,6 +242,8 @@ QtObject {
     readonly property string motionPreset: ShellState.preferences.motionPreset || defaultMotionPreset
     readonly property var activeMotionPreset: NativeCache.stable("theme.motionPreset",
         motionPresets.find(p => p.id === motionPreset) || motionPresets.find(p => p.id === defaultMotionPreset) || motionPresets[0] || ({}))
+    readonly property string panelSwapMode: activeMotionPreset.panelSwapMode === "morph" ? "morph" : "reenter"
+    readonly property bool liquidBlend: animations && !batterySaver && activeMotionPreset.liquidBlend === true
     readonly property real motionSpeed: ShellState.preferences.motionSpeed || 1
     readonly property real motionBounce: ShellState.preferences.motionBounce === undefined ? .35 : ShellState.preferences.motionBounce
     readonly property real effectiveMotionBounce: activeMotionPreset.supportsBounce === false ? 0 : motionBounce

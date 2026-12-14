@@ -33,6 +33,8 @@ REQUIRED_FIELDS = {
     "entryCrossScale",
     "centeredScale",
     "fadeWindow",
+    "panelSwapMode",
+    "liquidBlend",
 }
 
 
@@ -79,6 +81,8 @@ class MotionPresetsTests(unittest.TestCase):
             self.assertGreater(preset["centeredScale"], 0)
             self.assertGreater(preset["fadeWindow"], 0)
             self.assertLessEqual(preset["fadeWindow"], 1.0)
+            self.assertIn(preset["panelSwapMode"], ("reenter", "morph"))
+            self.assertIsInstance(preset["liquidBlend"], bool)
             if not preset["supportsBounce"]:
                 self.assertEqual(preset["spatialOvershoot"], 0)
                 self.assertEqual(preset["fastSpatialOvershoot"], 0)
@@ -103,6 +107,57 @@ class MotionPresetsTests(unittest.TestCase):
         for bad in ("unknown-preset", "", None, 123, "Aperture"):
             with self.assertRaises(ValueError):
                 prefs_store.validate_preference("motionPreset", bad)
+
+    def test_fluid_profile_and_legacy_non_regression(self):
+        by_id = {preset["id"]: preset for preset in desktop_features.MOTION_PRESETS}
+        self.assertIn("fluid", by_id)
+        fluid = by_id["fluid"]
+        self.assertEqual(fluid["panelSwapMode"], "morph")
+        self.assertTrue(fluid["liquidBlend"])
+        self.assertTrue(fluid["supportsBounce"])
+        self.assertEqual(fluid["elasticity"], "jelly-mesh")
+        self.assertEqual(prefs_store.validate_preference("motionPreset", "fluid"), "fluid")
+
+        legacy_expected = {
+            "smooth": ("reenter", False, "none", "edge", False, 360, 200, 0.0),
+            "expressive": ("reenter", False, "none", "edge", True, 460, 200, 0.0),
+            "jelly": ("reenter", False, "none", "edge", True, 600, 200, 0.09),
+            "jelly-v2": ("reenter", False, "jelly-mesh", "edge", True, 600, 200, 0.09),
+            "aperture": ("reenter", False, "none", "local", True, 380, 170, 0.0),
+        }
+        for preset_id, expected in legacy_expected.items():
+            self.assertIn(preset_id, by_id)
+            p = by_id[preset_id]
+            actual = (
+                p["panelSwapMode"],
+                p["liquidBlend"],
+                p["elasticity"],
+                p["travelMode"],
+                p["supportsBounce"],
+                p["slideMs"],
+                p["exitMs"],
+                p["deformation"],
+            )
+            self.assertEqual(actual, expected, f"Legacy preset {preset_id} drifted")
+
+    def test_morph_and_fallback_wiring_in_qml(self):
+        theme_src = (REPO_ROOT / "qml/theme/Theme.qml").read_text(encoding="utf-8")
+        slide_src = (REPO_ROOT / "qml/components/SlideLoader.qml").read_text(encoding="utf-8")
+        host_src = (REPO_ROOT / "qml/components/PageHost.qml").read_text(encoding="utf-8")
+        stage_src = (REPO_ROOT / "qml/panels/PanelStage.qml").read_text(encoding="utf-8")
+        shell_src = (REPO_ROOT / "shell.qml").read_text(encoding="utf-8")
+
+        self.assertIn("panelSwapMode", theme_src)
+        self.assertIn("liquidBlend", theme_src)
+        self.assertIn("animations && !batterySaver", theme_src)
+        self.assertIn("morphSwapEnabled", slide_src)
+        self.assertIn("resizeWidthSpring", slide_src)
+        self.assertIn("resizeHeightSpring", slide_src)
+        self.assertIn("property bool crossfade:", host_src)
+        self.assertIn("crossfadeMotion", host_src)
+        self.assertIn("crossfade:", stage_src)
+        self.assertIn("anchorClassFor", shell_src)
+        self.assertIn("morphEnvelopeWidth", shell_src)
 
 
 if __name__ == "__main__":

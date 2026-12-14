@@ -30,6 +30,15 @@ Loader {
     property bool mounted: false
     property bool initialized: false
     readonly property var motionPreset: Theme.activeMotionPreset
+    readonly property bool morphSwapEnabled: motionPreset.panelSwapMode === "morph"
+    property real morphTargetWidth: -1
+    property real morphTargetHeight: -1
+    readonly property bool springResizeActive: morphSwapEnabled && morphTargetWidth > 0 && morphTargetHeight > 0 && animateResize && Theme.springMotion && Theme.animations
+    readonly property bool resizeRunning: springResizeActive && (resizeWidthSpring.running || resizeHeightSpring.running)
+    readonly property real morphedWidth: springResizeActive ? Math.max(1, resizeWidthSpring.value) : morphTargetWidth
+    readonly property real morphedHeight: springResizeActive ? Math.max(1, resizeHeightSpring.value) : morphTargetHeight
+    readonly property real resizeVelocityX: springResizeActive ? resizeWidthSpring.velocity : 0
+    readonly property real resizeVelocityY: springResizeActive ? resizeHeightSpring.velocity : 0
     readonly property bool localReveal: !exitToEdge || motionPreset.travelMode === "local"
     readonly property real effectiveLocalTravel: localTravel > 0 ? localTravel : (motionPreset.localTravelPx || 24)
     readonly property real fadeWindow: Math.max(.05, Number(motionPreset.fadeWindow) || .35)
@@ -63,8 +72,8 @@ Loader {
     opacity: warmupActive || pendingSwap || (keepAlive && dormant) ? 0
         : (localReveal && Theme.animations) ? Math.max(0, Math.min(1, progress / fadeWindow)) : 1
     sourceComponent: retainedContent
-    Behavior on width { enabled: root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: Theme.effectsCurve } }
-    Behavior on height { enabled: root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: Theme.effectsCurve } }
+    Behavior on width { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
+    Behavior on height { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
     transform: [
         Translate { x: root.offsetX; y: root.offsetY },
         Scale {
@@ -82,10 +91,15 @@ Loader {
             : (root.direction === "left" || root.direction === "down" ? root.effectiveLocalTravel : -root.effectiveLocalTravel) * spring.velocity
         bounded: root.fillsTravelAxis
     }
+    function snapResizeToTarget() {
+        if (morphTargetWidth > 0) resizeWidthSpring.snapTo(morphTargetWidth);
+        if (morphTargetHeight > 0) resizeHeightSpring.snapTo(morphTargetHeight);
+    }
     function finishClose() {
         if (warmupActive || shown || !mounted) return;
         // Off-screen or faded-out content need not wait for the spring's sub-pixel settling tail.
         if (!localReveal ? !outsideViewport && transitioning : !invisibleClose && transitioning) return;
+        snapResizeToTarget();
         if (keepAlive) {
             dormant = true;
             pendingSwap = false;
@@ -112,6 +126,7 @@ Loader {
     function prepareSwap() {
         if (!shown || !mounted) return;
         motion.stop(); exitMotionX.stop(); exitMotionY.stop();
+        snapResizeToTarget();
         spring.snapTo(0);
         if (!Theme.springMotion) progress = 0;
         travelEdge = -1;
@@ -141,6 +156,7 @@ Loader {
         if (shown || !mounted) return;
         pendingSwap = false;
         motion.stop(); exitMotionX.stop(); exitMotionY.stop();
+        snapResizeToTarget();
         const park = keepAlive ? edgeOffset(true) : {x: 0, y: 0};
         spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y);
         if (!Theme.springMotion) progress = 0;
@@ -149,8 +165,8 @@ Loader {
         if (keepAlive) dormant = true;
         else mounted = false;
     }
-    function warmupShow() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); spring.snapTo(1); exitSpringX.snapTo(0); exitSpringY.snapTo(0); if (!Theme.springMotion) progress = 1; exitX = 0; exitY = 0; }
-    function warmupPark() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); const park = edgeOffset(true); spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y); if (!Theme.springMotion) progress = 0; exitX = park.x; exitY = park.y; travelEdge = -1; }
+    function warmupShow() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); spring.snapTo(1); exitSpringX.snapTo(0); exitSpringY.snapTo(0); if (!Theme.springMotion) progress = 1; exitX = 0; exitY = 0; }
+    function warmupPark() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); const park = edgeOffset(true); spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y); if (!Theme.springMotion) progress = 0; exitX = park.x; exitY = park.y; travelEdge = -1; }
     Binding {
         target: root.layer
         property: "enabled"
@@ -325,6 +341,18 @@ Loader {
         damping: root.shown ? Theme.springDamping(true) : 2 * Math.sqrt(stiffness)
         positionEpsilon: .001; velocityEpsilon: .001
         onRunningChanged: if (!running) Qt.callLater(root.finishClose)
+    }
+    MotionValue {
+        id: resizeWidthSpring; large: true
+        enabled: root.springResizeActive && root.shown && root.mounted && !root.dormant && !root.pendingSwap && !root.warmupActive && root.progress >= .99
+        positionEpsilon: .5; velocityEpsilon: 1
+        target: root.morphTargetWidth > 0 ? root.morphTargetWidth : 0
+    }
+    MotionValue {
+        id: resizeHeightSpring; large: true
+        enabled: root.springResizeActive && root.shown && root.mounted && !root.dormant && !root.pendingSwap && !root.warmupActive && root.progress >= .99
+        positionEpsilon: .5; velocityEpsilon: 1
+        target: root.morphTargetHeight > 0 ? root.morphTargetHeight : 0
     }
     // Long-distance travel needs bounded bounce; tight native surfaces must not overshoot their clip.
     SpringMotion { id: exitSpringX; enabled: Theme.springMotion; stiffness: spring.stiffness; damping: root.shown && !root.fillsTravelAxis ? Math.max(spring.damping, 1.6 * Math.sqrt(stiffness)) : 2 * Math.sqrt(stiffness); onRunningChanged: if (!running) Qt.callLater(root.finishClose) }

@@ -11,6 +11,7 @@ PageHost {
     id: root
     property var windowInfo: null
     animate: false
+    crossfade: Theme.panelSwapMode === "morph" && Theme.animations
     // Keep every visited panel built; switching back is the next frame (RAM cap lifted 2026-11-24).
     maxPages: 0
     implicitWidth: item ? (item as Item).implicitWidth : 0

@@ -94,6 +94,7 @@ QtObject {
     // and launches the newcomer's entrance once state bindings settle.
     property int panelWillSwap: 0
     property int panelSwap: 0
+    property string nextPanelKind: ""
     property var panelScreen: null
     property string statusMessage: ""
     property bool statusError: false
@@ -208,6 +209,7 @@ QtObject {
             const wasOpen = isPanelOpen(name);
             const replacing = panelOpen && !wasOpen;
             if (wasOpen) { closePanels(); return; }
+            nextPanelKind = name;
             if (replacing) panelWillSwap++;
             if (screen) panelScreen = screen;
             panelKind = name; catalogPanelOpen = true;
@@ -215,6 +217,7 @@ QtObject {
             closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
             if (name === "notifications") catalogPanelOpen = true;
             if (replacing) panelSwap++;
+            nextPanelKind = "";
             return;
         }
         const key = name + "Open";
@@ -222,6 +225,7 @@ QtObject {
         const wasOpen = root[key];
         const replacing = panelOpen && !wasOpen;
         if (wasOpen) { closePanels(); return; }
+        nextPanelKind = name;
         if (replacing) panelWillSwap++;
         if (screen) panelScreen = screen;
         if (name !== "activity") panelKind = name;
@@ -229,6 +233,7 @@ QtObject {
         closePanels(key);
         if (notificationsOpen) notificationMarkReadRequested();
         if (replacing) panelSwap++;
+        nextPanelKind = "";
     }
     function settingsPageAvailable(page) {
         return ["appearance", "elements", "topbar", "controlLayout", "display", "behavior"].includes(page)

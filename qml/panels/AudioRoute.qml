@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 import "../services"
+import "../theme"
 
 RowLayout {
     id: root
@@ -13,15 +14,23 @@ RowLayout {
     required property bool busy
     readonly property bool ready: !!entry && !!inventory.available
     visible: ready
-    spacing: 8
-    LabelText { text: "Output"; font.pixelSize: 12 }
+    spacing: 6
+
+    ShellIcon {
+        name: "audio"
+        Layout.preferredWidth: 14
+        Layout.preferredHeight: 14
+        color: Theme.muted
+    }
     AudioChoice {
         objectName: "audioRoute-" + (root.entry ? root.entry.id : "")
         Layout.fillWidth: true
-        choices: (root.inventory.sinks || []).map(item => ({name:item.id,title:item.title,available:true}))
-        actual: root.entry ? root.entry.sinkId : ""; unknownText: "Not linked to a reported output"
+        Layout.minimumWidth: 0
+        choices: (root.inventory.sinks || []).map(item => ({name: item.id, title: item.title, available: true}))
+        actual: root.entry ? root.entry.sinkId : ""
+        unknownText: "Default"
         enabled: ShellState.backendReady && !root.busy && root.ready && choices.length > 0
         Accessible.name: (root.entry ? root.entry.title : "Application") + " playback output"
-        onChosen: name => ShellState.run("audioRoute", {serverId:root.inventory.serverId,streamId:root.entry.id,sinkId:name})
+        onChosen: name => ShellState.run("audioRoute", {serverId: root.inventory.serverId, streamId: root.entry.id, sinkId: name})
     }
 }

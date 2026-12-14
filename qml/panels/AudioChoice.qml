@@ -8,7 +8,7 @@ LiquidComboBox {
     id: root
     property var choices: []
     property string actual: ""
-    property string unknownText: "Not reported by server"
+    property string unknownText: "Default"
     readonly property int actualIndex: choices.findIndex(item => item.name === actual)
     signal chosen(string name)
     model: choices.map(item => item.title + (item.available ? "" : " · unavailable"))

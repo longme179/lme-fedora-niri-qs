@@ -12,6 +12,7 @@ Loader {
     property bool exitToEdge: false
     property real localTravel: 0
     property bool animateResize: true
+    property bool allowElasticity: true
     property string exitEdge: "nearest"
     // Retain the built tree after close for instant reopens (host window hides it).
     property bool keepAlive: false
@@ -83,12 +84,17 @@ Loader {
             yScale: root.revealScaleY
         }
     ]
+    readonly property real slideVelocity: !root.localReveal ? (root.travelEdge < 2 ? exitSpringX.velocity : exitSpringY.velocity)
+        : (root.direction === "left" || root.direction === "down" ? root.effectiveLocalTravel : -root.effectiveLocalTravel) * spring.velocity
     PopupElasticity {
         id: elasticity; objectName: "popupElasticity"
-        surface: root; mounted: root.mounted; warmup: root.warmupActive
-        horizontal: !root.localReveal ? root.travelEdge < 2 : root.horizontalDirection
-        velocity: !root.localReveal ? (horizontal ? exitSpringX.velocity : exitSpringY.velocity)
-            : (root.direction === "left" || root.direction === "down" ? root.effectiveLocalTravel : -root.effectiveLocalTravel) * spring.velocity
+        surface: root; allowed: root.allowElasticity; mounted: root.mounted; warmup: root.warmupActive
+        horizontal: root.resizeRunning && Math.abs(root.slideVelocity) < 1
+            ? Math.abs(root.resizeVelocityX) >= Math.abs(root.resizeVelocityY)
+            : (!root.localReveal ? root.travelEdge < 2 : root.horizontalDirection)
+        velocity: root.slideVelocity
+        resizeVelocityX: root.resizeVelocityX
+        resizeVelocityY: root.resizeVelocityY
         bounded: root.fillsTravelAxis
     }
     function snapResizeToTarget() {

@@ -8,15 +8,23 @@ import "../theme"
 Item {
     id: root
     property Item surface: null
+    property bool allowed: true
     property bool mounted: false
     property bool warmup: false
     property bool horizontal: false
     property real velocity: 0
+    property real resizeVelocityX: 0
+    property real resizeVelocityY: 0
     property bool bounded: false
-    readonly property bool engaged: Theme.activeMotionPreset.elasticity === "jelly-mesh" && Theme.springMotion && Theme.animations && mounted && !!surface
+    readonly property bool engaged: allowed && Theme.activeMotionPreset.elasticity === "jelly-mesh" && Theme.springMotion && Theme.animations && !Theme.batterySaver && mounted && !!surface
+    readonly property bool resizeElasticity: engaged && Theme.panelSwapMode === "morph"
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
-    readonly property real strain: engaged ? Math.max(-.42, Math.min(.42, shape.value)) : 0
-    readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(strain) > .0005)
+    readonly property real maxResizeStrain: 0.055
+    readonly property real primaryStrain: engaged ? Math.max(-.42, Math.min(.42, shape.value)) : 0
+    readonly property real resizeStrain: resizeElasticity ? Math.max(-maxResizeStrain, Math.min(maxResizeStrain, resizeShape.value)) : 0
+    readonly property bool usingResizeStrain: resizeElasticity && !shape.running && Math.abs(primaryStrain) <= .0005 && (resizeShape.running || Math.abs(resizeStrain) > .0005)
+    readonly property real strain: usingResizeStrain ? resizeStrain : primaryStrain
+    readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(primaryStrain) > .0005 || (resizeElasticity && (resizeShape.running || Math.abs(resizeStrain) > .0005)))
     readonly property real stretch: 1 + .7 * Math.abs(strain)
     readonly property real fitScale: bounded ? 1 / (1 + .94 * Math.abs(strain)) : 1
     visible: false
@@ -30,6 +38,22 @@ Item {
         target: root.engaged ? speed / (3 + Math.abs(speed)) * (.28 + .18 * Theme.motionBounce) : 0
         stiffness: 760 * Theme.motionSpeed * Theme.motionSpeed
         damping: 2 * Math.sqrt(stiffness) * (.62 - .12 * Theme.motionBounce)
+        positionEpsilon: .0005; velocityEpsilon: .005
+        onTargetChanged: retarget(target)
+    }
+    // Subtle capped resize inertia for fluid container morphs; settles cleanly to 0 so layer.enabled turns off.
+    SpringMotion {
+        id: resizeShape
+        enabled: root.resizeElasticity
+        readonly property bool horiz: Math.abs(root.resizeVelocityX) >= Math.abs(root.resizeVelocityY)
+        readonly property real dominantVelocity: horiz ? root.resizeVelocityX : root.resizeVelocityY
+        readonly property real axisSize: root.surface ? Math.max(180, horiz ? root.surface.width : root.surface.height) : 180
+        readonly property real speed: root.resizeElasticity ? dominantVelocity / axisSize / Theme.motionSpeed : 0
+        target: root.resizeElasticity
+            ? Math.max(-root.maxResizeStrain, Math.min(root.maxResizeStrain, speed / (4 + Math.abs(speed)) * (.04 + .02 * Theme.motionBounce)))
+            : 0
+        stiffness: 680 * Theme.motionSpeed * Theme.motionSpeed
+        damping: 2 * Math.sqrt(stiffness) * (.72 - .10 * Theme.motionBounce)
         positionEpsilon: .0005; velocityEpsilon: .005
         onTargetChanged: retarget(target)
     }

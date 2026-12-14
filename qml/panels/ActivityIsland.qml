@@ -36,6 +36,8 @@ SlideLoader {
     localTravel: Theme.liquidBlend ? Math.round(Theme.barHeight / 2 + 12) : 12
     exitEdge: Theme.barBottom ? "bottom" : "top"
     animateResize: false
+    // Bypass PopupElasticity FBO layer while the SDF droplet neck extends beyond island bounds.
+    allowElasticity: !root.liquidNeckActive
     direction: Theme.barBottom ? "up" : "down"
     visible: mounted && (!dormant || warmupActive)
     width: Math.max(1, Math.min(Theme.liquidBlend && parent ? parent.width - 2 * sideInset : expandedWidth, widthSpring.value))

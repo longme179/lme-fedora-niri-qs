@@ -200,6 +200,70 @@ class MotionPresetsTests(unittest.TestCase):
         shell_src = shell_path.read_text(encoding="utf-8")
         self.assertIn("Math.ceil(activityIsland.liquidSmoothFactor)", shell_src)
 
+    def test_resize_elasticity_and_timing_hygiene(self):
+        elasticity_src = (REPO_ROOT / "qml/components/PopupElasticity.qml").read_text(encoding="utf-8")
+        slide_src = (REPO_ROOT / "qml/components/SlideLoader.qml").read_text(encoding="utf-8")
+        island_src = (REPO_ROOT / "qml/panels/ActivityIsland.qml").read_text(encoding="utf-8")
+        act_btn_src = (REPO_ROOT / "qml/bar/ActivityButton.qml").read_text(encoding="utf-8")
+        eq_bal_src = (REPO_ROOT / "qml/components/EqualizerBalance.qml").read_text(encoding="utf-8")
+        wave_src = (REPO_ROOT / "qml/components/WaveProgress.qml").read_text(encoding="utf-8")
+        third_party = (REPO_ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8")
+
+        self.assertIn("property bool allowed:", elasticity_src)
+        self.assertIn("property real resizeVelocityX:", elasticity_src)
+        self.assertIn("property real resizeVelocityY:", elasticity_src)
+        self.assertIn("resizeShape", elasticity_src)
+        self.assertIn("maxResizeStrain", elasticity_src)
+        self.assertIn("!Theme.batterySaver", elasticity_src)
+
+        self.assertIn("allowElasticity", slide_src)
+        self.assertIn("resizeVelocityX: root.resizeVelocityX", slide_src)
+        self.assertIn("resizeVelocityY: root.resizeVelocityY", slide_src)
+        self.assertIn("allowElasticity: !root.liquidNeckActive", island_src)
+
+        self.assertIn("MotionAnimation", act_btn_src)
+        self.assertNotIn("NumberAnimation { duration: Math.round(160", act_btn_src)
+        self.assertIn("MotionAnimation", eq_bal_src)
+        self.assertIn("ColorMotion", eq_bal_src)
+        self.assertNotIn("NumberAnimation { duration: 150", eq_bal_src)
+        self.assertIn("MotionAnimation", wave_src)
+        self.assertNotIn("NumberAnimation { duration: Math.round(300", wave_src)
+
+        self.assertIn("liquid-blob.frag", third_party)
+        self.assertIn("blob.frag", third_party)
+
+    def test_circular_smin_and_resize_strain_bounds(self):
+        import math
+        import re
+
+        def smin(a, b, k):
+            if k <= 0.001:
+                return min(a, b)
+            ux = max(k - a, 0.0)
+            uy = max(k - b, 0.0)
+            return max(k, min(a, b)) - math.hypot(ux, uy)
+
+        # Symmetry, lower-bound property, zero-k identity, outside-support exactness, and exact depth.
+        for k in (0.0, 8.0, 20.0, 22.0):
+            for a in (-30.0, -5.0, 0.0, 5.0, 18.0, 40.0):
+                for b in (-30.0, -5.0, 0.0, 5.0, 18.0, 40.0):
+                    v1 = smin(a, b, k)
+                    v2 = smin(b, a, k)
+                    self.assertAlmostEqual(v1, v2, places=9)
+                    self.assertLessEqual(v1, min(a, b) + 1e-9)
+                    if k == 0.0 or a >= k or b >= k:
+                        self.assertAlmostEqual(v1, min(a, b), places=9)
+            if k > 0.0:
+                self.assertAlmostEqual(smin(0.0, 0.0, k), -(math.sqrt(2.0) - 1.0) * k, places=9)
+
+        # Verify PopupElasticity caps resize strain within the documented [0.03, 0.06] envelope.
+        elasticity_src = (REPO_ROOT / "qml/components/PopupElasticity.qml").read_text(encoding="utf-8")
+        m = re.search(r"readonly property real maxResizeStrain:\s*([0-9.]+)", elasticity_src)
+        self.assertIsNotNone(m, "maxResizeStrain constant must be declared in PopupElasticity.qml")
+        cap = float(m.group(1))
+        self.assertGreaterEqual(cap, 0.03)
+        self.assertLessEqual(cap, 0.06)
+
 
 if __name__ == "__main__":
     unittest.main()

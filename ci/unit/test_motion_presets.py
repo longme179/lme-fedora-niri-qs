@@ -159,6 +159,47 @@ class MotionPresetsTests(unittest.TestCase):
         self.assertIn("anchorClassFor", shell_src)
         self.assertIn("morphEnvelopeWidth", shell_src)
 
+    def test_liquid_blob_shader_and_surface_fallbacks(self):
+        frag_path = REPO_ROOT / "qml/components/shaders/liquid-blob.frag"
+        qsb_path = REPO_ROOT / "qml/components/shaders/liquid-blob.frag.qsb"
+        surface_path = REPO_ROOT / "qml/components/LiquidBlobSurface.qml"
+        island_path = REPO_ROOT / "qml/panels/ActivityIsland.qml"
+        bar_path = REPO_ROOT / "qml/panels/Bar.qml"
+        shell_path = REPO_ROOT / "shell.qml"
+
+        self.assertTrue(frag_path.is_file(), "liquid-blob.frag must exist")
+        self.assertTrue(qsb_path.is_file(), "compiled liquid-blob.frag.qsb must exist")
+        self.assertGreater(qsb_path.stat().st_size, 256, "compiled .qsb must be non-empty")
+        self.assertTrue(surface_path.is_file(), "LiquidBlobSurface.qml must exist")
+
+        frag_src = frag_path.read_text(encoding="utf-8")
+        self.assertIn("#version 440", frag_src)
+        self.assertIn("float smin(", frag_src)
+        self.assertIn("float sdRoundBox(", frag_src)
+        self.assertIn("float mergedSdf(", frag_src)
+        self.assertIn("smoothFactor", frag_src)
+        self.assertIn("panelOpacity", frag_src)
+        self.assertIn("grain", frag_src)
+
+        surface_src = surface_path.read_text(encoding="utf-8")
+        self.assertIn("Theme.liquidBlend", surface_src)
+        self.assertIn("Theme.animations", surface_src)
+        self.assertIn("!Theme.batterySaver", surface_src)
+        self.assertIn("GraphicsInfo.Software", surface_src)
+        self.assertIn("shaders/liquid-blob.frag.qsb", surface_src)
+
+        island_src = island_path.read_text(encoding="utf-8")
+        self.assertIn("LiquidBlobSurface", island_src)
+        self.assertIn("liquidSmoothFactor", island_src)
+        self.assertIn("liquidNeckActive", island_src)
+
+        bar_src = bar_path.read_text(encoding="utf-8")
+        self.assertIn("LiquidBlobSurface", bar_src)
+        self.assertIn("liquidBridgeActive", bar_src)
+
+        shell_src = shell_path.read_text(encoding="utf-8")
+        self.assertIn("Math.ceil(activityIsland.liquidSmoothFactor)", shell_src)
+
 
 if __name__ == "__main__":
     unittest.main()

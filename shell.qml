@@ -121,9 +121,10 @@ ShellRoot {
             if (!surfaceLive && !activityIsland.warmupActive && !panelLoader.warmupActive) return Qt.rect(0, 0, 1, 1);
             if (!ShellState.liquidBlurEnabled) return Qt.rect(0, 0, w, h);
             const frames = [];
+            const liquidPad = Theme.liquidBlend ? Math.ceil(activityIsland.liquidSmoothFactor) : 0;
             function reserve(x, y, width, height, edge) {
-                const px = edge < 0 ? Math.max(48, width * .12) : (edge < 2 ? width * .25 : 0) + 32;
-                const py = edge < 0 ? Math.max(48, height * .12) : (edge >= 2 ? height * .25 : 0) + 32;
+                const px = (edge < 0 ? Math.max(48, width * .12) : (edge < 2 ? width * .25 : 0) + 32) + liquidPad;
+                const py = (edge < 0 ? Math.max(48, height * .12) : (edge >= 2 ? height * .25 : 0) + 32) + liquidPad;
                 frames.push({left: edge === 0 ? 0 : x - px, right: edge === 1 ? w : x + width + px,
                     top: edge === 2 ? 0 : y - py, bottom: edge === 3 ? h : y + height + py});
             }

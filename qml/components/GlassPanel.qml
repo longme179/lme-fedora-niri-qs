@@ -10,20 +10,22 @@ Rectangle {
     // count it as the glass stratum below.
     readonly property bool isGlassFill: true
     property bool allowed: true
+    property bool suppressVisual: false
     property real shadow: 0
     radius: Theme.radius
-    color: Theme.liquidGlass ? "transparent" : Theme.alpha(Theme.tokenColor(role), Theme.panelOpacity)
-    border.width: Theme.liquidGlass ? 0 : 1
+    color: suppressVisual || Theme.liquidGlass ? "transparent" : Theme.alpha(Theme.tokenColor(role), Theme.panelOpacity)
+    border.width: suppressVisual || Theme.liquidGlass ? 0 : 1
     border.color: Theme.outlineVariant
     GlassMaterial {
         anchors.fill: parent
+        allowed: root.allowed && !root.suppressVisual
         radius: root.radius
         shadow: root.shadow
         topLeftRadius: root.topLeftRadius; topRightRadius: root.topRightRadius
         bottomLeftRadius: root.bottomLeftRadius; bottomRightRadius: root.bottomRightRadius
     }
     Rectangle {
-        visible: !Theme.liquidGlass && parent.border.width === 0
+        visible: !root.suppressVisual && !Theme.liquidGlass && parent.border.width === 0
         readonly property real leftR: parent.topLeftRadius >= 0 ? parent.topLeftRadius : parent.radius
         readonly property real rightR: parent.topRightRadius >= 0 ? parent.topRightRadius : parent.radius
         anchors.top: parent.top

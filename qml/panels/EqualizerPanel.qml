@@ -13,7 +13,7 @@ import "../theme"
 GlassPanel {
     id: root
     implicitWidth: 620
-    implicitHeight: Math.max(eqColumn.implicitHeight, audioColumn.implicitHeight) + 144
+    implicitHeight: bodyCol.implicitHeight + 40
     focus: true
     Keys.onEscapePressed: ShellState.closePanels()
 
@@ -51,9 +51,16 @@ GlassPanel {
             return;
         }
         introHeader = 0; introSliders = 0; introPresets = 0;
-        introBalance = 0; introFlags = 0; introDynamics = 0;
+        if (pageIndex === 1) {
+            introBalance = 0; introFlags = 0; introDynamics = 0;
+            playAudioIntro();
+        } else {
+            introBalance = 1; introFlags = 1; introDynamics = 1;
+        }
         introAnim.restart();
     }
+
+    onPageIndexChanged: if (pageIndex === 1) playAudioIntro()
 
     function playAudioIntro() {
         if (!Theme.animations) {
@@ -91,6 +98,7 @@ GlassPanel {
     }
 
     ColumnLayout {
+        id: bodyCol
         anchors.fill: parent
         anchors.margins: 20
         spacing: 12
@@ -125,8 +133,6 @@ GlassPanel {
                     // Switching views abandons staged band edits (upstream parity).
                     EqualizerState.revertPending();
                     root.pageIndex = index;
-                    if (index === 1)
-                        root.playAudioIntro();
                 }
             }
             Item { Layout.fillWidth: true }
@@ -191,43 +197,54 @@ GlassPanel {
             id: pager
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: Math.max(eqColumn.implicitHeight, audioColumn.implicitHeight) + 8
             clip: true
 
             Item {
                 id: eqView
-                anchors.top: parent.top
-                anchors.left: parent.left
+                y: 0
                 width: pager.width
-                height: eqColumn.implicitHeight
+                height: pager.height
                 x: root.pageIndex === 0 ? 0 : -pager.width - 24
                 opacity: root.pageIndex === 0 ? 1.0 : 0.0
                 visible: opacity > 0.0
                 Behavior on x { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(400); easing.type: Easing.OutQuart } }
                 Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutCubic } }
 
-                ColumnLayout {
-                    id: eqColumn
-                    width: eqView.width
-                    spacing: 14
-                    enabled: !root.dynamicOn
-                    opacity: 1.0 - 0.7 * root.dynamicDim
+                Flickable {
+                    id: eqScroll
+                    anchors.fill: parent
+                    contentWidth: width
+                    contentHeight: eqColumn.implicitHeight + 8
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: !root.dynamicOn && contentHeight > height
+                    ScrollBar.vertical: ScrollBar { id: eqScrollBar; policy: eqScroll.contentHeight > eqScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
-                    EqualizerBands {
-                        id: bands
-                        Layout.fillWidth: true
-                        presented: root.presented
-                        eqData: root.eqData
-                        intro: root.introSliders
-                        onBandMoved: (band, value) => EqualizerState.setBand(band, value)
-                    }
+                    ColumnLayout {
+                        id: eqColumn
+                        width: Math.max(0, eqScroll.width - (eqScrollBar.visible ? 12 : 0))
+                        spacing: 14
+                        enabled: !root.dynamicOn
+                        opacity: 1.0 - 0.7 * root.dynamicDim
 
-                    EqualizerPresets {
-                        id: presets
-                        Layout.fillWidth: true
-                        eqData: root.eqData
-                        opacity: root.introPresets
-                        transform: Translate { y: 18 * (1 - root.introPresets) }
-                        onPresetSelected: name => EqualizerState.applyPreset(name)
+                        EqualizerBands {
+                            id: bands
+                            Layout.fillWidth: true
+                            presented: root.presented
+                            eqData: root.eqData
+                            intro: root.introSliders
+                            onBandMoved: (band, value) => EqualizerState.setBand(band, value)
+                        }
+
+                        EqualizerPresets {
+                            id: presets
+                            Layout.fillWidth: true
+                            eqData: root.eqData
+                            opacity: root.introPresets
+                            transform: Translate { y: 18 * (1 - root.introPresets) }
+                            onPresetSelected: name => EqualizerState.applyPreset(name)
+                        }
                     }
                 }
 
@@ -258,27 +275,37 @@ GlassPanel {
 
             Item {
                 id: audioView
-                anchors.top: parent.top
-                anchors.left: parent.left
+                y: 0
                 width: pager.width
-                height: audioColumn.implicitHeight
+                height: pager.height
                 x: root.pageIndex === 1 ? 0 : pager.width + 24
                 opacity: root.pageIndex === 1 ? 1.0 : 0.0
                 visible: opacity > 0.0
                 Behavior on x { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(400); easing.type: Easing.OutQuart } }
                 Behavior on opacity { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(250); easing.type: Easing.OutCubic } }
 
-                ColumnLayout {
-                    id: audioColumn
-                    width: audioView.width
-                    spacing: 8
+                Flickable {
+                    id: audioScroll
+                    anchors.fill: parent
+                    contentWidth: width
+                    contentHeight: audioColumn.implicitHeight + 8
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentHeight > height
+                    ScrollBar.vertical: ScrollBar { id: audioScrollBar; policy: audioScroll.contentHeight > audioScroll.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
-                    EqualizerAudioControls {
-                        Layout.fillWidth: true
-                        eqData: root.eqData
-                        introBalance: root.introBalance
-                        introFlags: root.introFlags
-                        introDynamics: root.introDynamics
+                    ColumnLayout {
+                        id: audioColumn
+                        width: Math.max(0, audioScroll.width - (audioScrollBar.visible ? 12 : 0))
+                        spacing: 8
+
+                        EqualizerAudioControls {
+                            Layout.fillWidth: true
+                            eqData: root.eqData
+                            introBalance: root.introBalance
+                            introFlags: root.introFlags
+                            introDynamics: root.introDynamics
+                        }
                     }
                 }
             }

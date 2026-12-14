@@ -24,9 +24,15 @@ Item {
     readonly property real resizeStrain: resizeElasticity ? Math.max(-maxResizeStrain, Math.min(maxResizeStrain, resizeShape.value)) : 0
     readonly property bool usingResizeStrain: resizeElasticity && !shape.running && Math.abs(primaryStrain) <= .0005 && (resizeShape.running || Math.abs(resizeStrain) > .0005)
     readonly property real strain: usingResizeStrain ? resizeStrain : primaryStrain
-    readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(primaryStrain) > .0005 || (resizeElasticity && (resizeShape.running || Math.abs(resizeStrain) > .0005)))
+    // FBO jelly-mesh layer only engages for slide flight (primaryStrain); resize inertia uses zero-FBO Scale.
+    readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(primaryStrain) > .0005)
     readonly property real stretch: 1 + .7 * Math.abs(strain)
     readonly property real fitScale: bounded ? 1 / (1 + .94 * Math.abs(strain)) : 1
+    // Latch dominant resize axis at morph start so 2D resizes never flip 90 deg mid-flight.
+    property bool resizeHorizontal: true
+    readonly property real resizeScaleFactor: usingResizeStrain && !rendering ? 1 + .45 * resizeStrain : 1
+    onResizeVelocityXChanged: if (resizeElasticity && !resizeShape.running && Math.abs(resizeShape.value) <= .0005 && (Math.abs(resizeVelocityX) > 1 || Math.abs(resizeVelocityY) > 1)) resizeHorizontal = Math.abs(resizeVelocityX) >= Math.abs(resizeVelocityY)
+    onResizeVelocityYChanged: if (resizeElasticity && !resizeShape.running && Math.abs(resizeShape.value) <= .0005 && (Math.abs(resizeVelocityX) > 1 || Math.abs(resizeVelocityY) > 1)) resizeHorizontal = Math.abs(resizeVelocityX) >= Math.abs(resizeVelocityY)
     visible: false
     function attach() { if (surface && !surface.transform.includes(squeeze)) surface.transform.push(squeeze); }
     onSurfaceChanged: attach()
@@ -41,13 +47,12 @@ Item {
         positionEpsilon: .0005; velocityEpsilon: .005
         onTargetChanged: retarget(target)
     }
-    // Subtle capped resize inertia for fluid container morphs; settles cleanly to 0 so layer.enabled turns off.
+    // Subtle capped resize inertia for fluid container morphs (applied via zero-FBO Scale).
     SpringMotion {
         id: resizeShape
         enabled: root.resizeElasticity
-        readonly property bool horiz: Math.abs(root.resizeVelocityX) >= Math.abs(root.resizeVelocityY)
-        readonly property real dominantVelocity: horiz ? root.resizeVelocityX : root.resizeVelocityY
-        readonly property real axisSize: root.surface ? Math.max(180, horiz ? root.surface.width : root.surface.height) : 180
+        readonly property real dominantVelocity: root.resizeHorizontal ? root.resizeVelocityX : root.resizeVelocityY
+        readonly property real axisSize: root.surface ? Math.max(180, root.resizeHorizontal ? root.surface.width : root.surface.height) : 180
         readonly property real speed: root.resizeElasticity ? dominantVelocity / axisSize / Theme.motionSpeed : 0
         target: root.resizeElasticity
             ? Math.max(-root.maxResizeStrain, Math.min(root.maxResizeStrain, speed / (4 + Math.abs(speed)) * (.04 + .02 * Theme.motionBounce)))
@@ -61,8 +66,12 @@ Item {
         id: squeeze
         origin.x: root.surface ? root.surface.width / 2 : 0
         origin.y: root.surface ? root.surface.height / 2 : 0
-        xScale: root.software ? (root.horizontal ? root.stretch : 1 / root.stretch) * root.fitScale : 1
-        yScale: root.software ? (root.horizontal ? 1 / root.stretch : root.stretch) * root.fitScale : 1
+        xScale: root.usingResizeStrain && !root.rendering
+            ? (root.resizeHorizontal ? root.resizeScaleFactor : 1 / root.resizeScaleFactor)
+            : (root.software ? (root.horizontal ? root.stretch : 1 / root.stretch) * root.fitScale : 1)
+        yScale: root.usingResizeStrain && !root.rendering
+            ? (root.resizeHorizontal ? 1 / root.resizeScaleFactor : root.resizeScaleFactor)
+            : (root.software ? (root.horizontal ? 1 / root.stretch : root.stretch) * root.fitScale : 1)
     }
     Component {
         id: effect

@@ -28,6 +28,7 @@ Item {
     // instead of compounding them.
     readonly property bool isGlassFill: true
     property bool allowed: true
+    property bool visualHidden: false
     property int nestLevel: 0
     readonly property real nest: Math.min(1, nestLevel * 0.5)
     property int nestWalks: 0
@@ -65,7 +66,7 @@ Item {
         width: root.width + root.pad * 2
         height: root.height + root.pad * 2
         active: root.active
-        visible: active
+        visible: active && !root.visualHidden
         sourceComponent: root.software ? fallback : optical
     }
     Component {

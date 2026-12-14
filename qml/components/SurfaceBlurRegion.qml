@@ -126,10 +126,11 @@ Region {
         onObjectAdded: (index, object) => root.regions.push(object)
         onObjectRemoved: (index, object) => { root.regions = root.regions.filter(region => region !== object); }
     }
+    readonly property bool useStripRegions: warps.length > 0 && strips.length > 0
     readonly property real radiusScale: surface && active ? Math.min(bounds.width / Math.max(1, surface.width), bounds.height / Math.max(1, surface.height)) : 1
     x: Math.floor(bounds.x); y: Math.floor(bounds.y)
-    width: active && !warps.length ? Math.ceil(bounds.x + bounds.width) - x : 0
-    height: active && !warps.length ? Math.ceil(bounds.y + bounds.height) - y : 0
+    width: active && !useStripRegions ? Math.ceil(bounds.x + bounds.width) - x : 0
+    height: active && !useStripRegions ? Math.ceil(bounds.y + bounds.height) - y : 0
     radius: Math.round((plate ? plate.radius : Theme.radius) * radiusScale)
     function corner(name) {
         return plate && plate[name] >= 0 ? Math.round(plate[name] * radiusScale) : radius;

@@ -219,7 +219,7 @@ class MotionPresetsTests(unittest.TestCase):
         self.assertIn("allowElasticity", slide_src)
         self.assertIn("resizeVelocityX: root.resizeVelocityX", slide_src)
         self.assertIn("resizeVelocityY: root.resizeVelocityY", slide_src)
-        self.assertIn("allowElasticity: !root.liquidNeckActive", island_src)
+        self.assertIn("allowElasticity: !Theme.liquidBlend", island_src)
 
         self.assertIn("MotionAnimation", act_btn_src)
         self.assertNotIn("NumberAnimation { duration: Math.round(160", act_btn_src)

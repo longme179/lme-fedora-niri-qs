@@ -19,6 +19,7 @@ GlassPanel {
     readonly property var style: zone ? Theme.islandStyle(zone) : ({})
     objectName: "barSurface"
     role: "barFill"
+    keepMaterialWarm: Theme.liquidBlend
     shadow: Theme.glassPillShadow
     radius: Math.max(0, height / 2)
     topLeftRadius: Theme.barCornerRadius("topLeft", height, zone)

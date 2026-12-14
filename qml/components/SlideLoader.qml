@@ -13,6 +13,8 @@ Loader {
     property real localTravel: 0
     property bool animateResize: true
     property bool allowElasticity: true
+    property bool suppressRevealScale: false
+    property bool resizeMorphReady: false
     property string exitEdge: "nearest"
     // Retain the built tree after close for instant reopens (host window hides it).
     property bool keepAlive: false
@@ -46,10 +48,10 @@ Loader {
     readonly property real exitStiffnessScale: Math.max(.2, Number(motionPreset.exitStiffnessScale) || 1)
     readonly property real revealDelta: 1 - progress
     readonly property bool horizontalDirection: direction === "right" || direction === "left"
-    readonly property real revealScaleX: !Theme.animations || elasticity.engaged ? 1
+    readonly property real revealScaleX: !Theme.animations || elasticity.engaged || suppressRevealScale ? 1
         : Math.max(.5, 1 - revealDelta * (1 - (localReveal ? (direction === "center" ? (motionPreset.centeredScale ?? .94)
             : horizontalDirection ? (motionPreset.entryAxisScale ?? 1) : (motionPreset.entryCrossScale ?? 1)) : 1)) - revealDelta * Theme.deformation)
-    readonly property real revealScaleY: !Theme.animations || elasticity.engaged ? 1
+    readonly property real revealScaleY: !Theme.animations || elasticity.engaged || suppressRevealScale ? 1
         : Math.max(.5, 1 - revealDelta * (1 - (localReveal ? (direction === "center" ? (motionPreset.centeredScale ?? .94)
             : horizontalDirection ? (motionPreset.entryCrossScale ?? 1) : (motionPreset.entryAxisScale ?? 1)) : 1)) + revealDelta * Theme.deformation)
     readonly property bool transitioning: mounted && (motion.running || spring.running || exitSpringX.running || exitSpringY.running || exitMotionX.running || exitMotionY.running)
@@ -89,15 +91,15 @@ Loader {
     PopupElasticity {
         id: elasticity; objectName: "popupElasticity"
         surface: root; allowed: root.allowElasticity; mounted: root.mounted; warmup: root.warmupActive
-        horizontal: root.resizeRunning && Math.abs(root.slideVelocity) < 1
-            ? Math.abs(root.resizeVelocityX) >= Math.abs(root.resizeVelocityY)
-            : (!root.localReveal ? root.travelEdge < 2 : root.horizontalDirection)
+        horizontal: !root.localReveal ? root.travelEdge < 2 : root.horizontalDirection
         velocity: root.slideVelocity
         resizeVelocityX: root.resizeVelocityX
         resizeVelocityY: root.resizeVelocityY
         bounded: root.fillsTravelAxis
     }
+    onProgressChanged: if (shown && mounted && !dormant && !warmupActive && !pendingSwap && progress >= 0.5) resizeMorphReady = true
     function snapResizeToTarget() {
+        resizeMorphReady = false;
         if (morphTargetWidth > 0) resizeWidthSpring.snapTo(morphTargetWidth);
         if (morphTargetHeight > 0) resizeHeightSpring.snapTo(morphTargetHeight);
     }
@@ -289,17 +291,19 @@ Loader {
             if (status === Loader.Ready) { move(1); controlWarmupPending = false; controlWarmupDone = true; }
             else {
                 dormant = false;
-                // Park at the flight origin until asynchronous incubation
-                // delivers the item — fresh mounts and retained reopenings alike.
-                if (!mounted) mounted = true;
+                // Park at the flight origin BEFORE setting mounted = true: synchronous Loaders
+                // (asynchronous: false, e.g. shell.qml panelLoader) fire onLoaded() -> move(1)
+                // inside `mounted = true`, so snapping after would clobber the entrance flight.
                 travelEdge = -1;
                 seededEmptyGeometry = width <= 0 || height <= 0;
                 const offset = Theme.animations && !localReveal ? edgeOffset(true) : {x: 0, y: 0};
                 exitSpringX.snapTo(offset.x); exitSpringY.snapTo(offset.y);
                 exitX = offset.x; exitY = offset.y;
+                if (!mounted) mounted = true;
             }
         } else {
             pendingSwap = false;
+            resizeMorphReady = false;
             if (mounted) move(0);
         }
         }
@@ -350,13 +354,13 @@ Loader {
     }
     MotionValue {
         id: resizeWidthSpring; large: true
-        enabled: root.springResizeActive && root.shown && root.mounted && !root.dormant && !root.pendingSwap && !root.warmupActive && root.progress >= .99
+        enabled: root.springResizeActive && root.resizeMorphReady
         positionEpsilon: .5; velocityEpsilon: 1
         target: root.morphTargetWidth > 0 ? root.morphTargetWidth : 0
     }
     MotionValue {
         id: resizeHeightSpring; large: true
-        enabled: root.springResizeActive && root.shown && root.mounted && !root.dormant && !root.pendingSwap && !root.warmupActive && root.progress >= .99
+        enabled: root.springResizeActive && root.resizeMorphReady
         positionEpsilon: .5; velocityEpsilon: 1
         target: root.morphTargetHeight > 0 ? root.morphTargetHeight : 0
     }

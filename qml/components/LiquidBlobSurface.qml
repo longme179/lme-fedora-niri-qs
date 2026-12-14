@@ -43,9 +43,11 @@ Item {
         && rectCount >= 1
         && !!hostWindow && hostWindow.visible
     readonly property real baseRim: 0.45 * (Theme.glass.rim ?? 1)
+    readonly property bool ready: active && blobLoader.status === Loader.Ready
     objectName: "liquidBlobSurface"
 
     Loader {
+        id: blobLoader
         anchors.fill: parent
         active: root.active
         visible: active

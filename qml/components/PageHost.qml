@@ -21,10 +21,18 @@ Item {
     property bool animate: true
     // Opt-in fast monotonic opacity crossfade for continuous morph swaps (parks outgoing page on finish).
     property bool crossfade: false
+    property bool suppressChildBackdrop: false
     property int crossfadeMs: 135
     property Loader fadingOut: null
     property real crossfadeProgress: 1
     readonly property bool crossfading: fadingOut !== null && crossfadeProgress < 1
+    function syncChildBackdrop() {
+        for (const k in entries) {
+            const p = entries[k];
+            if (p && p.item && "suppressVisual" in p.item) p.item.suppressVisual = root.suppressChildBackdrop;
+        }
+    }
+    onSuppressChildBackdropChanged: syncChildBackdrop()
     // false hides the shown page as well (a closed window keeps no page timers alive).
     property bool active: true
     // Decoupled presentation gate: defaults to `active`, or bound separately by overlay hosts
@@ -136,6 +144,8 @@ Item {
         const doCrossfade = crossfade && Theme.animations && hostPresented && prev && prev !== page;
         if (doCrossfade) {
             crossfadeMotion.stop();
+            prev.frozenWidth = prev.width;
+            prev.frozenHeight = prev.height;
             fadingOut = prev;
             crossfadeProgress = 0;
         } else {
@@ -226,10 +236,13 @@ Item {
         Loader {
             id: page
             required property string pageKey
+            // Freeze outgoing geometry during morph crossfade so fading text never reflows.
+            property real frozenWidth: 0
+            property real frozenHeight: 0
             // Explicit geometry, not anchors.fill: anchors override the parking x binding.
             y: 0
-            width: root.width
-            height: root.height
+            width: isFadingOut && frozenWidth > 0 ? frozenWidth : root.width
+            height: isFadingOut && frozenHeight > 0 ? frozenHeight : root.height
             asynchronous: false
             // Park out of view instead of toggling Item.visible: visibility propagation through a
             // large built tree costs ~0.5 s in LME, while an offset change is free.
@@ -239,8 +252,9 @@ Item {
             enabled: isShown
             x: isShown || isFadingOut ? 0 : root.width + 8
             z: isShown ? 2 : isFadingOut ? 1 : 0
-            // Keep incoming opacity strictly > 0 during crossfade so SurfaceBlurRegion never drops blur.
-            opacity: isFadingOut ? Math.max(0, 1 - root.crossfadeProgress) : (isShown && root.crossfading ? 0.01 + 0.99 * root.crossfadeProgress : 1)
+            // Staggered shared-axis crossfade (outgoing clears first, incoming emerges cleanly with zero text collision).
+            opacity: isFadingOut ? Math.max(0, 1 - root.crossfadeProgress / 0.45)
+                : (isShown && root.crossfading ? Math.max(0.01, Math.min(1, (root.crossfadeProgress - 0.25) / 0.75)) : 1)
             onStatusChanged: {
                 if (status === Loader.Loading) return;
                 // The walk resumes / the request settles once an incubated page is ready or has failed.
@@ -249,6 +263,7 @@ Item {
             }
             onLoaded: {
                 root.pageLoaded(item);
+                if (item && "suppressVisual" in item) item.suppressVisual = root.suppressChildBackdrop;
                 if (pageKey === root.key) root.present(page);
                 // Presentation gate (CPU plan P2b): the page root may declare a bool
                 // `presented` (the same opt-in pattern as `embedded` in NotificationCenter).

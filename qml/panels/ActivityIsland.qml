@@ -33,13 +33,13 @@ SlideLoader {
     // Retain the built island across closes for instant animated reopens.
     keepAlive: true
     exitToEdge: false
-    localTravel: Theme.liquidBlend ? Math.round(Theme.barHeight / 2 + 12) : 12
+    localTravel: Theme.liquidBlend ? 16 : 12
     exitEdge: Theme.barBottom ? "bottom" : "top"
     animateResize: false
-    // Bypass PopupElasticity FBO layer while the SDF droplet neck extends beyond island bounds.
-    allowElasticity: !root.liquidNeckActive
+    // Keep elasticity and reveal scale permanently off in fluid mode so dropletBlob rect1 never shifts or clips.
+    allowElasticity: !Theme.liquidBlend
+    suppressRevealScale: Theme.liquidBlend
     direction: Theme.barBottom ? "up" : "down"
-    visible: mounted && (!dormant || warmupActive)
     width: Math.max(1, Math.min(Theme.liquidBlend && parent ? parent.width - 2 * sideInset : expandedWidth, widthSpring.value))
     height: Math.max(1, Math.min(Theme.liquidBlend && parent ? parent.height - edgeInset - 8 : expandedHeight, heightSpring.value))
     x: Math.max(sideInset, Math.min((parent ? parent.width : width) - width - sideInset, (ShellState.activityAnchorX >= 0 ? ShellState.activityAnchorX : (parent ? parent.width / 2 : width / 2)) - width / 2))
@@ -47,10 +47,11 @@ SlideLoader {
     focus: expanded
     Keys.onEscapePressed: ShellState.closePanels()
     // The pill family's motion language (A4b): fluid uses live spatial springs when enabled; legacy presets keep morph tokens.
-    MotionValue { id: widthSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactWidth; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedWidth : root.compactWidth }
-    MotionValue { id: heightSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Math.min(Motion.shapeshift, Motion.morph + 120); value: 30; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedHeight : 30 }
+    // Gate on status === Loader.Ready so cold async opens never expand while opacity is still 0.
+    MotionValue { id: widthSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactWidth; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedWidth : root.compactWidth }
+    MotionValue { id: heightSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Math.min(Motion.shapeshift, Motion.morph + 120); value: 30; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedHeight : 30 }
     // A4c: the corner radius rides the same morph as the width — one flight, not two clocks.
-    MotionValue { id: radiusSpring; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactRadius; target: root.mounted && (root.shown || root.warmupActive) ? root.expandedRadius : root.compactRadius }
+    MotionValue { id: radiusSpring; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactRadius; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedRadius : root.compactRadius }
     LiquidBlobSurface {
         id: dropletBlob
         z: -1
@@ -59,7 +60,7 @@ SlideLoader {
         readonly property real topPad: Theme.barBottom ? sidePad : sidePad + neckReach
         readonly property real bottomPad: Theme.barBottom ? sidePad + neckReach : sidePad
         readonly property real anchorScreenX: ShellState.activityAnchorX >= 0 ? ShellState.activityAnchorX : (root.parent ? root.parent.width / 2 : root.x + root.width / 2)
-        readonly property real ghostScreenY: Theme.barBottom && root.parent ? root.parent.height - Theme.barTopMargin - Theme.barHeight + 10 : Theme.barTopMargin + Theme.barHeight - 10
+        readonly property real ghostScreenY: Theme.barBottom && root.parent ? root.parent.height - Theme.barTopMargin - Theme.barHeight + 4 : Theme.barTopMargin + Theme.barHeight - 4
         readonly property real ghostHalfW: root.neckStrength > 0.01 ? root.compactWidth * 0.40 * (0.25 + 0.75 * root.neckStrength) : 0
         readonly property real ghostHalfH: root.neckStrength > 0.01 ? 12 * root.neckStrength : 0
         readonly property real ghostRadius: Math.min(ghostHalfW, ghostHalfH)
@@ -93,7 +94,7 @@ SlideLoader {
         if (warmupActive) { widthSpring.snapTo(root.expandedWidth); heightSpring.snapTo(root.expandedHeight); radiusSpring.snapTo(root.expandedRadius); }
         else { widthSpring.snapTo(root.compactWidth); heightSpring.snapTo(30); radiusSpring.snapTo(root.compactRadius); }
     }
-    content: GlassPanel { role: "islandFill"; suppressVisual: root.liquidNeckActive;
+    content: GlassPanel { role: "islandFill"; keepMaterialWarm: Theme.liquidBlend; suppressVisual: dropletBlob.ready;
         implicitHeight: islandLayout.implicitHeight + 28
         anchors.fill: parent; radius: radiusSpring.value; clip: true
         MouseArea { anchors.fill: parent }

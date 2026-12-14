@@ -11,6 +11,7 @@ Rectangle {
     readonly property bool isGlassFill: true
     property bool allowed: true
     property bool suppressVisual: false
+    property bool keepMaterialWarm: false
     property real shadow: 0
     radius: Theme.radius
     color: suppressVisual || Theme.liquidGlass ? "transparent" : Theme.alpha(Theme.tokenColor(role), Theme.panelOpacity)
@@ -18,7 +19,8 @@ Rectangle {
     border.color: Theme.outlineVariant
     GlassMaterial {
         anchors.fill: parent
-        allowed: root.allowed && !root.suppressVisual
+        allowed: root.allowed && (!root.suppressVisual || root.keepMaterialWarm)
+        visualHidden: root.suppressVisual
         radius: root.radius
         shadow: root.shadow
         topLeftRadius: root.topLeftRadius; topRightRadius: root.topRightRadius

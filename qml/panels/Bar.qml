@@ -25,8 +25,21 @@ Item {
         if (hasLeft && !hasCenter && hasRight) gap = Math.min(gap, rightGroup.x - (leftGroup.x + leftGroup.width));
         return gap;
     }
-    // Bridge adjacent islands with 2D SDF circular smin when fluid blend is active and pills approach.
-    readonly property bool liquidBridgeActive: islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software && minIslandGap <= liquidSmoothFactor * 2.4
+    // Hysteresis prevents rapid shader oscillation when dynamic bar titles jitter near the bridge threshold.
+    property bool _bridgeLatched: false
+    function updateBridgeLatch() {
+        const eligible = islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software;
+        if (!eligible) { if (_bridgeLatched) _bridgeLatched = false; return; }
+        if (!_bridgeLatched && minIslandGap <= liquidSmoothFactor * 2.2) _bridgeLatched = true;
+        else if (_bridgeLatched && minIslandGap > liquidSmoothFactor * 2.8) _bridgeLatched = false;
+    }
+    onMinIslandGapChanged: updateBridgeLatch()
+    onIslandsChanged: updateBridgeLatch()
+    Component.onCompleted: updateBridgeLatch()
+    Connections { target: Theme; function onLiquidBlendChanged() { root.updateBridgeLatch(); } }
+    readonly property bool liquidBridgeActive: _bridgeLatched && islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software
+    // Ramp smoothFactor from 0 at the engage boundary so handoff is optically continuous (smin(k=0) === min).
+    readonly property real activeSmoothFactor: Math.max(0, Math.min(1, (liquidSmoothFactor * 2.2 - minIslandGap) / Math.max(1, liquidSmoothFactor))) * liquidSmoothFactor
     implicitHeight: Theme.barHeight
     BarSurface { id: surface; anchors.fill: parent; visible: !root.islands }
     LiquidBlobSurface {
@@ -37,7 +50,7 @@ Item {
         width: root.width + pad * 2
         height: root.height + pad * 2
         allowed: root.liquidBridgeActive
-        smoothFactor: root.liquidSmoothFactor
+        smoothFactor: root.activeSmoothFactor
         shadow: Theme.glassPillShadow
         bezelReference: root.height
         tintColor: Theme.barFill
@@ -57,7 +70,7 @@ Item {
         width: implicitWidth; height: parent.height
         modules: root.layout.left; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: root.width * 0.39; compact: root.width < 1200; island: root.islands
-        suppressSurface: root.liquidBridgeActive
+        suppressSurface: barBlob.ready
     }
     BarGroup {
         id: rightGroup; zone: "right"
@@ -65,7 +78,7 @@ Item {
         width: implicitWidth; height: parent.height
         modules: root.layout.right; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: root.width * 0.58; compact: root.width < 1200; island: root.islands
-        suppressSurface: root.liquidBridgeActive
+        suppressSurface: barBlob.ready
     }
     BarGroup {
         id: centerGroup
@@ -75,6 +88,6 @@ Item {
         x: Math.max(leftGroup.width + 12, Math.min((root.width - width) / 2, rightGroup.x - width - 12))
         modules: root.layout.center; screenInfo: root.screenInfo; windowInfo: root.windowInfo
         budget: freeWidth; compact: root.width < 1200; island: root.islands
-        suppressSurface: root.liquidBridgeActive
+        suppressSurface: barBlob.ready
     }
 }

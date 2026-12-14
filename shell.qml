@@ -114,7 +114,7 @@ ShellRoot {
         // every retained item (~700ms of binding churn before each reopen). While idle it
         // shrinks to a 1x1 transparent, input-transparent sliver.
         visible: !root.preview && !ShellState.authenticationActive
-        readonly property bool surfaceLive: ShellState.panelOpen || (activityIsland.visible && !activityIsland.warmupActive) || (panelLoader.active && !panelLoader.dormant)
+        readonly property bool surfaceLive: ShellState.panelOpen || (activityIsland.mounted && !activityIsland.dormant && !activityIsland.warmupActive) || (panelLoader.active && !panelLoader.dormant)
         // Non-xray blur captures the native surface; reserve the flight envelope, not the whole output.
         readonly property rect viewport: {
             const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080;
@@ -136,14 +136,20 @@ ShellRoot {
                     width, height, Theme.barBottom ? 3 : 2);
             }
             if (panelLoader.mounted && !panelLoader.dormant) {
-                const pw = panelLoader.morphEnvelopeWidth > 0 ? Math.max(panelLoader.morphEnvelopeWidth, panelLoader.targetWidth) : panelLoader.width;
-                const ph = panelLoader.morphEnvelopeHeight > 0 ? Math.max(panelLoader.morphEnvelopeHeight, panelLoader.targetHeight) : panelLoader.height;
-                const px = panelLoader.morphEnvelopeWidth > 0
+                const morphSession = Theme.panelSwapMode === "morph" && !panelLoader.trayPanel;
+                const minW = morphSession ? Math.min(w - 32, panelLoader.centered ? 720 : 620) : 0;
+                const minH = morphSession ? Math.min(h - Theme.panelTopMargin - 16, panelLoader.centered ? 620 : 760) : 0;
+                const pw = morphSession ? Math.max(panelLoader.morphEnvelopeWidth, panelLoader.targetWidth, minW)
+                    : (panelLoader.morphEnvelopeWidth > 0 ? Math.max(panelLoader.morphEnvelopeWidth, panelLoader.targetWidth) : panelLoader.width);
+                const ph = morphSession ? Math.max(panelLoader.morphEnvelopeHeight, panelLoader.targetHeight, minH)
+                    : (panelLoader.morphEnvelopeHeight > 0 ? Math.max(panelLoader.morphEnvelopeHeight, panelLoader.targetHeight) : panelLoader.height);
+                const useStableBounds = morphSession || panelLoader.morphEnvelopeWidth > 0 || panelLoader.morphEnvelopeHeight > 0;
+                const px = useStableBounds
                     ? (panelLoader.centered ? (w - pw) / 2
                         : ShellState.panelKind === "tray" && ShellState.trayAnchorX >= 0 ? Math.max(14, Math.min(w - pw - 14, ShellState.trayAnchorX - pw))
                         : w - pw - 14)
                     : panelLoader.x;
-                const py = panelLoader.morphEnvelopeHeight > 0
+                const py = useStableBounds
                     ? (panelLoader.centered ? (h - ph) / 2 : Theme.barBottom ? h - ph - Theme.panelTopMargin : Theme.panelTopMargin)
                     : panelLoader.y;
                 reserve(px, py, pw, ph, panelLoader.localReveal ? -1 : panelLoader.travelEdge);
@@ -173,10 +179,12 @@ ShellRoot {
         // popup plates, which show it through their 0.90 opacity, and the rest stays sharp.
         BackgroundEffect.blurRegion: !visible || !surfaceLive ? null : (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassPopupBlur : null
         Region { id: glassPopupBlur; regions: [islandBlur, panelBlur, ...GlassState.popupsFor(overlay)] }
-        SurfaceBlurRegion { id: islandBlur; surface: activityIsland.panel }
+        SurfaceBlurRegion { id: islandBlur; surface: activityIsland.panel; opacityThreshold: Theme.liquidBlend ? 0.05 : 0.35 }
         SurfaceBlurRegion {
             id: panelBlur
-            surface: panelLoader.mounted && !panelLoader.dormant && panelLoader.item ? (panelLoader.item as PageHost).item as Item : null
+            surface: panelLoader.mounted && !panelLoader.dormant && panelLoader.item
+                ? ((panelLoader.item as PanelStage).blurSurface || (panelLoader.item as PageHost).item as Item)
+                : null
             opacityThreshold: panelLoader.mounted && panelLoader.item && (panelLoader.item as PageHost).crossfading ? 0 : 0.35
         }
         // Closing visuals must not block another bar click or the application beneath.
@@ -213,20 +221,18 @@ ShellRoot {
                 }
                 readonly property real targetWidth: item ? Math.min(item.implicitWidth, parent.width - 32) : rememberedWidth || 400
                 readonly property real targetHeight: item ? Math.min(item.implicitHeight, parent.height - Theme.panelTopMargin - 16) : rememberedHeight || 500
-                // Static union envelope during morph resizes so overlay.viewport never reallocates per frame.
+                // Monotonic open-session envelope during morph resizes: only resets on dormant so
+                // overlay.viewport never triggers a Wayland surface reallocation jump on morph settle.
                 property real morphEnvelopeWidth: 0
                 property real morphEnvelopeHeight: 0
                 onResizeRunningChanged: {
                     if (resizeRunning) {
                         morphEnvelopeWidth = Math.max(morphEnvelopeWidth, width, targetWidth);
                         morphEnvelopeHeight = Math.max(morphEnvelopeHeight, height, targetHeight);
-                    } else {
-                        morphEnvelopeWidth = 0;
-                        morphEnvelopeHeight = 0;
                     }
                 }
-                onTargetWidthChanged: if (resizeRunning) morphEnvelopeWidth = Math.max(morphEnvelopeWidth, width, targetWidth)
-                onTargetHeightChanged: if (resizeRunning) morphEnvelopeHeight = Math.max(morphEnvelopeHeight, height, targetHeight)
+                onTargetWidthChanged: if (resizeRunning || morphEnvelopeWidth > 0) morphEnvelopeWidth = Math.max(morphEnvelopeWidth, width, targetWidth)
+                onTargetHeightChanged: if (resizeRunning || morphEnvelopeHeight > 0) morphEnvelopeHeight = Math.max(morphEnvelopeHeight, height, targetHeight)
                 onDormantChanged: if (dormant) { morphEnvelopeWidth = 0; morphEnvelopeHeight = 0; }
                 exitToEdge: !centered && !trayPanel
                 exitEdge: trayPanel ? (Theme.barBottom ? "bottom" : "top") : centered ? "nearest" : "right"
@@ -269,8 +275,6 @@ ShellRoot {
                         activityIsland.snapOut();
                         panelLoader.snapOut();
                         if (panelLoader.pendingSwap) Qt.callLater(() => panelLoader.finishSwap());
-                        else if (panelLoader.morphEnvelopeWidth > 0 || panelLoader.morphEnvelopeHeight > 0)
-                            Qt.callLater(() => { if (!panelLoader.resizeRunning) { panelLoader.morphEnvelopeWidth = 0; panelLoader.morphEnvelopeHeight = 0; } });
                     }
                     function onPanelOpenChanged() {
                         if (ShellState.panelOpen) {

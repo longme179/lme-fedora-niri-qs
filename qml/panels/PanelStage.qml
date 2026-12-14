@@ -12,6 +12,18 @@ PageHost {
     property var windowInfo: null
     animate: false
     crossfade: Theme.panelSwapMode === "morph" && Theme.animations
+    suppressChildBackdrop: Theme.panelSwapMode === "morph"
+    readonly property bool morphShellActive: Theme.panelSwapMode === "morph" && root.item !== null && "suppressVisual" in root.item
+    readonly property Item blurSurface: morphShellActive ? morphShell : (root.item as Item)
+    // Single continuous GlassPanel shell during fluid morphs: eliminates double-glass alpha dip and rim flash.
+    GlassPanel {
+        id: morphShell
+        z: -1
+        anchors.fill: parent
+        visible: root.morphShellActive
+        role: root.item && "role" in root.item ? root.item.role : "panelFill"
+        radius: root.item && "radius" in root.item ? root.item.radius : Theme.radius
+    }
     // Keep every visited panel built; switching back is the next frame (RAM cap lifted 2026-11-24).
     maxPages: 0
     implicitWidth: item ? (item as Item).implicitWidth : 0

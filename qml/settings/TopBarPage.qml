@@ -195,7 +195,11 @@ ColumnLayout {
                     ExpressiveSwitch {
                         checked: cornerRow.automatic; enabled: root.ready
                         Accessible.name: "Automatic " + Theme.tokenTitle(cornerRow.modelData) + " corner"
-                        onToggled: root.corner(cornerRow.modelData, checked ? -1 : Math.round(Theme.barHeight / 2))
+                        onToggled: {
+                            const requested = checked;
+                            checked = Qt.binding(() => cornerRow.automatic);
+                            root.corner(cornerRow.modelData, requested ? -1 : Math.round(Theme.barHeight / 2));
+                        }
                     }
                 }
                 LiquidSlider {

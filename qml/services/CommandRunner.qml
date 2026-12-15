@@ -92,13 +92,19 @@ Process {
     function settle(request, ok, text, error) {
         current = null; timedOut = false; cancelled = null;
         watchdog.stop(); killer.stop();
-        if (request) request.done(ok, text, error);
-        if (!current && queue.length) start(queue.shift());
+        try {
+            if (request) request.done(ok, text, error);
+        } finally {
+            if (!current && queue.length) start(queue.shift());
+        }
     }
     function finishWith(handler, request) {
         current = null; timedOut = false; cancelled = null;
         watchdog.stop(); killer.stop();
-        handler(request);
-        if (!current && queue.length) start(queue.shift());
+        try {
+            handler(request);
+        } finally {
+            if (!current && queue.length) start(queue.shift());
+        }
     }
 }

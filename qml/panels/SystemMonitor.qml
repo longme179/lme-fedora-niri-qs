@@ -97,8 +97,9 @@ Item {
                                 Layout.fillWidth: true
                                 LabelText { text: card.titleText; font.weight: Font.Bold; Layout.fillWidth: true }
                                 LabelText {
-                                    visible: index === 1 && root.presented && root.monitorFields.memoryUsedGiB !== undefined
-                                    text: root.monitorFields.memoryUsedGiB === undefined ? "" : Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB"
+                                    readonly property bool hasMemory: root.monitorFields.memoryUsedGiB !== undefined && root.monitorFields.memoryUsedGiB !== null && root.monitorFields.memoryTotalGiB !== undefined && root.monitorFields.memoryTotalGiB !== null
+                                    visible: card.index === 1 && root.presented && hasMemory
+                                    text: hasMemory ? Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB" : ""
                                     color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 11; font.features: ({ "tnum": 1 })
                                 }
                                 LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: 20; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }

@@ -60,8 +60,11 @@ QtObject {
         if (url.indexOf("file://") === 0) {
             let path = url.slice(7);
             if (path.indexOf("localhost") === 0) path = path.slice(9);
-            const sidecar = decodeURIComponent(path).replace(/\.[^.]*$/, ".lrc");
+            let decoded = path;
+            try { decoded = decodeURIComponent(path); } catch (failure) { decoded = path; }
+            const sidecar = decoded.replace(/\.[^.]*$/, ".lrc");
             return readFile(sidecar, body => {
+                if (mine !== serial) return;
                 if (body) {
                     try { return settle(Lyrics.result(body, "Local LRC")); }
                     catch (failure) { /* oversized/corrupt sidecar falls through */ }
@@ -73,9 +76,11 @@ QtObject {
     }
 
     function continueLookup(mine, settle, fail, request) {
+        if (mine !== serial) return;
         if (!request.title || !request.artist) return settle(Object.assign(Lyrics.result(), {status: "metadata"}));
         const directory = cacheDirectory();
         readFile(directory + "/" + Lyrics.cacheSlug(request) + ".json", body => {
+            if (mine !== serial) return;
             if (body) {
                 try {
                     const cached = JSON.parse(body);
@@ -92,6 +97,7 @@ QtObject {
     }
 
     function onlineLookup(mine, settle, fail, request, directory) {
+        if (mine !== serial) return;
         const params = {track_name: request.title, artist_name: request.artist};
         if (request.album) params.album_name = request.album;
         if (request.duration) params.duration = request.duration;
@@ -108,12 +114,25 @@ QtObject {
     }
 
     property bool storing: false
+    property bool storeSettled: false
+    property Timer storeWatchdog: Timer {
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (root.storeSettled) return;
+            root.storeSettled = true;
+            if (root.storeWorker.running) root.storeWorker.running = false;
+            root.storing = false;
+        }
+    }
     function store(directory, filename, raw, status) {
         // One in-flight store; a second write while one runs is dropped (best-effort, like
         // the Python path's except OSError: pass).
         if (inert || !directory || storing) return;
         storing = true;
+        storeSettled = false;
         storeWorker.payload = JSON.stringify({directory: directory, filename: filename, raw: raw, status: status});
+        storeWorker.stdinEnabled = true;
         storeWorker.running = true;
     }
 
@@ -122,10 +141,26 @@ QtObject {
         command: ["python3", "-u", Quickshell.shellPath("scripts/lyrics.py"), "--store"]
         stdinEnabled: true
         property string payload: ""
-        onStarted: write(payload + "\n")
+        onStarted: {
+            write(payload + "\n");
+            stdinEnabled = false;
+            root.storeWatchdog.restart();
+        }
         stdout: SplitParser { onRead: value => {} }
         stderr: SplitParser { onRead: line => console.warn("[lyrics-store]", line) }
-        onExited: root.storing = false
+        onExited: {
+            if (root.storeSettled) return;
+            root.storeSettled = true;
+            root.storeWatchdog.stop();
+            root.storing = false;
+        }
+        onRunningChanged: {
+            if (!running && !root.storeSettled && root.storing) {
+                root.storeSettled = true;
+                root.storeWatchdog.stop();
+                root.storing = false;
+            }
+        }
     }
 
     function cacheDirectory() {
@@ -133,31 +168,43 @@ QtObject {
         return base + "/lme-shell/lyrics";
     }
 
-    // One async file read with a settle-anyway fallback: whichever of onLoaded / the 400 ms
-    // timer fires first wins (FileView prints missing-file errors; every unreadable file is
-    // absent to the flow, like the Python try/except). reload() covers re-reading the same
-    // path (onLoaded does not re-fire for an unchanged path).
-    property FileView reader: FileView {
-        id: view
-        printErrors: false
-        property var callback: null
-        onLoaded: root.readerSettled(text())
-        onLoadFailed: root.readerSettled("")
-    }
-    property Timer readerFallback: Timer {
-        interval: 400
-        onTriggered: root.readerSettled("")
+    // Dynamic per-read FileView + 400 ms fallback timer: whichever of onLoaded / onLoadFailed /
+    // timer fires first wins; a stale lookup never touches another read's callback.
+    property Component readerComponent: Component {
+        QtObject {
+            id: holder
+            property string filePath: ""
+            property var callback: null
+            property bool settled: false
+            function finish(body) {
+                if (holder.settled) return;
+                holder.settled = true;
+                holder.timer.stop();
+                const done = holder.callback;
+                holder.callback = null;
+                if (done) done(body || "");
+                holder.destroy();
+            }
+            property FileView fv: FileView {
+                path: holder.filePath
+                printErrors: false
+                onLoaded: holder.finish(text())
+                onLoadFailed: holder.finish("")
+            }
+            property Timer timer: Timer {
+                interval: 400
+                running: !holder.settled
+                repeat: false
+                onTriggered: holder.finish("")
+            }
+        }
     }
     function readFile(path, callback) {
-        reader.callback = callback;
-        if (reader.path === path) reader.reload(); else reader.path = path;
-        readerFallback.restart();
-    }
-    function readerSettled(body) {
-        readerFallback.stop();
-        const done = reader.callback;
-        if (!done) return;
-        reader.callback = null;
-        done(body);
+        if (!path) {
+            if (callback) callback("");
+            return;
+        }
+        const holder = readerComponent.createObject(root, {filePath: path, callback: callback});
+        if (!holder && callback) callback("");
     }
 }

@@ -79,13 +79,28 @@ def extract_exec_binary(exec_line):
     return ''
 
 
+_XDG_EXEC_RESERVED_RE = re.compile(r'[\s"\'\\><~|&;$*?#()`]')
+
+
+def _xdg_exec_quote(arg):
+    text = str(arg)
+    if not text or _XDG_EXEC_RESERVED_RE.search(text):
+        exec_escaped = text.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$').replace('`', '\\`')
+        # XDG Desktop Entry KeyFile strings unescape \\ -> \ before Exec= argv parsing.
+        keyfile_escaped = exec_escaped.replace('\\', '\\\\')
+        return f'"{keyfile_escaped}"'
+    return text
+
+
 def _wrap_desktop_content(raw_text, slot, lme_vpn_run):
-    runner = shlex.quote(str(lme_vpn_run))
+    runner = _xdg_exec_quote(str(lme_vpn_run))
     out = [MANAGED_MARKER]
     for line in str(raw_text or '').splitlines():
         if line.strip() == MANAGED_MARKER:
             continue
-        if line.startswith('Exec='):
+        if re.match(r'^\s*DBusActivatable\s*=\s*true\s*$', line, re.I):
+            out.append('DBusActivatable=false')
+        elif line.startswith('Exec='):
             cmd = line[5:].strip()
             if cmd and str(lme_vpn_run) not in cmd:
                 out.append(f'Exec={runner} {slot} {cmd}')

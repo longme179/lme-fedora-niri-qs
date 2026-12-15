@@ -116,15 +116,31 @@ ColumnLayout {
     property string splitValidationError: ""
 
     // Kill switch & app split editor state
+    property bool presented: false
     property string ksMode: vpn.killSwitchMode || "off"
     property bool ksAllowTailscale: vpn.allowTailscale !== false
+    property bool ksDirty: false
     property string appSearchQuery: ""
 
     readonly property string helperInstallCmd: VpnPlans.helperInstallCommand(Quickshell.shellPath("scripts/install-vpn-helper.sh"))
 
+    function syncKillSwitch() {
+        ksMode = vpn.killSwitchMode || "off";
+        ksAllowTailscale = vpn.allowTailscale !== false;
+    }
+
+    onPresentedChanged: {
+        if (presented && !ShellState.demo) ShellState.run("vpnRefresh");
+    }
+
     Component.onCompleted: {
-        if (!ShellState.demo) ShellState.run("vpnRefresh");
+        if (presented && !ShellState.demo) ShellState.run("vpnRefresh");
         syncSelectedProfile();
+        syncKillSwitch();
+    }
+
+    onVpnChanged: {
+        if (!ksDirty) syncKillSwitch();
     }
 
     onProfilesChanged: {
@@ -209,6 +225,14 @@ ColumnLayout {
     function appRouteCountry(appId) {
         const entry = appRoutes[appId];
         return entry && entry.country ? VpnModel.normalizeSlotKey(entry.country) : "default";
+    }
+
+    function countryIndexFor(countryKey) {
+        const key = VpnModel.normalizeSlotKey(countryKey || "default");
+        for (let i = 0; i < countryChoices.length; i++) {
+            if (countryChoices[i].key === key) return i;
+        }
+        return 0;
     }
 
     function setAppRoute(appId, enabled, country) {
@@ -419,7 +443,11 @@ ColumnLayout {
                 checked: ShellState.preferences.vpnAllowMultiple === true
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting
                 Accessible.name: qsTr("Allow multiple simultaneous VPNs")
-                onToggled: ShellState.run("setting", {key: "vpnAllowMultiple", value: checked})
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => ShellState.preferences.vpnAllowMultiple === true);
+                    ShellState.run("setting", {key: "vpnAllowMultiple", value: requested});
+                }
             }
         }
 
@@ -473,7 +501,11 @@ ColumnLayout {
                     ExpressiveSwitch {
                         checked: !!sProf.modelData.autoconnect
                         enabled: !root.busy
-                        onToggled: ShellState.run("vpnSetAutoconnect", {uuid: sProf.modelData.uuid, enabled: checked})
+                        onToggled: {
+                            const requested = checked;
+                            checked = Qt.binding(() => !!sProf.modelData.autoconnect);
+                            ShellState.run("vpnSetAutoconnect", {uuid: sProf.modelData.uuid, enabled: requested});
+                        }
                     }
 
                     LiquidButton {
@@ -575,7 +607,11 @@ ColumnLayout {
                         LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: 11 }
                         ExpressiveSwitch {
                             checked: savedPreset.modelData.pinned !== false
-                            onToggled: root.togglePresetPinned(savedPreset.modelData.id, checked)
+                            onToggled: {
+                                const requested = checked;
+                                checked = Qt.binding(() => savedPreset.modelData.pinned !== false);
+                                root.togglePresetPinned(savedPreset.modelData.id, requested);
+                            }
                         }
 
                         LiquidButton {
@@ -1027,7 +1063,9 @@ ColumnLayout {
                 ExpressiveSwitch {
                     checked: root.splitBlockIpv6
                     onToggled: {
-                        root.splitBlockIpv6 = checked;
+                        const requested = checked;
+                        checked = Qt.binding(() => root.splitBlockIpv6);
+                        root.splitBlockIpv6 = requested;
                         root.splitDirty = true;
                     }
                 }
@@ -1122,11 +1160,15 @@ ColumnLayout {
             LabelText { text: qsTr("Allow LAN access while using exit node"); Layout.fillWidth: true }
             ExpressiveSwitch {
                 checked: !!root.ts.allowLan
-                onToggled: ShellState.run("vpnTailscaleOptions", {
-                    nodeId: root.ts.exitNodeId || "",
-                    allowLan: checked,
-                    acceptRoutes: !!root.ts.acceptRoutes
-                })
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => !!root.ts.allowLan);
+                    ShellState.run("vpnTailscaleOptions", {
+                        nodeId: root.ts.exitNodeId || "",
+                        allowLan: requested,
+                        acceptRoutes: !!root.ts.acceptRoutes
+                    });
+                }
             }
         }
 
@@ -1136,11 +1178,15 @@ ColumnLayout {
             LabelText { text: qsTr("Accept advertised subnet routes"); Layout.fillWidth: true }
             ExpressiveSwitch {
                 checked: !!root.ts.acceptRoutes
-                onToggled: ShellState.run("vpnTailscaleOptions", {
-                    nodeId: root.ts.exitNodeId || "",
-                    allowLan: !!root.ts.allowLan,
-                    acceptRoutes: checked
-                })
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => !!root.ts.acceptRoutes);
+                    ShellState.run("vpnTailscaleOptions", {
+                        nodeId: root.ts.exitNodeId || "",
+                        allowLan: !!root.ts.allowLan,
+                        acceptRoutes: requested
+                    });
+                }
             }
         }
 
@@ -1193,9 +1239,9 @@ ColumnLayout {
                     Layout.fillWidth: true
                     LabelText {
                         text: root.vpn.helperOutdated
-                            ? (qsTr("Privileged helper outdated (v") + (root.vpn.helperVersion || 0) + " → v" + (root.vpn.expectedHelperVersion || 4) + qsTr(") — update for automatic self-healing sync"))
+                            ? (qsTr("Privileged helper outdated (v") + (root.vpn.helperVersion || 0) + " → v" + (root.vpn.expectedHelperVersion || 5) + qsTr(") — update for automatic self-healing sync"))
                             : (root.vpn.helperInstalled
-                                ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 4) + ", auto-sync enabled)")
+                                ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 5) + ", auto-sync enabled)")
                                 : qsTr("Privileged helper not installed"))
                         color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.green : Theme.yellow
                         font.weight: Font.Medium
@@ -1244,7 +1290,10 @@ ColumnLayout {
         SegmentSwitch {
             options: [qsTr("Off"), qsTr("Allow LAN"), qsTr("Strict")]
             currentIndex: root.ksMode === "strict" ? 2 : (root.ksMode === "allow-lan" ? 1 : 0)
-            onActivated: idx => { root.ksMode = idx === 2 ? "strict" : (idx === 1 ? "allow-lan" : "off"); }
+            onActivated: idx => {
+                root.ksMode = idx === 2 ? "strict" : (idx === 1 ? "allow-lan" : "off");
+                root.ksDirty = true;
+            }
         }
 
         RowLayout {
@@ -1252,7 +1301,12 @@ ColumnLayout {
             LabelText { text: qsTr("Allow Tailscale interface in kill switch"); Layout.fillWidth: true }
             ExpressiveSwitch {
                 checked: root.ksAllowTailscale
-                onToggled: root.ksAllowTailscale = checked
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => root.ksAllowTailscale);
+                    root.ksAllowTailscale = requested;
+                    root.ksDirty = true;
+                }
             }
         }
 
@@ -1261,10 +1315,13 @@ ColumnLayout {
             selected: root.ksMode !== "off"
             selectionColor: Theme.yellow
             enabled: !!root.vpn.helperInstalled && !root.busy
-            onClicked: ShellState.run("vpnKillSwitch", {
-                mode: root.ksMode,
-                allowTailscale: root.ksAllowTailscale
-            })
+            onClicked: {
+                root.ksDirty = false;
+                ShellState.run("vpnKillSwitch", {
+                    mode: root.ksMode,
+                    allowTailscale: root.ksAllowTailscale
+                });
+            }
         }
 
         LabelText {
@@ -1308,7 +1365,11 @@ ColumnLayout {
             }
             ExpressiveSwitch {
                 checked: ShellState.preferences.vpnSplitFailClosed === true
-                onToggled: ShellState.run("setting", {key: "vpnSplitFailClosed", value: checked})
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => ShellState.preferences.vpnSplitFailClosed === true);
+                    ShellState.run("setting", {key: "vpnSplitFailClosed", value: requested});
+                }
             }
         }
 
@@ -1362,6 +1423,7 @@ ColumnLayout {
                 readonly property var liveSlot: appRow.inclusiveActive && appRow.included ? root.activeSlotForCountry(appRow.assignedCountry) : null
                 width: Math.max(0, appListView.width - (appScrollBar.visible ? 12 : 0))
                 spacing: 8
+                ListView.onReused: countryCombo.currentIndex = Qt.binding(() => root.countryIndexFor(appRow.assignedCountry))
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
@@ -1382,18 +1444,15 @@ ColumnLayout {
                     }
                 }
                 LiquidComboBox {
+                    id: countryCombo
                     visible: appRow.inclusiveActive
                     enabled: appRow.included
                     Layout.preferredWidth: 168
                     model: root.countryChoices.map(c => c.label)
-                    currentIndex: {
-                        for (let i = 0; i < root.countryChoices.length; i++) {
-                            if (root.countryChoices[i].key === appRow.assignedCountry) return i;
-                        }
-                        return 0;
-                    }
+                    currentIndex: root.countryIndexFor(appRow.assignedCountry)
                     onActivated: idx => {
                         const chosen = root.countryChoices[idx];
+                        currentIndex = Qt.binding(() => root.countryIndexFor(appRow.assignedCountry));
                         if (chosen) root.setAppRoute(appRow.modelData.id, true, chosen.key);
                     }
                 }

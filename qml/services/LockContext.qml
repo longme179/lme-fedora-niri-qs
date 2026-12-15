@@ -96,6 +96,8 @@ QtObject {
         onTriggered: {
             if (root.unlockInProgress) {
                 console.warn("[LockContext] PAM timeout - resetting state");
+                if (root.pam.active) root.pam.abort();
+                root.clearText();
                 root.unlockInProgress = false;
                 root.showFailure = true;
                 root.failed();

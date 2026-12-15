@@ -23,7 +23,11 @@ ColumnLayout {
                 checked: ShellState.preferences.weatherAutoLocation !== false
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting
                 Accessible.name: "Detect weather location automatically by IP"
-                onClicked: ShellState.run("setting", {key: "weatherAutoLocation", value: checked})
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => ShellState.preferences.weatherAutoLocation !== false);
+                    ShellState.run("setting", {key: "weatherAutoLocation", value: requested});
+                }
             }
         }
         RowLayout {

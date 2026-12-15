@@ -269,6 +269,21 @@ Singleton {
     // ---- the document store (json_store.py helper, serialized) ------------------------
     property var storeQueue: []
     property bool storeBusy: false
+    property bool storeSettled: false
+    property Timer storeWatchdog: Timer {
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (root.storeSettled) return;
+            root.storeSettled = true;
+            if (root.storeTool.running) root.storeTool.running = false;
+            root.storeBusy = false;
+            const done = root.storeTool.reply;
+            root.storeTool.reply = null;
+            if (done) done(false);
+            root.pumpStore();
+        }
+    }
     property Process storeTool: Process {
         id: storer
         stdinEnabled: true
@@ -277,13 +292,31 @@ Singleton {
         command: ["python3", "-u", Quickshell.shellPath("scripts/json_store.py"), "--path", root.documentPath]
         stdout: SplitParser { onRead: line => { } }
         stderr: SplitParser { onRead: line => console.warn("[eq-store]", line) }
-        onStarted: { write(JSON.stringify(document) + "\n"); }
+        onStarted: {
+            write(JSON.stringify(document) + "\n");
+            stdinEnabled = false;
+            root.storeWatchdog.restart();
+        }
         onExited: (code, status) => {
-            storeBusy = false;
+            if (root.storeSettled) return;
+            root.storeSettled = true;
+            root.storeWatchdog.stop();
+            root.storeBusy = false;
             const done = storer.reply;
             storer.reply = null;
             if (done) done(code === 0);
-            pumpStore();
+            root.pumpStore();
+        }
+        onRunningChanged: {
+            if (!running && !root.storeSettled && storer.reply) {
+                root.storeSettled = true;
+                root.storeWatchdog.stop();
+                root.storeBusy = false;
+                const done = storer.reply;
+                storer.reply = null;
+                done(false);
+                root.pumpStore();
+            }
         }
     }
     property var pendingPersistState: null
@@ -320,8 +353,10 @@ Singleton {
         if (storeBusy || !storeQueue.length) return;
         const next = storeQueue.shift();
         storeBusy = true;
+        storeSettled = false;
         storeTool.document = next[0];
         storeTool.reply = next[1] || null;
+        storeTool.stdinEnabled = true;
         storeTool.running = true;
     }
 

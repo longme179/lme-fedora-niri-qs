@@ -436,8 +436,8 @@ def _write_state(updates, path=None):
     return state
 
 
-def _run(argv, *, stdin_text=None):
-    return subprocess.run(argv, input=stdin_text, capture_output=True, text=True, timeout=15)
+def _run(argv, *, stdin_text=None, timeout=15):
+    return subprocess.run(argv, input=stdin_text, capture_output=True, text=True, timeout=timeout)
 
 
 def _table_exists(nft_bin, table_name):
@@ -516,7 +516,7 @@ _NM_DEVICE_FIELDS = 'GENERAL.DEVICE,IP4.ADDRESS,IP6.ADDRESS'
 
 def _read_optional_cmd(argv, timeout=3):
     try:
-        res = _run(argv)
+        res = _run(argv, timeout=timeout)
         return res.stdout if res.returncode == 0 else ''
     except (OSError, subprocess.SubprocessError):
         return ''
@@ -818,7 +818,13 @@ def _apply_split(mode, uid, iface='', dry_run=False):
         except Exception:
             pass
         raise
-    _write_state({'appSplitMode': mode, 'appSplitIface': iface_clean})
+    _write_state({
+        'appSplitMode': mode,
+        'appSplitIface': iface_clean,
+        'appSplitUid': uid,
+        'appSplitSlots': [],
+        'appSplitFailClosed': False,
+    })
     return {'ok': True, 'dryRun': False, 'mode': mode, 'uid': uid, 'iface': iface_clean, 'appSplitActive': True}
 
 

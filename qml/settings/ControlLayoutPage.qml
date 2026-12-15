@@ -35,7 +35,17 @@ ColumnLayout {
         RowLayout {
             anchors.fill: parent; anchors.margins: 8; spacing: 8
             LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
-            ExpressiveSwitch { objectName: "controlShow-" + tileRow.entry.id; checked: tileRow.entry.enabled === true; enabled: root.ready; Accessible.name: "Show " + (root.titles[tileRow.entry.id] || tileRow.entry.id); onToggled: root.patch(tileRow.entry.id, {enabled: checked}) }
+            ExpressiveSwitch {
+                objectName: "controlShow-" + tileRow.entry.id
+                checked: tileRow.entry.enabled === true
+                enabled: root.ready
+                Accessible.name: "Show " + (root.titles[tileRow.entry.id] || tileRow.entry.id)
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => tileRow.entry.enabled === true);
+                    root.patch(tileRow.entry.id, {enabled: requested});
+                }
+            }
         }
     }
     component CardRow: Rectangle {
@@ -67,7 +77,17 @@ ColumnLayout {
             IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
             IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
             LiquidComboBox { implicitWidth: 96; model: ["Full", "Half"]; currentIndex: row.entry.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: (root.titles[row.entry.id] || row.entry.id) + " card size"; onActivated: root.patch(row.entry.id, {size: currentIndex ? "half" : "full"}) }
-            ExpressiveSwitch { objectName: "controlShow-" + row.entry.id; checked: row.entry.enabled === true; enabled: root.ready; Accessible.name: "Show " + (root.titles[row.entry.id] || row.entry.id); onToggled: root.patch(row.entry.id, {enabled: checked}) }
+            ExpressiveSwitch {
+                objectName: "controlShow-" + row.entry.id
+                checked: row.entry.enabled === true
+                enabled: root.ready
+                Accessible.name: "Show " + (root.titles[row.entry.id] || row.entry.id)
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => row.entry.enabled === true);
+                    root.patch(row.entry.id, {enabled: requested});
+                }
+            }
         }
     }
     SettingsCard {

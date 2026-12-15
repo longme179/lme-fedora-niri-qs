@@ -65,13 +65,24 @@ Button {
         skipWhenNested: true
         radius: root.plate ? root.plate.radius : root.cornerRadius
         hovered: root.hovered; pressed: root.down
+        tintColor: {
+            if (root.selected && root.selectionFill) {
+                const sel = Qt.color(root.selectionColor);
+                return Theme.mix(Theme.panel, sel, sel.a);
+            }
+            const base = root.palette.active.button;
+            const custom = !Qt.colorEqual(base, Theme.buttonFill);
+            if (!custom && !root.hovered && !root.down) return Theme.panel;
+            const fill = Qt.color(root.targetFill);
+            return fill.a > 0 ? Theme.mix(Theme.panel, fill, fill.a) : Theme.panel;
+        }
         visible: !!root.background && root.glassBackground && (!root.selected || root.selectionFill || !Theme.glassSelection)
     }
     LiquidFeedback { objectName: "liquidFeedback"; z: -.5; hovered: root.hovered; pressed: root.down; originX: root.pressX; originY: root.pressY; radius: root.plate ? root.plate.radius : root.cornerRadius }
     contentItem: ShellText {
         text: root.text
         textFormat: Text.PlainText
-        color: root.selected && root.selectionFill ? Theme.readableOn(root.selectionColor) : root.palette.buttonText
+        color: root.selected && root.selectionFill ? Theme.readableOn(buttonGlass.shaderActive ? buttonGlass.tintColor : root.selectionColor) : root.palette.buttonText
         font: root.font
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

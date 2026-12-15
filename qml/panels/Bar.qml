@@ -41,7 +41,7 @@ Item {
     // Ramp smoothFactor from 0 at the engage boundary so handoff is optically continuous (smin(k=0) === min).
     readonly property real activeSmoothFactor: Math.max(0, Math.min(1, (liquidSmoothFactor * 2.2 - minIslandGap) / Math.max(1, liquidSmoothFactor))) * liquidSmoothFactor
     implicitHeight: Theme.barHeight
-    BarSurface { id: surface; anchors.fill: parent; visible: !root.islands }
+    BarSurface { id: surface; anchors.fill: parent; visible: !root.islands; allowed: !root.islands }
     LiquidBlobSurface {
         id: barBlob
         z: -1

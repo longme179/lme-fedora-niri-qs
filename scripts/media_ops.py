@@ -197,7 +197,10 @@ def dispatch(op: str, payload: dict) -> dict:
             )
         ):
             raise ValueError("Generate a preview for this image first")
-        prefs.update({"wallpaperPalette": colors, "paletteSource": "wallpaper", "accent": colors["accent"]})
+        updates = {"wallpaperPalette": colors, "paletteSource": "wallpaper"}
+        if "accent" in colors:
+            updates["accent"] = colors["accent"]
+        prefs.update(updates)
         sinks = _sync_palette_sinks(runner, prefs)
         return {
             "ok": True,
@@ -218,7 +221,10 @@ def dispatch(op: str, payload: dict) -> dict:
         colors = _lazy("validate_palette")(preview_doc.get("colors"))
         if not colors:
             raise ValueError("Generate a preview for this image first")
-        prefs.update({"wallpaperPalette": colors, "paletteSource": "wallpaper", "accent": colors["accent"]})
+        updates = {"wallpaperPalette": colors, "paletteSource": "wallpaper"}
+        if "accent" in colors:
+            updates["accent"] = colors["accent"]
+        prefs.update(updates)
         sinks = _sync_palette_sinks(runner, prefs)
         return {
             "ok": True,

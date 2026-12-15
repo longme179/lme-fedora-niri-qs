@@ -24,6 +24,10 @@ QtObject {
     id: root
 
     readonly property string helper: Quickshell.shellPath("scripts/idle_control.py")
+    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
+        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var section: ({enabled: false, active: false, running: false, available: true,
                             temperature: 0, mode: "manual", start: "", end: "", error: ""})
@@ -50,7 +54,7 @@ QtObject {
             root.childExited()
     }
 
-    Component.onCompleted: probe()
+    Component.onCompleted: if (!settingsApp && !inert) probe()
 
     readonly property var handledActions: ["nightLightRefresh"]
     function handles(action) { return handledActions.includes(action); }
@@ -59,6 +63,54 @@ QtObject {
     function perform(action, request, done, context) {
         if (request && "retry" in request && typeof request.retry !== "boolean")
             return done(false, "Night Light retry must be boolean");
+        if (settingsApp) {
+            const wantRetry = !!(request && request.retry === true);
+            const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
+            const entry = Quickshell.env("LME_SHELL_ENTRY");
+            const base = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell"]);
+            const fetchStatus = () => {
+                runner.dispatch(bin, base.concat(["nightLightStatus"]), 3000, 1048576, (ok, text, err) => {
+                    let parsed = null;
+                    if (ok && text) {
+                        try {
+                            parsed = JSON.parse(String(text).trim());
+                            if (typeof parsed === "string") parsed = JSON.parse(parsed);
+                        } catch (_) { parsed = null; }
+                    }
+                    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                        root.section = parsed;
+                        return done(true, wantRetry ? "Night Light retried" : "Night Light refreshed");
+                    }
+                    root.section = Object.assign({}, root.section, {
+                        active: false,
+                        running: false,
+                        available: false,
+                        error: err || "Shell Night Light status is unavailable"
+                    });
+                    return wantRetry
+                        ? done(false, err || "Failed to reach running shell for Night Light")
+                        : done(true, "");
+                });
+            };
+            if (wantRetry) {
+                runner.dispatch(bin, base.concat(["retryNightLight"]), 3000, 65536, (ok, _text, err) => {
+                    if (!ok) {
+                        root.section = Object.assign({}, root.section, {
+                            active: false,
+                            running: false,
+                            available: false,
+                            error: err || "Failed to reach running shell for Night Light"
+                        });
+                        return done(false, err || "Failed to reach running shell for Night Light");
+                    }
+                    fetchStatus();
+                });
+                return;
+            }
+            fetchStatus();
+            return;
+        }
+        if (inert) return done(false, "Night Light is unavailable in this mode");
         // Invalidate so the next sync restarts the child,
         // then resync immediately (the backend waited for its 2 s poll).
         signature = "";
@@ -68,12 +120,13 @@ QtObject {
 
     property Timer scheduleTimer: Timer {
         interval: 60000; repeat: true
-        running: root.lastPreferences.nightLightEnabled === true && root.lastPreferences.nightLightMode !== "manual"
+        running: !root.inert && !root.settingsApp && root.lastPreferences.nightLightEnabled === true && root.lastPreferences.nightLightMode !== "manual"
         onTriggered: root.sync(root.lastPreferences, root.lastPlace)
     }
 
     // The snapshot hook's entry point: NightLightState.sync(preferences, place).
     function sync(preferences, place) {
+        if (inert || settingsApp) return;
         lastPreferences = preferences || {};
         lastPlace = place || null;
         let active = false, start = "", end = "", scheduleError = "";
@@ -120,6 +173,7 @@ QtObject {
     // The availability probe through the session helper — cached, like the backend's
     // runner which re-checked only a missing command.
     function probe() {
+        if (inert || settingsApp) return;
         runner.dispatch("python3", ["python3", helper, "probe", "wlsunset"], 3000, 8388608, (ok, text, error) => {
             probeSettled = true;
             probeAvailable = ok && String(text || "").trim() === "";

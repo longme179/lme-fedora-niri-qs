@@ -104,12 +104,19 @@ class Recorder:
             if mode=='region':
                 with self.lock:
                     if self.closed: raise ValueError('Recording service is closing')
-                    self.selector=subprocess.Popen([self.runner.executable('slurp'),'-f','%x,%y %wx%h'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
+                    sel=subprocess.Popen([self.runner.executable('slurp'),'-f','%x,%y %wx%h'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
+                    self.selector=sel
                 try:
-                    geometry=self.selector.communicate(timeout=60)[0].strip()
-                    if self.selector.returncode: raise ValueError('Area selection cancelled')
+                    if self.closed:
+                        sel.terminate()
+                        try: sel.wait(timeout=2)
+                        except subprocess.TimeoutExpired: sel.kill();sel.wait()
+                        if sel.stdout: sel.stdout.close()
+                        raise ValueError('Recording cancelled during shell shutdown')
+                    geometry=sel.communicate(timeout=60)[0].strip()
+                    if sel.returncode: raise ValueError('Area selection cancelled')
                 except subprocess.TimeoutExpired:
-                    self.selector.kill();self.selector.wait();raise ValueError('Area selection timed out')
+                    sel.kill();sel.wait();raise ValueError('Area selection timed out')
                 finally: self.selector=None
                 if not re.fullmatch(r'-?\d+,-?\d+ [1-9]\d*x[1-9]\d*',geometry): raise ValueError('Area selection was cancelled or invalid')
             source=None
@@ -207,6 +214,15 @@ class Recorder:
             with self.lock: self.info['path']=str(target)
         return 'Saved recording: '+str(target)
 
+    def cancel_selector(self):
+        self.closed = True
+        sel = self.selector
+        if sel and sel.poll() is None:
+            try:
+                sel.terminate()
+            except OSError:
+                pass
+
     def close(self):
         with self.lock:
             self.closed=True
@@ -238,6 +254,7 @@ def run_session(payload: dict) -> int:
 
     def _on_signal(_signum, _frame):
         stop_event.set()
+        recorder.cancel_selector()
 
     signal.signal(signal.SIGINT, _on_signal)
     signal.signal(signal.SIGTERM, _on_signal)
@@ -251,6 +268,7 @@ def run_session(payload: dict) -> int:
             pass
         finally:
             stop_event.set()
+            recorder.cancel_selector()
 
     try:
         prefs = Preferences().values

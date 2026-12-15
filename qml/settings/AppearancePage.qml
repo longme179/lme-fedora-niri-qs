@@ -42,7 +42,11 @@ ColumnLayout {
                 objectName: "surfaceStyle"; Accessible.name: "Liquid glass"
                 checked: Theme.liquidGlass
                 enabled: ShellState.backendReady && !ShellState.batterySaverActive && !ShellState.pendingActions.setting
-                onToggled: ShellState.run("setting", {key: "surfaceStyle", value: checked ? "liquid" : "smoked"})
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => Theme.liquidGlass);
+                    ShellState.run("setting", {key: "surfaceStyle", value: requested ? "liquid" : "smoked"});
+                }
             }
         }
         LabelText {
@@ -60,7 +64,11 @@ ColumnLayout {
                 objectName: "reducedTransparency"; Accessible.name: "Reduced transparency"
                 checked: ShellState.preferences.reducedTransparency === true
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting
-                onToggled: ShellState.run("setting", {key: "reducedTransparency", value: checked})
+                onToggled: {
+                    const requested = checked;
+                    checked = Qt.binding(() => ShellState.preferences.reducedTransparency === true);
+                    ShellState.run("setting", {key: "reducedTransparency", value: requested});
+                }
             }
         }
     }

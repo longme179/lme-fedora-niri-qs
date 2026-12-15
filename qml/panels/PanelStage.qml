@@ -21,6 +21,7 @@ PageHost {
         z: -1
         anchors.fill: parent
         visible: root.morphShellActive
+        allowed: root.morphShellActive
         role: root.item && "role" in root.item ? root.item.role : "panelFill"
         radius: root.item && "radius" in root.item ? root.item.radius : Theme.radius
     }

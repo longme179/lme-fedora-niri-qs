@@ -21,14 +21,23 @@ Item {
         return 0;
     }
 
-    property real fromShape: shapeIdFor(shape)
-    property real toShape: shapeIdFor(shape)
+    property real fromShape: 0
+    property real toShape: 0
     property real morphT: 1
+    property bool _ready: false
 
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool useShader: !software && (toShape > 0.5 || fromShape > 0.5 || morphAnim.running)
 
+    Component.onCompleted: {
+        morphAnim.stop();
+        fromShape = toShape = shapeIdFor(shape);
+        morphT = 1;
+        _ready = true;
+    }
+
     onShapeChanged: {
+        if (!_ready) return;
         const nextId = shapeIdFor(shape);
         if (Math.abs(nextId - toShape) < 0.01) return;
         if (!Theme.animations || software) {

@@ -44,18 +44,29 @@ QtObject {
     }
 
     function ensureWatched() {
-        if (!documentSeen) {
+        if (!inert && !documentSeen) {
             documentReader.path = "";
             documentReader.path = root.settingsPath;
         }
     }
 
+    property Timer deferredReloadTimer: Timer {
+        interval: 800
+        repeat: false
+        onTriggered: if (!root.inert && root.selfWriteInFlight === 0) root.documentReader.reload()
+    }
+
     property FileView documentReader: FileView {
-        path: root.settingsPath
-        watchChanges: true
+        path: root.inert ? "" : root.settingsPath
+        watchChanges: !root.inert
         printErrors: false
         onFileChanged: {
-            if (root.selfWriteInFlight > 0 || (Date.now() - root.lastSelfWriteMs) < 750) return;
+            if (root.inert) return;
+            if (root.selfWriteInFlight > 0 || (Date.now() - root.lastSelfWriteMs) < 750) {
+                root.deferredReloadTimer.restart();
+                return;
+            }
+            root.deferredReloadTimer.stop();
             reload();
         }
         onLoadFailed: error => {

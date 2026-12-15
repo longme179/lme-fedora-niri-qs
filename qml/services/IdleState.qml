@@ -26,6 +26,10 @@ QtObject {
     id: root
 
     readonly property string helper: Quickshell.shellPath("scripts/idle_control.py")
+    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
+        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var section: ({enabled: false, running: false, paused: false, source: "ac",
                             profile: {}, available: true, error: ""})
@@ -59,14 +63,44 @@ QtObject {
 
     function perform(action, request, done, context) {
         try {
+            if (settingsApp) {
+                if (action === "idleInhibit")
+                    return done(false, "Idle inhibit is unavailable in Settings");
+                const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
+                const entry = Quickshell.env("LME_SHELL_ENTRY");
+                const argv = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell", "idleStatus"]);
+                runner.dispatch(bin, argv, 3000, 1048576, (ok, text, err) => {
+                    let parsed = null;
+                    if (ok && text) {
+                        try {
+                            parsed = JSON.parse(String(text).trim());
+                            if (typeof parsed === "string") parsed = JSON.parse(parsed);
+                        } catch (_) { parsed = null; }
+                    }
+                    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                        root.section = parsed;
+                        return done(true, "Idle profile refreshed");
+                    }
+                    root.section = Object.assign({}, root.section, {
+                        running: false,
+                        available: false,
+                        error: err || "Shell idle status is unavailable"
+                    });
+                    return done(true, "");
+                });
+                return;
+            }
+            if (inert) return done(false, "Idle control is unavailable in this mode");
             if (action === "idleInhibit") {
                 if (!request || typeof request.value !== "boolean")
                     return done(false, "Idle inhibit must be boolean");
                 syncPaused(lastPreferences, lastAcOnline, request.value);
                 return done(true, request.value ? "Idle paused" : "Idle resumed");
             }
-            ensureProbe(requiredNames(preferencesProfile(lastPreferences, lastAcOnline),
-                                      (lastPreferences || {}).idleLockBeforeSleep === true));
+            const prefs = (context && context.preferences) ? context.preferences : lastPreferences;
+            const profile = preferencesProfile(prefs, lastAcOnline);
+            if (profile)
+                ensureProbe(requiredNames(profile, (prefs || {}).idleLockBeforeSleep === true));
             done(true, "Idle profile refreshed");
         } catch (failure) { done(false, String(failure)); }
     }
@@ -75,6 +109,7 @@ QtObject {
     function sync(preferences, acOnline) { syncPaused(preferences, acOnline, paused); }
 
     function syncPaused(preferences, acOnline, pausedValue) {
+        if (settingsApp || inert) return;
         paused = pausedValue === true;
         lastPreferences = preferences || {};
         lastAcOnline = acOnline === true;
@@ -134,6 +169,7 @@ QtObject {
         // The shell's native lock (LockState, the `lock` IPC target) is the primary
         // locker; swaylock is only its fail-closed fallback inside idle_control.py.
         const required = ["swayidle", "niri"];
+        if (!profile || typeof profile !== "object") return required;
         if (profile.suspend) required.push("systemctl");
         return required;
     }
@@ -226,7 +262,7 @@ QtObject {
         tail = "";
     }
 
-    Component.onDestruction: { restartPending = false; close() }
+    Component.onDestruction: if (!settingsApp && !inert) { restartPending = false; close(); }
 
     function publish(profile) {
         const source = lastAcOnline ? "ac" : "battery";

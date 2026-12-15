@@ -46,7 +46,7 @@ QtObject {
         },
         helperInstalled: false,
         helperVersion: 0,
-        expectedHelperVersion: 4,
+        expectedHelperVersion: 5,
         helperOutdated: false,
         killSwitchActive: false,
         killSwitchMode: "off",
@@ -399,7 +399,7 @@ QtObject {
         if (action === "vpnInstallHelper") {
             const script = Quickshell.shellPath("scripts/install-vpn-helper.sh");
             actionRunner.dispatch("pkexec", ["pkexec", "bash", script, "--install"], 60000, 65536, (ok, _out, err) => {
-                refresh(() => done(ok, ok ? "VPN helper v4 installed and configured" : (err || "Helper installation cancelled or failed")));
+                refresh(() => done(ok, ok ? "VPN helper v5 installed and configured" : (err || "Helper installation cancelled or failed")));
             });
             return;
         }
@@ -829,7 +829,7 @@ QtObject {
             },
             helperInstalled: !!hs.helperInstalled,
             helperVersion: Number(hs.helperVersion || 0),
-            expectedHelperVersion: Number(hs.expectedHelperVersion || 4),
+            expectedHelperVersion: Number(hs.expectedHelperVersion || 5),
             helperOutdated: !!hs.helperOutdated,
             killSwitchActive: !!hs.killSwitchActive,
             killSwitchMode: hs.killSwitchMode || (hs.killSwitchActive ? (section.killSwitchMode !== "off" ? section.killSwitchMode : "allow-lan") : "off"),

@@ -81,7 +81,11 @@ Item {
                 ExpressiveSwitch {
                     checked: Notifications.dnd
                     Accessible.name: "Do not disturb"
-                    onToggled: Notifications.setDnd(checked ? -1 : 0)
+                    onToggled: {
+                        const requested = checked;
+                        checked = Qt.binding(() => Notifications.dnd);
+                        Notifications.setDnd(requested ? -1 : 0);
+                    }
                     palette.highlight: Theme.purple
                 }
             }

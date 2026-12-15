@@ -25,12 +25,23 @@ Singleton {
     }
     function reload() { dirty=false; conflict=false; error=""; pendingSave=false; file.reload(); }
     Timer { id: delay; interval: 600; onTriggered: root.save() }
+    Timer {
+        id: deferredReloadTimer
+        interval: 800
+        repeat: false
+        onTriggered: if (!ShellState.demo && !root.writingSelf) file.reload()
+    }
     FileView {
         id: file; path: ShellState.demo ? "" : root.filePath
-        atomicWrites: true; blockWrites: true; watchChanges: true; printErrors: false
+        atomicWrites: true; blockWrites: true; watchChanges: !ShellState.demo; printErrors: false
         onFileChanged: {
-            if (root.writingSelf || (Date.now() - root.lastSelfWriteMs) < 750) return;
-            reload();
+            if (ShellState.demo) return;
+            if (root.writingSelf || (Date.now() - root.lastSelfWriteMs) < 750) {
+                deferredReloadTimer.restart();
+                return;
+            }
+            deferredReloadTimer.stop();
+            file.reload();
         }
         onLoaded: {
             const latest=text(); root.ready=true; root.initializing=false;

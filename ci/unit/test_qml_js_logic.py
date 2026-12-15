@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import re
+import select
 import shutil
 import subprocess
 import unittest
@@ -168,6 +169,10 @@ def _run_node(js_rel_path, expr_js):
     worker = _get_node_worker()
     worker.stdin.write(json.dumps({"entry": entry_key, "modules": modules, "expr": expr_js}) + "\n")
     worker.stdin.flush()
+    ready, _, _ = select.select([worker.stdout], [], [], 15)
+    if not ready:
+        _close_node_worker()
+        raise AssertionError(f"Node worker timed out after 15s for {js_rel_path}")
     line = worker.stdout.readline()
     if not line:
         err = worker.stderr.read().strip() if worker.stderr else "node worker exited unexpectedly"

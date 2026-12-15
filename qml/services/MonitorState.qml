@@ -59,7 +59,7 @@ QtObject {
         onTriggered: root.reloadSummary()
     }
     property Timer detailPoll: Timer {
-        interval: 2000; running: root.nativeMode && root.enabled; repeat: true
+        interval: 2000; running: root.nativeMode && root.enabled && !LockState.screenLocked; repeat: true
         onTriggered: root.tick()
     }
     property ElapsedTimer netClock: ElapsedTimer {}  // the net window: restarted only on monitor ticks
@@ -84,7 +84,7 @@ QtObject {
     // Re-enabling keeps the net window running since the previous monitor session (like the Python
     // monitor's persisted previous_time): the path-change auto-load gets no window (null rates), the
     // first tick's window spans the gap, so re-opened counters resume without a spike.
-    onEnabledChanged: if (nativeMode && enabled) netInterval = 0
+    onEnabledChanged: { if (nativeMode && enabled) netInterval = 0; if (!enabled && statTotals) statTotals.cores = {}; }
 
     function tick() {
         // The completed net window: history pairs this interval's rates with the same window's
@@ -191,7 +191,7 @@ QtObject {
         }
         const oldAggregate = previous ? previous.total : null;
         return {cpu: aggregate ? percentBetween(aggregate[0], aggregate[1], oldAggregate) : null,
-                cores: rows, totals: {total: aggregate, cores: wantCores ? cores : (previous ? previous.cores : {})}};
+                cores: rows, totals: {total: aggregate, cores: wantCores ? cores : {}}};
     }
 
     function percentBetween(total, idle, old) {

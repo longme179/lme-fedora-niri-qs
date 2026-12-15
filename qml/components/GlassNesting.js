@@ -16,7 +16,7 @@ function nestLevel(item, stopAt) {
         if (kids) {
             for (let i = 0; i < kids.length; i++) {
                 const k = kids[i];
-                if (k && k !== carrier && k.isGlassFill === true && k.allowed === true) {
+                if (k && k !== carrier && k.isGlassFill === true && k.allowed === true && k.visible !== false) {
                     count++;
                     break;
                 }

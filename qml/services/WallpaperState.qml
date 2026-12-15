@@ -27,6 +27,7 @@ QtObject {
     property var clock
     property var writeSetting  // (key, value, token) => void — injected by ShellState.accept
     property var runAction     // (action, payload) => void — injected by ShellState.accept
+    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
         || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
@@ -64,7 +65,15 @@ QtObject {
             retryTimer.callback = () => ready(done, limit, true);
         });
     }
-    property Timer retryTimer: Timer { interval: 100; property var callback: null; onTriggered: if (callback) callback() }
+    property Timer retryTimer: Timer {
+        interval: 100
+        property var callback: null
+        onTriggered: {
+            const cb = callback;
+            callback = null;
+            if (cb) cb();
+        }
+    }
 
     function spawnDaemon() {
         daemon.command = ["awww-daemon", "--no-cache"];
@@ -78,11 +87,11 @@ QtObject {
 
     property var lastOutputs: []
     property Timer scheduleTimer: Timer {
-        onTriggered: if (!root.inert) root.sync(root.lastPreferences, root.lastOutputs, root.powerSaving, root.writeSetting, root.runAction)
+        onTriggered: if (!root.inert && !root.settingsApp) root.sync(root.lastPreferences, root.lastOutputs, root.powerSaving, root.writeSetting, root.runAction)
     }
 
     function armSchedule(currentNow) {
-        if (inert) { scheduleTimer.stop(); return; }
+        if (inert || settingsApp) { scheduleTimer.stop(); return; }
         let nextDue = null;
         if (machine.deadline !== null && Number.isFinite(machine.deadline))
             nextDue = machine.deadline;
@@ -108,7 +117,7 @@ QtObject {
         lastOutputs = outputs || [];
         if (writeSetting) root.writeSetting = writeSetting;
         if (runAction) root.runAction = runAction;
-        if (inert) return;
+        if (inert || settingsApp) return;
         powerSaving = saving === true;
         const currentNow = now();
         const plan = Wallpaper.plan(machine, lastPreferences, lastOutputs, currentNow, powerSaving);
@@ -120,6 +129,7 @@ QtObject {
     }
 
     function executeRestore(names) {
+        busy = true;
         ready((ok, text) => {
             if (!ok) { busy = false; return; }
             // Another agent may have just started a transition; don't cancel it.
@@ -147,6 +157,7 @@ QtObject {
         if (automatic && (powerSaving || preferences.wallpaperPlaylistEnabled !== true
                 || preferences.wallpaperPlaylistPaused === true || preferences.wallpaperPlaylistOutput !== output))
             return done ? done(true, "") : undefined;
+        busy = true;
         ready((ok, text) => {
             if (!ok) {
                 if (done) done(false, "awww-daemon did not become ready. Check your Wayland session.");
@@ -192,11 +203,12 @@ QtObject {
     // ---- Q5 action surface ----------------------------------------------------------
     readonly property var handledActions: ["wallpaperStatus", "wallpaperEnsure", "wallpaperNext"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
+    function canRoute(action, payload, context) { return !(settingsApp && action === "wallpaperNext"); }
 
     function perform(action, request, done, context) {
         if (busy) return done(false, "A wallpaper change is already running");
         if (action === "wallpaperStatus") {
+            busy = true;
             ready((ok, text) => {
                 busy = false;
                 statusResult = {available: true, running: ok, query: ok ? text : "", error: ok ? "" : text};
@@ -205,6 +217,7 @@ QtObject {
             return;
         }
         if (action === "wallpaperEnsure") {
+            busy = true;
             ready(ok => { busy = false; done(ok, ok ? "Wallpaper daemon ready" : "awww-daemon did not become ready. Check your Wayland session."); });
             return;
         }

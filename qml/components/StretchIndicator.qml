@@ -50,7 +50,21 @@ Rectangle {
     height: Math.max(0, Math.min(bottomEdge - topEdge, parent ? parent.height - y : bottomEdge - topEdge))
     // Lift while moving: bounded magnify <= 0.16 plus the hover-channel glint in GlassMaterial.
     property real liftMagnify: root.moving && !root.legacyMotion ? 1.16 : 1
-    scale: (targetItem ? targetItem.scale : 1) * liftMagnify
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.liftMagnify
+        yScale: root.liftMagnify
+    }
+    scale: targetItem ? targetItem.scaleTarget : 1
+    Behavior on scale {
+        enabled: Theme.animations
+        ScaleAnimator {
+            duration: Motion.durationFor("spatial", false, 0)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.spatialCurve
+        }
+    }
     Behavior on liftMagnify { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(200); easing.type: Easing.OutExpo } }
     transformOrigin: targetItem ? targetItem.transformOrigin : Item.Center
     color: fill; radius: targetItem && targetItem.plate ? targetItem.plate.radius : Math.min(width,height)/2

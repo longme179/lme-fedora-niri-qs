@@ -219,6 +219,7 @@ class TestPr2ClipboardWatcherPersistentSqlite(unittest.TestCase):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=2)
+                    raise
 
             self.assertEqual(len(lines), 2, f"Expected 2 revision events, got {lines}")
             revs = [json.loads(ln)["revision"] for ln in lines]
@@ -246,7 +247,7 @@ class TestPr2VpnNetworkAndGlassBatching(unittest.TestCase):
             "resolvectl": subprocess.CompletedProcess([], 0, "Global\n", ""),
         }
 
-        def fake_run(argv, *, stdin_text=None):
+        def fake_run(argv, *, stdin_text=None, timeout=15):
             joined = " ".join(argv)
             if "connection show" in joined and "multiline" in joined:
                 return fake_procs["nmcli_detail"]

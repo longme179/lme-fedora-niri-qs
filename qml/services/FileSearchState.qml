@@ -44,13 +44,21 @@ QtObject {
         if (typeof query !== "string" || query.trim().length < 2 || query.trim().length > 160)
             return done(false, "File search needs 2\u2013160 characters");
         const folders = preferences.fileSearchRoots || [];
-        section = {query: query.trim(), entries: [], truncated: false};
+        const trimmedQuery = query.trim();
+        const encodedFolders = JSON.stringify(folders);
+        section = {query: trimmedQuery, entries: [], truncated: false};
         // One worker at a time: a new search replaces (kills) the previous — the cancel
-        // Event's native half.
+        // Event's native half. Defer relaunch until onExited so Process restarts cleanly.
+        if (!worker.running && !worker.restartPending) {
+            worker.query = trimmedQuery;
+            worker.folders = encodedFolders;
+            worker.running = true;
+            return done(true, "File search completed");
+        }
+        worker.restartPending = true;
+        worker.pendingQuery = trimmedQuery;
+        worker.pendingFolders = encodedFolders;
         if (worker.running) worker.running = false;
-        worker.query = query.trim();
-        worker.folders = JSON.stringify(folders);
-        worker.running = true;
         return done(true, "File search completed");
     }
 
@@ -71,9 +79,13 @@ QtObject {
         id: searchWorker
         property string query: ""
         property string folders: "[]"
+        property bool restartPending: false
+        property string pendingQuery: ""
+        property string pendingFolders: "[]"
         command: ["python3", "-u", Quickshell.shellPath("scripts/file_search.py"), "--worker"]
         stdinEnabled: true
         stdout: SplitParser { onRead: line => {
+            if (searchWorker.restartPending) return;
             try {
                 const value = JSON.parse(line);
                 if (value && Array.isArray(value.entries) && value.query === searchWorker.query)
@@ -82,7 +94,19 @@ QtObject {
         } }
         stderr: SplitParser { onRead: line => console.warn("[file-search]", line) }
         onStarted: write(JSON.stringify({query: query, folders: JSON.parse(folders)}) + "\n")
-        onExited: (code, status) => { if (code !== 0) console.warn("[file-search] worker exited", code); }
+        onExited: (code, status) => {
+            if (searchWorker.restartPending) {
+                Qt.callLater(() => {
+                    if (!searchWorker.restartPending) return;
+                    searchWorker.restartPending = false;
+                    searchWorker.query = searchWorker.pendingQuery;
+                    searchWorker.folders = searchWorker.pendingFolders;
+                    if (!searchWorker.running) searchWorker.running = true;
+                });
+                return;
+            }
+            if (code !== 0) console.warn("[file-search] worker exited", code);
+        }
     }
 
     property Process opener: Process {

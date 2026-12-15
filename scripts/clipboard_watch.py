@@ -18,8 +18,10 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -64,20 +66,23 @@ def _parse_args(argv: list[str]) -> tuple[int, str, Path | None]:
     return parent, kind, directory
 
 
-def _unblock_fifo(fifo_path: Path) -> None:
-    try:
-        fd = os.open(fifo_path, os.O_WRONLY | os.O_NONBLOCK)
-        os.close(fd)
-    except OSError:
-        pass
-
-
-def _read_bounded(fd: int, limit: int) -> bytes:
+def _read_bounded(fd: int, limit: int, wake_r: int, stop: threading.Event) -> bytes:
     chunks: list[bytes] = []
     total = 0
     oversized = False
     while True:
-        chunk = os.read(fd, 65536)
+        if stop.is_set():
+            return b""
+        try:
+            readable, _, _ = select.select([fd, wake_r], [], [])
+        except InterruptedError:
+            continue
+        if stop.is_set() or wake_r in readable:
+            return b""
+        try:
+            chunk = os.read(fd, 65536)
+        except (BlockingIOError, InterruptedError):
+            continue
         if not chunk:
             break
         if not oversized:
@@ -140,34 +145,46 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     fifo_path = directory / f".ingest-{kind}-{os.getpid()}.fifo"
-    try:
-        fifo_path.unlink(missing_ok=True)
-        os.mkfifo(fifo_path, 0o600)
-    except OSError:
-        os.close(lock_fd)
-        print("Cannot initialize clipboard ingest pipe.", flush=True)
-        return 1
-
     stop = threading.Event()
     my_pid = os.getpid()
+    max_bytes = MAX_TEXT if kind == "text" else MAX_IMAGE
+    wake_r = -1
+    wake_w = -1
+    history = None
+    wl_proc = None
+
+    def _request_stop() -> None:
+        stop.set()
+        if wake_w >= 0:
+            try:
+                os.write(wake_w, b"\x01")
+            except OSError:
+                pass
 
     def _on_signal(_signum, _frame):
-        stop.set()
-        _unblock_fifo(fifo_path)
-
-    signal.signal(signal.SIGTERM, _on_signal)
-    signal.signal(signal.SIGINT, _on_signal)
+        _request_stop()
 
     def _child_preexec():
         if not _arm_pdeathsig(my_pid):
             os._exit(0)
 
-    prefs_stamp, cfg = _load_prefs_if_changed(None, None, preferences)
-    history = History(directory, cfg["clipboardLimit"])
-    max_bytes = MAX_TEXT if kind == "text" else MAX_IMAGE
-    wl_proc = None
-
     try:
+        try:
+            fifo_path.unlink(missing_ok=True)
+            os.mkfifo(fifo_path, 0o600)
+        except OSError:
+            print("Cannot initialize clipboard ingest pipe.", flush=True)
+            return 1
+
+        wake_r, wake_w = os.pipe()
+        os.set_blocking(wake_r, False)
+        os.set_blocking(wake_w, False)
+
+        signal.signal(signal.SIGTERM, _on_signal)
+        signal.signal(signal.SIGINT, _on_signal)
+
+        prefs_stamp, cfg = _load_prefs_if_changed(None, None, preferences)
+        history = History(directory, cfg["clipboardLimit"])
         wl_proc = subprocess.Popen(
             [paste, "--no-newline", "--type", kind, "--watch", "/bin/sh", "-c", _SH_BRIDGE, "_", str(fifo_path)],
             stdin=subprocess.DEVNULL,
@@ -185,15 +202,14 @@ def main(argv: list[str] | None = None) -> int:
                     if text:
                         print(text, flush=True)
             wl_proc.wait()
-            stop.set()
-            _unblock_fifo(fifo_path)
+            _request_stop()
 
         monitor = threading.Thread(target=_watch_child, daemon=True)
         monitor.start()
 
         while not stop.is_set():
             try:
-                read_fd = os.open(fifo_path, os.O_RDONLY)
+                read_fd = os.open(fifo_path, os.O_RDONLY | os.O_NONBLOCK)
             except OSError as exc:
                 if exc.errno == errno.EINTR:
                     continue
@@ -201,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 if stop.is_set():
                     break
-                data = _read_bounded(read_fd, max_bytes)
+                data = _read_bounded(read_fd, max_bytes, wake_r, stop)
             finally:
                 os.close(read_fd)
 
@@ -220,9 +236,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps({"revision": history.revision}), flush=True)
             except ValueError:
                 pass
+            except (sqlite3.Error, OSError) as exc:
+                print(f"clipboard_watch: {exc}", file=sys.stderr, flush=True)
         return wl_proc.returncode if (wl_proc is not None and wl_proc.returncode is not None) else 0
     finally:
-        stop.set()
+        _request_stop()
         if wl_proc is not None and wl_proc.poll() is None:
             try:
                 wl_proc.terminate()
@@ -233,10 +251,17 @@ def main(argv: list[str] | None = None) -> int:
                     wl_proc.wait(timeout=1)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
-        try:
-            history.db.close()
-        except Exception:
-            pass
+        if history is not None:
+            try:
+                history.db.close()
+            except Exception:
+                pass
+        for fd in (wake_r, wake_w):
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
         fifo_path.unlink(missing_ok=True)
         os.close(lock_fd)
 

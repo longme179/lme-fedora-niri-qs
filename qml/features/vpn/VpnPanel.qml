@@ -604,9 +604,11 @@ GlassPanel {
                                 checked: !!root.ts.allowLan
                                 enabled: !root.busy
                                 onToggled: {
+                                    const requested = checked;
+                                    checked = Qt.binding(() => !!root.ts.allowLan);
                                     ShellState.run("vpnTailscaleOptions", {
                                         nodeId: root.ts.exitNodeId || "",
-                                        allowLan: checked,
+                                        allowLan: requested,
                                         acceptRoutes: !!root.ts.acceptRoutes
                                     });
                                 }

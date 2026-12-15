@@ -50,7 +50,11 @@ ColumnLayout {
             checked: ShellState.preferences.mirroringEnabled !== false
             enabled: ShellState.backendReady
             Accessible.name: "Enable display mirroring"
-            onToggled: ShellState.run("setting", {key: "mirroringEnabled", value: checked})
+            onToggled: {
+                const requested = checked;
+                checked = Qt.binding(() => ShellState.preferences.mirroringEnabled !== false);
+                ShellState.run("setting", {key: "mirroringEnabled", value: requested});
+            }
         }
     }
     LabelText { text: "Source"; font.weight: Font.Bold }

@@ -79,9 +79,25 @@ ColumnLayout {
             description: modelData
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
-                ExpressiveSwitch { checked: entry.record.enabled; Accessible.name: "Visible"; onToggled: DesktopState.patch(entry.modelData,{enabled:checked}) }
+                ExpressiveSwitch {
+                    checked: entry.record.enabled
+                    Accessible.name: "Visible"
+                    onToggled: {
+                        const requested = checked;
+                        checked = Qt.binding(() => entry.record.enabled);
+                        DesktopState.patch(entry.modelData, {enabled: requested});
+                    }
+                }
                 LabelText { text: "Visible"; Layout.rightMargin: 12 }
-                ExpressiveSwitch { checked: entry.record.interactive; Accessible.name: "Interactive"; onToggled: DesktopState.patch(entry.modelData,{interactive:checked}) }
+                ExpressiveSwitch {
+                    checked: entry.record.interactive
+                    Accessible.name: "Interactive"
+                    onToggled: {
+                        const requested = checked;
+                        checked = Qt.binding(() => entry.record.interactive);
+                        DesktopState.patch(entry.modelData, {interactive: requested});
+                    }
+                }
                 LabelText { text: "Interactive"; Layout.fillWidth: true }
             }
             LiquidComboBox {

@@ -249,13 +249,8 @@ COPY_FILES = ("shell.qml",)
 
 
 def _build_overlay(dst_root: pathlib.Path, copy_rel_paths: tuple[str, ...]) -> None:
-    """Create a symlink overlay of REPO_ROOT, materializing real copies only for `copy_rel_paths`."""
+    """Create a symlink overlay of REPO_ROOT, copying source/config files under COPY_DIRS while symlinking binaries/top files."""
     copy_set = {pathlib.PurePosixPath(p) for p in copy_rel_paths if p}
-    expanded_dirs: set[pathlib.PurePosixPath] = set()
-    for p in copy_set:
-        for parent in p.parents:
-            if str(parent) != ".":
-                expanded_dirs.add(parent)
 
     def populate(rel_dir: pathlib.PurePosixPath) -> None:
         src_dir = REPO_ROOT / rel_dir
@@ -266,22 +261,18 @@ def _build_overlay(dst_root: pathlib.Path, copy_rel_paths: tuple[str, ...]) -> N
                 continue
             rel_entry = rel_dir / entry.name
             dst_entry = dst_root / rel_entry
-            if rel_entry in copy_set and entry.is_file():
-                shutil.copy2(entry, dst_entry)
-            elif rel_entry in expanded_dirs and entry.is_dir():
+            if entry.is_dir():
                 populate(rel_entry)
-            else:
-                os.symlink(entry, dst_entry)
+            elif entry.is_file():
+                if entry.suffix == ".qsb" and rel_entry not in copy_set:
+                    os.symlink(entry, dst_entry)
+                else:
+                    shutil.copy2(entry, dst_entry)
 
     for rel in COPY_DIRS:
         src = REPO_ROOT / rel
-        if not src.is_dir():
-            continue
-        rel_p = pathlib.PurePosixPath(rel)
-        if rel_p in expanded_dirs:
-            populate(rel_p)
-        else:
-            os.symlink(src, dst_root / rel)
+        if src.is_dir():
+            populate(pathlib.PurePosixPath(rel))
     for rel in COPY_FILES:
         src = REPO_ROOT / rel
         if not src.is_file():
@@ -295,7 +286,7 @@ def _build_overlay(dst_root: pathlib.Path, copy_rel_paths: tuple[str, ...]) -> N
 
 def _run_mutant(mutant: dict) -> tuple[str, str]:
     with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
+        root = pathlib.Path(tmp).resolve()
         _build_overlay(root, (mutant["file"], mutant["test"]))
         target = root / mutant["file"]
         text = target.read_text(encoding="utf-8")
@@ -306,14 +297,18 @@ def _run_mutant(mutant: dict) -> tuple[str, str]:
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", mutant["test"]],
-            cwd=root,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", mutant["test"]],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return mutant["name"], "KILLED"
         if proc.returncode != 0:
             return mutant["name"], "KILLED"
         return mutant["name"], "SURVIVED"
@@ -321,19 +316,23 @@ def _run_mutant(mutant: dict) -> tuple[str, str]:
 
 def _check_baseline(test_path: str) -> tuple[str, bool, str]:
     with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
+        root = pathlib.Path(tmp).resolve()
         _build_overlay(root, (test_path,))
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", test_path],
-            cwd=root,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", test_path],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return test_path, False, "timed out after 60s"
         if proc.returncode != 0:
             detail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:]
             return test_path, False, detail[0] if detail else f"rc={proc.returncode}"

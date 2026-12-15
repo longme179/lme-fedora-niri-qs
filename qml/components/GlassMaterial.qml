@@ -34,6 +34,7 @@ Item {
     property bool allowed: true
     property bool visualHidden: false
     property bool skipWhenNested: false
+    property color tintColor: Theme.panel
     property int nestLevel: 0
     readonly property bool shaderActive: root.active && (!root.skipWhenNested || root.nestLevel === 0)
     readonly property real nest: Math.min(1, nestLevel * 0.5)
@@ -54,18 +55,16 @@ Item {
     }
     function updateNest() {
         nestQueued = false;
-        if (!root.active) {
-            if (nestLevel !== 0) nestLevel = 0;
-            return;
-        }
+        if (!root.active) return;
         nestWalks++;
         const stop = root.hostWindow ? root.hostWindow.contentItem : null;
         const level = GlassNesting.nestLevel(root, stop);
         if (level !== nestLevel) nestLevel = level;
     }
     function scheduleNestUpdate() {
-        if (!root.active) {
-            if (nestLevel !== 0) nestLevel = 0;
+        if (!root.active) return;
+        if (root.skipWhenNested) {
+            updateNest();
             return;
         }
         if (nestQueued) return;
@@ -111,7 +110,7 @@ Item {
             bottomRightRadius: root.bottomRightRadius < 0 ? root.radius : root.bottomRightRadius
             glassPad: root.pad
             shadowAmt: root.shadow * (1 - 0.6 * root.nest)
-            tintColor: Theme.panel; tintAmount: 0.35 * 0.5 * (1 - 0.5 * root.nest)
+            tintColor: root.tintColor; tintAmount: 0.35 * 0.5 * (1 - 0.5 * root.nest)
             rim: root.baseRim; nest: root.nest
             bezel: Math.max(3, Math.min(14, Math.min(root.width, root.height) * .28)) * (Theme.glass.edgeWidth ?? 1)
         }

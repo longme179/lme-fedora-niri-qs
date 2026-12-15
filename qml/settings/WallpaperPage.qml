@@ -160,8 +160,10 @@ ColumnLayout {
                     // switch the source and apply the current image immediately, so the
                     // theme follows before the next wallpaper change (fix: previously the
                     // follow stayed inert until a manual Preview/Apply set the source).
-                    ShellState.run("setting", {key: "wallpaperPaletteAuto", value: checked});
-                    if (checked) {
+                    const requested = checked;
+                    checked = Qt.binding(() => ShellState.preferences.wallpaperPaletteAuto === true);
+                    ShellState.run("setting", {key: "wallpaperPaletteAuto", value: requested});
+                    if (requested) {
                         ShellState.run("setting", {key: "paletteSource", value: "wallpaper"});
                         if (!ShellState.demo && root.palettePath) ShellState.run("paletteSync", {path: root.palettePath});
                     }
@@ -224,8 +226,10 @@ ColumnLayout {
                 enabled: ShellState.backendReady && !sinkCard.sinkBusy
                 Accessible.name: "Terminal colors (kitty)"
                 onToggled: {
-                    ShellState.run("setting", {key: "paletteSinkKitty", value: checked});
-                    if (checked && !ShellState.demo) ShellState.run("paletteSinkSync", {enabled: checked, include: ShellState.preferences.paletteSinkKittyInclude === true});
+                    const requested = checked;
+                    checked = Qt.binding(() => sinkCard.sinkOn);
+                    ShellState.run("setting", {key: "paletteSinkKitty", value: requested});
+                    if (requested && !ShellState.demo) ShellState.run("paletteSinkSync", {enabled: requested, include: ShellState.preferences.paletteSinkKittyInclude === true});
                 }
             }
         }

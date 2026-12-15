@@ -22,10 +22,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--path", required=True, help="The document to replace atomically")
     args = parser.parse_args()
-    raw = sys.stdin.buffer.read(LIMIT + 1)
+    raw = sys.stdin.buffer.readline(LIMIT + 1)
     if len(raw) > LIMIT:
         raise ValueError("Document is too large")
-    value = json.loads(raw)
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        raw += sys.stdin.buffer.read(LIMIT + 1 - len(raw))
+        if len(raw) > LIMIT:
+            raise ValueError("Document is too large")
+        value = json.loads(raw)
     if not isinstance(value, dict):
         raise ValueError("A JSON object is required")
     target = Path(args.path).expanduser()

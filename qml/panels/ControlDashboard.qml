@@ -19,6 +19,7 @@ Item {
     readonly property var bluetooth: ShellState.system.bluetooth || {}
     readonly property var microphone: ShellState.system.microphone || {}
     readonly property var battery: ShellState.system.battery || {}
+    readonly property var monitorFields: ShellState.backendDemo ? ShellState.system : MonitorState.systemFields
     readonly property var players: ShellState.demo ? [] : Mpris.players.values
     property string selectedPlayerName: ""
     readonly property var player: players.find(item => item.dbusName === selectedPlayerName) || players.find(item => item.isPlaying) || players[0] || null
@@ -271,7 +272,7 @@ Item {
                         radius: 10
                         color: Theme.panel
                         clip: true
-                        SmartImage { anchors.fill: parent; source: root.mediaDisplay ? root.mediaDisplay.artUrl : "" }
+                        SmartImage { anchors.fill: parent; cache: false; source: root.mediaDisplay ? root.mediaDisplay.artUrl : "" }
                         ShellIcon { anchors.centerIn: parent; visible: !root.mediaDisplay || !root.mediaDisplay.artUrl; name: "media"; width: 24; height: 24; color: Theme.pink }
                     }
                     ColumnLayout {
@@ -315,14 +316,14 @@ Item {
                         Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
                         spacing: 5
                         Caption { text: "CPU" }
-                        ShellText { text: root.presented ? root.numeric(ShellState.system.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(root.monitorFields.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
                         spacing: 5
                         Caption { text: "RAM" }
-                        ShellText { text: root.presented ? root.numeric(ShellState.system.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(root.monitorFields.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -341,9 +342,9 @@ Item {
                         const details = [];
                         if (ShellState.system.tempC !== null && ShellState.system.tempC !== undefined)
                             details.push("Temp " + Math.round(ShellState.system.tempC) + "°C");
-                        if (ShellState.system.memoryUsedGiB !== null && ShellState.system.memoryUsedGiB !== undefined
-                                && ShellState.system.memoryTotalGiB !== null && ShellState.system.memoryTotalGiB !== undefined)
-                            details.push(Number(ShellState.system.memoryUsedGiB).toFixed(1) + " / " + Number(ShellState.system.memoryTotalGiB).toFixed(1) + " GiB");
+                        if (root.monitorFields.memoryUsedGiB !== null && root.monitorFields.memoryUsedGiB !== undefined
+                                && root.monitorFields.memoryTotalGiB !== null && root.monitorFields.memoryTotalGiB !== undefined)
+                            details.push(Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB");
                         if (root.battery.available) details.push(root.battery.charging ? "Charging" : "On battery");
                         return details.length ? details.join("  ·  ") : "Hardware details unavailable";
                     }

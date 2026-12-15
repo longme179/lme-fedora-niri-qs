@@ -1,4 +1,4 @@
-# Agent state (2026-12-14)
+# Agent state (2026-12-15)
 
 Read this file first; use [INDEX.md](INDEX.md) for docs, [ARCHITECTURE.md](ARCHITECTURE.md) for
 contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do not read
@@ -27,13 +27,16 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   unit tests.
 - **PRs #235–#239**: Hardened CI honesty, VPN/file security, QML reactivity/watchdogs/lock,
   safe perf optimizations, dead-code cleanup, and 14-invariant stdlib property tests.
-- **Current branch (`feat/fluid-motion-sdf`)**: Added opt-in `"fluid"` motion preset
-  (`config/motion-presets.json`: `panelSwapMode: "morph"`, `liquidBlend: true`), continuous
-  same-anchor container morphing + 135 ms `PageHost` crossfade (`shell.qml`, `SlideLoader.qml`,
-  `PageHost.qml`, `PanelStage.qml`), 2D SDF circular `smin` liquid blending
-  (`qml/components/LiquidBlobSurface.qml` + `qml/components/shaders/liquid-blob.frag.qsb`) on
-  `ActivityIsland` droplet detach and `Bar` pill bridging, plus capped resize elasticity in
-  `PopupElasticity.qml` and Motion token timing hygiene.
+- **Fluid motion & Audio tab redesign (`ea2c918`, v6.5.1)**: Opt-in `"fluid"` preset with
+  continuous morphing, 2D SDF circular `smin` liquid blending (`LiquidBlobSurface.qml` +
+  `liquid-blob.frag.qsb`), and 2-column Control Center Audio tab redesign.
+- **Current branch (`perf/pr1-core-reactivity-and-zero-cost-parked`)**: Performance PR-1
+  decoupling 2 s `MonitorState` ticks from `NativeState`/`ShellState.system`, unloading
+  `GlassMaterial` shaders on parked `PageHost`/`SlideLoader` trees while keeping `maxPages: 0`,
+  disabling production `onFrameSwapped` counting (probe anchors intact), removing eager
+  Settings/ControlCenter prewarm, gating settings refreshes/pixmap caches, replacing
+  `Notifications` 1 Hz polling with a one-shot expiry timer, suppressing self-write `FileView`
+  echoes, caching `:emoji` in `Launcher.qml`, and fixing `vpn_control.py` missing-UID `KeyError`.
 
 ## Completed Q6 architecture
 

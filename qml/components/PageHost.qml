@@ -246,8 +246,10 @@ Item {
             asynchronous: false
             // Park out of view instead of toggling Item.visible: visibility propagation through a
             // large built tree costs ~0.5 s in LME, while an offset change is free.
+            readonly property bool isPageHostSlot: true
             readonly property bool isShown: root.shown === page
             readonly property bool isFadingOut: root.fadingOut === page && root.crossfadeProgress < 1
+            readonly property bool pageParked: !root.hostPresented || (!isShown && !isFadingOut)
             visible: root.active
             enabled: isShown
             x: isShown || isFadingOut ? 0 : root.width + 8

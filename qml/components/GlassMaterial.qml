@@ -22,7 +22,11 @@ Item {
     property bool pressed: false
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var hostWindow: Window.window
-    readonly property bool active: allowed && Theme.liquidGlass && visible && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
+    property var hostPage: null
+    property var hostSlide: null
+    readonly property bool parked: (!!hostPage && hostPage.pageParked === true)
+        || (!!hostSlide && hostSlide.dormant === true && !hostSlide.warmupActive)
+    readonly property bool active: allowed && Theme.liquidGlass && visible && !parked && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
     // Glass-on-glass nesting (Liquid Glass 2.0, gap G1): every ancestor stratum
     // carrying a glass surface below this one attenuates its rim and grain
     // instead of compounding them.
@@ -36,6 +40,12 @@ Item {
     readonly property real baseRim: .45 * (Theme.glass.rim ?? 1)
     objectName: "glassMaterial"
 
+    function syncHostContainers() {
+        const stop = root.hostWindow ? root.hostWindow.contentItem : null;
+        const hosts = GlassNesting.findParkingHosts(root, stop);
+        if (hosts.page !== hostPage) hostPage = hosts.page;
+        if (hosts.slide !== hostSlide) hostSlide = hosts.slide;
+    }
     function updateNest() {
         nestQueued = false;
         if (!root.active) {
@@ -57,9 +67,9 @@ Item {
         Qt.callLater(updateNest);
     }
     onActiveChanged: scheduleNestUpdate()
-    onParentChanged: scheduleNestUpdate()
-    onHostWindowChanged: scheduleNestUpdate()
-    Component.onCompleted: if (root.active) updateNest()
+    onParentChanged: { syncHostContainers(); scheduleNestUpdate(); }
+    onHostWindowChanged: { syncHostContainers(); scheduleNestUpdate(); }
+    Component.onCompleted: { syncHostContainers(); if (root.active) updateNest(); }
 
     Loader {
         anchors.centerIn: parent

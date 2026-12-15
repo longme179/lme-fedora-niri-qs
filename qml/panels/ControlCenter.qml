@@ -144,30 +144,9 @@ GlassPanel {
             id: dashboard
             Layout.fillWidth: true; Layout.fillHeight: true
             hostPresented: root.presented
-            // First visits used to build synchronously on the click (a visible stall
-            // while the user cycles tabs quickly); the warm-up timer below builds every
-            // unvisited tab shortly after the panel opens, so clicks only switch.
-            property var warmQueue: []
-            property double warmedAt: 0
-            property bool warmDone: false
-            function warmNext() {
-                if (dashboard.prewarming || dashboard.pending) return;
-                if (Date.now() - warmedAt < 350) return;
-                warmedAt = Date.now();
-                if (warmQueue.length) dashboard.preload([warmQueue.shift().id]);
-                warmDone = !warmQueue.length   // a plain bool, so the running binding re-evaluates
-            }
-            // Tab builds incubate (asyncPages): the walk only STARTS builds in quiet
-            // windows, and a clicked tab preempts an in-flight incubation. The sync
-            // walk used to block the open panel's frames for up to ~1.2 s (devices).
+            // Build tabs on demand and retain visited tabs (maxPages: 0) with 0-cost
+            // parked glass/timers instead of eagerly building all 5 tabs on open.
             asyncPages: true
-            prewarmGate: () => !dashboard.entering && Date.now() - root.lastTabChange > 600
-            Timer {
-                interval: 350; repeat: true
-                running: root.initialized && root.presented && !dashboard.warmDone && !dashboard.prewarming && !dashboard.pending
-                onTriggered: dashboard.warmNext()
-                onRunningChanged: if (running && !dashboard.warmQueue.length) { dashboard.warmDone = false; dashboard.warmQueue = root.tabEntries.filter(tab => tab.id !== root.selectedTab.id) }
-            }
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }
             onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; }

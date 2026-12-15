@@ -11,6 +11,7 @@ Item {
     id: root
     objectName: "systemMonitor"
     readonly property var state: presented ? (NativeState.monitor(ShellState.snapshot.monitor) || {}) : ({}) // Q2: native cores/interfaces/history over the backend process table
+    readonly property var monitorFields: ShellState.backendDemo ? ShellState.system : MonitorState.systemFields
     readonly property var samples: state.history || []
     property string query: ""
     property int order: 0
@@ -88,7 +89,7 @@ Item {
                         readonly property string titleText: index === 0 ? "CPU" : "Memory"
                         readonly property string seriesKey: index === 0 ? "cpu" : "memory"
                         readonly property color accentCol: index === 0 ? Theme.cyan : Theme.purple
-                        readonly property string valueText: !root.presented ? "—" : index === 0 ? root.percent(ShellState.system.cpu) : root.percent(ShellState.system.memoryPercent)
+                        readonly property string valueText: !root.presented ? "—" : index === 0 ? root.percent(root.monitorFields.cpu) : root.percent(root.monitorFields.memoryPercent)
                         Layout.fillWidth: true; implicitHeight: chartBody.implicitHeight + 28; radius: 20; color: Theme.surfaceContainer
                         ColumnLayout {
                             id: chartBody; anchors.left: card.left; anchors.right: card.right; anchors.top: card.top; anchors.margins: 14; spacing: 8
@@ -96,8 +97,8 @@ Item {
                                 Layout.fillWidth: true
                                 LabelText { text: card.titleText; font.weight: Font.Bold; Layout.fillWidth: true }
                                 LabelText {
-                                    visible: index === 1 && root.presented && ShellState.system.memoryUsedGiB !== undefined
-                                    text: ShellState.system.memoryUsedGiB === undefined ? "" : Number(ShellState.system.memoryUsedGiB).toFixed(1) + " / " + Number(ShellState.system.memoryTotalGiB).toFixed(1) + " GiB"
+                                    visible: index === 1 && root.presented && root.monitorFields.memoryUsedGiB !== undefined
+                                    text: root.monitorFields.memoryUsedGiB === undefined ? "" : Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB"
                                     color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 11; font.features: ({ "tnum": 1 })
                                 }
                                 LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: 20; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }

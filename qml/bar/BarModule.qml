@@ -143,11 +143,12 @@ Loader {
             readonly property date now: clock.date
             readonly property var audio: root.moduleId === "audio" ? (ShellState.system.audio || {}) : ({})
             readonly property var network: root.moduleId === "network" ? (ShellState.system.network || {}) : ({})
+            readonly property var monitor: root.moduleId === "resources" ? (ShellState.backendDemo ? ShellState.system : MonitorState.systemFields) : ({})
             readonly property string caption: root.moduleId === "clock" ? Qt.locale("en_US").toString(now, root.compact ? "HH:mm" : "ddd, MMM d  ·  HH:mm")
                 : root.moduleId === "audio" ? audio.available ? audio.muted ? "Mute" : Math.round(audio.volume) + "%" : "—"
                 : root.moduleId === "network" ? network.connected ? network.ssid === "Ethernet" ? "Ethernet" : "Wi-Fi" : "Offline"
                 : root.moduleId === "battery" ? (root.battery.charging ? "+" : "") + Math.round(root.battery.percent || 0) + "%"
-                : root.moduleId === "resources" ? Math.round(ShellState.system.cpu || 0) + "% CPU · " + Math.round(ShellState.system.memoryPercent || 0) + "% RAM"
+                : root.moduleId === "resources" ? Math.round(monitor.cpu || 0) + "% CPU · " + Math.round(monitor.memoryPercent || 0) + "% RAM"
                 : root.player ? root.player.trackTitle || root.player.identity : "Media"
             // Measure an unconstrained label with the exact rendered font. A
             // separately configured TextMetrics can undercount hinted glyphs.

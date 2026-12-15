@@ -17,6 +17,7 @@ Item {
     property string query: ""
     property string selectedId: ""
     property var emoji: []
+    property bool emojiLoaded: false
     property string calculation: ""
     property string calculationError: ""
     property bool calculating: false
@@ -59,9 +60,16 @@ Item {
     Timer { id: calculateDelay; interval: 140; onTriggered: ShellState.run("calculate", {query: root.expression}) }
     FileView {
         id: emojiFile
-        path: root.mode === "emoji" ? Quickshell.shellPath("assets/emoji.json") : ""
+        path: !root.emojiLoaded && root.mode === "emoji" ? Quickshell.shellPath("assets/emoji.json") : ""
         printErrors: true
-        onLoaded: { try { root.emoji = JSON.parse(text()); } catch (error) { root.calculationError = "Emoji index could not be read"; } }
+        onLoaded: {
+            try {
+                root.emoji = JSON.parse(text());
+                root.emojiLoaded = true;
+            } catch (error) {
+                root.calculationError = "Emoji index could not be read";
+            }
+        }
     }
     Component.onCompleted: if (presented) Qt.callLater(focusSearch)
     onPresentedChanged: if (presented) Qt.callLater(focusSearch)

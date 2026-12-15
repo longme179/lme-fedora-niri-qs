@@ -17,8 +17,8 @@ ColumnLayout {
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
     function refresh(retry) { if (ShellState.backendReady) ShellState.run("nightLightRefresh", {retry: !!retry}); }
-    Component.onCompleted: refresh()
-    Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.refresh(); } }
+    Component.onCompleted: if (presented) refresh()
+    Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented && ShellState.backendReady) root.refresh(); } }
     Timer { interval: 2500; running: root.presented && ShellState.settingsApp; repeat: true; onTriggered: root.refresh() }
     SettingsCard {
         title: "Warmer evenings"

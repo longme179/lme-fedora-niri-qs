@@ -22,7 +22,7 @@ ColumnLayout {
     readonly property bool wallpaperBusy: !!ShellState.pendingActions.wallpaper || !!ShellState.pendingActions.wallpaperResetOutput || !!ShellState.pendingActions.wallpaperNext
     readonly property var schemes: Theme.paletteSchemes
     readonly property bool previewMatches: palette.path === palettePath && ["paletteScheme", "paletteMode", "paletteContrast"].every(key => palette[key] === ShellState.preferences[key])
-    property bool presented: true
+    property bool presented: false
     property string query: ""
     property string selectedPath: ""
     readonly property var library: ShellState.wallpaperLibrary || {entries: []}
@@ -264,7 +264,7 @@ ColumnLayout {
         title: "Your backdrop"
         Rectangle {
             Layout.fillWidth: true; Layout.preferredHeight: 240; radius: 20; color: Theme.surfaceContainer; clip: true
-            Image { anchors.fill: parent; source: root.palettePath ? "file://" + root.palettePath.split("/").map(encodeURIComponent).join("/") : "../../assets/wallpapers/liquid-dracula.png"; sourceSize.width: 900; asynchronous: true; fillMode: Image.PreserveAspectCrop }
+            Image { anchors.fill: parent; source: root.palettePath ? "file://" + root.palettePath.split("/").map(encodeURIComponent).join("/") : "../../assets/wallpapers/liquid-dracula.png"; sourceSize.width: 900; sourceSize.height: 240; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop }
         }
         LabelText { text: root.palettePath || "Bundled Dracula wallpaper"; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
         RowLayout {

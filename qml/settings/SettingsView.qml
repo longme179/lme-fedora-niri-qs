@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import "../components"
 import "../services"
 import "../theme"
@@ -75,8 +76,9 @@ Item {
     // frame signal, but the attached Window.window resolves to the QQuickWindow, which has
     // frameSwapped. Counting here (not in the panel) keeps production free of probe code.
     readonly property var hostWindow: Window.window
+    readonly property bool frameCounterActive: !!Quickshell.env("LME_PERF_PROBE_LOG") || Quickshell.env("LME_SHELL_FRAME_COUNTER") === "1"
     Connections {
-        target: hostWindow
+        target: root.frameCounterActive ? hostWindow : null
         function onFrameSwapped() { root.framesRendered++ }
     }
     GlassPanel { anchors.fill: parent; radius: 28; role: "settingsFill" }
@@ -214,21 +216,10 @@ Item {
                     readonly property var legacy: ({topbar: barPage, display: displayPage, controlLayout: controlPage, elements: elementsPage, behavior: behaviorPage, appearance: appearancePage})
                     resolve: key => { const entry = SettingsRegistry.page(key).entry; return entry ? FeatureCatalog.component(entry) : legacy[key] || appearancePage; }
                     // Keep every visited page built (RAM cap lifted 2026-11-24).
+                    // Build pages on demand (no eager 18-page prewarm); visited pages stay
+                    // retained and 0-cost while parked.
                     maxPages: 0
-                    // No page build may freeze this window: a cold page the user asks for and
-                    // every page of the background walk are incubated. The walk only runs while
-                    // the window is shown, and starts once the
-                    // first page is up and only starts a page while the window is quiet (see
-                    // quiet()), so no build lands on a scroll, a keystroke or a page change,
-                    // and every later navigation is a warm switch.
                     asyncPages: true
-                    property bool pagesWarmupArmed: true
-                    onPageLoaded: {
-                        if (!pagesWarmupArmed) return;
-                        pagesWarmupArmed = false;
-                        prewarm(() => SettingsRegistry.pages.map(p => p.key).filter(k => k !== root.currentPage.key),
-                                () => root.quiet());
-                    }
                 }
             }
         }

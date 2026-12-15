@@ -46,10 +46,10 @@ ColumnLayout {
         drafts = drafts.map(d => d.name === selected.name ? Object.assign({}, d, values) : d);
         dirty = true;
     }
-    Component.onCompleted: if (ShellState.backendReady) ShellState.run("displayRefresh")
+    Component.onCompleted: if (presented && ShellState.backendReady) ShellState.run("displayRefresh")
     Connections {
         target: ShellState
-        function onBackendReadyChanged() { if (ShellState.backendReady) ShellState.run("displayRefresh"); }
+        function onBackendReadyChanged() { if (root.presented && ShellState.backendReady) ShellState.run("displayRefresh"); }
         function onDisplaysChanged() { if (!root.dirty && root.outputs.length) root.resetDrafts(); }
         function onLastResultChanged() {
             if (ShellState.lastResult && ShellState.lastResult.ok && ShellState.lastResult.action === "displayConfirm") root.dirty = false;

@@ -306,14 +306,33 @@ Singleton {
         if (!ShellState.notificationsOpen) unreadCount++;
         schedulePersist();
     }
+    function armLocalExpiryTimer() {
+        const now = Date.now();
+        let earliest = Infinity;
+        for (let i = 0; i < history.length; i++) {
+            const entry = history[i];
+            if (entry.local && entry.active) {
+                const expiresAt = entry.timestamp + 7000;
+                if (expiresAt < earliest) earliest = expiresAt;
+            }
+        }
+        if (Number.isFinite(earliest)) {
+            localExpiryTimer.interval = Math.max(10, Math.ceil(earliest - now));
+            localExpiryTimer.restart();
+        } else {
+            localExpiryTimer.stop();
+        }
+    }
+    onHistoryChanged: armLocalExpiryTimer()
     Timer {
-        interval: 1000; repeat: true
-        running: root.history.some(entry => entry.local && entry.active)
+        id: localExpiryTimer
+        repeat: false
         onTriggered: {
             const now = Date.now();
             const expired = entry => entry.local && entry.active && now - entry.timestamp >= 7000;
             if (root.history.some(expired)) root.history = root.history.map(entry => expired(entry)
                 ? Object.assign({}, entry, {active: false, popup: false}) : entry);
+            root.armLocalExpiryTimer();
         }
     }
 

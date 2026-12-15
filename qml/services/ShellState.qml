@@ -39,11 +39,7 @@ QtObject {
     readonly property var mirror: NativeState.mirror(snapshot.mirror) // Q4: native mirroring (MirrorState.qml)
     readonly property var nightLight: NativeState.nightLight(snapshot.nightLight) // Q4: native Night Light (NightLightState.qml)
     readonly property var idle: NativeState.idle(snapshot.idle) // Q4: native idle profiles (IdleState.qml)
-    readonly property var system: {
-        const merged = NativeState.merge(snapshot.system || {}); // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
-        if (backendDemo) return merged;
-        return Object.assign({}, merged, {recording: PlatformState.recording});
-    }
+    readonly property var system: NativeState.merge(snapshot.system || {}) // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
     readonly property var recorder: !backendDemo ? PlatformState.recording : (snapshot.recorder || {active: false})
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window

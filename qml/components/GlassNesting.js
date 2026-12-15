@@ -28,3 +28,18 @@ function nestLevel(item, stopAt) {
     }
     return count;
 }
+
+function findParkingHosts(item, stopAt) {
+    let page = null;
+    let slide = null;
+    let a = item ? item.parent : null;
+    let depth = 0;
+    while (a && a !== stopAt && depth < 48) {
+        if (!page && a.isPageHostSlot === true) page = a;
+        if (!slide && a.isSlideLoader === true) slide = a;
+        if (page && slide) break;
+        a = a.parent;
+        depth++;
+    }
+    return {page: page, slide: slide};
+}

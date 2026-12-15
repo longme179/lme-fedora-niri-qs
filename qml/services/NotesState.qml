@@ -13,6 +13,8 @@ Singleton {
     property bool conflict: false
     property bool initializing: false
     property bool pendingSave: false
+    property bool writingSelf: false
+    property double lastSelfWriteMs: 0
     property string error: ""
     readonly property string filePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME")+"/.local/state") + "/lme-shell/notes.txt"
     function edit(text) { if(content===text) return; content=text; dirty=content!==baseline; if(dirty) delay.restart(); }
@@ -26,17 +28,20 @@ Singleton {
     FileView {
         id: file; path: ShellState.demo ? "" : root.filePath
         atomicWrites: true; blockWrites: true; watchChanges: true; printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            if (root.writingSelf || (Date.now() - root.lastSelfWriteMs) < 750) return;
+            reload();
+        }
         onLoaded: {
             const latest=text(); root.ready=true; root.initializing=false;
             if(latest.length>100000) { root.error="Existing note is too large; file was left untouched"; root.conflict=true; return; }
             if(root.dirty && latest!==root.baseline && latest!==root.content) { root.conflict=true; root.pendingSave=false; root.error="Notes changed outside the shell. Copy your unsaved text before reloading."; return; }
             if(!root.dirty) root.content=latest;
             root.baseline=latest;
-            if(root.pendingSave) { root.pendingSave=false; setText(root.content); }
+            if(root.pendingSave) { root.pendingSave=false; root.writingSelf=true; root.lastSelfWriteMs=Date.now(); setText(root.content); }
         }
-        onSaved: { root.baseline=root.content; root.dirty=false; root.error=""; }
-        onSaveFailed: error => { root.error="Notes could not be saved: "+FileViewError.toString(error); root.dirty=true; }
+        onSaved: { root.writingSelf=false; root.lastSelfWriteMs=Date.now(); root.baseline=root.content; root.dirty=false; root.error=""; }
+        onSaveFailed: error => { root.writingSelf=false; root.lastSelfWriteMs=0; root.error="Notes could not be saved: "+FileViewError.toString(error); root.dirty=true; }
         onLoadFailed: error => {
             if(ShellState.demo) return;
             if(error===FileViewError.FileNotFound && ShellState.backendReady && !root.initializing) { root.initializing=true; ShellState.run("notesInit"); }

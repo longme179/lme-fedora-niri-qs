@@ -6,9 +6,13 @@ repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd -- "$repo_dir"
 # Child interpreters (and focused runs) need the backend modules on the path.
 export PYTHONPATH="$repo_dir/scripts:$repo_dir/ci${PYTHONPATH:+:$PYTHONPATH}"
+export PATH="$HOME/.local/bin:$PATH"
 ./scripts/check-architecture.sh
 python3 scripts/feature_catalog.py --check
 ./ci/check_qml_assets.sh
+if command -v ruff >/dev/null 2>&1; then
+    ruff check --select F821,E9 --no-cache scripts/ ci/
+fi
 python3 -m unittest discover -s ci/unit -v
 python3 ci/check_mutations.py
 # tests/ is a local-only working set (untracked since the 2026-11-13 policy): run it where

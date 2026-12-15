@@ -3,16 +3,28 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
-import argparse
 import json
 import math
 import os
 from pathlib import Path
-import shutil
-import subprocess
+import sys
 
-from content_types import MAX_TEXT
-from desktop_features import calculate
+
+def _lazy(name: str):
+    if name in globals():
+        return globals()[name]
+    if name == "shutil":
+        import shutil as sym
+    elif name == "subprocess":
+        import subprocess as sym
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = sym
+    return sym
+
+
+def __getattr__(name: str):
+    return _lazy(name)
 
 
 def valid_notifications(value: object) -> list[dict]:
@@ -69,8 +81,13 @@ def _prepare_notes() -> str:
 
 
 def _notification_history_path() -> Path:
-    from prefs_store import Preferences
-    return Preferences().path.parent / "notification-history.json"
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return config / "lme-shell/notification-history.json"
+
+
+def calculate(query: object) -> str:
+    from desktop_features import calculate as _calculate
+    return _calculate(query)
 
 
 def dispatch(op: str, payload: dict) -> dict:
@@ -81,6 +98,7 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "copyText":
         from command_runner import CommandRunner
+        from content_types import MAX_TEXT
         text = payload.get("text")
         if not isinstance(text, str) or len(text.encode()) > MAX_TEXT:
             raise ValueError("Invalid copy text")
@@ -131,34 +149,38 @@ def dispatch(op: str, payload: dict) -> dict:
             or any(ord(c) < 32 for c in entry_id)
         ):
             raise ValueError("Invalid desktop entry ID")
-        gtk_launch = shutil.which("gtk-launch")
-        gio = shutil.which("gio")
+        shutil_mod = _lazy("shutil")
+        subprocess_mod = _lazy("subprocess")
+        gtk_launch = shutil_mod.which("gtk-launch")
+        gio = shutil_mod.which("gio")
         if gtk_launch:
             argv = [gtk_launch, entry_id]
         elif gio:
             argv = [gio, "launch", entry_id]
         else:
             raise ValueError("No desktop launcher (gtk-launch or gio) is available")
-        subprocess.Popen(
+        subprocess_mod.Popen(
             argv,
             start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=subprocess_mod.DEVNULL,
+            stdout=subprocess_mod.DEVNULL,
+            stderr=subprocess_mod.DEVNULL,
             close_fds=True,
         )
         return {"ok": True, "message": f"Launched {entry_id}"}
 
     if op == "notifyTest":
-        notify_send = shutil.which("notify-send")
+        shutil_mod = _lazy("shutil")
+        subprocess_mod = _lazy("subprocess")
+        notify_send = shutil_mod.which("notify-send")
         if not notify_send:
             raise ValueError("Required command is unavailable: notify-send")
-        subprocess.Popen(
+        subprocess_mod.Popen(
             [notify_send, "-a", "LME Shell", "LME Shell", "Test notification"],
             start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=subprocess_mod.DEVNULL,
+            stdout=subprocess_mod.DEVNULL,
+            stderr=subprocess_mod.DEVNULL,
             close_fds=True,
         )
         return {"ok": True, "message": "Test notification sent"}
@@ -171,16 +193,41 @@ def dispatch(op: str, payload: dict) -> dict:
     raise ValueError(f"Unsupported operation: {op}")
 
 
+def _parse_op_args(argv: list[str]) -> tuple[str, str]:
+    if any(tok in ("-h", "--help") for tok in argv):
+        import argparse
+        parser = argparse.ArgumentParser(description="Local one-shot operations")
+        parser.add_argument("--op", required=True)
+        parser.add_argument("--payload", default="{}")
+        parsed = parser.parse_args(argv)
+        return parsed.op, parsed.payload
+    op = None
+    payload = "{}"
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--op" and i + 1 < len(argv):
+            op = argv[i + 1]; i += 2
+        elif tok.startswith("--op="):
+            op = tok.split("=", 1)[1]; i += 1
+        elif tok == "--payload" and i + 1 < len(argv):
+            payload = argv[i + 1]; i += 2
+        elif tok.startswith("--payload="):
+            payload = tok.split("=", 1)[1]; i += 1
+        else:
+            raise ValueError(f"Unknown argument: {tok}")
+    if not op:
+        raise ValueError("Missing required --op argument")
+    return op, payload
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Local one-shot operations")
-    parser.add_argument("--op", required=True)
-    parser.add_argument("--payload", default="{}")
     try:
-        args = parser.parse_args(argv)
-        payload = json.loads(args.payload)
+        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv))
+        payload = json.loads(raw_payload)
         if not isinstance(payload, dict):
             raise ValueError("Payload must be a JSON object")
-        result = dispatch(args.op, payload)
+        result = dispatch(op, payload)
         print(json.dumps(result, ensure_ascii=False), flush=True)
         return 0
     except Exception as exc:

@@ -505,6 +505,140 @@ def _status():
     }
 
 
+_NM_LIST_FIELDS = 'UUID,TYPE,NAME,DEVICE,STATE,ACTIVE-PATH,SLAVE'
+_NM_DETAIL_FIELDS = (
+    'connection.uuid,connection.id,connection.interface-name,connection.autoconnect,'
+    'vpn.service-type,ipv4.method,ipv4.never-default,ipv4.routes,ipv4.dns,'
+    'ipv4.dns-search,ipv4.dns-priority,ipv6.method,ipv6.never-default,IP4.ADDRESS,IP4.DNS'
+)
+_NM_DEVICE_FIELDS = 'GENERAL.DEVICE,IP4.ADDRESS,IP6.ADDRESS'
+
+
+def _read_optional_cmd(argv, timeout=3):
+    try:
+        res = _run(argv)
+        return res.stdout if res.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def _read_sysfs_iface_stats(ifaces):
+    stats = {}
+    for iface in ifaces:
+        if not _IFACE_RE.fullmatch(iface):
+            continue
+        base = Path('/sys/class/net') / iface / 'statistics'
+        try:
+            rx = int((base / 'rx_bytes').read_text(encoding='utf-8').strip())
+            tx = int((base / 'tx_bytes').read_text(encoding='utf-8').strip())
+            stats[iface] = {'rxBytes': rx, 'txBytes': tx}
+        except (OSError, ValueError):
+            continue
+    return stats
+
+
+def _list_nm_vpn_plugins():
+    plugin_dir = Path('/usr/lib/NetworkManager/VPN')
+    try:
+        names = sorted(p.name for p in plugin_dir.iterdir() if p.name.endswith('.name'))
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        cleaned = re.sub(r'^nm-', '', name)
+        cleaned = re.sub(r'-service\.name$', '', cleaned)
+        if cleaned:
+            out.append(cleaned)
+    return out
+
+
+def _snapshot(include_static=False, providers=None):
+    """Collect VPN profiles, device IPs, DNS, sysfs counters, providers, and helper status in one call."""
+    import concurrent.futures
+
+    nmcli_bin = shutil.which('nmcli')
+    if not nmcli_bin:
+        return {'ok': False, 'error': 'nmcli unavailable', 'helperStatus': _status()}
+
+    resolvectl_bin = shutil.which('resolvectl')
+    static_info = {}
+    if include_static:
+        has_ts = bool(shutil.which('tailscale'))
+        has_mv = bool(shutil.which('mullvad'))
+        has_o3 = bool(shutil.which('openvpn3'))
+        static_info = {
+            'uid': os.getuid(),
+            'plugins': _list_nm_vpn_plugins(),
+            'hasTailscale': has_ts,
+            'hasMullvad': has_mv,
+            'hasOpenvpn3': has_o3,
+        }
+        active_providers = {
+            name for name, present in (('tailscale', has_ts), ('mullvad', has_mv), ('openvpn3', has_o3)) if present
+        }
+    else:
+        active_providers = set(providers or ())
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        f_list = pool.submit(_run, [nmcli_bin, '-t', '-f', _NM_LIST_FIELDS, 'connection', 'show'])
+        f_dev = pool.submit(_run, [nmcli_bin, '-t', '-m', 'multiline', '-f', _NM_DEVICE_FIELDS, 'device', 'show'])
+        f_res = pool.submit(_read_optional_cmd, [resolvectl_bin, 'status']) if resolvectl_bin else None
+        f_status = pool.submit(_status)
+        f_ts = pool.submit(_read_optional_cmd, ['tailscale', 'status', '--json']) if 'tailscale' in active_providers else None
+        f_mv = pool.submit(_read_optional_cmd, ['mullvad', 'status']) if 'mullvad' in active_providers else None
+        f_o3 = pool.submit(_read_optional_cmd, ['openvpn3', 'sessions-list']) if 'openvpn3' in active_providers else None
+
+        list_res = f_list.result()
+        if list_res.returncode != 0:
+            err = (list_res.stderr or list_res.stdout or 'nmcli unavailable').strip()
+            return {'ok': False, 'error': err, 'helperStatus': f_status.result(), **static_info}
+
+        raw_list = list_res.stdout or ''
+        vpn_uuids = []
+        active_ifaces = []
+        for line in raw_list.splitlines():
+            parts = _split_nmcli_terse(line)
+            if len(parts) < 5:
+                continue
+            uuid, kind, _name, dev, st = parts[0], parts[1].lower(), parts[2], parts[3], parts[4].lower()
+            if kind in ('vpn', 'wireguard') and uuid:
+                vpn_uuids.append(uuid)
+                if st in ('activated', 'activating') and dev and dev != '--' and dev not in active_ifaces:
+                    active_ifaces.append(dev)
+
+        raw_details = ''
+        if vpn_uuids:
+            det_argv = [nmcli_bin, '-t', '-m', 'multiline', '-f', _NM_DETAIL_FIELDS, 'connection', 'show']
+            for u in vpn_uuids:
+                det_argv.extend(['uuid', u])
+            det_res = _run(det_argv)
+            if det_res.returncode == 0:
+                raw_details = det_res.stdout or ''
+
+        dev_res = f_dev.result()
+        raw_dev = dev_res.stdout if dev_res.returncode == 0 else ''
+        for line in raw_dev.splitlines():
+            if line.startswith('GENERAL.DEVICE:'):
+                dev = line.split(':', 1)[1].strip()
+                if dev and dev not in active_ifaces and re.match(r'^(?:wg|tun|tap)', dev):
+                    active_ifaces.append(dev)
+
+        result = {
+            'ok': True,
+            'rawList': raw_list,
+            'rawDetails': raw_details,
+            'rawDev': raw_dev,
+            'rawResolvectl': f_res.result() if f_res else '',
+            'sysfsStats': _read_sysfs_iface_stats(active_ifaces),
+            'tailscaleRaw': f_ts.result() if f_ts else '',
+            'mullvadRaw': f_mv.result() if f_mv else '',
+            'openvpn3Raw': f_o3.result() if f_o3 else '',
+            'helperStatus': f_status.result(),
+        }
+        result.update(static_info)
+        return result
+
+
 def _require_root():
     if os.geteuid() != 0:
         raise PermissionError('This VPN kernel operation requires administrator privileges.')
@@ -1215,6 +1349,10 @@ def build_parser():
     wg.add_argument('--iface', default='')
     wg.add_argument('--dry-run', action='store_true')
 
+    snap = sub.add_parser('snapshot')
+    snap.add_argument('--include-static', action='store_true')
+    snap.add_argument('--providers', default='')
+
     return parser
 
 
@@ -1224,6 +1362,9 @@ def main():
     try:
         if args.cmd == 'status':
             result = _status()
+        elif args.cmd == 'snapshot':
+            provs = [p.strip() for p in (args.providers or '').split(',') if p.strip()]
+            result = _snapshot(include_static=args.include_static, providers=provs)
         elif args.cmd == 'killswitch-on':
             script = build_killswitch_nft(
                 args.iface,

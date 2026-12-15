@@ -3,36 +3,67 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
-import argparse
-import copy
 import json
 import os
 from pathlib import Path
 import re
-import shutil
 import sys
-import tempfile
 from types import SimpleNamespace
-from urllib.parse import unquote, urlsplit
-import uuid
 
-from command_runner import CommandRunner
-from content_types import image_path, image_type
-from desktop_features import (
-    APPEARANCE_KEYS,
-    DRACULA_PROFILE,
-    PALETTE_CATALOG,
-    appearance_profile,
-    validate_palette,
-    wallpaper_library,
-)
-from image_utilities import ImageUtilities
-from launchpad import Launchpad
-import palette_sinks
-from prefs_store import DEFAULT_PREFERENCES, Preferences, validate_preference
-from settings_transfer import export_document, read_document
-from wallpaper import Wallpapers, output_name as wallpaper_output_name
-import wallpaper_palette
+
+def _lazy(name: str):
+    if name in globals():
+        return globals()[name]
+    if name == "CommandRunner":
+        from command_runner import CommandRunner as sym
+    elif name == "image_path":
+        from content_types import image_path as sym
+    elif name == "image_type":
+        from content_types import image_type as sym
+    elif name in ("APPEARANCE_KEYS", "DRACULA_PROFILE", "PALETTE_CATALOG", "appearance_profile", "validate_palette", "wallpaper_library"):
+        import desktop_features as _df
+        sym = getattr(_df, name)
+    elif name == "ImageUtilities":
+        from image_utilities import ImageUtilities as sym
+    elif name == "Launchpad":
+        from launchpad import Launchpad as sym
+    elif name == "palette_sinks":
+        import palette_sinks as sym
+    elif name in ("DEFAULT_PREFERENCES", "Preferences", "validate_preference"):
+        import prefs_store as _ps
+        sym = getattr(_ps, name)
+    elif name in ("export_document", "read_document"):
+        import settings_transfer as _st
+        sym = getattr(_st, name)
+    elif name == "Wallpapers":
+        from wallpaper import Wallpapers as sym
+    elif name == "wallpaper_output_name":
+        from wallpaper import output_name as sym
+    elif name == "wallpaper_palette":
+        import wallpaper_palette as sym
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = sym
+    return sym
+
+
+def __getattr__(name: str):
+    return _lazy(name)
+
+
+def _read_sink_prefs() -> dict:
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "lme-shell/settings.json"
+    result = {"paletteSinkKitty": False, "paletteSinkKittyInclude": False}
+    try:
+        raw = json.loads(cfg.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            if type(raw.get("paletteSinkKitty")) is bool:
+                result["paletteSinkKitty"] = raw["paletteSinkKitty"]
+            if type(raw.get("paletteSinkKittyInclude")) is bool:
+                result["paletteSinkKittyInclude"] = raw["paletteSinkKittyInclude"]
+    except (OSError, ValueError):
+        pass
+    return result
 
 
 def _gowall_cache_root() -> Path:
@@ -55,21 +86,22 @@ def _validate_gowall_preview(raw_path: object) -> Path:
     return source
 
 
-def _palette_host(runner: CommandRunner, prefs: Preferences) -> SimpleNamespace:
+def _palette_host(runner, prefs) -> SimpleNamespace:
     return SimpleNamespace(runner=runner, preferences=prefs, palette_preview=None)
 
 
-def _sync_palette_sinks(runner: CommandRunner, prefs: Preferences) -> dict:
+def _sync_palette_sinks(runner, prefs) -> dict:
+    ps = _lazy("palette_sinks")
     try:
-        return palette_sinks.sync_now(prefs.values, runner)
+        return ps.sync_now(prefs.values, runner)
     except Exception:
-        return palette_sinks.inspect_status(prefs.values)
+        return ps.inspect_status(prefs.values)
 
 
 def _follow_and_sync_wallpaper_palette(
-    runner: CommandRunner, prefs: Preferences, msg: str, raw: object
+    runner, prefs, msg: str, raw: object
 ) -> str:
-    msg = wallpaper_palette.follow_wallpaper_palette(_palette_host(runner, prefs), msg, raw)
+    msg = _lazy("wallpaper_palette").follow_wallpaper_palette(_palette_host(runner, prefs), msg, raw)
     if prefs.values.get("wallpaperPaletteAuto") is True and prefs.values.get("paletteSinkKitty") is True:
         _sync_palette_sinks(runner, prefs)
     return msg
@@ -77,14 +109,41 @@ def _follow_and_sync_wallpaper_palette(
 
 def dispatch(op: str, payload: dict) -> dict:
     if op == "wallpaperScan":
-        library = wallpaper_library(payload.get("folder"))
+        library = _lazy("wallpaper_library")(payload.get("folder"))
         return {"ok": True, "message": "Wallpaper library refreshed", "library": library}
 
-    runner = CommandRunner()
-    prefs = Preferences()
+    if op == "paletteSinkStatus":
+        return {"ok": True, "paletteSinks": _lazy("palette_sinks").inspect_status(_read_sink_prefs())}
+
+    if op == "gowallSave":
+        import shutil
+        source = _validate_gowall_preview(payload.get("path"))
+        target = Path(_lazy("image_path")(payload.get("destination")))
+        if target.suffix.lower() != ".png":
+            raise ValueError("Save the processed image with a .png extension")
+        created = False
+        try:
+            with source.open("rb") as content, target.open("xb") as output:
+                created = True
+                shutil.copyfileobj(content, output)
+                output.flush()
+                os.fsync(output.fileno())
+        except OSError:
+            if created:
+                target.unlink(missing_ok=True)
+            raise
+        return {"ok": True, "message": "Image saved to " + str(target)}
+
+    runner = _lazy("CommandRunner")()
+
+    if op == "imageOpen":
+        msg = open_image(runner, payload.get("path"))
+        return {"ok": True, "message": msg}
+
+    prefs = _lazy("Preferences")()
 
     if op == "wallpaper":
-        wallpapers = Wallpapers(runner, prefs)
+        wallpapers = _lazy("Wallpapers")(runner, prefs)
         raw = payload.get("path")
         output = payload.get("output", "")
         msg = wallpapers.apply(raw, output)
@@ -92,10 +151,10 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "wallpaperNext":
-        wallpapers = Wallpapers(runner, prefs)
+        wallpapers = _lazy("Wallpapers")(runner, prefs)
         output = payload.get("output")
         msg = wallpapers.advance(output)
-        target = wallpaper_output_name(
+        target = _lazy("wallpaper_output_name")(
             prefs.values["wallpaperPlaylistOutput"] if output is None else output,
             shared=True,
         )
@@ -103,7 +162,7 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "wallpaperResetOutput":
-        wallpapers = Wallpapers(runner, prefs)
+        wallpapers = _lazy("Wallpapers")(runner, prefs)
         output = payload.get("output", "")
         msg = wallpapers.reset_output(output)
         msg = _follow_and_sync_wallpaper_palette(runner, prefs, msg, wallpapers.current(""))
@@ -111,7 +170,7 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "palettePreview":
         runner.executable("matugen")
-        preview_doc = wallpaper_palette.preview(
+        preview_doc = _lazy("wallpaper_palette").preview(
             runner,
             payload.get("path"),
             prefs.values.get("paletteScheme", "tonal-spot"),
@@ -128,7 +187,7 @@ def dispatch(op: str, payload: dict) -> dict:
         preview_doc = payload.get("preview")
         if not isinstance(preview_doc, dict):
             raise ValueError("Generate a preview for this image first")
-        colors = validate_palette(preview_doc.get("colors"))
+        colors = _lazy("validate_palette")(preview_doc.get("colors"))
         if (
             not colors
             or preview_doc.get("path") != payload.get("path")
@@ -149,14 +208,14 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "paletteSync":
         runner.executable("matugen")
-        preview_doc = wallpaper_palette.preview(
+        preview_doc = _lazy("wallpaper_palette").preview(
             runner,
             payload.get("path"),
             prefs.values.get("paletteScheme", "tonal-spot"),
             prefs.values.get("paletteMode", "dark"),
             prefs.values.get("paletteContrast", 0),
         )
-        colors = validate_palette(preview_doc.get("colors"))
+        colors = _lazy("validate_palette")(preview_doc.get("colors"))
         if not colors:
             raise ValueError("Generate a preview for this image first")
         prefs.update({"wallpaperPalette": colors, "paletteSource": "wallpaper", "accent": colors["accent"]})
@@ -169,9 +228,6 @@ def dispatch(op: str, payload: dict) -> dict:
             "paletteSinks": sinks,
         }
 
-    if op == "paletteSinkStatus":
-        return {"ok": True, "paletteSinks": palette_sinks.inspect_status(prefs.values)}
-
     if op == "paletteSinkSync":
         changes = {}
         if isinstance(payload.get("enabled"), bool):
@@ -180,7 +236,7 @@ def dispatch(op: str, payload: dict) -> dict:
             changes["paletteSinkKittyInclude"] = payload["include"]
         if changes:
             prefs.update(changes)
-        sinks = palette_sinks.sync_now(prefs.values, runner)
+        sinks = _lazy("palette_sinks").sync_now(prefs.values, runner)
         kitty = sinks.get("kitty", {})
         if kitty.get("validated") is True and kitty.get("file") == "written":
             msg = "Kitty palette applied"
@@ -196,18 +252,19 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op == "paletteSinkUndo":
-        palette_sinks.configure(lambda: prefs.values, runner)
-        msg = palette_sinks.run_undo(prefs.update)
+        ps = _lazy("palette_sinks")
+        ps.configure(lambda: prefs.values, runner)
+        msg = ps.run_undo(prefs.update)
         return {
             "ok": True,
             "message": msg,
             "preferences": prefs.values,
-            "paletteSinks": palette_sinks.inspect_status(prefs.values),
+            "paletteSinks": ps.inspect_status(prefs.values),
         }
 
     if op == "palettePreset":
-        ident = validate_preference("palettePreset", payload.get("id"))
-        selected = next(p for p in PALETTE_CATALOG if p["id"] == ident)
+        ident = _lazy("validate_preference")("palettePreset", payload.get("id"))
+        selected = next(p for p in _lazy("PALETTE_CATALOG") if p["id"] == ident)
         prefs.update({"palettePreset": ident, "paletteSource": "preset", "accent": selected["colors"]["accent"]})
         sinks = _sync_palette_sinks(runner, prefs)
         return {
@@ -218,7 +275,7 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op == "paletteReset":
-        prefs.update({"paletteSource": "dracula", "accent": DRACULA_PROFILE["accent"]})
+        prefs.update({"paletteSource": "dracula", "accent": _lazy("DRACULA_PROFILE")["accent"]})
         sinks = _sync_palette_sinks(runner, prefs)
         return {
             "ok": True,
@@ -228,23 +285,26 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op in ("appearanceSave", "appearanceApply", "appearanceDelete"):
+        import copy
         prefs.reload(force=True)
         profiles = copy.deepcopy(prefs.values["appearanceProfiles"])
         name = payload.get("name")
         if not isinstance(name, str):
             raise ValueError("Choose a profile name")
         found = next((p for p in profiles if p["name"].casefold() == name.strip().casefold()), None)
+        app_keys = _lazy("APPEARANCE_KEYS")
+        val_pref = _lazy("validate_preference")
         if op == "appearanceSave":
             if name.strip().casefold() == "dracula":
                 raise ValueError("Dracula is the built-in profile; choose another name")
-            profile = appearance_profile(
-                {"name": name, **{k: prefs.values[k] for k in APPEARANCE_KEYS}},
-                validate_preference,
+            profile = _lazy("appearance_profile")(
+                {"name": name, **{k: prefs.values[k] for k in app_keys}},
+                val_pref,
             )
             profiles = [p for p in profiles if p["name"].casefold() != profile["name"].casefold()] + [profile]
-            changes = {"appearanceProfiles": validate_preference("appearanceProfiles", profiles)}
+            changes = {"appearanceProfiles": val_pref("appearanceProfiles", profiles)}
         elif op == "appearanceApply" and found:
-            changes = {k: found[k] for k in APPEARANCE_KEYS}
+            changes = {k: found[k] for k in app_keys}
         elif op == "appearanceDelete" and found and found["name"].casefold() != "dracula":
             changes = {"appearanceProfiles": [p for p in profiles if p != found]}
         else:
@@ -255,11 +315,11 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "settingsExport":
         prefs.reload(force=True)
-        msg = "Exported " + export_document(payload.get("path"), prefs.values, payload.get("kind"))
+        msg = "Exported " + _lazy("export_document")(payload.get("path"), prefs.values, payload.get("kind"))
         return {"ok": True, "message": msg}
 
     if op == "settingsImport":
-        values = read_document(payload.get("path"), validate_preference, DEFAULT_PREFERENCES)
+        values = _lazy("read_document")(payload.get("path"), _lazy("validate_preference"), _lazy("DEFAULT_PREFERENCES"))
         backup = prefs.update(values, backup=True)
         return {
             "ok": True,
@@ -268,11 +328,11 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op == "gowallThemes":
-        utils = ImageUtilities(runner, Wallpapers(runner, prefs), Launchpad())
+        utils = _lazy("ImageUtilities")(runner, _lazy("Wallpapers")(runner, prefs), _lazy("Launchpad")())
         return {"ok": True, "message": "Gowall themes loaded", "themes": utils.themes()}
 
     if op == "gowallGenerate":
-        utils = ImageUtilities(runner, Wallpapers(runner, prefs), Launchpad())
+        utils = _lazy("ImageUtilities")(runner, _lazy("Wallpapers")(runner, prefs), _lazy("Launchpad")())
         # Do not close() on exit so generated job-* previews remain on disk for gowallSave/gowallApply.
         result = utils.generate(payload)
         return {
@@ -286,27 +346,11 @@ def dispatch(op: str, payload: dict) -> dict:
             },
         }
 
-    if op == "gowallSave":
-        source = _validate_gowall_preview(payload.get("path"))
-        target = Path(image_path(payload.get("destination")))
-        if target.suffix.lower() != ".png":
-            raise ValueError("Save the processed image with a .png extension")
-        created = False
-        try:
-            with source.open("rb") as content, target.open("xb") as output:
-                created = True
-                shutil.copyfileobj(content, output)
-                output.flush()
-                os.fsync(output.fileno())
-        except OSError:
-            if created:
-                target.unlink(missing_ok=True)
-            raise
-        return {"ok": True, "message": "Image saved to " + str(target)}
-
     if op == "gowallApply":
+        import shutil
+        import uuid
         source = _validate_gowall_preview(payload.get("path"))
-        wallpapers = Wallpapers(runner, prefs)
+        wallpapers = _lazy("Wallpapers")(runner, prefs)
         directory = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "lme-shell/wallpapers"
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         target = directory / (uuid.uuid4().hex + ".png")
@@ -321,13 +365,9 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg, "preferences": prefs.values}
 
     if op == "gowallSetup":
-        utils = ImageUtilities(runner, Wallpapers(runner, prefs), Launchpad())
+        utils = _lazy("ImageUtilities")(runner, _lazy("Wallpapers")(runner, prefs), _lazy("Launchpad")())
         msg = utils.setup(payload.get("path"), prefs.values["terminal"])
         return {"ok": True, "message": msg or "Gowall setup started"}
-
-    if op == "imageOpen":
-        msg = open_image(runner, payload.get("path"))
-        return {"ok": True, "message": msg}
 
     raise ValueError(f"Unsupported operation: {op}")
 
@@ -346,7 +386,10 @@ def _pictures_directory() -> Path:
     return home / "Pictures"
 
 
-def open_image(runner: CommandRunner, value: object) -> str:
+def open_image(runner, value: object) -> str:
+    import shutil
+    import tempfile
+    from urllib.parse import unquote, urlsplit
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise ValueError("Choose a local image")
     url = urlsplit(value)
@@ -362,7 +405,7 @@ def open_image(runner: CommandRunner, value: object) -> str:
     if image.stat().st_size > 64 * 1024 * 1024:
         raise ValueError("Image exceeds 64 MiB")
     with image.open("rb") as source:
-        suffix = image_type(source.read(24))[1]
+        suffix = _lazy("image_type")(source.read(24))[1]
         source.seek(0)
         folder = _pictures_directory() / "Screenshots"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -378,16 +421,41 @@ def open_image(runner: CommandRunner, value: object) -> str:
     return "Opened image · copy saved at " + str(target)
 
 
+def _parse_op_args(argv: list[str]) -> tuple[str, str]:
+    if any(tok in ("-h", "--help") for tok in argv):
+        import argparse
+        parser = argparse.ArgumentParser(description="Media one-shot operations")
+        parser.add_argument("--op", required=True)
+        parser.add_argument("--payload", default="{}")
+        parsed = parser.parse_args(argv)
+        return parsed.op, parsed.payload
+    op = None
+    payload = "{}"
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--op" and i + 1 < len(argv):
+            op = argv[i + 1]; i += 2
+        elif tok.startswith("--op="):
+            op = tok.split("=", 1)[1]; i += 1
+        elif tok == "--payload" and i + 1 < len(argv):
+            payload = argv[i + 1]; i += 2
+        elif tok.startswith("--payload="):
+            payload = tok.split("=", 1)[1]; i += 1
+        else:
+            raise ValueError(f"Unknown argument: {tok}")
+    if not op:
+        raise ValueError("Missing required --op argument")
+    return op, payload
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Media one-shot operations")
-    parser.add_argument("--op", required=True)
-    parser.add_argument("--payload", default="{}")
     try:
-        args = parser.parse_args(argv)
-        payload = json.loads(args.payload)
+        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv))
+        payload = json.loads(raw_payload)
         if not isinstance(payload, dict):
             raise ValueError("Payload must be a JSON object")
-        result = dispatch(args.op, payload)
+        result = dispatch(op, payload)
         print(json.dumps(result, ensure_ascii=False), flush=True)
         return 0
     except Exception as exc:

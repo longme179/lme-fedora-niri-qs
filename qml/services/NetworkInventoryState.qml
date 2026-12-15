@@ -69,48 +69,95 @@ QtObject {
         });
     }
 
-    function epoch(deadline, ok, fail) {
-        command(deadline, ["busctl", "--system", "--json=short", "call", "org.freedesktop.DBus",
-            "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetId"], false, busRaw => {
-            command(deadline, ["busctl", "--system", "--json=short", "call", "org.freedesktop.DBus",
-                "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", "org.freedesktop.NetworkManager"], false, ownerRaw => {
-                try { ok(NetworkPlans.epochId(NetworkPlans.busIdentity(busRaw), NetworkPlans.busIdentity(ownerRaw))); }
-                catch (error) { fail(String(error)); }
-            }, fail);
-        }, fail);
+    readonly property string batchSep: "\x1eLME_NET_PART\x1e"
+
+    function readBatch(deadline, argv, ok, fail) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return fail(NetworkModel.safeError("Network operation timed out"));
+        runner.dispatch("sh", argv, Math.min(6000, remaining), 2 * 1024 * 1024, (succeeded, text, error) => {
+            if (!succeeded) {
+                if (String(error || "").indexOf("__LME_MISSING_TOOLS__") >= 0)
+                    return fail("Install NetworkManager/nmcli and systemd busctl to manage connections");
+                return fail(NetworkModel.safeError(error));
+            }
+            ok(text);
+        });
     }
 
     function read(deadline, ok, fail) {
-        epoch(deadline, server => {
-            command(deadline, ["nmcli", "-t", "-f", "WIFI-HW,WIFI", "general"], false, radio => {
-                command(deadline, ["nmcli", "-t", "-m", "multiline", "-f", NetworkModel.DEVICE_FIELDS, "device", "show"], false, deviceRaw => {
-                    listConnections(deadline, server, deviceRaw, radio, ok, fail);
-                }, fail);
+        // Stage 1 batches 7 probes (busctl epoch before + radio + devices + connections + busctl epoch after) into 1 call.
+        const script = [
+            "if ! command -v busctl >/dev/null 2>&1 || ! command -v nmcli >/dev/null 2>&1; then echo __LME_MISSING_TOOLS__ >&2; exit 127; fi",
+            "sep=$(printf '\\036LME_NET_PART\\036')",
+            "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId || exit $?",
+            "printf '%s' \"$sep\"",
+            "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.freedesktop.NetworkManager || exit $?",
+            "printf '%s' \"$sep\"",
+            "nmcli -t -f WIFI-HW,WIFI general || exit $?",
+            "printf '%s' \"$sep\"",
+            "nmcli -t -m multiline -f \"$1\" device show || exit $?",
+            "printf '%s' \"$sep\"",
+            "nmcli -t -f \"$2\" connection show || exit $?",
+            "printf '%s' \"$sep\"",
+            "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId || exit $?",
+            "printf '%s' \"$sep\"",
+            "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.freedesktop.NetworkManager || exit $?"
+        ].join("\n");
+        readBatch(deadline, ["sh", "-c", script, "_", NetworkModel.DEVICE_FIELDS, NetworkModel.LIST_FIELDS], raw => {
+            const parts = String(raw || "").split(batchSep);
+            if (parts.length < 7) return fail(NetworkModel.safeError("Incomplete network inspection output"));
+            let server, rows, ids;
+            try {
+                server = NetworkPlans.epochId(NetworkPlans.busIdentity(parts[0]), NetworkPlans.busIdentity(parts[1]));
+                rows = NetworkModel.connections(parts[4]);
+                ids = NetworkModel.candidates(rows);
+            } catch (error) {
+                return fail(String(error));
+            }
+            const radio = parts[2];
+            const deviceRaw = parts[3];
+            if (!ids.length) {
+                let second;
+                try {
+                    second = NetworkPlans.epochId(NetworkPlans.busIdentity(parts[5]), NetworkPlans.busIdentity(parts[6]));
+                } catch (error) {
+                    return fail(String(error));
+                }
+                return finalizeModel(server, second, deviceRaw, rows, "", radio, ok, fail);
+            }
+            // Stage 2 batches profile details + trailing epoch check into 1 call (2 calls total).
+            const stage2 = [
+                "sep=$(printf '\\036LME_NET_PART\\036')",
+                "fields=\"$1\"; shift",
+                "nmcli -t -m multiline -f \"$fields\" connection show \"$@\" || exit $?",
+                "printf '%s' \"$sep\"",
+                "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId || exit $?",
+                "printf '%s' \"$sep\"",
+                "busctl --system --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.freedesktop.NetworkManager || exit $?"
+            ].join("\n");
+            const argv2 = ["sh", "-c", stage2, "_", NetworkModel.PROFILE_FIELDS.join(",")];
+            for (const id of ids) { argv2.push("uuid"); argv2.push(id); }
+            readBatch(deadline, argv2, raw2 => {
+                const p2 = String(raw2 || "").split(batchSep);
+                if (p2.length < 3) return fail(NetworkModel.safeError("Incomplete network profile output"));
+                let second;
+                try {
+                    second = NetworkPlans.epochId(NetworkPlans.busIdentity(p2[1]), NetworkPlans.busIdentity(p2[2]));
+                } catch (error) {
+                    return fail(String(error));
+                }
+                finalizeModel(server, second, deviceRaw, rows, p2[0], radio, ok, fail);
             }, fail);
         }, fail);
     }
 
-    function listConnections(deadline, server, deviceRaw, radio, ok, fail) {
-        command(deadline, ["nmcli", "-t", "-f", NetworkModel.LIST_FIELDS, "connection", "show"], false, listing => {
-            let rows, ids;
-            try { rows = NetworkModel.connections(listing); ids = NetworkModel.candidates(rows); }
-            catch (error) { return fail(String(error)); }
-            if (!ids.length) return buildModel(deadline, server, deviceRaw, rows, "", radio, ok, fail);
-            const argv = ["nmcli", "-t", "-m", "multiline", "-f", NetworkModel.PROFILE_FIELDS.join(","), "connection", "show"];
-            for (const id of ids) { argv.push("uuid"); argv.push(id); }
-            command(deadline, argv, false, detailRaw => buildModel(deadline, server, deviceRaw, rows, detailRaw, radio, ok, fail), fail);
-        }, fail);
-    }
-
-    function buildModel(deadline, server, deviceRaw, rows, detailRaw, radio, ok, fail) {
+    function finalizeModel(server, second, deviceRaw, rows, detailRaw, radio, ok, fail) {
         let model;
         try { model = NetworkModel.inventory(server, deviceRaw, rows, detailRaw, radio); }
         catch (error) { return fail(String(error)); }
-        epoch(deadline, second => {
-            if (second !== server) return fail("NetworkManager changed during inspection; refresh");
-            model.checkedAt = Date.now();
-            ok(model);
-        }, fail);
+        if (second !== server) return fail("NetworkManager changed during inspection; refresh");
+        model.checkedAt = Date.now();
+        ok(model);
     }
 
     // Inspect: refresh, the hotspot warning plan, and the

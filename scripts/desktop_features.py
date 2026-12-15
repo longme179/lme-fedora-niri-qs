@@ -3,62 +3,120 @@ Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: 
 """
 from __future__ import annotations
 
-import ast
+from functools import lru_cache
 import json
 import math
 import operator
 from pathlib import Path
 import re
 
-MOTION_DOCUMENT = json.loads((Path(__file__).resolve().parents[1] / 'config/motion-presets.json').read_text())
-MOTION_PRESETS = MOTION_DOCUMENT['presets']
-MOTION_PRESET_IDS = tuple(p['id'] for p in MOTION_PRESETS)
-MOTION_DEFAULTS = {"springMotion": True, "shapeMorph": True, "animatedTabs": True, "pointerRipple": True, "mediaWave": True, "mediaShapes": True, "motionPreset": MOTION_DOCUMENT['default'], "motionSpeed": 1.0, "motionBounce": .35}
-THEME_SCHEMA = json.loads((Path(__file__).resolve().parents[1] / 'config/theme-tokens.json').read_text())
+_ROOT = Path(__file__).resolve().parents[1]
+
 THEME_DEFAULTS = {"themeOverrides": {}, "fontOverrides": {}, "fontSize": 14, "barFontSize": 13, "notificationTitleSize": 14, "notificationBodySize": 13, "activityCompactMaxWidth": 300, "activityPopupMaxWidth": 460, "activityPopupMaxHeight": 0}
-PALETTE_DOCUMENT = json.loads((Path(__file__).resolve().parents[1] / 'config/palettes.json').read_text())
-PALETTE_CATALOG = PALETTE_DOCUMENT['palettes']
-PALETTE_IDS = {p['id'] for p in PALETTE_CATALOG}
-PALETTE_SCHEMES = tuple(PALETTE_DOCUMENT['schemes'])
 PALETTE_DEFAULTS = {"paletteSource": "dracula", "palettePreset": "lme-dracula", "paletteScheme": "tonal-spot", "paletteMode": "dark", "paletteContrast": 0.0, "wallpaperPalette": {}, "wallpaperPaletteAuto": False, "paletteSinkKitty": False, "paletteSinkKittyInclude": False}
-from settings_schema import appearance_keys
-APPEARANCE_KEYS = appearance_keys()
-DRACULA_PROFILE = {"name": "Dracula", "accent": "#9580ff", "opacity": .90,
-                   "density": "comfortable", "animations": True, **MOTION_DEFAULTS, **THEME_DEFAULTS, **PALETTE_DEFAULTS}
-CONTROL_CATALOG = json.loads((Path(__file__).resolve().parents[1] / 'config/control-grid.json').read_text())
-CONTROL_TILES = CONTROL_CATALOG['tiles']
-CONTROL_MODULES = tuple(item['id'] for item in [*CONTROL_CATALOG['cards'], *CONTROL_TILES])
-DEFAULT_CONTROL_LAYOUT = [{'id': item['id'], 'enabled': True, 'size': item.get('size', 'full' if item.get('cols', 0) >= 4 else 'half')}
-                          for item in [*CONTROL_CATALOG['cards'], *CONTROL_TILES]]
-CONTROL_SPANS = {tile['id']: tile['cols'] for tile in CONTROL_TILES}
-DEFAULT_CONTROL_GRID = {'columns': 4, 'rows': max(8, 1 + max(tile['row'] for tile in CONTROL_TILES)), 'tiles': [{key: tile[key] for key in ('id', 'col', 'row')} for tile in CONTROL_TILES]}
 LEGACY_CONTROL_MODULES = {'weather', 'charging', 'wifi', 'bluetooth', 'microphone', 'dnd', 'stayAwake', 'motion', 'nightLight',
                           'sliders', 'powerProfile', 'media', 'resources', 'capture', 'overview'}
-LEGACY_GRID_IDS = set(CONTROL_SPANS) - {'volume', 'micLevel', 'brightness', 'powerProfile', 'settings', 'power', 'batterySaver', 'equalizer', 'wallpaper'}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
 
 
-ALLOWED={k for group in THEME_SCHEMA['colors'] for k in group['tokens']} | {'accent'}
+@lru_cache(maxsize=1)
+def _motion_doc():
+    return json.loads((_ROOT / 'config/motion-presets.json').read_text())
+
+
+@lru_cache(maxsize=1)
+def _motion_defaults():
+    return {"springMotion": True, "shapeMorph": True, "animatedTabs": True, "pointerRipple": True, "mediaWave": True, "mediaShapes": True, "motionPreset": _motion_doc()['default'], "motionSpeed": 1.0, "motionBounce": .35}
+
+
+@lru_cache(maxsize=1)
+def _theme_schema():
+    return json.loads((_ROOT / 'config/theme-tokens.json').read_text())
+
+
+@lru_cache(maxsize=1)
+def _palette_doc():
+    return json.loads((_ROOT / 'config/palettes.json').read_text())
+
+
+@lru_cache(maxsize=1)
+def _appearance_keys():
+    from settings_schema import appearance_keys
+    return appearance_keys()
+
+
+@lru_cache(maxsize=1)
+def _dracula_profile():
+    return {"name": "Dracula", "accent": "#9580ff", "opacity": .90,
+            "density": "comfortable", "animations": True, **_motion_defaults(), **THEME_DEFAULTS, **PALETTE_DEFAULTS}
+
+
+@lru_cache(maxsize=1)
+def _control_catalog():
+    return json.loads((_ROOT / 'config/control-grid.json').read_text())
+
+
+@lru_cache(maxsize=1)
+def _control_meta():
+    cat = _control_catalog()
+    tiles = cat['tiles']
+    modules = tuple(item['id'] for item in [*cat['cards'], *tiles])
+    default_layout = [{'id': item['id'], 'enabled': True, 'size': item.get('size', 'full' if item.get('cols', 0) >= 4 else 'half')}
+                      for item in [*cat['cards'], *tiles]]
+    spans = {tile['id']: tile['cols'] for tile in tiles}
+    default_grid = {'columns': 4, 'rows': max(8, 1 + max(tile['row'] for tile in tiles)), 'tiles': [{key: tile[key] for key in ('id', 'col', 'row')} for tile in tiles]}
+    legacy_grid_ids = set(spans) - {'volume', 'micLevel', 'brightness', 'powerProfile', 'settings', 'power', 'batterySaver', 'equalizer', 'wallpaper'}
+    return tiles, modules, default_layout, spans, default_grid, legacy_grid_ids
+
+
+@lru_cache(maxsize=1)
+def _allowed_palette_keys():
+    return {k for group in _theme_schema()['colors'] for k in group['tokens']} | {'accent'}
+
+
+def __getattr__(name: str):
+    if name == 'MOTION_DOCUMENT': return _motion_doc()
+    if name == 'MOTION_PRESETS': return _motion_doc()['presets']
+    if name == 'MOTION_PRESET_IDS': return tuple(p['id'] for p in _motion_doc()['presets'])
+    if name == 'MOTION_DEFAULTS': return _motion_defaults()
+    if name == 'THEME_SCHEMA': return _theme_schema()
+    if name == 'PALETTE_DOCUMENT': return _palette_doc()
+    if name == 'PALETTE_CATALOG': return _palette_doc()['palettes']
+    if name == 'PALETTE_IDS': return {p['id'] for p in _palette_doc()['palettes']}
+    if name == 'PALETTE_SCHEMES': return tuple(_palette_doc()['schemes'])
+    if name == 'APPEARANCE_KEYS': return _appearance_keys()
+    if name == 'DRACULA_PROFILE': return _dracula_profile()
+    if name == 'CONTROL_CATALOG': return _control_catalog()
+    if name == 'CONTROL_TILES': return _control_meta()[0]
+    if name == 'CONTROL_MODULES': return _control_meta()[1]
+    if name == 'DEFAULT_CONTROL_LAYOUT': return _control_meta()[2]
+    if name == 'CONTROL_SPANS': return _control_meta()[3]
+    if name == 'DEFAULT_CONTROL_GRID': return _control_meta()[4]
+    if name == 'LEGACY_GRID_IDS': return _control_meta()[5]
+    if name == 'ALLOWED': return _allowed_palette_keys()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def validate_palette(value):
-    if not isinstance(value,dict) or not set(value)<=ALLOWED or not all(isinstance(c,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',c) for c in value.values()):
+    if not isinstance(value,dict) or not set(value)<=_allowed_palette_keys() or not all(isinstance(c,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',c) for c in value.values()):
         raise ValueError('Invalid wallpaper palette')
     return {k:c.lower() for k,c in value.items()}
 
 
 def appearance_profile(value, validate):
-    if not isinstance(value, dict) or set(value) - {"name", "connectedPopups", *APPEARANCE_KEYS} or not {"name", "accent", "opacity", "density", "animations"} <= set(value):
+    keys = _appearance_keys()
+    if not isinstance(value, dict) or set(value) - {"name", "connectedPopups", *keys} or not {"name", "accent", "opacity", "density", "animations"} <= set(value):
         raise ValueError("Invalid appearance profile")
     name = value["name"]
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40 or any(ord(c) < 32 for c in name):
         raise ValueError("Use a profile name between 1 and 40 characters")
-    defaults = {**MOTION_DEFAULTS, **THEME_DEFAULTS, **PALETTE_DEFAULTS}
-    return {"name": name.strip(), **{key: validate(key, value.get(key, defaults.get(key))) for key in APPEARANCE_KEYS}}
+    defaults = {**_motion_defaults(), **THEME_DEFAULTS, **PALETTE_DEFAULTS}
+    return {"name": name.strip(), **{key: validate(key, value.get(key, defaults.get(key))) for key in keys}}
 
 
 def theme_overrides(value, fonts=False):
-    keys = {item['key'] for item in THEME_SCHEMA['fonts']} if fonts else {key for group in THEME_SCHEMA['colors'] for key in group['tokens']}
+    schema = _theme_schema()
+    keys = {item['key'] for item in schema['fonts']} if fonts else {key for group in schema['colors'] for key in group['tokens']}
     if not isinstance(value, dict) or set(value) - keys: raise ValueError('Unknown theme element')
     result = {}
     for key, item in value.items():
@@ -105,16 +163,17 @@ def bar_island_styles(value):
 
 
 def control_layout(value):
-    if not isinstance(value, list) or len(value) > len(CONTROL_MODULES):
+    modules = _control_meta()[1]
+    if not isinstance(value, list) or len(value) > len(modules):
         raise ValueError("The layout must include every control module exactly once")
     result, seen = [], set()
     for item in value:
         if (not isinstance(item, dict) or set(item) != {'id', 'enabled', 'size'}
-                or not isinstance(item['id'], str) or item['id'] not in {*CONTROL_MODULES, 'sliders'} or item['id'] in seen
+                or not isinstance(item['id'], str) or item['id'] not in {*modules, 'sliders'} or item['id'] in seen
                 or type(item['enabled']) is not bool or item['size'] not in ('half', 'full')):
             raise ValueError('Invalid control module')
         seen.add(item['id']); result.append(dict(item))
-    if seen in (set(CONTROL_MODULES) - {'nightLight'}, set(CONTROL_MODULES) - {'nightLight', 'batterySaver'}, LEGACY_CONTROL_MODULES - {'nightLight'}):
+    if seen in (set(modules) - {'nightLight'}, set(modules) - {'nightLight', 'batterySaver'}, LEGACY_CONTROL_MODULES - {'nightLight'}):
         result.append({'id': 'nightLight', 'enabled': True, 'size': 'half'}); seen.add('nightLight')
     if seen == LEGACY_CONTROL_MODULES:
         actions_enabled = next(item['enabled'] for item in result if item['id'] == 'capture')
@@ -123,31 +182,32 @@ def control_layout(value):
             ids = ('volume', 'micLevel', 'brightness') if item['id'] == 'sliders' else ('capture', 'captureScreen', 'captureArea', 'captureWindow') if item['id'] == 'capture' else (item['id'],)
             migrated.extend({**item, 'id': id} for id in ids)
         result = [*migrated, {'id': 'settings', 'enabled': actions_enabled, 'size': 'half'}, {'id': 'power', 'enabled': actions_enabled, 'size': 'half'}]
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'batterySaver'}:
+    if {item['id'] for item in result} == set(modules) - {'batterySaver'}:
         result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'equalizer'}:
+    if {item['id'] for item in result} == set(modules) - {'equalizer'}:
         result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'batterySaver', 'equalizer'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'wallpaper'}:
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'batterySaver', 'wallpaper'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'equalizer', 'wallpaper'}:
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(CONTROL_MODULES) - {'batterySaver', 'equalizer', 'wallpaper'}:
+    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'equalizer'}:
         result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
         result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
+    if {item['id'] for item in result} == set(modules) - {'wallpaper'}:
         result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} != set(CONTROL_MODULES):
+    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'wallpaper'}:
+        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
+        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
+    if {item['id'] for item in result} == set(modules) - {'equalizer', 'wallpaper'}:
+        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
+        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
+    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'equalizer', 'wallpaper'}:
+        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
+        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
+        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
+    if {item['id'] for item in result} != set(modules):
         raise ValueError('The layout must include every control module exactly once')
     return result
 
 
 def control_grid(value):
+    tiles, _, _, spans, _, legacy_grid_ids = _control_meta()
     if (not isinstance(value, dict) or set(value) != {'columns', 'rows', 'tiles'}
             or type(value['columns']) is not int or value['columns'] not in (4, 8)
             or type(value['rows']) is not int or not 4 <= value['rows'] <= 32):
@@ -156,17 +216,17 @@ def control_grid(value):
     occupied, seen, result = set(), set(), []
     for tile in value['tiles']:
         if (not isinstance(tile, dict) or set(tile) != {'id', 'col', 'row'}
-                or not isinstance(tile['id'], str) or tile['id'] not in CONTROL_SPANS or tile['id'] in seen
+                or not isinstance(tile['id'], str) or tile['id'] not in spans or tile['id'] in seen
                 or type(tile['col']) is not int or type(tile['row']) is not int
-                or not 0 <= tile['col'] <= value['columns'] - CONTROL_SPANS[tile['id']] or not 0 <= tile['row'] < value['rows']):
+                or not 0 <= tile['col'] <= value['columns'] - spans[tile['id']] or not 0 <= tile['row'] < value['rows']):
             raise ValueError('Quick controls must fit within the canvas')
-        cells = {(tile['row'], col) for col in range(tile['col'], tile['col'] + CONTROL_SPANS[tile['id']])}
+        cells = {(tile['row'], col) for col in range(tile['col'], tile['col'] + spans[tile['id']])}
         if occupied & cells: raise ValueError('Quick controls cannot overlap')
         occupied |= cells; seen.add(tile['id']); result.append(dict(tile))
-    if seen not in (set(CONTROL_SPANS), set(CONTROL_SPANS) - {'batterySaver'}, LEGACY_GRID_IDS): raise ValueError('Include every quick control exactly once')
+    if seen not in (set(spans), set(spans) - {'batterySaver'}, legacy_grid_ids): raise ValueError('Include every quick control exactly once')
     rows = value['rows']
     # Add new controls in vacant cells, growing downward without shifting saved positions.
-    for tile in CONTROL_TILES:
+    for tile in tiles:
         if tile['id'] in seen: continue
         placed = False
         while not placed:
@@ -190,19 +250,24 @@ def wallpaper_library(raw):
         raise ValueError("Wallpaper folder does not exist")
     entries, visited, truncated = [], 0, False
     # Do not follow directory symlinks or traverse an unbounded home tree.
+    from urllib.parse import quote
     for path in directory.rglob("*"):
         visited += 1
         if visited > 10000 or len(entries) >= 500:
             truncated = True
             break
-        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES and path.resolve().is_relative_to(directory):
-            entries.append({"path": str(path.resolve()), "name": path.name, "url": path.resolve().as_uri()})
+        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
+            resolved = path.resolve()
+            if resolved.is_relative_to(directory):
+                entries.append({"path": str(resolved), "name": path.name, "url": "file://" + quote(str(resolved), safe="/:@")})
     entries.sort(key=lambda item: (item["name"].casefold(), item["path"]))
     return {"entries": entries, "folder": str(directory), "truncated": truncated, "error": ""}
 
 
 def calculate(raw):
     """Arithmetic only: no eval, calls, attributes or unbounded exponents."""
+    import ast
+
     if not isinstance(raw, str) or not 1 <= len(raw) <= 160:
         raise ValueError("Enter a short arithmetic expression")
     try:

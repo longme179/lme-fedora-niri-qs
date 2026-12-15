@@ -64,17 +64,37 @@ def fragment_documents(root, fallback=False):
         return result
 
 
+@lru_cache(maxsize=4)
+def _cached_fragment_documents(root, fallback=False):
+    return tuple(fragment_documents(root, fallback=fallback))
+
+
 @lru_cache(maxsize=1)
 def metadata():
     legacy = json.loads((ROOT/'config/preferences-legacy.json').read_text(encoding='utf-8'), object_pairs_hook=pairs, parse_constant=nonfinite)
-    fragments = [d.get('preferences',{}) for d in fragment_documents(ROOT)]
+    fragments = [d.get('preferences',{}) for d in _cached_fragment_documents(ROOT)]
     if set(legacy['order']) - set(legacy['preferences']) - {key for f in fragments for key in f}:
-        fragments = [d.get('preferences',{}) for d in fragment_documents(ROOT, fallback=True)]
+        fragments = [d.get('preferences',{}) for d in _cached_fragment_documents(ROOT, fallback=True)]
     # New declared keys append; the original inventory preserves existing write/default order.
     order = list(legacy['order'])
     for fragment in fragments:
         order.extend(key for key in fragment if key not in order)
     return assemble(dict(legacy,order=order),fragments), tuple(legacy['appearanceOrder']), frozenset(legacy['preferences'])
+
+
+@lru_cache(maxsize=1)
+def catalog_bar_and_gestures():
+    bars, gestures = set(), set()
+    for doc in _cached_fragment_documents(ROOT):
+        if not isinstance(doc, dict):
+            continue
+        bar = doc.get('bar')
+        if isinstance(bar, dict) and isinstance(bar.get('id'), str) and bar['id']:
+            bars.add(bar['id'])
+        gesture = doc.get('gesture')
+        if isinstance(gesture, dict) and isinstance(gesture.get('id'), str) and gesture['id']:
+            gestures.add(gesture['id'])
+    return frozenset(bars), frozenset(gestures)
 
 
 def portable_keys():
@@ -87,6 +107,7 @@ def appearance_keys():
     return tuple([key for key in order if key in keys] + [key for key in keys if key not in order])
 
 
+@lru_cache(maxsize=1)
 def bar_layout():
     source = (ROOT/'qml/bar/BarRegistry.qml').read_text()
     value = re.search(r'property var defaults:\s*\((\{.*?\})\)',source).group(1)
@@ -96,10 +117,27 @@ def bar_layout():
 class Schema:
     """Composition supplies named existing validators/resolvers; JSON never executes code."""
     def __init__(self, *, legacy_validator=None, validators=None, resolvers=None):
-        self.definitions,self._appearance,self.legacy_keys = metadata()
+        self._meta = None
         self._legacy = legacy_validator
         self._validators = dict(validators or {})
         self._resolvers = dict(resolvers or {})
+
+    def _ensure_meta(self):
+        if self._meta is None:
+            self._meta = metadata()
+        return self._meta
+
+    @property
+    def definitions(self):
+        return self._ensure_meta()[0]
+
+    @property
+    def _appearance(self):
+        return self._ensure_meta()[1]
+
+    @property
+    def legacy_keys(self):
+        return self._ensure_meta()[2]
 
     def defaults(self, context=None):
         # The worker needs only its fragment and never imports the desktop backend.

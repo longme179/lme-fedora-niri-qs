@@ -47,7 +47,16 @@ SettingsCard {
         return blurSnippetApplied ? "applied (niri blur snippet saved)" : "pending (save snippet)";
     }
     function save(key, value) { ShellState.run("setting", {key:"liquidGlass", token:key, value:value}); }
-    function applyMaterialPreset(name) { materialPreset = name; const values = materialPresetValues[name]; for (const key in values) root.save(key, values[key]); }
+    function applyMaterialPreset(name) {
+        const values = materialPresetValues[name];
+        if (!values) return;
+        materialPreset = name;
+        const g = Theme.glass || {};
+        const next = Object.assign({}, values);
+        if (g.passes !== undefined) next.passes = g.passes;
+        if (g.offset !== undefined) next.offset = g.offset;
+        ShellState.run("setting", {key: "liquidGlass", value: next});
+    }
 
     FileView {
         id: blurSnippetFile

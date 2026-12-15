@@ -7,6 +7,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import "Calculator.js" as Calculator
 
 QtObject {
     id: root
@@ -64,6 +65,16 @@ QtObject {
 
     function perform(action, request, done, context) {
         const payload = Object.assign({}, request || {});
+        if (action === "calculate" && !runner) {
+            const query = payload.query;
+            const evaluated = Calculator.evaluate(query);
+            if (evaluated.ok) {
+                if (done) done(true, evaluated.value, {query: query});
+                return;
+            }
+            if (done) done(false, evaluated.error || "Invalid expression", {query: query});
+            return;
+        }
         if (action === "launchpadRun" && payload.id !== undefined) {
             const nextJobs = Object.assign({}, root.launchpadJobs || {});
             nextJobs[String(payload.id)] = {running: true, log: ""};

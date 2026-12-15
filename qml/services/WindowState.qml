@@ -1,28 +1,23 @@
 // Role: WindowState.qml (shared layer) — compositor window/workspace actions (Q4 session
 // families; plan §5 Q4 family 5).
-// REL: NiriIpc + CommandRunner – the four live handlers: focusWindow and
-// nativeOverview as one-shot `niri msg action` argv (command_runner.py's timeout/output
-// contract through CommandRunner), moveWindow and workspace through NiriIpc's action
-// round-trip with validation — moveWindow refreshes before checking,
-// workspace checks the merged lists first and refreshes only on a miss. `launch`
+// REL: NiriIpc – all four live handlers (focusWindow, nativeOverview, moveWindow, workspace)
+// route directly over NiriIpc's Unix socket (avoiding `niri msg` subprocess forks). `launch`
 // routes through LauncherState; `fileOpen` routes through FileSearchState.
 // Identifier validation requires a non-negative numeric ID.
 // INVARIANT: every dispatch settles exactly once through done(ok, message) with the
-// backend's exact strings; the actions queue through the shared runners (no busy gate —
-// the backend serialized them the same way, so rapid workspace switches never block).
+// backend's exact strings; requests serialize through NiriIpc's queue (no busy gate —
+// rapid workspace/window switches never block).
 pragma Singleton
 import QtQuick
 
 QtObject {
     id: root
 
-    property CommandRunner tools: CommandRunner { id: runner }
-
     readonly property var handledActions: ["focusWindow", "moveWindow", "nativeOverview", "workspace"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (a missing niri binary or
-    // NIRI_SOCKET surfaces through CommandRunner/NiriIpc's exact strings), so real sessions
-    // always route here; fixture modes never reach the router.
+    // The service produces the backend's canonical errors itself (missing NIRI_SOCKET
+    // surfaces through NiriIpc's exact string), so real sessions always route here;
+    // fixture modes never reach the router.
     function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
@@ -43,14 +38,14 @@ QtObject {
     }
 
     function focus(request, done) {
-        const id = identifier(request && request.id);
-        runner.dispatch("niri", ["niri", "msg", "action", "focus-window", "--id", id], 3000, 16777216,
-            (ok, text, error) => done(ok, ok ? "Window focused" : error));
+        const id = Number(identifier(request && request.id));
+        NiriIpc.act({FocusWindow: {id: id}},
+            (ok, error) => done(ok, ok ? "Window focused" : error));
     }
 
     function overview(done) {
-        runner.dispatch("niri", ["niri", "msg", "action", "toggle-overview"], 3000, 16777216,
-            (ok, text, error) => done(ok, ok ? "Native overview toggled" : error));
+        NiriIpc.act({ToggleOverview: {}},
+            (ok, error) => done(ok, ok ? "Native overview toggled" : error));
     }
 
     function move(request, done) {

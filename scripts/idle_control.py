@@ -19,7 +19,6 @@ decision inside that window.
 `resume` is the after-resume hook: power the displays back on and refocus the lock
 input (niri drops lock-surface focus after resume).
 """
-import argparse
 import ctypes
 import fcntl
 import json
@@ -368,6 +367,7 @@ def resume():
 
 
 def main():
+    import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['lock', 'sleep', 'prepare-sleep', 'resume', 'client', 'probe'])
     parser.add_argument('--parent', type=int)

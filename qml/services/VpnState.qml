@@ -24,6 +24,11 @@ QtObject {
     property var pendingRefreshCallbacks: []
     property string _lastAppSyncSig: ""
     property bool _autoReconcileBusy: false
+    property bool _staticProbed: false
+    property var _cachedPlugins: []
+    property bool _hasTailscale: false
+    property bool _hasMullvad: false
+    property bool _hasOpenvpn3: false
 
     signal presetsMerged(var items)
 
@@ -72,16 +77,31 @@ QtObject {
         return handles(action);
     }
 
+    function isRelevantNmMonitorLine(line) {
+        const text = String(line || "").trim().toLowerCase();
+        if (!text) return false;
+        if (text.indexOf("vpn") >= 0 || text.indexOf("wireguard") >= 0
+                || text.indexOf("tailscale") >= 0 || text.indexOf("mullvad") >= 0
+                || text.indexOf("primary connection") >= 0
+                || /(?:^|[\s:'"])(?:wg|tun|tap)[a-z0-9_.-]*/.test(text)) {
+            return true;
+        }
+        const profiles = section && Array.isArray(section.profiles) ? section.profiles : [];
+        for (let i = 0; i < profiles.length; i++) {
+            const p = profiles[i];
+            if (!p) continue;
+            if (p.name && text.indexOf(String(p.name).toLowerCase()) >= 0) return true;
+            if (p.interface && text.indexOf(String(p.interface).toLowerCase() + ":") >= 0) return true;
+        }
+        return false;
+    }
+
     property Process nmMonitor: Process {
         command: ["nmcli", "monitor"]
         running: root.initialized && !root.demo && !root.settingsApp && !nmMonitorRestart.running
         stdout: SplitParser {
             onRead: line => {
-                const text = String(line || "").trim().toLowerCase();
-                if (!text) return;
-                if (text.indexOf("connected") >= 0 || text.indexOf("disconnected") >= 0
-                        || text.indexOf("unavailable") >= 0 || text.indexOf("using connection") >= 0
-                        || text.indexOf("vpn") >= 0) {
+                if (root.isRelevantNmMonitorLine(line)) {
                     refreshDebounce.restart();
                 }
             }
@@ -665,47 +685,53 @@ QtObject {
             error: ""
         };
 
-        const listFields = "UUID,TYPE,NAME,DEVICE,STATE,ACTIVE-PATH,SLAVE";
-        const detailFields = "connection.uuid,connection.id,connection.interface-name,connection.autoconnect,vpn.service-type,ipv4.method,ipv4.never-default,ipv4.routes,ipv4.dns,ipv4.dns-search,ipv4.dns-priority,ipv6.method,ipv6.never-default,IP4.ADDRESS,IP4.DNS";
+        const argv = ["python3", Quickshell.shellPath("scripts/vpn_control.py"), "snapshot"];
+        if (!root._staticProbed) {
+            argv.push("--include-static");
+        } else {
+            const provs = [];
+            if (root._hasTailscale) provs.push("tailscale");
+            if (root._hasMullvad) provs.push("mullvad");
+            if (root._hasOpenvpn3) provs.push("openvpn3");
+            if (provs.length) {
+                argv.push("--providers");
+                argv.push(provs.join(","));
+            }
+        }
 
-        runner.dispatch("nmcli", ["nmcli", "-t", "-f", listFields, "connection", "show"], 4000, 524288, (ok, rawList, err) => {
-            if (!ok) {
-                state.error = err || "nmcli unavailable";
+        runner.dispatch("python3", argv, 6000, 1048576, (ok, rawJson, err) => {
+            if (!ok || !rawJson) {
+                state.error = err || "VPN snapshot failed";
                 finishRefresh(state);
                 return;
             }
-            let candidates = [];
+            let snap = null;
             try {
-                const parsedQuick = VpnModel.parseNmProfiles(rawList, "");
-                candidates = parsedQuick.map(p => p.uuid);
+                snap = JSON.parse(String(rawJson));
             } catch (_) {
-                candidates = [];
+                state.error = "Invalid VPN snapshot response";
+                finishRefresh(state);
+                return;
             }
-
-            function afterDetails(rawDetails) {
-                state.profiles = VpnModel.parseNmProfiles(rawList, rawDetails);
-                readDevicesAndResolvectl(state);
+            if (snap.uid && Number(snap.uid) > 0 && root.userUid === 0) {
+                root.userUid = Number(snap.uid);
             }
-
-            if (!candidates.length) {
-                afterDetails("");
-            } else {
-                const argv = ["nmcli", "-t", "-m", "multiline", "-f", detailFields, "connection", "show"];
-                for (let i = 0; i < candidates.length; i++) {
-                    argv.push("uuid");
-                    argv.push(candidates[i]);
-                }
-                runner.dispatch("nmcli", argv, 4000, 524288, (okDet, rawDet) => {
-                    afterDetails(okDet ? rawDet : "");
-                });
+            if (!root._staticProbed && Array.isArray(snap.plugins)) {
+                root._cachedPlugins = snap.plugins;
+                root._hasTailscale = !!snap.hasTailscale;
+                root._hasMullvad = !!snap.hasMullvad;
+                root._hasOpenvpn3 = !!snap.hasOpenvpn3;
+                root._staticProbed = true;
             }
-        });
-    }
-
-    function readDevicesAndResolvectl(state) {
-        runner.dispatch("nmcli", ["nmcli", "-t", "-m", "multiline", "-f", "GENERAL.DEVICE,IP4.ADDRESS,IP6.ADDRESS", "device", "show"], 3000, 262144, (okDev, rawDev) => {
-            if (okDev && rawDev) state.deviceIps = parseDeviceIps(rawDev);
-            const activeIfaces = [];
+            state.plugins = root._cachedPlugins;
+            state.helperStatus = (snap.helperStatus && typeof snap.helperStatus === "object") ? snap.helperStatus : {};
+            if (snap.ok === false) {
+                state.error = snap.error || "nmcli unavailable";
+                finishRefresh(state);
+                return;
+            }
+            state.profiles = VpnModel.parseNmProfiles(snap.rawList || "", snap.rawDetails || "");
+            state.deviceIps = parseDeviceIps(snap.rawDev || "");
             const used = {};
             for (let i = 0; i < state.profiles.length; i++) {
                 const p = state.profiles[i];
@@ -714,15 +740,20 @@ QtObject {
                 if (resolved) {
                     p.interface = resolved;
                     used[resolved] = true;
-                    if (VpnModel.IFACE_RE.test(resolved) && activeIfaces.indexOf(resolved) < 0) {
-                        activeIfaces.push(resolved);
-                    }
                 }
             }
-            runner.dispatch("resolvectl", ["resolvectl", "status"], 3000, 262144, (okRes, rawRes) => {
-                if (okRes && rawRes) state.resolvectl = VpnModel.parseResolvectlDns(rawRes);
-                readSysfsForInterfaces(state, activeIfaces, 0, () => readPluginsAndProviders(state));
-            });
+            if (snap.rawResolvectl) state.resolvectl = VpnModel.parseResolvectlDns(snap.rawResolvectl);
+            state.sysfsStats = (snap.sysfsStats && typeof snap.sysfsStats === "object") ? snap.sysfsStats : {};
+            state.tailscale = root._hasTailscale && snap.tailscaleRaw
+                ? VpnModel.parseTailscaleStatus(snap.tailscaleRaw)
+                : VpnModel.parseTailscaleStatus("");
+            state.mullvad = root._hasMullvad && snap.mullvadRaw
+                ? VpnModel.parseOptionalCliStatus("mullvad", snap.mullvadRaw)
+                : VpnModel.parseOptionalCliStatus("mullvad", "");
+            state.openvpn3 = root._hasOpenvpn3 && snap.openvpn3Raw
+                ? VpnModel.parseOptionalCliStatus("openvpn3", snap.openvpn3Raw)
+                : VpnModel.parseOptionalCliStatus("openvpn3", "");
+            finishRefresh(state);
         });
     }
 
@@ -751,90 +782,6 @@ QtObject {
             }
         }
         return out;
-    }
-
-    function readSysfsForInterfaces(state, ifaces, index, done) {
-        if (index >= ifaces.length) { done(); return; }
-        const iface = ifaces[index];
-        runner.dispatch("cat", ["cat", "/sys/class/net/" + iface + "/statistics/rx_bytes", "/sys/class/net/" + iface + "/statistics/tx_bytes"], 1500, 4096, (ok, out) => {
-            if (ok && out) {
-                const parts = String(out).trim().split(/\s+/);
-                state.sysfsStats[iface] = VpnModel.parseSysfsBytes(parts[0] || "0", parts[1] || "0");
-            }
-            readSysfsForInterfaces(state, ifaces, index + 1, done);
-        });
-    }
-
-    function readPluginsAndProviders(state) {
-        function nextAfterUid() {
-            runner.dispatch("ls", ["ls", "-1", "/usr/lib/NetworkManager/VPN/"], 1500, 32768, (okPlg, rawPlg) => {
-                if (okPlg && rawPlg) {
-                    state.plugins = String(rawPlg).split(/\r\n|\n|\r/)
-                        .map(s => s.trim())
-                        .filter(s => s.length > 0 && s.endsWith(".name"))
-                        .map(s => s.replace(/^nm-/, "").replace(/-service\.name$/, ""));
-                }
-                runner.dispatch("sh", ["sh", "-c", "for b in tailscale mullvad openvpn3; do command -v \"$b\" >/dev/null 2>&1 && echo \"$b\"; done; true"], 1500, 4096, (okProbe, rawProbe) => {
-                    const bins = okProbe && rawProbe
-                        ? String(rawProbe).split(/\r\n|\n|\r/).map(s => s.trim()).filter(s => s.length > 0)
-                        : [];
-                    const hasTailscale = bins.indexOf("tailscale") >= 0;
-                    const hasMullvad = bins.indexOf("mullvad") >= 0;
-                    const hasOpenvpn3 = bins.indexOf("openvpn3") >= 0;
-
-                    function readHelperStatus() {
-                        runner.dispatch("python3", ["python3", Quickshell.shellPath("scripts/vpn_control.py"), "status"], 3000, 65536, (okHelper, rawHelper) => {
-                            if (okHelper && rawHelper) {
-                                try { state.helperStatus = JSON.parse(String(rawHelper)); } catch (_) {}
-                            }
-                            finishRefresh(state);
-                        });
-                    }
-                    function readOpenvpn3() {
-                        if (!hasOpenvpn3) {
-                            state.openvpn3 = VpnModel.parseOptionalCliStatus("openvpn3", "");
-                            readHelperStatus();
-                            return;
-                        }
-                        runner.dispatch("openvpn3", ["openvpn3", "sessions-list"], 2000, 32768, (okO3, rawO3) => {
-                            state.openvpn3 = okO3 ? VpnModel.parseOptionalCliStatus("openvpn3", rawO3) : VpnModel.parseOptionalCliStatus("openvpn3", "");
-                            readHelperStatus();
-                        });
-                    }
-                    function readMullvad() {
-                        if (!hasMullvad) {
-                            state.mullvad = VpnModel.parseOptionalCliStatus("mullvad", "");
-                            readOpenvpn3();
-                            return;
-                        }
-                        runner.dispatch("mullvad", ["mullvad", "status"], 2000, 32768, (okMv, rawMv) => {
-                            state.mullvad = okMv ? VpnModel.parseOptionalCliStatus("mullvad", rawMv) : VpnModel.parseOptionalCliStatus("mullvad", "");
-                            readOpenvpn3();
-                        });
-                    }
-                    if (!hasTailscale) {
-                        state.tailscale = VpnModel.parseTailscaleStatus("");
-                        readMullvad();
-                    } else {
-                        runner.dispatch("tailscale", ["tailscale", "status", "--json"], 2500, 524288, (okTs, rawTs) => {
-                            state.tailscale = okTs ? VpnModel.parseTailscaleStatus(rawTs) : VpnModel.parseTailscaleStatus("");
-                            readMullvad();
-                        });
-                    }
-                });
-            });
-        }
-        if (root.userUid === 0) {
-            runner.dispatch("id", ["id", "-u"], 1500, 1024, (okUid, rawUid) => {
-                if (okUid && rawUid) {
-                    const parsed = parseInt(String(rawUid).trim(), 10);
-                    if (!isNaN(parsed) && parsed > 0) root.userUid = parsed;
-                }
-                nextAfterUid();
-            });
-        } else {
-            nextAfterUid();
-        }
     }
 
     function finishRefresh(state) {

@@ -11,7 +11,6 @@ atomic os.replace semantics.
 # REL: scripts/storage.py; scripts/settings_schema.py; qml/services/StorageState.qml.
 from __future__ import annotations
 
-import argparse
 import copy
 from functools import lru_cache
 import json
@@ -20,42 +19,11 @@ import os
 from pathlib import Path
 import re
 import sys
-import tempfile
 import threading
 import time
-from typing import Any
 
 from command_runner import CommandError
-from desktop_features import (
-    DRACULA_PROFILE,
-    DEFAULT_CONTROL_LAYOUT,
-    DEFAULT_CONTROL_GRID,
-    MOTION_DEFAULTS,
-    MOTION_PRESET_IDS,
-    THEME_DEFAULTS,
-    PALETTE_DEFAULTS,
-    appearance_profile,
-    control_layout,
-    control_grid,
-    theme_overrides,
-    theme_token,
-    bar_corners,
-    bar_island_styles,
-    PALETTE_IDS,
-    PALETTE_SCHEMES,
-)
-from desktop_widgets import widgets as desktop_widgets, widget_patch, merge as merge_widgets
-from display_control import validate_layout
-from feature_catalog import CatalogError, catalog as feature_catalog
-from file_search import roots as search_roots
-from idle_control import DEFAULT_IDLE_PROFILES, validate_profiles
-from launchpad import entries as launchpad_entries
-from liquid_glass import DEFAULTS as GLASS_DEFAULTS, validate as validate_glass
-from settings_schema import Schema as PreferenceSchema
-from settings_transfer import document, RETIRED_PERSISTENCE
 from storage import acquire_exclusive, finite_number, fsync_directory, write_json
-from wallpaper import DEFAULTS as WALLPAPER_DEFAULTS, validate as validate_wallpaper
-from wallpaper_palette import validate_palette
 
 
 def clock_minutes(value: Any) -> int:
@@ -102,12 +70,9 @@ _CORRUPT_SETTINGS_MESSAGE = "settings.json could not be read; it was left unchan
 
 @lru_cache(maxsize=1)
 def _catalog_bar_and_gestures() -> tuple[frozenset[str], frozenset[str]]:
-    try:
-        data = feature_catalog()
-    except CatalogError:
-        return BASE_BAR_MODULES, frozenset()
-    ids = data.get("ids", {})
-    return BASE_BAR_MODULES | frozenset(ids.get("bar", ())), frozenset(ids.get("gesture", ()))
+    from settings_schema import catalog_bar_and_gestures
+    bars, gestures = catalog_bar_and_gestures()
+    return BASE_BAR_MODULES | bars, gestures
 
 
 def _vpn_profile_uuid(value: Any) -> str:
@@ -202,57 +167,146 @@ def _vpn_app_routes(value: Any) -> dict[str, dict[str, Any]]:
     return result
 
 
-PREFERENCE_SCHEMA = PreferenceSchema(
-    legacy_validator=lambda key, value: _validate_legacy_preference(key, value),
-    validators={
-        **{
-            key: lambda value, key=key: _validate_legacy_preference(key, value)
-            for key in (
-                "bluetoothAdapter", "lyricsMode", "weatherUnit", "osdPosition",
-                "osdLayout", "osdOutput", "nightLightMode", "nightLightStart",
-                "nightLightEnd", "idleProfiles", "niriConfigPath", "weatherLocation",
-            )
+def _search_roots(value: Any) -> Any:
+    from file_search import roots as search_roots
+    return search_roots(value)
+
+
+def _resolve_glass(_key: str) -> Any:
+    from liquid_glass import DEFAULTS as GLASS_DEFAULTS
+    return GLASS_DEFAULTS
+
+
+def _resolve_profiles(_key: str) -> Any:
+    from desktop_features import DRACULA_PROFILE
+    return [DRACULA_PROFILE]
+
+
+def _resolve_control_layout(_key: str) -> Any:
+    from desktop_features import DEFAULT_CONTROL_LAYOUT
+    return DEFAULT_CONTROL_LAYOUT
+
+
+def _resolve_control_grid(_key: str) -> Any:
+    from desktop_features import DEFAULT_CONTROL_GRID
+    return DEFAULT_CONTROL_GRID
+
+
+def _resolve_idle_profiles(_key: str) -> Any:
+    from idle_control import DEFAULT_IDLE_PROFILES
+    return DEFAULT_IDLE_PROFILES
+
+
+def _resolve_motion(key: str) -> Any:
+    from desktop_features import MOTION_DEFAULTS
+    return MOTION_DEFAULTS[key]
+
+
+def _resolve_theme(key: str) -> Any:
+    from desktop_features import THEME_DEFAULTS
+    return THEME_DEFAULTS[key]
+
+
+def _resolve_palette(key: str) -> Any:
+    from desktop_features import PALETTE_DEFAULTS
+    return PALETTE_DEFAULTS[key]
+
+
+def _resolve_wallpaper(key: str) -> Any:
+    from wallpaper import DEFAULTS as WALLPAPER_DEFAULTS
+    return WALLPAPER_DEFAULTS[key]
+
+
+@lru_cache(maxsize=1)
+def _preference_schema():
+    from settings_schema import Schema as PreferenceSchema
+    return PreferenceSchema(
+        legacy_validator=lambda key, value: _validate_legacy_preference(key, value),
+        validators={
+            **{
+                key: lambda value, key=key: _validate_legacy_preference(key, value)
+                for key in (
+                    "bluetoothAdapter", "lyricsMode", "weatherUnit", "osdPosition",
+                    "osdLayout", "osdOutput", "nightLightMode", "nightLightStart",
+                    "nightLightEnd", "idleProfiles", "niriConfigPath", "weatherLocation",
+                )
+            },
+            "fileSearchRoots": _search_roots,
+            "vpnProfileUuid": _vpn_profile_uuid,
+            "vpnKillSwitchMode": _vpn_kill_switch_mode,
+            "vpnSplitMode": _vpn_split_mode,
+            "vpnSplitApps": _vpn_split_apps,
+            "vpnCountryKey": _vpn_country_key,
+            "vpnCountryPresets": _vpn_country_presets,
+            "vpnAppRoutes": _vpn_app_routes,
         },
-        "fileSearchRoots": search_roots,
-        "vpnProfileUuid": _vpn_profile_uuid,
-        "vpnKillSwitchMode": _vpn_kill_switch_mode,
-        "vpnSplitMode": _vpn_split_mode,
-        "vpnSplitApps": _vpn_split_apps,
-        "vpnCountryKey": _vpn_country_key,
-        "vpnCountryPresets": _vpn_country_presets,
-        "vpnAppRoutes": _vpn_app_routes,
-    },
-    resolvers={
-        "glass": lambda key: GLASS_DEFAULTS,
-        "profiles": lambda key: [DRACULA_PROFILE],
-        "controlLayout": lambda key: DEFAULT_CONTROL_LAYOUT,
-        "controlGrid": lambda key: DEFAULT_CONTROL_GRID,
-        "idleProfiles": lambda key: DEFAULT_IDLE_PROFILES,
-        "motion": lambda key: MOTION_DEFAULTS[key],
-        "theme": lambda key: THEME_DEFAULTS[key],
-        "palette": lambda key: PALETTE_DEFAULTS[key],
-        "wallpaper": lambda key: WALLPAPER_DEFAULTS[key],
-    },
-)
-DEFAULT_PREFERENCES = PREFERENCE_SCHEMA.defaults()
+        resolvers={
+            "glass": _resolve_glass,
+            "profiles": _resolve_profiles,
+            "controlLayout": _resolve_control_layout,
+            "controlGrid": _resolve_control_grid,
+            "idleProfiles": _resolve_idle_profiles,
+            "motion": _resolve_motion,
+            "theme": _resolve_theme,
+            "palette": _resolve_palette,
+            "wallpaper": _resolve_wallpaper,
+        },
+    )
+
+
+@lru_cache(maxsize=1)
+def _default_preferences() -> dict[str, Any]:
+    return _preference_schema().defaults()
+
+
+@lru_cache(maxsize=1)
+def _default_preferences_json() -> str:
+    return json.dumps(_default_preferences(), separators=(",", ":"))
+
+
+def _clone_defaults() -> dict[str, Any]:
+    return json.loads(_default_preferences_json())
+
+
+@lru_cache(maxsize=1)
+def _retired_persistence() -> frozenset[str]:
+    from settings_transfer import RETIRED_PERSISTENCE
+    return RETIRED_PERSISTENCE
+
+
+def __getattr__(name: str) -> Any:
+    if name == "PREFERENCE_SCHEMA":
+        return _preference_schema()
+    if name == "DEFAULT_PREFERENCES":
+        return _default_preferences()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def validate_preference(key: str, value: Any) -> Any:
-    return PREFERENCE_SCHEMA.validate(key, value)
+    return _preference_schema().validate(key, value)
 
 
 def _validate_legacy_preference(key: str, value: Any) -> Any:
-    if key in WALLPAPER_DEFAULTS: return validate_wallpaper(key, value)
-    if key == "liquidGlass": return validate_glass(value)
+    if key.startswith("wallpaper") and key not in ("wallpaper", "wallpaperFolder", "wallpaperPalette", "wallpaperPaletteAuto"):
+        from wallpaper import DEFAULTS as WALLPAPER_DEFAULTS, validate as validate_wallpaper
+        if key in WALLPAPER_DEFAULTS:
+            return validate_wallpaper(key, value)
+    if key == "liquidGlass":
+        from liquid_glass import validate as validate_glass
+        return validate_glass(value)
     if key == "surfaceStyle" and value in ("smoked", "liquid"): return value
     if key in ("glassSelection", "reducedTransparency") and type(value) is bool: return value
-    if key == "launchpadEntries": return launchpad_entries(value)
+    if key == "launchpadEntries":
+        from launchpad import entries as launchpad_entries
+        return launchpad_entries(value)
     if key == "launchpadEnabled" and type(value) is bool: return value
     if key == "launcherRanking" and type(value) is bool: return value
     if key == "shellName" and isinstance(value, str):
         name = value.strip()
         if 1 <= len(name) <= 48 and not any(ord(c) < 32 or ord(c) == 127 for c in value): return name
-    if key in {"themeOverrides", "fontOverrides"}: return theme_overrides(value, fonts=key == "fontOverrides")
+    if key in {"themeOverrides", "fontOverrides"}:
+        from desktop_features import theme_overrides
+        return theme_overrides(value, fonts=key == "fontOverrides")
     if key == "fontSize" and type(value) is int and 12 <= value <= 20: return value
     if key == "barEdge" and value in ("top", "bottom"): return value
     if key in {"barEdgeMargin", "barSideMargin", "barHeight"} and type(value) is int:
@@ -293,11 +347,17 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
     if key == "osdLayout" and value in ("horizontal", "vertical"): return value
     if key == "osdOutput" and isinstance(value, str) and 1 <= len(value) <= 128 and not any(ord(c) < 32 for c in value): return value
     if key == "paletteSource" and value in ("dracula", "wallpaper", "preset"): return value
-    if key == "palettePreset" and isinstance(value, str) and value in PALETTE_IDS: return value
-    if key == "paletteScheme" and value in PALETTE_SCHEMES: return value
+    if key == "palettePreset" and isinstance(value, str):
+        from desktop_features import PALETTE_IDS
+        if value in PALETTE_IDS: return value
+    if key == "paletteScheme":
+        from desktop_features import PALETTE_SCHEMES
+        if value in PALETTE_SCHEMES: return value
     if key == "paletteMode" and value in ("dark", "light"): return value
     if key == "paletteContrast" and finite_number(value) and -1 <= value <= 1: return float(value)
-    if key == "wallpaperPalette": return validate_palette(value)
+    if key == "wallpaperPalette":
+        from desktop_features import validate_palette
+        return validate_palette(value)
     if key == "recordingEncoder" and value in ("auto", "nvidia", "cpu", "radeon"): return value
     if key == "recordingAudio" and value in ("none", "system", "microphone"): return value
     if key == "recordingFormat" and value in ("mkv", "mp4", "mov", "webm"): return value
@@ -305,28 +365,39 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
     if key == "recordingFps" and type(value) is int and value in (24, 30, 60, 120): return value
     if key == "recordingBitrate" and type(value) is int and 1000 <= value <= 100000: return value
     if key == "recordingFolder" and isinstance(value, str) and 1 <= len(value) <= 4096 and not any(ord(c) < 32 for c in value): return str(Path(value).expanduser().resolve())
-    if key == "motionPreset" and isinstance(value, str) and value in MOTION_PRESET_IDS: return value
+    if key == "motionPreset" and isinstance(value, str):
+        from desktop_features import MOTION_PRESET_IDS
+        if value in MOTION_PRESET_IDS: return value
     if key == "motionSpeed" and finite_number(value) and .5 <= value <= 2: return float(value)
     if key == "motionBounce" and finite_number(value) and 0 <= value <= 1: return float(value)
     if key in {"popupBlur", "barBlur", "barPillShadow"} and type(value) is bool: return value
-    if key == "idleProfiles": return validate_profiles(value)
+    if key == "idleProfiles":
+        from idle_control import validate_profiles
+        return validate_profiles(value)
     if key == "niriConfigPath" and isinstance(value, str) and len(value) <= 4096 and not any(ord(c) < 32 for c in value):
         return str(Path(value).expanduser().resolve()) if value else ""
     if key == "density" and value in ("compact", "comfortable"): return value
     if key == "appearanceProfiles" and isinstance(value, list) and 1 <= len(value) <= 20:
+        from desktop_features import DRACULA_PROFILE, appearance_profile
         profiles = [appearance_profile(item, validate_preference) for item in value]
         if len({p["name"].casefold() for p in profiles}) != len(profiles): raise ValueError("Duplicate profile names")
         normalized = [dict(DRACULA_PROFILE), *[p for p in profiles if p["name"].casefold() != "dracula"]]
         if len(normalized) > 20: raise ValueError("Keep at most 19 custom profiles plus Dracula")
         return normalized
-    if key == "controlLayout": return control_layout(value)
-    if key == "controlGrid": return control_grid(value)
+    if key == "controlLayout":
+        from desktop_features import control_layout
+        return control_layout(value)
+    if key == "controlGrid":
+        from desktop_features import control_grid
+        return control_grid(value)
     if key in {"activityCompactMaxWidth", "activityPopupMaxWidth", "activityPopupMaxHeight"} and type(value) is int:
         low, high = {"activityCompactMaxWidth": (120, 1200), "activityPopupMaxWidth": (400, 1600), "activityPopupMaxHeight": (320, 2160)}[key]
         if low <= value <= high or key == "activityPopupMaxHeight" and value == 0: return value
     if key == "controlWidth" and type(value) is int and 480 <= value <= 900: return value
     if key == "displayLayout" and value == []: return []
-    if key == "displayLayout": return validate_layout(value)
+    if key == "displayLayout":
+        from display_control import validate_layout
+        return validate_layout(value)
     if key == "dndUntil" and type(value) is int and -1 <= value <= 4102444800000: return value
     if key in {"wallpaperFolder"} and isinstance(value, str) and len(value) <= 4096 and "\x00" not in value:
         return str(Path(value).expanduser().resolve()) if value else ""
@@ -346,11 +417,17 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
     if key == "barStyle" and isinstance(value, str) and value in {"islands", "connected"}:
         return value
     if key == "barBorderWidth" and type(value) is int and 0 <= value <= 4: return value
-    if key == "barCorners": return bar_corners(value)
-    if key == "barIslandStyles": return bar_island_styles(value)
+    if key == "barCorners":
+        from desktop_features import bar_corners
+        return bar_corners(value)
+    if key == "barIslandStyles":
+        from desktop_features import bar_island_styles
+        return bar_island_styles(value)
     if key == "barFontSize" and type(value) is int and 12 <= value <= 16:
         return value
-    if key == "desktopWidgets": return desktop_widgets(value)
+    if key == "desktopWidgets":
+        from desktop_widgets import widgets as desktop_widgets
+        return desktop_widgets(value)
     if key == "barGestures":
         bar_modules, extra_gestures = _catalog_bar_and_gestures()
         actions = _BASE_GESTURE_ACTIONS | extra_gestures
@@ -406,59 +483,68 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
 
 
 class Preferences:
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(self, path: Path | None = None, preload: bool = True) -> None:
         config = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
         self.path = path or config / "lme-shell/settings.json"
-        self.values = copy.deepcopy(DEFAULT_PREFERENCES)
+        self.values: dict[str, Any] = {}
         self._stamp: tuple[int, int, int] | None = None
         self._corrupt = False
         self._unknown: dict[str, Any] = {}
         self._lock = threading.RLock()
         self.revision = 0
-        self.reload()
+        if preload:
+            self.reload()
 
     def reload(self, force: bool = False) -> None:
         with self._lock:
+            defaults = _default_preferences()
             try:
                 stat = self.path.stat()
                 stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
-                if not force and stamp == self._stamp: return
+                if not force and stamp == self._stamp and self.values: return
                 self.revision += 1
                 saved = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(saved, dict):
-                    values = copy.deepcopy(DEFAULT_PREFERENCES)
+                    values = _clone_defaults()
                     for key, value in saved.items():
                         try: values[key] = validate_preference(key, value)
                         except ValueError: pass
                     if saved.get("recordingEncoder") == "cpu" and "recordingFormat" not in saved:
                         values["recordingEncoder"] = "auto"
                     self.values = values
-                    self._unknown = {k: v for k, v in saved.items() if k not in DEFAULT_PREFERENCES and k not in RETIRED_PERSISTENCE}
+                    retired = _retired_persistence()
+                    self._unknown = {k: v for k, v in saved.items() if k not in defaults and k not in retired}
                     self._stamp = stamp
                     self._corrupt = False
+                elif not self.values:
+                    self.values = _clone_defaults()
             except FileNotFoundError:
-                if self._stamp is not None:
-                    self.values = copy.deepcopy(DEFAULT_PREFERENCES)
+                if self._stamp is not None or not self.values:
+                    self.values = _clone_defaults()
                     self._stamp = None
                     self._unknown = {}
                     self._corrupt = False
             except (OSError, UnicodeError, json.JSONDecodeError, ArithmeticError):
+                if not self.values:
+                    self.values = _clone_defaults()
                 self._corrupt = True
 
     def set(self, key: str, value: Any, token: str | None = None) -> None:
         if token is not None:
             if not isinstance(token, str): raise ValueError("Invalid setting token")
-            value = (
-                ({} if value is None else {token: value})
-                if key in ("wallpaperOutputs", "launchpadEntries")
-                else {token: value}
-                if key == "liquidGlass"
-                else widget_patch(token, value)
-                if key == "desktopWidgets"
-                else theme_token(key, token, value)
-            )
+            if key in ("wallpaperOutputs", "launchpadEntries"):
+                value = {} if value is None else {token: value}
+            elif key == "liquidGlass":
+                value = {token: value}
+            elif key == "desktopWidgets":
+                from desktop_widgets import widget_patch
+                value = widget_patch(token, value)
+            else:
+                from desktop_features import theme_token
+                value = theme_token(key, token, value)
             if key == "wallpaperOutputs":
                 if not token: raise ValueError("A display name is required")
+                from wallpaper import validate as validate_wallpaper
                 validate_wallpaper("wallpaperPlaylistOutput", token)
         self.update({key: value}, token=token)
 
@@ -466,9 +552,14 @@ class Preferences:
         with self._lock:
             values = dict(values)
             for key, value in values.items():
-                if token is not None and key == "liquidGlass": values[key] = validate_glass(value, partial=True)
-                elif token is not None and key == "desktopWidgets": values[key] = desktop_widgets(value, partial=True)
-                else: values[key] = validate_preference(key, value)
+                if token is not None and key == "liquidGlass":
+                    from liquid_glass import validate as validate_glass
+                    values[key] = validate_glass(value, partial=True)
+                elif token is not None and key == "desktopWidgets":
+                    from desktop_widgets import widgets as desktop_widgets
+                    values[key] = desktop_widgets(value, partial=True)
+                else:
+                    values[key] = validate_preference(key, value)
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             lock_fd = os.open(self.path.with_suffix(".lock"), os.O_CREAT | os.O_RDWR, 0o600)
             with os.fdopen(lock_fd, "w") as lock:
@@ -479,19 +570,25 @@ class Preferences:
                 if token is not None:
                     key = next(iter(values))
                     if key == "desktopWidgets":
+                        from desktop_widgets import merge as merge_widgets
                         values[key] = merge_widgets(self.values[key], values[key], token)
                     else:
                         merged = dict(self.values[key])
                         merged.pop(token, None)
                         merged.update(values[key])
                         values[key] = merged
-                        if key == "wallpaperOutputs": values[key] = validate_wallpaper(key, values[key])
+                        if key == "wallpaperOutputs":
+                            from wallpaper import validate as validate_wallpaper
+                            values[key] = validate_wallpaper(key, values[key])
                 backup_path = self.path.parent / ("settings-before-import-" + str(time.time_ns()) + ".json") if backup else None
-                if backup_path: write_json(backup_path, document({**self._unknown, **self.values}, "backup"))
+                if backup_path:
+                    from settings_transfer import document
+                    write_json(backup_path, document({**self._unknown, **self.values}, "backup"))
                 self._write({**self.values, **values})
                 return backup_path
 
     def _write(self, updated: dict[str, Any]) -> None:
+        import tempfile
         temporary: str | None = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -519,36 +616,84 @@ def reply(ok: bool, **payload: Any) -> int:
     return 0 if ok else 1
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--path", type=Path, default=None, help="The settings document (default: the user's)")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--read", action="store_true", help="Read and validate preferences merged over defaults")
-    mode.add_argument("--set", dest="values", help="A JSON object of preference values")
-    mode.add_argument("--key", help="A single preference key to update")
-    parser.add_argument("--value", default=None, help="JSON-encoded value for --key")
-    parser.add_argument("--token", default=None, help="Optional token for partial/map updates with --key")
-    args = parser.parse_args()
+def _parse_cli_args(argv: list[str]):
+    if any(tok in ("-h", "--help") for tok in argv):
+        import argparse
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--path", type=Path, default=None, help="The settings document (default: the user's)")
+        mode = parser.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--read", action="store_true", help="Read and validate preferences merged over defaults")
+        mode.add_argument("--set", dest="values", help="A JSON object of preference values")
+        mode.add_argument("--key", help="A single preference key to update")
+        parser.add_argument("--value", default=None, help="JSON-encoded value for --key")
+        parser.add_argument("--token", default=None, help="Optional token for partial/map updates with --key")
+        args = parser.parse_args(argv)
+        return args.path, args.read, args.values, args.key, args.value, args.token
 
-    if args.read:
-        if args.value is not None or args.token is not None:
-            parser.error("--value/--token cannot be used with --read")
-        prefs = Preferences(args.path)
+    path = None
+    read_mode = False
+    values_arg = None
+    key_arg = None
+    value_arg = None
+    token_arg = None
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--read":
+            read_mode = True; i += 1
+        elif tok == "--path" and i + 1 < len(argv):
+            path = Path(argv[i + 1]); i += 2
+        elif tok.startswith("--path="):
+            path = Path(tok.split("=", 1)[1]); i += 1
+        elif tok == "--set" and i + 1 < len(argv):
+            values_arg = argv[i + 1]; i += 2
+        elif tok.startswith("--set="):
+            values_arg = tok.split("=", 1)[1]; i += 1
+        elif tok == "--key" and i + 1 < len(argv):
+            key_arg = argv[i + 1]; i += 2
+        elif tok.startswith("--key="):
+            key_arg = tok.split("=", 1)[1]; i += 1
+        elif tok == "--value" and i + 1 < len(argv):
+            value_arg = argv[i + 1]; i += 2
+        elif tok.startswith("--value="):
+            value_arg = tok.split("=", 1)[1]; i += 1
+        elif tok == "--token" and i + 1 < len(argv):
+            token_arg = argv[i + 1]; i += 2
+        elif tok.startswith("--token="):
+            token_arg = tok.split("=", 1)[1]; i += 1
+        else:
+            sys.stderr.write(f"error: unrecognized argument: {tok}\n")
+            raise SystemExit(2)
+    modes = int(read_mode) + int(values_arg is not None) + int(key_arg is not None)
+    if modes != 1:
+        sys.stderr.write("error: exactly one of --read, --set, or --key is required\n")
+        raise SystemExit(2)
+    if (read_mode or values_arg is not None) and (value_arg is not None or token_arg is not None):
+        sys.stderr.write("error: --value/--token cannot be used with --read or --set\n")
+        raise SystemExit(2)
+    return path, read_mode, values_arg, key_arg, value_arg, token_arg
+
+
+def main(argv: list[str] | None = None) -> int:
+    path, read_mode, values_arg, key_arg, value_arg, token_arg = _parse_cli_args(
+        sys.argv[1:] if argv is None else list(argv)
+    )
+
+    if read_mode:
+        prefs = Preferences(path)
         if prefs._corrupt:
             return reply(False, message=_CORRUPT_SETTINGS_MESSAGE)
-        return reply(True, preferences=prefs.values, defaults=DEFAULT_PREFERENCES)
+        return reply(True, preferences=prefs.values, defaults=_default_preferences())
 
-    if args.values is not None:
-        if args.value is not None or args.token is not None:
-            parser.error("--value/--token cannot be used with --set")
+    if values_arg is not None:
         try:
-            values = json.loads(args.values)
+            values = json.loads(values_arg)
         except ValueError:
             return reply(False, message="Invalid settings payload.")
         if not isinstance(values, dict) or not values:
             return reply(False, message="Invalid settings payload.")
         try:
-            prefs = Preferences(args.path)
+            prefs = Preferences(path, preload=False)
             prefs.update(values)
         except (CommandError, ValueError) as error:
             return reply(False, message=str(error)[:180])
@@ -556,17 +701,17 @@ def main() -> int:
             return reply(False, message="Settings could not be written. Check the session and local storage.")
         return reply(True, message="Settings updated", preferences=prefs.values)
 
-    if args.key == "wallpaper":
+    if key_arg == "wallpaper":
         return reply(False, message="Use the wallpaper action to change wallpaper")
-    if args.value is None:
+    if value_arg is None:
         return reply(False, message="Missing --value for --key")
     try:
-        value = json.loads(args.value)
+        value = json.loads(value_arg)
     except ValueError:
         return reply(False, message="Invalid setting value.")
     try:
-        prefs = Preferences(args.path)
-        prefs.set(args.key, value, token=args.token)
+        prefs = Preferences(path, preload=False)
+        prefs.set(key_arg, value, token=token_arg)
     except (CommandError, ValueError) as error:
         return reply(False, message=str(error)[:180])
     except OSError:

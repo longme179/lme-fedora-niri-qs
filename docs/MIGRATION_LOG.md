@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-15 — Performance PR-2: CLI latency, IPC fast-paths, persistent clipboard & batching
+
+- **Python CLI lazy-loading & early dispatch:** Replaced eager 37-tool `shutil.which` scan in `scripts/command_runner.py` with lazy `@lru_cache` lookup; deferred JSON/schema/module loading via PEP 562 `__getattr__`, fast `sys.argv` parsing, and early `--op` dispatch across `settings_schema.py`, `desktop_features.py`, `prefs_store.py`, `idle_control.py`, `local_ops.py`, `platform_ops.py`, and `media_ops.py`. Unloaded 5-run CLI medians (`python3 -c pass` floor `16.13 ms`): `local_ops calculate` `46.07 -> 25.49 ms`, `local_ops notificationLoad` `76.19 -> 31.81 ms`, `platform_ops systemProbe` `78.86 -> 36.80 ms`, `platform_ops platformRefresh` `92.80 -> 50.19 ms`, `media_ops wallpaperScan` `80.40 -> 29.07 ms`, `media_ops paletteSinkStatus` `77.82 -> 36.30 ms`, `prefs_store --key` `52.44 ms` (single reload under lock).
+- **Removed hot-path subprocess forks:** Routed `WindowState.qml` `focusWindow`/`nativeOverview` directly over `NiriIpc.act()` (live `FocusWindow` `19 ms` cold, 0 `niri msg` forks); added pure-JS recursive-descent `qml/services/Calculator.js` (100% parity with `desktop_features.calculate`, `1 ms` live in `LocalOpsState.qml`, 0 Python forks); converted `scripts/clipboard_watch.py` to hold one persistent SQLite `History` connection + private FIFO ingest (0 Python spawns per `Ctrl+C`, preserving `flock` + `PR_SET_PDEATHSIG` on both supervisor and `wl-paste`).
+- **Consolidated VPN/Network storms & batched glass presets:** Added parallelized `scripts/vpn_control.py snapshot` + session static-probe caching + `isRelevantNmMonitorLine` noise filter in `qml/services/VpnState.qml` (8–12 sequential calls -> `1` call, `86 ms` live cached); batched `qml/services/NetworkInventoryState.qml` from 8 sequential calls to `1–2` calls (`87 ms` live); batched `LiquidGlassSettings.qml::applyMaterialPreset` from 5 writes to `1`.
+- **Verification:** `./scripts/check.sh` (`240` unit tests in `13.68 s`, `32/32` mutations killed), `./ci/check_repo.sh`, `./ci/check_qml_assets.sh`, `./ci/fedora_qmllint.sh` (`0` new findings), `./ci/test_deploy_dryrun.sh`, and `check_pr_integrity.py` all PASS.
+
 ## 2026-12-15 — Performance PR-1: core reactivity, idle wakeups & 0-cost parked pages
 
 - **Container-portable VPN settings guard:** Handled missing `/etc/passwd` UID `KeyError` in `scripts/vpn_control.py::_read_user_settings_safe` (root callers fail closed with `PermissionError`; unprivileged explicit `--settings-path` reads cleanly).

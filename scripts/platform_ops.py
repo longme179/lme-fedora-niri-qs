@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
-import argparse
 from itertools import islice
 import json
 import math
@@ -14,15 +13,41 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 
-from battery_saver import BatterySaver, brightness_state
-from charge_control import ChargeControl
 from command_runner import CommandError, CommandRunner
-from display_control import DisplayControl
-import idle_control
-import liquid_glass
-from prefs_store import Preferences
+
+
+def _lazy(name: str):
+    if name in globals():
+        return globals()[name]
+    if name == "BatterySaver":
+        from battery_saver import BatterySaver as sym
+    elif name == "brightness_state":
+        from battery_saver import brightness_state as sym
+    elif name == "ChargeControl":
+        from charge_control import ChargeControl as sym
+    elif name == "DisplayControl":
+        from display_control import DisplayControl as sym
+    elif name == "idle_control":
+        import idle_control as sym
+    elif name == "liquid_glass":
+        import liquid_glass as sym
+    elif name == "Preferences":
+        from prefs_store import Preferences as sym
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = sym
+    return sym
+
+
+def __getattr__(name: str):
+    return _lazy(name)
+
+
+def _config_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "lme-shell"
 
 POWER_PROFILE_SERVICES = (
     ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles"),
@@ -73,7 +98,7 @@ class _HardwareAdapters:
             fields = line.split(",")
             try:
                 if len(fields) == 5 and fields[1] == "backlight":
-                    return brightness_state(
+                    return _lazy("brightness_state")(
                         {"device": fields[0], "current": int(fields[2]), "maximum": int(fields[4])}
                     )
             except ValueError:
@@ -81,7 +106,7 @@ class _HardwareAdapters:
         return None
 
     def restore_brightness(self, value: dict) -> None:
-        value = brightness_state(value)
+        value = _lazy("brightness_state")(value)
         device = value["device"]
         if device in (".", "..") or "/" in device or not (self.sysfs / "class/backlight" / device).is_dir():
             raise ValueError("The saved backlight is no longer available")
@@ -239,16 +264,16 @@ def _system_probe(hw: _HardwareAdapters) -> dict:
     return {
         "tempC": hw.read_temperature(),
         "brightness": hw.read_brightness_percent(),
-        "charging": ChargeControl(hw.sysfs).state(),
+        "charging": _lazy("ChargeControl")(hw.sysfs).state(),
         "rfkill": hw.read_rfkill(),
     }
 
 
-def _make_saver(runner: CommandRunner, prefs: Preferences, ctrl: DisplayControl) -> BatterySaver:
+def _make_saver(runner: CommandRunner, config_dir: Path, ctrl) -> object:
     hw = _HardwareAdapters(runner)
-    return BatterySaver(
+    return _lazy("BatterySaver")(
         runner,
-        prefs.path.parent / "battery-saver.json",
+        config_dir / "battery-saver.json",
         outputs=ctrl.outputs,
         read_brightness=hw.read_brightness,
         set_brightness=hw.restore_brightness,
@@ -259,9 +284,55 @@ def _make_saver(runner: CommandRunner, prefs: Preferences, ctrl: DisplayControl)
 
 
 def dispatch(op: str, payload: dict) -> dict:
+    if op == "processTable":
+        processes, total = _read_process_table()
+        return {"ok": True, "processes": processes, "processCount": total}
+
+    if op == "openSettings":
+        target = payload.get("target")
+        commands = {"network": "nm-connection-editor", "bluetooth": "blueman-manager", "audio": "pavucontrol"}
+        if not isinstance(target, str) or target not in commands:
+            raise ValueError("Unknown settings panel")
+        exe = shutil.which(commands[target])
+        if not exe:
+            raise ValueError(f"Required command is unavailable: {commands[target]}")
+        subprocess.Popen(
+            [exe],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return {"ok": True, "message": f"Opened {target} settings"}
+
     runner = CommandRunner()
-    prefs = Preferences()
-    ctrl = DisplayControl(runner)
+
+    if op == "systemProbe":
+        hw = _HardwareAdapters(runner)
+        return {"ok": True, **_system_probe(hw)}
+
+    if op == "poweroff":
+        runner.run("systemctl", "poweroff")
+        return {"ok": True, "message": "Poweroff requested"}
+
+    if op == "reboot":
+        runner.run("systemctl", "reboot")
+        return {"ok": True, "message": "Reboot requested"}
+
+    if op == "logout":
+        runner.run("niri", "msg", "action", "quit", "--skip-confirmation")
+        return {"ok": True, "message": "Logout requested"}
+
+    if op == "desktopEdit":
+        shell_entry = os.environ.get("LME_SHELL_ENTRY")
+        if shell_entry:
+            reply = runner.run("quickshell", "-p", shell_entry, "ipc", "call", "shell", "desktopEdit")
+        else:
+            reply = runner.run("quickshell", "-c", "lme-shell", "ipc", "call", "shell", "desktopEdit")
+        if reply.strip() != "true":
+            raise ValueError("Enable desktop widgets and start the main shell first")
+        return {"ok": True, "message": "Desktop edit requested"}
 
     if op == "platformRefresh":
         version = _try_run(runner, "niri", "--version") or "Unavailable"
@@ -271,7 +342,8 @@ def dispatch(op: str, payload: dict) -> dict:
             "popupBlurSupported": bool(release and tuple(map(int, release.groups())) >= (26, 4)),
         }
         hw = _HardwareAdapters(runner)
-        saver = _make_saver(runner, prefs, ctrl)
+        ctrl = _lazy("DisplayControl")(runner)
+        saver = _make_saver(runner, _config_dir(), ctrl)
         return {
             "ok": True,
             "message": "Compositor version checked",
@@ -280,19 +352,12 @@ def dispatch(op: str, payload: dict) -> dict:
             **_system_probe(hw),
         }
 
-    if op == "systemProbe":
-        hw = _HardwareAdapters(runner)
-        return {"ok": True, **_system_probe(hw)}
-
-    if op == "processTable":
-        processes, total = _read_process_table()
-        return {"ok": True, "processes": processes, "processCount": total}
-
     if op == "powerProfile":
         value = payload.get("value")
         if value not in POWER_PROFILES:
             raise ValueError("Invalid power profile")
-        saver = _make_saver(runner, prefs, ctrl)
+        ctrl = _lazy("DisplayControl")(runner)
+        saver = _make_saver(runner, _config_dir(), ctrl)
         if saver.snapshot().get("busy"):
             raise ValueError("Wait for Battery saver to finish")
         hw = _HardwareAdapters(runner)
@@ -301,7 +366,8 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg}
 
     if op == "displayApply":
-        saver = _make_saver(runner, prefs, ctrl)
+        ctrl = _lazy("DisplayControl")(runner)
+        saver = _make_saver(runner, _config_dir(), ctrl)
         if saver.snapshot().get("busy"):
             raise ValueError("Wait for Battery saver to finish")
         with saver.guard():
@@ -313,10 +379,11 @@ def dispatch(op: str, payload: dict) -> dict:
         }
 
     if op in ("displayConfirm", "displayRevert"):
+        ctrl = _lazy("DisplayControl")(runner)
         keep = op == "displayConfirm"
         layout = ctrl.decide(payload.get("token"), keep)
         if keep:
-            prefs.set("displayLayout", layout)
+            _lazy("Preferences")().set("displayLayout", layout)
         return {
             "ok": True,
             "message": "Display layout saved" if keep else "Restoring displays",
@@ -327,7 +394,9 @@ def dispatch(op: str, payload: dict) -> dict:
         enabled = payload.get("enabled")
         if type(enabled) is not bool:
             raise ValueError("Battery saver must be enabled or disabled")
-        saver = _make_saver(runner, prefs, ctrl)
+        prefs = _lazy("Preferences")()
+        ctrl = _lazy("DisplayControl")(runner)
+        saver = _make_saver(runner, prefs.path.parent, ctrl)
 
         def preflight(target_enabled: bool, state: dict | None) -> None:
             if target_enabled and not (state or {}).get("active"):
@@ -352,88 +421,75 @@ def dispatch(op: str, payload: dict) -> dict:
         return {"ok": True, "message": msg, "batterySaver": state}
 
     if op == "glassBlurApply":
-        msg = liquid_glass.apply_blur(prefs.path.parent, prefs.values["liquidGlass"])
+        prefs = _lazy("Preferences")()
+        msg = _lazy("liquid_glass").apply_blur(prefs.path.parent, prefs.values["liquidGlass"])
         return {"ok": True, "message": msg}
-
-    if op == "poweroff":
-        runner.run("systemctl", "poweroff")
-        return {"ok": True, "message": "Poweroff requested"}
-
-    if op == "reboot":
-        runner.run("systemctl", "reboot")
-        return {"ok": True, "message": "Reboot requested"}
 
     if op == "suspend":
         override = payload.get("lockBeforeSleep")
-        lock_before_sleep = override if isinstance(override, bool) else bool(prefs.values.get("idleLockBeforeSleep"))
+        lock_before_sleep = override if isinstance(override, bool) else bool(_lazy("Preferences")().values.get("idleLockBeforeSleep"))
+        ic = _lazy("idle_control")
         if lock_before_sleep:
-            status = idle_control.lock_ipc("status")
+            status = ic.lock_ipc("status")
             if status is not None:
                 if status != "secure":
                     try:
-                        idle_control.prepare_sleep()
+                        ic.prepare_sleep()
                     except RuntimeError as exc:
                         raise CommandError(str(exc)) from exc
                 else:
-                    idle_control.wait_post_lock_settle(duration=idle_control.POST_SECURE_INPUT_SETTLE)
+                    ic.wait_post_lock_settle(duration=ic.POST_SECURE_INPUT_SETTLE)
                 runner.run("systemctl", "suspend", timeout=30)
                 return {"ok": True, "message": "Suspend requested after locking"}
             try:
-                idle_control.secure_lock()
+                ic.secure_lock()
             except RuntimeError as exc:
                 raise CommandError(str(exc)) from exc
-            idle_control.wait_post_lock_settle(duration=0.35)
+            ic.wait_post_lock_settle(duration=0.35)
             runner.run("systemctl", "suspend", timeout=30)
             return {"ok": True, "message": "Suspend requested after locking"}
         time.sleep(0.2)
         runner.run("systemctl", "suspend", timeout=30)
         return {"ok": True, "message": "Suspend requested"}
 
-    if op == "logout":
-        runner.run("niri", "msg", "action", "quit", "--skip-confirmation")
-        return {"ok": True, "message": "Logout requested"}
-
-    if op == "openSettings":
-        target = payload.get("target")
-        commands = {"network": "nm-connection-editor", "bluetooth": "blueman-manager", "audio": "pavucontrol"}
-        if not isinstance(target, str) or target not in commands:
-            raise ValueError("Unknown settings panel")
-        exe = shutil.which(commands[target])
-        if not exe:
-            raise ValueError(f"Required command is unavailable: {commands[target]}")
-        subprocess.Popen(
-            [exe],
-            start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            close_fds=True,
-        )
-        return {"ok": True, "message": f"Opened {target} settings"}
-
-    if op == "desktopEdit":
-        shell_entry = os.environ.get("LME_SHELL_ENTRY")
-        if shell_entry:
-            reply = runner.run("quickshell", "-p", shell_entry, "ipc", "call", "shell", "desktopEdit")
-        else:
-            reply = runner.run("quickshell", "-c", "lme-shell", "ipc", "call", "shell", "desktopEdit")
-        if reply.strip() != "true":
-            raise ValueError("Enable desktop widgets and start the main shell first")
-        return {"ok": True, "message": "Desktop edit requested"}
-
     raise ValueError(f"Unsupported operation: {op}")
 
 
+def _parse_op_args(argv: list[str]) -> tuple[str, str]:
+    if any(tok in ("-h", "--help") for tok in argv):
+        import argparse
+        parser = argparse.ArgumentParser(description="Platform one-shot operations")
+        parser.add_argument("--op", required=True)
+        parser.add_argument("--payload", default="{}")
+        parsed = parser.parse_args(argv)
+        return parsed.op, parsed.payload
+    op = None
+    payload = "{}"
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--op" and i + 1 < len(argv):
+            op = argv[i + 1]; i += 2
+        elif tok.startswith("--op="):
+            op = tok.split("=", 1)[1]; i += 1
+        elif tok == "--payload" and i + 1 < len(argv):
+            payload = argv[i + 1]; i += 2
+        elif tok.startswith("--payload="):
+            payload = tok.split("=", 1)[1]; i += 1
+        else:
+            raise ValueError(f"Unknown argument: {tok}")
+    if not op:
+        raise ValueError("Missing required --op argument")
+    return op, payload
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Platform one-shot operations")
-    parser.add_argument("--op", required=True)
-    parser.add_argument("--payload", default="{}")
     try:
-        args = parser.parse_args(argv)
-        payload = json.loads(args.payload)
+        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv))
+        payload = json.loads(raw_payload)
         if not isinstance(payload, dict):
             raise ValueError("Payload must be a JSON object")
-        result = dispatch(args.op, payload)
+        result = dispatch(op, payload)
         print(json.dumps(result, ensure_ascii=False), flush=True)
         return 0
     except Exception as exc:

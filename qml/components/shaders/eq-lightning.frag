@@ -31,6 +31,24 @@ float sdSegmentSq(vec2 p, vec2 a, vec2 b) {
     return dot(d, d);
 }
 
+float bandVal(int idx) {
+    if (idx == 0) return bands0.x;
+    if (idx == 1) return bands0.y;
+    if (idx == 2) return bands0.z;
+    if (idx == 3) return bands0.w;
+    if (idx == 4) return bands1.x;
+    if (idx == 5) return bands1.y;
+    if (idx == 6) return bands1.z;
+    if (idx == 7) return bands1.w;
+    if (idx == 8) return bands2.x;
+    return bands2.y;
+}
+
+vec2 bandPt(int idx, float colStep, float topMargin, float availH) {
+    float v = clamp((bandVal(idx) + 12.0) / 24.0, 0.0, 1.0);
+    return vec2((float(idx) + 0.5) * colStep, topMargin + (1.0 - v) * availH);
+}
+
 void main() {
     if (progress <= 0.01 || fade >= 0.999) {
         fragColor = vec4(0.0);
@@ -43,34 +61,23 @@ void main() {
     float availH = max(itemSize.y - topMargin - botMargin, 1.0);
     float sc = scale > 0.0 ? scale : 1.0;
     float invFade = 1.0 - fade;
-    float colStep = itemSize.x * 0.1;
+    float colStep = max(itemSize.x * 0.1, 1.0);
 
-    // Precompute all 10 band coordinates once per fragment.
-    vec2 pts[10];
-    pts[0] = vec2(0.5 * colStep, topMargin + (1.0 - clamp((bands0.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[1] = vec2(1.5 * colStep, topMargin + (1.0 - clamp((bands0.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[2] = vec2(2.5 * colStep, topMargin + (1.0 - clamp((bands0.z + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[3] = vec2(3.5 * colStep, topMargin + (1.0 - clamp((bands0.w + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[4] = vec2(4.5 * colStep, topMargin + (1.0 - clamp((bands1.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[5] = vec2(5.5 * colStep, topMargin + (1.0 - clamp((bands1.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[6] = vec2(6.5 * colStep, topMargin + (1.0 - clamp((bands1.z + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[7] = vec2(7.5 * colStep, topMargin + (1.0 - clamp((bands1.w + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[8] = vec2(8.5 * colStep, topMargin + (1.0 - clamp((bands2.x + 12.0) / 24.0, 0.0, 1.0)) * availH);
-    pts[9] = vec2(9.5 * colStep, topMargin + (1.0 - clamp((bands2.y + 12.0) / 24.0, 0.0, 1.0)) * availH);
-
-    // Two-pass lightning (outer arc + bright core) with 4 sub-segments and triangle-wave jitter.
+    // Evaluate only the neighboring band columns within padX of p.x.
     float minDistSqOuter = 1e12;
     float minDistSqCore = 1e12;
     float padX = 36.0 * sc;
     float padY = 36.0 * sc;
+    int iStart = clamp(int(ceil((p.x - padX) / colStep - 1.5)), 0, 8);
+    int iEnd = clamp(int(floor((p.x + padX) / colStep - 0.5)), 0, 8);
 
-    for (int i = 0; i < 9; ++i) {
+    for (int i = iStart; i <= iEnd; ++i) {
         if (float(i) > progress) break;
         float fraction = clamp(progress - float(i), 0.0, 1.0);
         if (fraction <= 0.0) break;
 
-        vec2 p1 = pts[i];
-        vec2 p2 = pts[i + 1];
+        vec2 p1 = bandPt(i, colStep, topMargin, availH);
+        vec2 p2 = bandPt(i + 1, colStep, topMargin, availH);
         if (p.x < min(p1.x, p2.x) - padX || p.x > max(p1.x, p2.x) + padX) continue;
         if (p.y < min(p1.y, p2.y) - padY || p.y > max(p1.y, p2.y) + padY) continue;
 

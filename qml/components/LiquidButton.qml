@@ -9,7 +9,15 @@ Button {
     property bool selected: checked
     property bool selectionFill: true
     property color selectionColor: Theme.buttonSelected
-    property bool glassBackground: !flat && (selected || (plate && "targetFill" in plate ? plate.targetFill.a > 0 : false))
+    readonly property color targetFill: {
+        if (selected) return selectionFill ? selectionColor : "transparent";
+        const base = palette.active.button;
+        if (!down && !hovered) return base;
+        const custom = !Qt.colorEqual(base, Theme.buttonFill);
+        if (down) return custom ? Qt.lighter(base, 1.14) : Theme.buttonPressed;
+        return custom ? Qt.lighter(base, 1.08) : Theme.buttonHover;
+    }
+    property bool glassBackground: !flat && (selected || targetFill.a > 0)
     property real cornerRadius: height / 2
     readonly property Rectangle plate: background as Rectangle
     implicitWidth: Math.max(36, contentItem.implicitWidth + leftPadding + rightPadding)
@@ -30,30 +38,31 @@ Button {
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations || flat ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1
     readonly property real radiusTarget: flat ? cornerRadius : down ? Math.min(cornerRadius, 12) : hovered && Theme.animations ? Math.min(cornerRadius, Math.max(14, height / 2 - 4)) : cornerRadius
-    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .002; velocityEpsilon: .005 }
-    MotionValue { id: radiusMotion; target: root.radiusTarget }
-    scale: Theme.springMotion ? scaleMotion.value : scaleTarget
-    Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
+    scale: scaleTarget
+    Behavior on scale {
+        enabled: Theme.animations
+        ScaleAnimator {
+            duration: Motion.durationFor("spatial", false, 0)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.spatialCurve
+        }
+    }
     background: Rectangle {
         id: plateRect
-        readonly property color targetFill: {
-            if (root.selected) return root.selectionFill ? root.selectionColor : "transparent";
-            const base = root.palette.button;
-            const custom = !Qt.colorEqual(base, Theme.buttonFill);
-            if (root.down) return custom ? Qt.lighter(base, 1.14) : Theme.buttonPressed;
-            if (root.hovered) return custom ? Qt.lighter(base, 1.08) : Theme.buttonHover;
-            return base;
-        }
-        radius: Theme.springMotion ? radiusMotion.value : root.radiusTarget
-        color: targetFill
-        border.width: root.visualFocus ? 2 : 0
-        border.color: Theme.accent
+        readonly property bool glassCoverActive: Theme.liquidGlass && buttonGlass.visible && buttonGlass.shaderActive
+        readonly property bool nestedGlassFallback: Theme.liquidGlass && buttonGlass.visible && !buttonGlass.shaderActive
+        radius: root.radiusTarget
+        color: glassCoverActive ? "transparent" : root.targetFill
+        border.width: root.visualFocus ? 2 : (nestedGlassFallback ? 1 : 0)
+        border.color: root.visualFocus ? Theme.accent : Qt.rgba(1, 1, 1, root.hovered || root.down ? 0.24 : 0.14)
         Behavior on color { enabled: Theme.animations && Theme.animationDuration > 0; ColorMotion {} }
-        Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
+        Behavior on radius { enabled: Theme.animations; MotionAnimation {} }
     }
     GlassMaterial {
+        id: buttonGlass
         parent: root.background
         anchors.fill: parent
+        skipWhenNested: true
         radius: root.plate ? root.plate.radius : root.cornerRadius
         hovered: root.hovered; pressed: root.down
         visible: !!root.background && root.glassBackground && (!root.selected || root.selectionFill || !Theme.glassSelection)

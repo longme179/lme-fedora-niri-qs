@@ -36,12 +36,19 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   eager prewarm, gated settings refreshes/pixmap caches, replaced `Notifications` 1 Hz timer
   with one-shot expiry, suppressed self-write `FileView` echoes, and fixed `vpn_control.py`
   missing-UID `KeyError`.
-- **Current branch (`perf/pr2-cli-latency-and-ipc-fastpaths`)**: Performance PR-2 adding lazy
-  `shutil.which` & schema/import loading across Python one-shots, direct `NiriIpc.act()` for
-  `WindowState`, in-process `Calculator.js` for Launcher, persistent-SQLite FIFO ingest in
-  `clipboard_watch.py`, single-call `vpn_control.py snapshot` + static probe caching +
-  filtered `nmMonitor`, 1–2 call batched `NetworkInventoryState` reads, and single-write
-  `LiquidGlassSettings` presets.
+- **PR #244 (Performance PR-2)**: Added lazy `shutil.which` & schema/import loading across
+  Python one-shots, direct `NiriIpc.act()` for `WindowState`, in-process `Calculator.js` for
+  Launcher, persistent-SQLite FIFO ingest in `clipboard_watch.py`, single-call
+  `vpn_control.py snapshot` + static probe caching + filtered `nmMonitor`, 1–2 call batched
+  `NetworkInventoryState` reads, and single-write `LiquidGlassSettings` presets.
+- **Current branch (`perf/pr3-gpu-shaders-render-thread-and-ci`)**: Performance PR-3
+  optimizing fragment shaders (`liquid-blob` 2-tap gradient, `liquid-glass` dead fillet
+  removal, `eq-lightning` 2-neighbor culling, `wave-progress` guards), replacing CPU
+  `Canvas` `qml/components/shapes/` (`-2,170` LOC) with GPU SDF `morph-shape.frag.qsb`,
+  removing `LiquidButton` opaque/nested glass overdraw and `LockWallpaper` blur-off FBO,
+  moving hover/press micro-motion to render-thread `ScaleAnimator`/native `Behavior`, and
+  speeding up `check_mutations.py` (symlink overlay) + `test_qml_js_logic.py` (persistent
+  Node.js worker).
 
 ## Completed Q6 architecture
 

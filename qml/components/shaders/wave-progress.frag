@@ -41,27 +41,30 @@ void main() {
     float startX = 4.0;
     float endX = max(startX, ubuf.widthPx - 4.0);
     float playX = mix(startX, endX, clamp(ubuf.value, 0.0, 1.0));
-    float ang = k * px.x + ubuf.phase;
-    float wy = mid + ubuf.ampPx * sin(ang);
-    float slope = ubuf.ampPx * k * cos(ang);
-    float dWave = abs(px.y - wy) / sqrt(1.0 + slope * slope);
-    float waveStroke = 1.0 - smoothstep(halfW - AA, halfW + AA, dWave);
-    float lineStroke = 1.0 - smoothstep(halfW - AA, halfW + AA, abs(px.y - mid));
     vec4 col = vec4(0.0);
 
-    float trackMask = lineStroke * step(playX, px.x) * step(px.x, endX);
-    col = blendOver(col, ubuf.trackColor.rgb, ubuf.trackColor.a * trackMask);
-    if (playX > startX) {
+    if (px.x >= playX - AA && px.x <= endX + AA) {
+        float lineStroke = 1.0 - smoothstep(halfW - AA, halfW + AA, abs(px.y - mid));
+        float trackMask = lineStroke * step(playX, px.x) * step(px.x, endX);
+        col = blendOver(col, ubuf.trackColor.rgb, ubuf.trackColor.a * trackMask);
+    }
+    if (playX > startX && px.x <= playX + AA) {
+        float ang = k * px.x + ubuf.phase;
+        float wy = mid + ubuf.ampPx * sin(ang);
+        float slope = ubuf.ampPx * k * cos(ang);
+        float dWave = abs(px.y - wy) / sqrt(1.0 + slope * slope);
+        float waveStroke = 1.0 - smoothstep(halfW - AA, halfW + AA, dWave);
         float m = waveStroke * step(startX, px.x) * step(px.x, playX);
         float capS = length(px - vec2(startX, mid + ubuf.ampPx * sin(k * startX + ubuf.phase))) - halfW;
         m = max(m, 1.0 - smoothstep(-AA, AA, capS));
         col = blendOver(col, ubuf.fillColor.rgb, ubuf.fillColor.a * m);
     }
 
-    float phW = 3.5;
-    float phH = max(ubuf.lineWidthPx + 12.0, 16.0);
-    float d = sdRoundBar(px - vec2(playX, mid), vec2(phW * 0.5, phH * 0.5), phW * 0.5);
-    if (ubuf.indeterminate < 0.5)
+    if (ubuf.indeterminate < 0.5) {
+        float phW = 3.5;
+        float phH = max(ubuf.lineWidthPx + 12.0, 16.0);
+        float d = sdRoundBar(px - vec2(playX, mid), vec2(phW * 0.5, phH * 0.5), phW * 0.5);
         col = blendOver(col, ubuf.fillColor.rgb, ubuf.fillColor.a * (1.0 - smoothstep(-AA, AA, d)));
+    }
     fragColor = col * ubuf.qt_Opacity;
 }

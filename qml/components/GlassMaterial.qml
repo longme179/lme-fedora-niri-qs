@@ -33,7 +33,9 @@ Item {
     readonly property bool isGlassFill: true
     property bool allowed: true
     property bool visualHidden: false
+    property bool skipWhenNested: false
     property int nestLevel: 0
+    readonly property bool shaderActive: root.active && (!root.skipWhenNested || root.nestLevel === 0)
     readonly property real nest: Math.min(1, nestLevel * 0.5)
     property int nestWalks: 0
     property bool nestQueued: false
@@ -45,6 +47,10 @@ Item {
         const hosts = GlassNesting.findParkingHosts(root, stop);
         if (hosts.page !== hostPage) hostPage = hosts.page;
         if (hosts.slide !== hostSlide) hostSlide = hosts.slide;
+        if (root.skipWhenNested) {
+            const level = GlassNesting.nestLevel(root, stop);
+            if (level !== nestLevel) nestLevel = level;
+        }
     }
     function updateNest() {
         nestQueued = false;
@@ -75,7 +81,7 @@ Item {
         anchors.centerIn: parent
         width: root.width + root.pad * 2
         height: root.height + root.pad * 2
-        active: root.active
+        active: root.shaderActive
         visible: active && !root.visualHidden
         sourceComponent: root.software ? fallback : optical
     }

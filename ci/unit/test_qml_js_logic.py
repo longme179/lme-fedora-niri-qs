@@ -1,6 +1,9 @@
 """Real-boundary unit tests for pure-JS QML logic modules executed via Node.js."""
+import atexit
+import functools
 import hashlib
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -44,9 +47,11 @@ def _parse_js_imports(source):
     return imports, "\n".join(body_lines)
 
 
+@functools.lru_cache(maxsize=64)
 def _collect_js_bundle(js_rel_path):
     """Recursively collect cleaned JS source and import graph for `js_rel_path`."""
-    entry = (REPO_ROOT / js_rel_path).resolve()
+    # Keep normalized overlay paths without resolving symlinks out of mutation sandboxes.
+    entry = pathlib.Path(os.path.normpath(str(REPO_ROOT / js_rel_path)))
     modules = {}
 
     def visit(path):
@@ -58,7 +63,7 @@ def _collect_js_bundle(js_rel_path):
         imports, cleaned = _parse_js_imports(raw)
         resolved_imports = []
         for kind, rel, binding in imports:
-            dep = (path.parent / rel).resolve()
+            dep = pathlib.Path(os.path.normpath(str(path.parent / rel)))
             if not dep.is_file():
                 raise FileNotFoundError(f"Missing JS import {rel} from {path}")
             visit(dep)
@@ -69,47 +74,109 @@ def _collect_js_bundle(js_rel_path):
     return str(entry), modules
 
 
-def _build_node_harness(entry_key, modules, expr_js):
-    """Build a Node.js vm harness that loads `entry_key` and its recursive imports."""
-    return (
-        "const vm = require('vm');\n"
-        f"const modules = {json.dumps(modules)};\n"
-        f"const entryKey = {json.dumps(entry_key)};\n"
-        "const loaded = {};\n"
-        "function makeGlobals() {\n"
-        "  return { Math, Number, String, Array, Object, Set, Map, JSON, Date, Error, RegExp,\n"
-        "           parseInt, parseFloat, isFinite, isNaN, encodeURIComponent, decodeURIComponent };\n"
-        "}\n"
-        "function loadModule(key) {\n"
-        "  if (loaded[key]) return loaded[key];\n"
-        "  const mod = modules[key];\n"
-        "  const ctx = makeGlobals();\n"
-        "  loaded[key] = ctx;\n"
-        "  for (const [kind, depKey, binding] of mod.imports) {\n"
-        "    const depCtx = loadModule(depKey);\n"
-        "    if (kind === 'namespace') ctx[binding] = depCtx;\n"
-        "    else if (kind === 'named') for (const name of binding) ctx[name] = depCtx[name];\n"
-        "  }\n"
-        "  vm.createContext(ctx);\n"
-        "  vm.runInContext(mod.src, ctx);\n"
-        "  return ctx;\n"
-        "}\n"
-        "const ctx = loadModule(entryKey);\n"
-        f"const __out = vm.runInContext({json.dumps(expr_js)}, ctx);\n"
-        "process.stdout.write(JSON.stringify(__out === undefined ? null : __out));\n"
-    )
+_NODE_WORKER_SCRIPT = (
+    "const vm = require('vm');\n"
+    "const readline = require('readline');\n"
+    "function makeGlobals() {\n"
+    "  return { Math, Number, String, Array, Object, Set, Map, JSON, Date, Error, RegExp,\n"
+    "           parseInt, parseFloat, isFinite, isNaN, encodeURIComponent, decodeURIComponent };\n"
+    "}\n"
+    "function evalJob(job) {\n"
+    "  const modules = job.modules;\n"
+    "  const loaded = {};\n"
+    "  function loadModule(key) {\n"
+    "    if (loaded[key]) return loaded[key];\n"
+    "    const mod = modules[key];\n"
+    "    const ctx = makeGlobals();\n"
+    "    loaded[key] = ctx;\n"
+    "    for (const [kind, depKey, binding] of mod.imports) {\n"
+    "      const depCtx = loadModule(depKey);\n"
+    "      if (kind === 'namespace') ctx[binding] = depCtx;\n"
+    "      else if (kind === 'named') for (const name of binding) ctx[name] = depCtx[name];\n"
+    "    }\n"
+    "    vm.createContext(ctx);\n"
+    "    vm.runInContext(mod.src, ctx);\n"
+    "    return ctx;\n"
+    "  }\n"
+    "  const ctx = loadModule(job.entry);\n"
+    "  const out = vm.runInContext(job.expr, ctx);\n"
+    "  return out === undefined ? null : out;\n"
+    "}\n"
+    "const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });\n"
+    "rl.on('line', line => {\n"
+    "  if (!line) return;\n"
+    "  try {\n"
+    "    const value = evalJob(JSON.parse(line));\n"
+    "    process.stdout.write(JSON.stringify({ ok: true, value }) + '\\n');\n"
+    "  } catch (err) {\n"
+    "    process.stdout.write(JSON.stringify({ ok: false, error: String(err && err.stack || err) }) + '\\n');\n"
+    "  }\n"
+    "});\n"
+)
+
+_NODE_WORKER = None
+
+
+def _close_node_worker():
+    global _NODE_WORKER
+    proc = _NODE_WORKER
+    _NODE_WORKER = None
+    if proc is None:
+        return
+    try:
+        if proc.stdin:
+            proc.stdin.close()
+        proc.wait(timeout=2)
+    except Exception:
+        try:
+            proc.kill()
+            proc.wait(timeout=1)
+        except Exception:
+            pass
+    finally:
+        for stream in (proc.stdout, proc.stderr):
+            if stream:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+
+
+atexit.register(_close_node_worker)
+
+
+def _get_node_worker():
+    global _NODE_WORKER
+    if _NODE_WORKER is None or _NODE_WORKER.poll() is not None:
+        _close_node_worker()
+        _NODE_WORKER = subprocess.Popen(
+            [NODE, "-e", _NODE_WORKER_SCRIPT],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+    return _NODE_WORKER
 
 
 def _run_node(js_rel_path, expr_js):
-    """Load a real QML .js module (with recursive imports) in Node.js vm and evaluate `expr_js`."""
+    """Load a real QML .js module (with recursive imports) in a persistent Node.js vm worker."""
     if not NODE:
         raise RuntimeError("node binary is required to run QML JS logic tests")
     entry_key, modules = _collect_js_bundle(js_rel_path)
-    harness = _build_node_harness(entry_key, modules, expr_js)
-    proc = subprocess.run([NODE, "-e", harness], capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
-        raise AssertionError(f"Node failed for {js_rel_path}: {proc.stderr.strip()}")
-    return json.loads(proc.stdout)
+    worker = _get_node_worker()
+    worker.stdin.write(json.dumps({"entry": entry_key, "modules": modules, "expr": expr_js}) + "\n")
+    worker.stdin.flush()
+    line = worker.stdout.readline()
+    if not line:
+        err = worker.stderr.read().strip() if worker.stderr else "node worker exited unexpectedly"
+        _close_node_worker()
+        raise AssertionError(f"Node failed for {js_rel_path}: {err}")
+    reply = json.loads(line)
+    if not reply.get("ok"):
+        raise AssertionError(f"Node failed for {js_rel_path}: {reply.get('error', '')}")
+    return reply["value"]
 
 
 def _run_node_batch(js_rel_path, cases):

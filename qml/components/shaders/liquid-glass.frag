@@ -18,9 +18,6 @@ layout(std140, binding = 0) uniform buf {
     float glassPad;
     float shadowAmt;
     float nest;
-    vec4 fillet;
-    vec4 box;
-    float filletInset;
     float panelOpacity;
     float grain;
 };
@@ -46,28 +43,6 @@ vec2 sdRoundBoxGrad(vec2 p, vec2 b, vec4 r) {
     return s * g;
 }
 
-vec2 boxHalf() {
-    return box.z > 0.0 ? box.zw : itemSize * 0.5;
-}
-
-float sdfCard(vec2 p) {
-    return sdRoundBox(p - box.xy, boxHalf() - glassPad, radii);
-}
-
-float sdfPlane(vec2 p) {
-    vec2 h = boxHalf();
-    return abs(fillet.x) * h.x + abs(fillet.y) * h.y - dot(p - box.xy, fillet.xy) - filletInset;
-}
-
-float sdf(vec2 p) {
-    float a = sdfCard(p);
-    if (fillet.z <= 0.0) return a;
-    float b = sdfPlane(p);
-    float r = fillet.z;
-    vec2 u = max(vec2(r - a, r - b), vec2(0.0));
-    return max(r, min(a, b)) - length(u);
-}
-
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -76,17 +51,12 @@ float hash12(vec2 p) {
 
 void main() {
     vec2 p = qt_TexCoord0 * itemSize - itemSize * 0.5;
-    vec2 halfB = boxHalf() - glassPad;
-    vec2 cp = p - box.xy;
-    float dist = fillet.z <= 0.0 ? sdRoundBox(cp, halfB, radii) : sdf(p);
-    if (fillet.w > 0.5 && (sdfCard(p) < 0.0 || sdfPlane(p) < 0.0)) {
-        fragColor = vec4(0.0);
-        return;
-    }
+    vec2 halfB = itemSize * 0.5 - glassPad;
+    float dist = sdRoundBox(p, halfB, radii);
     float coverage = clamp(0.5 - dist, 0.0, 1.0);
     float shadow = 0.0;
     if (shadowAmt > 0.001 && dist > -1.0) {
-        float sd = fillet.z <= 0.0 ? sdRoundBox(cp - vec2(0.0, 3.0), halfB, radii) : sdf(p - vec2(0.0, 3.0));
+        float sd = sdRoundBox(p - vec2(0.0, 3.0), halfB, radii);
         shadow = 0.13 * shadowAmt * (1.0 - smoothstep(-2.0, 9.0, sd));
     }
     if (dist > 1.0) {
@@ -98,16 +68,7 @@ void main() {
     float bz = max(bezel, 1.0) * 1.45;
     float lightScalar = 0.0;
     if (rim > 0.0001 && t < max(bz * 3.0, 25.0)) {
-        vec2 g = vec2(0.0, -1.0);
-        if (t < bz + 2.0) {
-            if (fillet.z <= 0.0) {
-                g = sdRoundBoxGrad(cp, halfB, radii);
-            } else {
-                const vec2 e = vec2(0.75, 0.0);
-                vec2 grad = vec2(sdf(p + e.xy) - sdf(p - e.xy), sdf(p + e.yx) - sdf(p - e.yx));
-                if (length(grad) > 0.0001) g = normalize(grad);
-            }
-        }
+        vec2 g = t < bz + 2.0 ? sdRoundBoxGrad(p, halfB, radii) : vec2(0.0, -1.0);
         float facing = dot(g, lightDir);
         float pf = max(facing, 0.0);
         float nf = max(-facing, 0.0);

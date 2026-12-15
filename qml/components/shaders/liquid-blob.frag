@@ -123,8 +123,8 @@ void main() {
         if (t < bz + 2.0) {
             const vec2 e = vec2(0.75, 0.0);
             vec2 grad = vec2(
-                mergedSdf(p + e.xy) - mergedSdf(p - e.xy),
-                mergedSdf(p + e.yx) - mergedSdf(p - e.yx)
+                mergedSdf(p + e.xy) - dist,
+                mergedSdf(p + e.yx) - dist
             );
             if (length(grad) > 0.0001) g = normalize(grad);
         }

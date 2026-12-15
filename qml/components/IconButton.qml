@@ -24,14 +24,19 @@ AbstractButton {
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations ? 1 : down ? .96 - Theme.deformation * .3 : hovered ? 1.045 + Theme.deformation * .2 : 1
     readonly property real radiusTarget: down ? Math.max(8, cornerRadius - 6) : hovered && Theme.animations ? Math.max(10, cornerRadius - 3) : cornerRadius
-    MotionValue { id: scaleMotion; target: root.scaleTarget; positionEpsilon: .002; velocityEpsilon: .005 }
-    MotionValue { id: radiusMotion; target: root.radiusTarget }
-    scale: Theme.springMotion ? scaleMotion.value : scaleTarget
-    Behavior on scale { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
+    scale: scaleTarget
+    Behavior on scale {
+        enabled: Theme.animations
+        ScaleAnimator {
+            duration: Motion.durationFor("spatial", false, 0)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.spatialCurve
+        }
+    }
     opacity: enabled ? 1 : 0.4
     background: Rectangle {
         id: bgPlate
-        radius: Theme.springMotion ? radiusMotion.value : root.radiusTarget
+        radius: root.radiusTarget
         property color stateFill: root.active ? Theme.primaryContainer
                            : root.hovered ? Theme.iconHover : Theme.alpha(Theme.iconHover, 0)
         Behavior on stateFill { enabled: !Theme.shapeMorph; ColorMotion {} }
@@ -49,7 +54,7 @@ AbstractButton {
         }
         border.width: root.visualFocus && !Theme.shapeMorph ? 2 : 0
         border.color: Theme.accent
-        Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
+        Behavior on radius { enabled: Theme.animations; MotionAnimation {} }
     }
     LiquidFeedback { z: -.5; hovered: root.hovered; pressed: root.down; originX: root.pressX; originY: root.pressY; radius: root.plate ? root.plate.radius : root.cornerRadius }
     contentItem: Item {

@@ -248,21 +248,55 @@ COPY_DIRS = ("ci", "scripts", "config", "qml")
 COPY_FILES = ("shell.qml",)
 
 
-def _copy_sandbox(dst_root: pathlib.Path) -> None:
+def _build_overlay(dst_root: pathlib.Path, copy_rel_paths: tuple[str, ...]) -> None:
+    """Create a symlink overlay of REPO_ROOT, materializing real copies only for `copy_rel_paths`."""
+    copy_set = {pathlib.PurePosixPath(p) for p in copy_rel_paths if p}
+    expanded_dirs: set[pathlib.PurePosixPath] = set()
+    for p in copy_set:
+        for parent in p.parents:
+            if str(parent) != ".":
+                expanded_dirs.add(parent)
+
+    def populate(rel_dir: pathlib.PurePosixPath) -> None:
+        src_dir = REPO_ROOT / rel_dir
+        dst_dir = dst_root / rel_dir
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        for entry in src_dir.iterdir():
+            if entry.name == "__pycache__" or entry.suffix == ".pyc":
+                continue
+            rel_entry = rel_dir / entry.name
+            dst_entry = dst_root / rel_entry
+            if rel_entry in copy_set and entry.is_file():
+                shutil.copy2(entry, dst_entry)
+            elif rel_entry in expanded_dirs and entry.is_dir():
+                populate(rel_entry)
+            else:
+                os.symlink(entry, dst_entry)
+
     for rel in COPY_DIRS:
         src = REPO_ROOT / rel
-        if src.is_dir():
-            shutil.copytree(src, dst_root / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        if not src.is_dir():
+            continue
+        rel_p = pathlib.PurePosixPath(rel)
+        if rel_p in expanded_dirs:
+            populate(rel_p)
+        else:
+            os.symlink(src, dst_root / rel)
     for rel in COPY_FILES:
         src = REPO_ROOT / rel
-        if src.is_file():
+        if not src.is_file():
+            continue
+        rel_p = pathlib.PurePosixPath(rel)
+        if rel_p in copy_set:
             shutil.copy2(src, dst_root / rel)
+        else:
+            os.symlink(src, dst_root / rel)
 
 
 def _run_mutant(mutant: dict) -> tuple[str, str]:
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
-        _copy_sandbox(root)
+        _build_overlay(root, (mutant["file"], mutant["test"]))
         target = root / mutant["file"]
         text = target.read_text(encoding="utf-8")
         if mutant["old"] not in text:
@@ -271,6 +305,7 @@ def _run_mutant(mutant: dict) -> tuple[str, str]:
 
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         proc = subprocess.run(
             [sys.executable, "-m", "unittest", mutant["test"]],
             cwd=root,
@@ -287,9 +322,10 @@ def _run_mutant(mutant: dict) -> tuple[str, str]:
 def _check_baseline(test_path: str) -> tuple[str, bool, str]:
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
-        _copy_sandbox(root)
+        _build_overlay(root, (test_path,))
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{root / 'ci'}:{root / 'scripts'}"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         proc = subprocess.run(
             [sys.executable, "-m", "unittest", test_path],
             cwd=root,

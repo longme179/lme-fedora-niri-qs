@@ -35,24 +35,30 @@ Item {
             : Qt.size(960, 540)
         fillMode: Image.PreserveAspectCrop
         cache: false
-        visible: false
+        visible: !root.blurEnabled
         asynchronous: true
     }
 
-    MultiEffect {
-        id: blur
+    Loader {
+        id: blurLoader
         anchors.fill: wallpaper
-        source: wallpaper
-        // D2 policy: MultiEffect blur, user-toggleable, automatically off while
-        // battery saver is active (Theme.batterySaver mirrors the saver state).
-        blurEnabled: root.blurEnabled
-        blur: 0.8
-        blurMax: 32
-        blurMultiplier: 1.0
-        autoPaddingEnabled: false
-        // Omit layer.enabled so WlSessionLockSurface does not pin an extra GPU FBO texture across DRM/EGL suspend/resume cycles on hybrid/NVIDIA/AMD/Intel drivers.
-        // Slight zoom hides the blurred edge sampling at the screen border.
-        scale: root.blurEnabled ? 1.1 : 1
+        active: root.blurEnabled
+        visible: active
+        sourceComponent: MultiEffect {
+            id: blur
+            anchors.fill: parent
+            source: wallpaper
+            // D2 policy: MultiEffect blur, user-toggleable, automatically off while
+            // battery saver is active (Theme.batterySaver mirrors the saver state).
+            blurEnabled: true
+            blur: 0.8
+            blurMax: 32
+            blurMultiplier: 1.0
+            autoPaddingEnabled: false
+            // Omit layer.enabled so WlSessionLockSurface does not pin an extra GPU FBO texture across DRM/EGL suspend/resume cycles on hybrid/NVIDIA/AMD/Intel drivers.
+            // Slight zoom hides the blurred edge sampling at the screen border.
+            scale: 1.1
+        }
     }
 
     // A dark tint plus a flat dim keep text readable over any wallpaper.

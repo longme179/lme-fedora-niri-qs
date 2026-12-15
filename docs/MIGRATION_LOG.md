@@ -1,5 +1,13 @@
 # Migration summaries
 
+## 2026-12-15 — Performance PR-1: core reactivity, idle wakeups & 0-cost parked pages
+
+- **Container-portable VPN settings guard:** Handled missing `/etc/passwd` UID `KeyError` in `scripts/vpn_control.py::_read_user_settings_safe` (root callers fail closed with `PermissionError`; unprivileged explicit `--settings-path` reads cleanly).
+- **Eliminated 2 s `ShellState.system` reactive cascade:** Single-assigned `MonitorState.pushHistory`, folded `PlatformState.recording` into `NativeState.baseSections` (removing `Object.assign` in `ShellState.system`), and bound `MonitorState.systemFields` directly in `BarModule.qml`, `ControlDashboard.qml`, and `SystemMonitor.qml` (live probe: 2 monitor ticks → `0` `ShellState.systemChanged` emissions).
+- **0-cost parked pages with `maxPages: 0` retained:** Added `isPageHostSlot`/`pageParked` (`PageHost.qml`), `isSlideLoader` (`SlideLoader.qml`), and `GlassNesting.findParkingHosts` so `GlassMaterial.qml` unloads `ShaderEffect` on parked/dormant trees (live GPU verify: `27 -> 0` active glass shaders on parked `AppearancePage`, `16 -> 0` on parked `DisplayPage`, `15 -> 0` on parked `ControlDashboard`, restored cleanly on reopen; 6/6 Vision QA PASS).
+- **Removed eager prewarm & idle JS wakeups:** Disabled `SettingsView.onFrameSwapped` outside perf probes (`framesRendered: 0` in production; all 52 `probe_patch.py` anchors verified), removed eager background prewarm loops in `SettingsView.qml` and `ControlCenter.qml`, gated `AppearancePage`/`LiquidGlassSettings`/`DisplayPage`/`IdlePage`/`NightLightPage`/`WallpaperPage` on `presented` with `cache: false` on large previews/album art, replaced `Notifications.qml`'s 1 Hz timer with one-shot `localExpiryTimer`, suppressed self-write `FileView` reloads in `StorageState`/`NotesState`/`LauncherState`, and cached `:emoji` in `Launcher.qml`.
+- **Baseline (`ea2c918`) & verification:** Live shell PSS `252.23 MB` (PID `3582`); CLI 5-run medians: `prefs_store.py --read` `78.43 ms`, `platform_ops.py --op platformRefresh` `91.24 ms`, `local_ops.py --op calculate` `46.09 ms`. PR-1 gates: `./scripts/check.sh` (`232` unit tests in `14.29 s`, `32/32` mutations killed), `./ci/check_repo.sh`, `./ci/check_qml_assets.sh`, `./ci/fedora_qmllint.sh` (`209` files, 0 new findings), `./ci/test_deploy_dryrun.sh`, and `check_pr_integrity.py` all PASS.
+
 ## 2026-12-08 — Honest CI & anti-tampering gates (zero fake-green)
 
 - Added `.agents/skills/honest-testing/SKILL.md` and `AGENTS.md` section `## Honest tests and CI (zero fake-green)` enforcing Red-before-Green proof, anti-tampering locks, real-boundary tests, `NOT VERIFIED IN CI` escalation, and the 4-line verification receipt.

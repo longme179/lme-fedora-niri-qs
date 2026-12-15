@@ -30,6 +30,8 @@ QtObject {
     property var store: ({})   // validated {app: {last, days}} from the history file
     property string error: ""  // mirrors the backend launcherHistoryError surface
     property var recordQueue: [] // launches awaiting the next fresh read (read-modify-write, like the flock'd Python)
+    property bool writingSelf: false
+    property double lastSelfWriteMs: 0
 
     readonly property string storePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/lme-shell/launcher.json"
 
@@ -94,6 +96,8 @@ QtObject {
         if (!nativeMode) return;
         recordQueue = [];
         store = {};
+        writingSelf = true;
+        lastSelfWriteMs = Date.now();
         storeView.setText('{"schema":1,"apps":{}}');
     }
 
@@ -167,7 +171,10 @@ QtObject {
     property FileView storeView: FileView {
         path: root.nativeMode ? root.storePath : ""
         atomicWrites: true; blockWrites: true; watchChanges: true; printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            if (root.writingSelf || (Date.now() - root.lastSelfWriteMs) < 750) return;
+            reload();
+        }
         onLoaded: {
             root.error = "";
             const next = root.parseStore(text());
@@ -180,7 +187,8 @@ QtObject {
                 if (root.recordQueue.length) root.applyRecords({}, root.recordQueue);
             } else if (root.nativeMode) root.error = "Usage history could not be read: " + FileViewError.toString(error);
         }
-        onSaveFailed: error => { root.error = "Usage history could not be saved: " + FileViewError.toString(error); }
+        onSaved: { root.writingSelf = false; root.lastSelfWriteMs = Date.now(); }
+        onSaveFailed: error => { root.writingSelf = false; root.lastSelfWriteMs = 0; root.error = "Usage history could not be saved: " + FileViewError.toString(error); }
     }
 
     // Object.fromEntries is ES2019 — quickshell 0.3.2's V4 engine lacks it (real-machine Q2 verify, round 2).
@@ -234,6 +242,8 @@ QtObject {
         const ordered = Object.keys(apps).sort((a, b) => apps[b].last - apps[a].last).slice(0, maxApps);
         const capped = fromPairs(ordered.map(app => [app, apps[app]]));
         store = capped;
+        writingSelf = true;
+        lastSelfWriteMs = Date.now();
         storeView.setText(JSON.stringify({schema: 1, apps: capped}));
     }
 

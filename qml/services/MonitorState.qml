@@ -246,9 +246,9 @@ QtObject {
         const interfaces = interfaceRows;
         let download = 0, upload = 0;
         for (const item of interfaces) { download += item.download || 0; upload += item.upload || 0; }
-        history = history.concat([{cpu: systemFields.cpu, memory: systemFields.memoryPercent,
-                                   download: elapsed > 0 ? download : null, upload: elapsed > 0 ? upload : null}]);
-        if (history.length > 60) history = history.slice(history.length - 60);
+        const next = history.concat([{cpu: systemFields.cpu, memory: systemFields.memoryPercent,
+                                      download: elapsed > 0 ? download : null, upload: elapsed > 0 ? upload : null}]);
+        history = next.length > 60 ? next.slice(next.length - 60) : next;
         sampledAt = Date.now() / 1000;
     }
 

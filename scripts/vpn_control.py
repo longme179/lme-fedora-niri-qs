@@ -970,17 +970,24 @@ def _split_nmcli_terse(line):
 
 def _read_user_settings_safe(uid, settings_path=None):
     """Read a user's lme-shell settings.json safely (restricting root callers to uid's config dir)."""
-    pw = pwd.getpwuid(uid)
-    default_cfg = Path(pw.pw_dir) / '.config/lme-shell/settings.json'
+    try:
+        pw_dir = Path(pwd.getpwuid(uid).pw_dir)
+    except KeyError:
+        if os.geteuid() == 0:
+            raise PermissionError(f'Unknown user uid {uid} for settings access')
+        pw_dir = None
+
     if settings_path:
         cfg_path = Path(settings_path)
         if os.geteuid() == 0:
-            allowed_dir = (Path(pw.pw_dir) / '.config/lme-shell').resolve()
+            allowed_dir = (pw_dir / '.config/lme-shell').resolve()
             resolved = cfg_path.resolve()
             if resolved.parent != allowed_dir or resolved.name != 'settings.json':
                 raise PermissionError('Refusing --settings-path outside user lme-shell config directory')
     else:
-        cfg_path = default_cfg
+        if pw_dir is None:
+            return {}
+        cfg_path = pw_dir / '.config/lme-shell/settings.json'
 
     settings = {}
     try:

@@ -18,8 +18,8 @@ ColumnLayout {
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
     function refresh() { if (ShellState.backendReady) ShellState.run("idleRefresh"); }
-    Component.onCompleted: refresh()
-    Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady) root.refresh(); } }
+    Component.onCompleted: if (presented) refresh()
+    Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented && ShellState.backendReady) root.refresh(); } }
     Timer { interval: 2000; running: root.presented && ShellState.backendReady; repeat: true; onTriggered: root.refresh() }
     function choices(source, key, minutes) {
         const all = durations.includes(minutes) ? durations : durations.concat(minutes).sort((a,b)=>a-b);

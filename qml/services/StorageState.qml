@@ -24,6 +24,8 @@ QtObject {
     property var defaults: null
     property string lastValuesJson: ""
     property bool documentSeen: false
+    property int selfWriteInFlight: 0
+    property double lastSelfWriteMs: 0
     property var values: null  // the watched document; null until the first successful load
     signal applied(var values)  // the applied payload (not the whole document)
     readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME")
@@ -52,7 +54,10 @@ QtObject {
         path: root.settingsPath
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            if (root.selfWriteInFlight > 0 || (Date.now() - root.lastSelfWriteMs) < 750) return;
+            reload();
+        }
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) root.documentSeen = false;
         }
@@ -101,13 +106,18 @@ QtObject {
     }
 
     function apply(values, done) {
+        selfWriteInFlight++;
+        lastSelfWriteMs = Date.now();
         runTool(baseArgs.concat(["--set", JSON.stringify(values || {})]), 8, (ok, text) => {
+            selfWriteInFlight = Math.max(0, selfWriteInFlight - 1);
             const parsed = parseReply(text);
             if (!ok || !parsed || parsed.ok !== true) {
+                if (selfWriteInFlight === 0) lastSelfWriteMs = 0;
                 if (done) done(false, parsed && parsed.message
                     ? parsed.message : "Settings could not be written. Check the session and local storage.");
                 return;
             }
+            lastSelfWriteMs = Date.now();
             if (parsed.preferences && typeof parsed.preferences === "object") {
                 publishValues(parsed.preferences);
             }
@@ -122,13 +132,18 @@ QtObject {
         if (token !== undefined) {
             argv = argv.concat(["--token", String(token)]);
         }
+        selfWriteInFlight++;
+        lastSelfWriteMs = Date.now();
         runTool(argv, 8, (ok, text) => {
+            selfWriteInFlight = Math.max(0, selfWriteInFlight - 1);
             const parsed = parseReply(text);
             if (!ok || !parsed || parsed.ok !== true) {
+                if (selfWriteInFlight === 0) lastSelfWriteMs = 0;
                 if (done) done(false, parsed && parsed.message
                     ? parsed.message : "Settings could not be written. Check the session and local storage.");
                 return;
             }
+            lastSelfWriteMs = Date.now();
             if (parsed.preferences && typeof parsed.preferences === "object") {
                 publishValues(parsed.preferences);
             }

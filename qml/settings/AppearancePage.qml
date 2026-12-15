@@ -8,13 +8,16 @@ import "../theme"
 ColumnLayout {
     id: root
     spacing: 20
+    property bool presented: false
     function refreshPlatform() {
+        if (!root.presented) return;
         const version = (ShellState.platform || {}).niriVersion;
         if (ShellState.backendReady && (!version || version === "Not checked")) ShellState.run("platformRefresh");
     }
     property bool replayAfterPresetChange: false
-    Component.onCompleted: root.refreshPlatform()
-    Connections { target: ShellState; function onBackendReadyChanged() { root.refreshPlatform(); } }
+    onPresentedChanged: if (presented) root.refreshPlatform()
+    Component.onCompleted: if (presented) root.refreshPlatform()
+    Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented) root.refreshPlatform(); } }
     Connections {
         target: Theme
         function onMotionPresetChanged() {
@@ -61,7 +64,7 @@ ColumnLayout {
             }
         }
     }
-    LiquidGlassSettings {}
+    LiquidGlassSettings { presented: root.presented }
     SettingsCard {
         title: "Shell name"
         description: "Your display name in Settings, the bar's empty-window title and shell notifications."

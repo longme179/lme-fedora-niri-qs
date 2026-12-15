@@ -42,7 +42,8 @@ QtObject {
         const btWithRfkill = Object.assign({}, bluetooth, {
             softBlocked: rfkill.softBlocked === true,
             hardBlocked: rfkill.hardBlocked === true});
-        const fields = MonitorState.systemFields; // Q2: reading it here keys the merge cache to the monitor tick
+        // MonitorState.systemFields (2 s CPU/RAM ticks) is bound directly by its
+        // UI consumers so idle telemetry ticks do not churn ShellState.system.
         const next = {audio: stable("audio", AudioState.state), microphone: stable("microphone", AudioState.microphone),
                 battery: stable("battery", PowerState.battery), powerProfile: stable("powerProfile", PowerState.profile),
                 powerProfiles: stable("powerProfiles", PowerState.profiles),
@@ -51,8 +52,7 @@ QtObject {
                 tempC: PlatformState.tempC,
                 brightness: stable("brightness", PlatformState.brightness),
                 charging: stable("charging", PlatformState.charging),
-                cpu: fields.cpu, memoryPercent: fields.memoryPercent,
-                memoryUsedGiB: fields.memoryUsedGiB, memoryTotalGiB: fields.memoryTotalGiB};
+                recording: stable("recording", PlatformState.recording)};
         return NativeCache.sameBase(next);
     }
 

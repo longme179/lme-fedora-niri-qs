@@ -17,6 +17,7 @@ Loader {
     property bool resizeMorphReady: false
     property string exitEdge: "nearest"
     // Retain the built tree after close for instant reopens (host window hides it).
+    readonly property bool isSlideLoader: true
     property bool keepAlive: false
     property bool dormant: false
     property bool pendingSwap: false

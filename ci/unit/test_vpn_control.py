@@ -508,6 +508,21 @@ class TestMultiCountrySplit(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     vpn_control._read_user_settings_safe(1000, settings_path=str(evil))
 
+    def test_read_user_settings_safe_handles_missing_passwd_uid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = pathlib.Path(tmp) / "settings.json"
+            cfg.write_text(json.dumps({"vpnSplitMode": "inclusive"}), encoding="utf-8")
+            with mock.patch.object(vpn_control.pwd, "getpwuid", side_effect=KeyError(1000)):
+                with mock.patch.object(os, "geteuid", return_value=1000):
+                    self.assertEqual(
+                        vpn_control._read_user_settings_safe(1000, settings_path=str(cfg)),
+                        {"vpnSplitMode": "inclusive"},
+                    )
+                    self.assertEqual(vpn_control._read_user_settings_safe(1000), {})
+                with mock.patch.object(os, "geteuid", return_value=0):
+                    with self.assertRaises(PermissionError):
+                        vpn_control._read_user_settings_safe(1000, settings_path=str(cfg))
+
     def test_clear_rules_and_flush_tables_use_ip_batch(self):
         calls = []
 

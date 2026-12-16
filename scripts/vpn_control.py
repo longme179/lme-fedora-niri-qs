@@ -128,7 +128,8 @@ def build_multi_split_nft(slots, uid, *, block_ipv6=True):
     nat_rules = []
     for slot in slots:
         key = validate_slot_key(slot['key'])
-        iface = validate_iface(slot['iface'])
+        is_down = bool(slot.get('down'))
+        iface = '' if is_down else validate_iface(slot['iface'])
         dns = str(ipaddress.IPv4Address(slot.get('dns') or _DEFAULT_DNS))
         fwmark = int(slot['fwmark'])
         if not 0 < fwmark <= 0xffffffff:
@@ -146,7 +147,8 @@ def build_multi_split_nft(slots, uid, *, block_ipv6=True):
             ipv6_rules.append(
                 f'        socket cgroupv2 level 5 "{slice_path}" meta nfproto ipv6 ip6 daddr != {{ ::1, fe80::/10, fc00::/7 }} reject'
             )
-        nat_rules.append(f'        meta mark {mark_hex} oifname "{iface}" masquerade')
+        if not is_down:
+            nat_rules.append(f'        meta mark {mark_hex} oifname "{iface}" masquerade')
 
     lines = [
         'add table inet lme_vpn_split',
@@ -185,10 +187,15 @@ def build_multi_split_route_commands(slots, *, fail_closed=False):
     sysctls = []
     seen_ifaces = set()
     for slot in slots:
-        iface = validate_iface(slot['iface'])
+        is_down = bool(slot.get('down'))
         table = int(slot['table'])
         prio = int(slot['prio'])
         fwmark = int(slot['fwmark'])
+        if is_down:
+            routes.append(['ip', 'route', 'replace', 'blackhole', 'default', 'metric', '10000', 'table', str(table)])
+            rules.append(['ip', 'rule', 'add', 'prio', str(prio), 'fwmark', f'0x{fwmark:x}', 'lookup', str(table)])
+            continue
+        iface = validate_iface(slot['iface'])
         routes.append(['ip', 'route', 'replace', 'default', 'dev', iface, 'table', str(table)])
         if fail_closed:
             routes.append(['ip', 'route', 'replace', 'blackhole', 'default', 'metric', '10000', 'table', str(table)])
@@ -290,28 +297,44 @@ def parse_wg_dump(text, iface=''):
     result = {'interface': iface, 'listenPort': 0, 'peers': []}
     if not lines:
         return result
-    iface_fields = lines[0].split('\t')
-    if len(iface_fields) >= 3 and iface_fields[2].isdigit():
-        result['listenPort'] = int(iface_fields[2])
-    for row in lines[1:]:
+    # `wg show all dump` prepends the interface column: 5-col iface rows, 9-col peer rows.
+    # `wg show <iface> dump` omits it: 4-col iface rows, 8-col peer rows.
+    for row in lines:
         fields = row.split('\t')
-        if len(fields) < 7:
+        if len(fields) == 5:
+            if not result['listenPort'] and fields[3].isdigit():
+                result['listenPort'] = int(fields[3])
             continue
-        pub = fields[0].strip()
-        endpoint = '' if fields[2] == '(none)' else fields[2].strip()
-        allowed = [] if fields[3] == '(none)' else [item.strip() for item in fields[3].split(',') if item.strip()]
-        handshake = int(fields[4]) if fields[4].isdigit() else 0
-        rx_bytes = int(fields[5]) if fields[5].isdigit() else 0
-        tx_bytes = int(fields[6]) if fields[6].isdigit() else 0
-        # Never emit privateKey or presharedKey.
-        result['peers'].append({
+        if len(fields) == 4:
+            if not result['listenPort'] and fields[2].isdigit():
+                result['listenPort'] = int(fields[2])
+            continue
+        if len(fields) == 9:
+            peer_iface = fields[0].strip()
+            offset = 1
+        elif len(fields) == 8:
+            peer_iface = iface
+            offset = 0
+        else:
+            continue
+        pub = fields[offset].strip()
+        # fields[offset + 1] is preshared-key — NEVER read or emit it.
+        endpoint = '' if fields[offset + 2] == '(none)' else fields[offset + 2].strip()
+        allowed = [] if fields[offset + 3] == '(none)' else [item.strip() for item in fields[offset + 3].split(',') if item.strip()]
+        handshake = int(fields[offset + 4]) if fields[offset + 4].isdigit() else 0
+        rx_bytes = int(fields[offset + 5]) if fields[offset + 5].isdigit() else 0
+        tx_bytes = int(fields[offset + 6]) if fields[offset + 6].isdigit() else 0
+        peer_entry = {
             'publicKeyPrefix': pub[:12],
             'endpoint': endpoint,
             'allowedIps': allowed,
             'latestHandshake': handshake,
             'rxBytes': rx_bytes,
             'txBytes': tx_bytes,
-        })
+        }
+        if peer_iface:
+            peer_entry['interface'] = peer_iface
+        result['peers'].append(peer_entry)
     return result
 
 
@@ -394,6 +417,7 @@ def _default_state():
         'appSplitIface': '',
         'appSplitUid': 0,
         'appSplitSlots': [],
+        'appSplitDownSlots': [],
         'appSplitFailClosed': False,
         'appSplitBlockIpv6': True,
     }
@@ -823,13 +847,42 @@ def _apply_split(mode, uid, iface='', dry_run=False):
         'appSplitIface': iface_clean,
         'appSplitUid': uid,
         'appSplitSlots': [],
+        'appSplitDownSlots': [],
         'appSplitFailClosed': False,
     })
     return {'ok': True, 'dryRun': False, 'mode': mode, 'uid': uid, 'iface': iface_clean, 'appSplitActive': True}
 
 
-def _apply_multi_split(raw_specs, uid, *, fail_closed=False, block_ipv6=True, auto_revert_seconds=0, dry_run=False):
+def _apply_multi_split(
+    raw_specs,
+    uid,
+    *,
+    fail_closed=False,
+    block_ipv6=True,
+    auto_revert_seconds=0,
+    dry_run=False,
+    preserved_down_slots=None,
+):
     slots = parse_slot_specs(raw_specs)
+    active_keys = {s['key'] for s in slots}
+    down_keys = []
+    for raw_down in (preserved_down_slots or []):
+        key = validate_slot_key((raw_down or {}).get('key', ''))
+        if key in active_keys or key in down_keys:
+            continue
+        idx = len(slots)
+        if idx >= _MAX_SLOTS:
+            break
+        down_keys.append(key)
+        slots.append({
+            'key': key,
+            'iface': str((raw_down or {}).get('iface') or '').strip(),
+            'dns': str((raw_down or {}).get('dns') or _DEFAULT_DNS),
+            'fwmark': _MULTI_FWMARK_BASE + idx,
+            'prio': _MULTI_RULE_PRIO_BASE + idx,
+            'table': _MULTI_TABLE_BASE + idx,
+            'down': True,
+        })
     if auto_revert_seconds and not (5 <= int(auto_revert_seconds) <= 300):
         raise ValueError('--auto-revert-seconds must be between 5 and 300')
     nft_script = build_multi_split_nft(slots, uid, block_ipv6=block_ipv6)
@@ -891,6 +944,7 @@ def _apply_multi_split(raw_specs, uid, *, fail_closed=False, block_ipv6=True, au
         'appSplitIface': slots[0]['iface'],
         'appSplitUid': uid,
         'appSplitSlots': slots,
+        'appSplitDownSlots': sorted(down_keys),
         'appSplitFailClosed': bool(fail_closed),
         'appSplitBlockIpv6': bool(block_ipv6),
     })
@@ -1185,13 +1239,27 @@ def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
     state = _read_state()
     nft_bin = shutil.which('nft')
     cur_slots = state.get('appSplitSlots') if isinstance(state.get('appSplitSlots'), list) else []
-    cur_specs = [f"{s.get('key')}:{s.get('iface')}@{s.get('dns') or _DEFAULT_DNS}" for s in cur_slots]
+    active_keys = {s.split(':', 1)[0] for s in specs}
+    preserved_down = []
+    if fail_closed and state.get('appSplitFailClosed') and mode in ('inclusive', 'vpn-only'):
+        # Keep previously active fail-closed slots blackholed when only a subset of tunnels dropped.
+        for prev in cur_slots:
+            pkey = str((prev or {}).get('key') or '').strip()
+            if pkey and pkey not in active_keys:
+                preserved_down.append(prev)
+    cur_active_specs = [
+        f"{s.get('key')}:{s.get('iface')}@{s.get('dns') or _DEFAULT_DNS}"
+        for s in cur_slots if not s.get('down')
+    ]
     down_slots = state.get('appSplitDownSlots') if isinstance(state.get('appSplitDownSlots'), list) else []
-    routes_healthy = not down_slots
+    want_down_keys = sorted(str(s.get('key') or '') for s in preserved_down if s.get('key'))
+    routes_healthy = sorted(down_slots) == want_down_keys
     if routes_healthy and not dry_run and fail_closed and cur_slots:
         ip_bin = shutil.which('ip')
         if ip_bin:
             for slot in cur_slots:
+                if slot.get('down'):
+                    continue
                 r = _run([ip_bin, 'route', 'show', 'table', str(slot.get('table', ''))])
                 if r.returncode == 0 and 'blackhole' in (r.stdout or '') and f"dev {slot.get('iface', '')}" not in (r.stdout or ''):
                     routes_healthy = False
@@ -1200,13 +1268,20 @@ def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
         not dry_run
         and routes_healthy
         and _table_exists(nft_bin, 'lme_vpn_split')
-        and cur_specs == specs
+        and cur_active_specs == specs
         and int(state.get('appSplitUid') or 0) == uid
         and bool(state.get('appSplitFailClosed')) == fail_closed
     ):
         return {'ok': True, 'dryRun': False, 'action': 'noop', 'uid': uid, 'slots': cur_slots, 'appSplitActive': True}
 
-    res = _apply_multi_split(specs, uid, fail_closed=fail_closed, block_ipv6=True, dry_run=dry_run)
+    res = _apply_multi_split(
+        specs,
+        uid,
+        fail_closed=fail_closed,
+        block_ipv6=True,
+        dry_run=dry_run,
+        preserved_down_slots=preserved_down,
+    )
     return {**res, 'action': 'applied'}
 
 
@@ -1300,6 +1375,7 @@ def _clear_split(dry_run):
         'appSplitIface': '',
         'appSplitUid': 0,
         'appSplitSlots': [],
+        'appSplitDownSlots': [],
         'appSplitFailClosed': False,
     })
     return {'ok': True, 'dryRun': False, 'appSplitActive': False}

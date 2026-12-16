@@ -40,7 +40,16 @@ GlassPanel {
         history.positionViewAtIndex(history.currentIndex, ListView.Contain);
     }
     Component.onCompleted: if (presented) { ClipboardState.search("", "all"); Qt.callLater(focusSearch); }
-    onPresentedChanged: if (presented) { ClipboardState.search(search.text, ClipboardState.filter); Qt.callLater(focusSearch); }
+    onPresentedChanged: {
+        if (presented) {
+            ClipboardState.search(search.text, ClipboardState.filter);
+            Qt.callLater(focusSearch);
+        } else {
+            previewImage = "";
+            activateAfterSearch = false;
+            queryDelay.stop();
+        }
+    }
     Connections {
         target: ClipboardState
         function onCopied() { ShellState.closePanels(); }

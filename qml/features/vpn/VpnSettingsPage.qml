@@ -935,6 +935,7 @@ ColumnLayout {
                     currentIndex: Math.max(0, root.profiles.findIndex(p => p.uuid === root.selectedProfileUuid))
                     onActivated: idx => {
                         const chosen = root.profiles[idx];
+                        currentIndex = Qt.binding(() => Math.max(0, root.profiles.findIndex(p => p.uuid === root.selectedProfileUuid)));
                         if (chosen) {
                             root.selectedProfileUuid = chosen.uuid;
                             root.splitDirty = false;
@@ -1144,6 +1145,13 @@ ColumnLayout {
                 }
                 onActivated: idx => {
                     const chosen = nodes[idx];
+                    currentIndex = Qt.binding(() => {
+                        const cur = root.ts.exitNodeId || "";
+                        for (let i = 0; i < nodes.length; i++) {
+                            if (nodes[i].id === cur) return i;
+                        }
+                        return 0;
+                    });
                     if (!chosen) return;
                     ShellState.run("vpnTailscaleExitNode", {
                         nodeId: chosen.id,

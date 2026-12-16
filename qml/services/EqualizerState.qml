@@ -105,7 +105,7 @@ Singleton {
         const next = Object.assign({}, eqData);
         next.balance = Math.round(clamped * 100) / 100;
         eqData = next;
-        savedEqData = Object.assign({}, next);
+        savedEqData = Object.assign({}, savedEqData, {balance: next.balance});
         lastLocalUpdate = Date.now();
         pendingBalanceValue = next.balance;
         balanceSendTimer.restart();
@@ -117,7 +117,9 @@ Singleton {
         const next = Object.assign({}, eqData);
         next[name] = value === true;
         eqData = next;
-        savedEqData = Object.assign({}, next);
+        const savedPatch = {};
+        savedPatch[name] = next[name];
+        savedEqData = Object.assign({}, savedEqData, savedPatch);
         lastLocalUpdate = Date.now();
         send(name === "mono" ? "eqMono" : name === "swap" ? "eqSwap" : "eqDyneq", {value: next[name]});
     }
@@ -128,7 +130,7 @@ Singleton {
         const next = Object.assign({}, eqData);
         next.dynamics = value;
         eqData = next;
-        savedEqData = Object.assign({}, next);
+        savedEqData = Object.assign({}, savedEqData, {dynamics: value});
         lastLocalUpdate = Date.now();
         send("eqDynamics", {value: value});
     }
@@ -141,7 +143,7 @@ Singleton {
         next.swap = false;
         next.dynamics = "off";
         eqData = next;
-        savedEqData = Object.assign({}, next);
+        savedEqData = Object.assign({}, savedEqData, {balance: 0, mono: false, swap: false, dynamics: "off"});
         lastLocalUpdate = Date.now();
         send("eqReset");
     }
@@ -393,7 +395,8 @@ Singleton {
         });
     }
 
-    function toneStop() { if (tone.running) tone.running = false; }
+    property int toneSeq: 0
+    function toneStop() { toneSeq++; if (tone.running) tone.running = false; }
     property Process tone: Process {
         stdinEnabled: false
         onExited: (code, status) => { root.audioTestRunning = false; }
@@ -401,8 +404,11 @@ Singleton {
     readonly property string toneProperties: JSON.stringify(
         {"application.id": "lme-shell-audio-test", "application.name": "LME Shell audio test", "media.role": "music"})
     function startTone(done) {
+        const seq = ++toneSeq;
         runTool(["serpantinum-audio", "start"], 10, () => {
+            if (seq !== root.toneSeq) return done(false);
             runTool(["pw-dump", "-n", "Node"], 4, (ok, text) => {
+                if (seq !== root.toneSeq) return done(false);
                 const target = ok && String(text).indexOf("serpantinum_sink") >= 0 ? ["--target=serpantinum_sink"] : [];
                 tone.command = ["pw-play"].concat(target)
                     .concat(["-P", toneProperties, Quickshell.shellPath("assets/equalizer-test.wav")]);

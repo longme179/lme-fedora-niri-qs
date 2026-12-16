@@ -586,6 +586,13 @@ GlassPanel {
                                 }
                                 onActivated: idx => {
                                     const chosen = nodes[idx];
+                                    currentIndex = Qt.binding(() => {
+                                        const cur = root.ts.exitNodeId || "";
+                                        for (let i = 0; i < nodes.length; i++) {
+                                            if (nodes[i].id === cur) return i;
+                                        }
+                                        return 0;
+                                    });
                                     if (!chosen) return;
                                     ShellState.run("vpnTailscaleExitNode", {
                                         nodeId: chosen.id,

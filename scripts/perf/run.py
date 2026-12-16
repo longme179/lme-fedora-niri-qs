@@ -300,7 +300,10 @@ def live(args) -> int:
                 ctx.meta["eyes"] = len(ctx.eyes.dump())
             ctx.meta["warmup_end_ms"] = scenarios.warmup_end(ctx) or ctx.now()
             scenarios.dump(ctx, out / "records.json")
-        workspace_after = probe.focused_workspace() if probe is not None else {}
+        try:
+            workspace_after = probe.focused_workspace() if probe is not None else {}
+        except Exception:  # noqa: BLE001
+            workspace_after = {}
         try:
             code = put_back(ctx, inj, sampler, ref, deadman, state, env, out)
         except Exception:  # noqa: BLE001

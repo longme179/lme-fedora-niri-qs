@@ -1534,7 +1534,8 @@ def workspace_round(ctx):
         ctx.tap("super", str(idx))
         ctx.sleep(700)
         rec["after_retry"] = ctx.probe.focused_workspace()
-        if (rec["after_retry"] or {}).get("id") != before.get("id"):
+        rec["restored"] = (rec["after_retry"] or {}).get("id") == before.get("id")
+        if not rec["restored"]:
             ctx.problems.append({"t": round(ctx.now(), 3), "workspace": "not restored",
                                  "before": before, "last": rec["after_retry"]})
     return rec

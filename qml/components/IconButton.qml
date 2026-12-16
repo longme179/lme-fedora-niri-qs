@@ -52,7 +52,7 @@ AbstractButton {
             repeat: false
             onTriggered: bgPlate.morphRetiring = false
         }
-        Behavior on stateFill { enabled: !Theme.shapeMorph; ColorMotion {} }
+        Behavior on stateFill { enabled: Theme.animations; ColorMotion {} }
         color: Theme.shapeMorph ? "transparent" : stateFill
         Loader {
             anchors.fill: parent

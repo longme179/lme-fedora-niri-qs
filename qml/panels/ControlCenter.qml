@@ -70,7 +70,11 @@ GlassPanel {
                 enabled: !Theme.liquidGlass
                 displayText: Theme.liquidGlass ? "Liquid glass" : currentIndex >= 0 ? currentText : "Custom appearance"
                 Accessible.name: "Quick appearance profile"
-                onActivated: ShellState.run("appearanceApply", {name: currentText})
+                onActivated: idx => {
+                    const chosen = profiles[idx];
+                    currentIndex = Qt.binding(() => profiles.findIndex(p => Object.keys(p).filter(k => k !== "name").every(k => Theme.settingsEqual(p[k], ShellState.preferences[k]))));
+                    if (chosen) ShellState.run("appearanceApply", {name: chosen.name});
+                }
             }
             LiquidButton { objectName: "controlEdit"; visible: root.selectedTab.id === "controls"; text: root.editing ? "Done" : "Edit layout"; selected: root.editing; onClicked: root.editing = !root.editing }
         }
@@ -86,7 +90,11 @@ GlassPanel {
                 currentIndex: (ShellState.preferences.controlGrid || {}).columns === 8 ? 1 : 0
                 enabled: !ShellState.pendingActions.setting
                 Accessible.name: "Control canvas columns"
-                onActivated: if (dashboard.item) (dashboard.item as ControlDashboard).grid.resize(currentIndex ? 8 : 4, (ShellState.preferences.controlGrid || {}).rows || 4)
+                onActivated: idx => {
+                    const cols = idx ? 8 : 4;
+                    currentIndex = Qt.binding(() => (ShellState.preferences.controlGrid || {}).columns === 8 ? 1 : 0);
+                    if (dashboard.item) (dashboard.item as ControlDashboard).grid.resize(cols, (ShellState.preferences.controlGrid || {}).rows || 4);
+                }
             }
             LiquidComboBox {
                 objectName: "controlGridRows"
@@ -95,7 +103,11 @@ GlassPanel {
                 currentIndex: Math.max(0, choices.indexOf((ShellState.preferences.controlGrid || {}).rows || 8))
                 enabled: !ShellState.pendingActions.setting
                 Accessible.name: "Control canvas rows"
-                onActivated: if (dashboard.item) (dashboard.item as ControlDashboard).grid.resize((ShellState.preferences.controlGrid || {}).columns || 4, choices[currentIndex])
+                onActivated: idx => {
+                    const rows = choices[idx];
+                    currentIndex = Qt.binding(() => Math.max(0, choices.indexOf((ShellState.preferences.controlGrid || {}).rows || 8)));
+                    if (dashboard.item && rows !== undefined) (dashboard.item as ControlDashboard).grid.resize((ShellState.preferences.controlGrid || {}).columns || 4, rows);
+                }
             }
             Item { Layout.fillWidth: true }
         }

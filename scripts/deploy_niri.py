@@ -138,9 +138,10 @@ def source_keys(repo, modifier):
 def plan(root, repo, config, wrapper, niri_version):
     root = Path(os.path.abspath(root.expanduser()))
     managed = root.parent/'lme-shell-deploy.kdl'
+    managed_actual = managed.resolve()
     if managed.exists() and (managed.is_symlink() or not managed.read_text().startswith(MARKER)):
         raise ValueError(f'Unmanaged deployment fragment already exists: {managed}')
-    skip = lambda p: p == managed or legacy_include(p, repo)
+    skip = lambda p: p.resolve() == managed_actual or legacy_include(p, repo)
     documents = graph(root, skip)
     if not documents:
         from deploy_niri_tree import nodes
@@ -168,7 +169,7 @@ def plan(root, repo, config, wrapper, niri_version):
                 disable(node, 'competing startup '+str(node['args']))
             elif node['name'] == 'include' and node['args']:
                 child = included(logical, node)
-                if child == managed:
+                if child.resolve() == managed_actual:
                     managed_includes.append((actual, node, active[-1] is node))
                 elif legacy_include(child, repo): disable(node, 'old LME include '+str(child))
         updated = replace(text, edits)
@@ -180,7 +181,7 @@ def plan(root, repo, config, wrapper, niri_version):
             from deploy_niri_tree import nodes
             current = changes.get(actual, text.encode()).decode()
             for candidate in nodes(current, positions=True):
-                if not candidate['disabled'] and candidate['name'] == 'include' and candidate['args'] and included(logical, candidate) == managed:
+                if not candidate['disabled'] and candidate['name'] == 'include' and candidate['args'] and included(logical, candidate).resolve() == managed_actual:
                     current = replace(current, [(candidate['offset'], candidate['offset'], '/- ')])
                     break
             changes[actual] = current.encode()
@@ -188,7 +189,7 @@ def plan(root, repo, config, wrapper, niri_version):
         changes[root.resolve()] = (current+('' if current.endswith('\n') else '\n')+'\n// LME Shell deployment (managed rules last).\ninclude '+json.dumps(str(managed), ensure_ascii=False)+'\n').encode()
         notes.append(f'{root}: include {managed} last')
     rendered = fragment(repo, wrapper, config, niri_version >= (26, 4), has_blur).encode()
-    if not managed.exists() or managed.read_bytes() != rendered: changes[managed] = rendered
+    if not managed_actual.exists() or managed_actual.read_bytes() != rendered: changes[managed_actual] = rendered
     for path in changes:
         parent = path.parent
         while not parent.exists(): parent = parent.parent

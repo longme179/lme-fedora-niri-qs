@@ -205,7 +205,7 @@ def sanitize_ovpn_text(raw_text):
             continue
 
         parts = line.split()
-        directive = parts[0].lower()
+        directive = parts[0].lstrip('-').lower()
         if directive in _FORBIDDEN_OVPN_DIRECTIVES:
             continue
         if directive == 'remote' and len(parts) >= 2:

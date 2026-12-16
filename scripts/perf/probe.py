@@ -23,7 +23,8 @@ import time
 from pathlib import Path
 
 QS = Path.home() / ".local/share/lme-shell/deployment/bin/quickshell"
-PROBE_MS = 100.0 * 1000.0  # 100 s: an IPC call that is not answered by then is answered never
+PROBE_TIMEOUT_S = 100.0    # 100 s: an IPC call that is not answered by then is answered never
+PROBE_MS = PROBE_TIMEOUT_S * 1000.0
 OVERLAY = "lme-overlay"    # the shell's layer that takes the keyboard while a panel is open
 
 
@@ -178,7 +179,7 @@ class Probe:
     def call(self, function, *args, backend="shell", timeout=3.0):
         """Non-empty output lines of `ipc call probe <function>`; timeout is capped at 100 s
         because an IPC call the GUI thread does not answer by then is never answered."""
-        rc, out, err = self._ask(backend, function, args, min(timeout, PROBE_MS))
+        rc, out, err = self._ask(backend, function, args, min(timeout, PROBE_TIMEOUT_S))
         if rc == 0 and out.strip():
             return [line for line in out.splitlines() if line.strip()]
         raise ProbeError(f"probe {function} ({backend}): rc={rc} out={out.strip()[:120]!r} err={err.strip()[:160]!r}")
@@ -190,7 +191,7 @@ class Probe:
             if "proc" in data:
                 found[data["proc"]] = data
         if self.expect_settings:
-            rc, out, _ = self._ask("settings", function, args, min(timeout, PROBE_MS))
+            rc, out, _ = self._ask("settings", function, args, min(timeout, PROBE_TIMEOUT_S))
             for data in self._json_lines(out if rc == 0 else ""):
                 if data.get("proc") == "settings":
                     found["settings"] = data

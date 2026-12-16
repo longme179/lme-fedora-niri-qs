@@ -88,6 +88,8 @@ QtObject {
     }
 
     function pactlArgv(deadline, initial, change, request, done) {
+        if (deadline - Date.now() <= 0)
+            return failChange("Audio operation timed out; refresh to check the actual state", false, initial, deadline, done);
         runner.dispatch("pactl", ["pactl", "--"].concat(change.argv), Math.min(2000, deadline - Date.now()), 1024 * 1024,
             (succeeded, text, error) => {
                 if (!succeeded) return failChange(error, true, initial, deadline, done);
@@ -123,6 +125,8 @@ QtObject {
     function metadata(plan, index, deadline, initial, change, request, done) {
         const argvs = AudioDeviceModel.applyRouteArgv(plan[0], plan[1]);
         if (index >= argvs.length) return settle(0, deadline, initial, change, request, done);
+        if (deadline - Date.now() <= 0)
+            return failChange("Audio operation timed out; refresh to check the actual state", index > 0, initial, deadline, done);
         runner.dispatch("pw-metadata", argvs[index], Math.min(2000, deadline - Date.now()), 1024 * 1024, (succeeded, text, error) => {
             if (!succeeded) {
                 if (index === 0 && error === "Required command is unavailable: pw-metadata") return pactlArgv(deadline, initial, change, request, done);

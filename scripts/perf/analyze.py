@@ -263,11 +263,17 @@ def summarize_s3(records):
     for rec in records:
         stalls = by_threshold(rec.get("stalls", []))
         workspace = rec.get("workspace") or {}
+        if "restored" in workspace:
+            ws_status = workspace["restored"]
+        elif workspace.get("skipped") or not workspace:
+            ws_status = workspace.get("skipped", "skipped")
+        else:
+            ws_status = False
         reps.append({"rep": rec["rep"], "load": rec.get("load"), "steps": len(rec.get("steps", [])), "stalls": stalls,
-                     "final_open": rec.get("final_open"), "workspace_restored": workspace.get("restored", workspace.get("skipped")),
+                     "final_open": rec.get("final_open"), "workspace_restored": ws_status,
                      "failed_steps": sum(1 for step in rec.get("steps", []) if step_failed(step))})
     failed = [rep["rep"] for rep in reps if rep["failed_steps"] or rep["stalls"]["over_100"] or rep["final_open"]
-              or rep["workspace_restored"] is not True]
+              or rep["workspace_restored"] is False]
     return {"panels": out, "reps": reps, "n": len(records), "failures": len(failed), "failed_reps": failed,
             "failed_steps": sum(1 for step in steps if step_failed(step)), "steps": len(steps),
             "stalls": by_threshold(all_stalls(records))}
@@ -375,12 +381,18 @@ def sampler_summary(path, since_ms):
         top = max((kb for _, kb in series), default=0)
         summary["rss"][name] = {"first_mb": round(first / 1024, 1) if first else None, "max_mb": round(top / 1024, 1),
                                 "delta_mb": round((top - first) / 1024, 1) if first else None, "samples": len(series)}
-    if gpu:
-        # Columns of the six nvidia-smi fields in query order.
-        columns = [[row[i] for row in gpu] for i in range(6)]
-        summary["gpu"] = {"nvidia_util_max": max(columns[0]), "nvidia_mem_used_max_mb": max(columns[2]),
-                          "nvidia_power_max_w": max(columns[3]),
-                          "amdgpu_busy_max": max(amd_busy, default=0)}
+    if gpu or amd_busy:
+        gpu_out = {}
+        if gpu:
+            # Columns of the six nvidia-smi fields in query order.
+            columns = [[row[i] for row in gpu] for i in range(6)]
+            gpu_out.update({
+                "nvidia_util_max": max(columns[0]),
+                "nvidia_mem_used_max_mb": max(columns[2]),
+                "nvidia_power_max_w": max(columns[3]),
+            })
+        gpu_out["amdgpu_busy_max"] = max(amd_busy, default=0)
+        summary["gpu"] = gpu_out
     return summary
 
 
@@ -883,7 +895,7 @@ def to_markdown(summary):
                   "samples, 40 ms resolution), or needed a recovery. A rep fails on a failed step, a stall of 100 ms or "
                   "more, a panel left open, or a workspace that was not restored.", ""]
         rows = [[panel["panel"], panel["n"], fmt(panel["open_frame_ms"]), fmt(panel["open_ms"]), fmt(panel["close_ms"]),
-                 panel["close_frame_ms"], panel["failed_steps"], panel["recovered"],
+                 fmt(panel["close_frame_ms"]), panel["failed_steps"], panel["recovered"],
                  f"{panel['stalls']['over_100']} / {panel['stalls']['over_300']}", panel["stalls"]["max"]]
                 for panel in summary["s3"]["panels"]]
         lines += table(["panel", "n", "input->first frame", "input->open (sampled)", "ESC->gone", "gone->first frame",

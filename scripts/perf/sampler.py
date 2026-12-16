@@ -157,14 +157,13 @@ class Writer:
 class Sampler:
     def __init__(self, args):
         self.args = args
-        self.running = threading.Event()
-        self.running.set()
+        self.stop_event = threading.Event()
         self.write = Writer(args.out / "sampler.jsonl")
         self.stacks = 0
         self.pids = {"shell": args.pid}
 
     def stop(self):
-        self.running.clear()
+        self.stop_event.set()
 
     # ---- one stack of every thread of the shell, while its GUI thread is known to be blocked
     def take_stack(self) -> str:
@@ -184,7 +183,7 @@ class Sampler:
     # ---- the ping thread: availability of the GUI thread, stacks on a miss ----------------------
     def ping_loop(self):
         period, stall = self.args.ping_ms / 1000.0, self.args.stall_ms / 1000.0
-        while self.running.is_set():
+        while not self.stop_event.is_set():
             started = time.perf_counter()
             started_wall = now_ms()
             try:
@@ -212,13 +211,13 @@ class Sampler:
                 break
             rest = period - (time.perf_counter() - started)
             if rest > 0:
-                self.running.wait(rest)
+                self.stop_event.wait(rest)
 
     # ---- GPU ---------------------------------------------------------------------------------------
     def gpu_loop(self):
         query = ["nvidia-smi", "--query-gpu=utilization.gpu,utilization.memory,memory.used,power.draw,clocks.current.graphics,temperature.gpu",
                  "--format=csv,noheader,nounits"]
-        while self.running.is_set():
+        while not self.stop_event.is_set():
             try:
                 done = subprocess.run(query, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5)
                 nvidia = [float(value) for value in done.stdout.strip().split(",")] if done.returncode == 0 and done.stdout.strip() else None
@@ -233,7 +232,7 @@ class Sampler:
                 except (OSError, ValueError):
                     pass
             self.write(t=round(now_ms(), 3), kind="gpu", nvidia=nvidia, amdgpu=amdgpu or None)
-            self.running.wait(0.5)
+            self.stop_event.wait(0.5)
 
     # ---- main loop ---------------------------------------------------------------------------------
     def loop(self):
@@ -248,7 +247,7 @@ class Sampler:
         for thread in threads:
             thread.start()
         gone_since = None
-        while self.running.is_set():
+        while not self.stop_event.is_set():
             started = time.perf_counter()
             if not args.no_niri and index % args.niri_every == 0:
                 began = time.perf_counter()
@@ -285,7 +284,7 @@ class Sampler:
             index += 1
             rest = tick - (time.perf_counter() - started)
             if rest > 0:
-                self.running.wait(rest)
+                self.stop_event.wait(rest)
         self.write(t=round(now_ms(), 3), kind="stop")
 
 

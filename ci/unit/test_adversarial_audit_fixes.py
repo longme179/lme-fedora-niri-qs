@@ -210,13 +210,13 @@ class TestJsLogicAndQmlAuditFixes(unittest.TestCase):
         kdl_js = _read("qml/services/KeybindsKdl.js").replace(".pragma library", "")
         model_js = re.sub(r"^\.(pragma|import)\b.*$", "", _read("qml/services/KeybindsModel.js"), flags=re.M)
         bundle = kdl_js + "\nconst KeybindsKdl = { nodes };\n" + model_js + """
-const st = start("/home/alice/.config/niri/config.kdl", "/home/alice");
+const st = start("/var/tmp/testuser/.config/niri/config.kdl", "/var/tmp/testuser");
 nextRead(st);
 ingest(st, 'include "~/extra/binds.kdl"\\n');
 console.log(JSON.stringify({ next: nextRead(st) }));
 """
         res = _node_json(bundle)
-        self.assertEqual(res["next"], "/home/alice/extra/binds.kdl")
+        self.assertEqual(res["next"], "/var/tmp/testuser/extra/binds.kdl")
 
     def test_p1_10_native_state_merge_peripherals_does_not_mutate_cached_bluetooth_object(self):
         native_src = _read("qml/services/NativeState.qml")

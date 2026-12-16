@@ -34,7 +34,8 @@ function nextRead(state) {
         if (node.disabled) continue;
         if (node.name === "include" && node.args.length) {
             const raw = node.args[0];
-            const path = normalize(expandHome(raw.charAt(0) === "/" ? raw : dirname(frame.path) + "/" + raw, state.home));
+            const expanded = expandHome(raw, state.home);
+            const path = normalize(expanded.charAt(0) === "/" ? expanded : dirname(frame.path) + "/" + expanded);
             if (state.visited.indexOf(path) >= 0) continue;  // a repeat include is silent
             if (state.stack.length > 12 || state.visited.length >= 32) {
                 state.errors.push("Include limit reached (32 files / 12 levels).");

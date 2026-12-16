@@ -88,10 +88,22 @@ function result(text, source, instrumental) {
     return {synced: parsed.synced, lines: parsed.lines, plain: parsed.plain, status: status, source: source || ""};
 }
 
+function fnv1aHex(text, seed) {
+    var h = seed >>> 0;
+    for (var i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+    }
+    return ("00000000" + h.toString(16)).slice(-8);
+}
+
 // The native cache slug (QML has no sha256): encodeURIComponent keeps every Linux-filename
-// byte except '/' (encoded as %2F), so the join is collision-free for distinct songs.
+// byte except '/' (encoded as %2F); long names truncate with a 64-bit hash to stay under NAME_MAX.
 function cacheSlug(song) {
-    return [song.title, song.artist, song.album, song.duration].map(function (part) {
+    const raw = [song.title, song.artist, song.album, song.duration].map(function (part) {
         return encodeURIComponent(String(part === undefined ? "" : part));
     }).join("~");
+    if (byteLength(raw) <= 200) return raw;
+    const suffix = "~" + fnv1aHex(raw, 2166136261) + fnv1aHex(raw, 2166136261 ^ 0x9e3779b9);
+    return raw.slice(0, 180).replace(/%[0-9A-Fa-f]?$/, "") + suffix;
 }

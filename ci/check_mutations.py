@@ -264,10 +264,17 @@ def _build_overlay(dst_root: pathlib.Path, copy_rel_paths: tuple[str, ...]) -> N
             if entry.is_dir():
                 populate(rel_entry)
             elif entry.is_file():
-                if entry.suffix == ".qsb" and rel_entry not in copy_set:
-                    os.symlink(entry, dst_entry)
-                else:
+                # Keep .py (Path(__file__).resolve) and config/*.json (feature_catalog symlink check) local;
+                # symlink all other assets (qml/, js/, shaders, shell scripts, kdl) to keep overlay fast.
+                keep_local = (
+                    entry.suffix == ".py"
+                    or (rel_entry.parts[:1] == ("config",) and entry.suffix == ".json")
+                    or rel_entry in copy_set
+                )
+                if keep_local:
                     shutil.copy2(entry, dst_entry)
+                else:
+                    os.symlink(entry, dst_entry)
 
     for rel in COPY_DIRS:
         src = REPO_ROOT / rel

@@ -517,8 +517,10 @@ class Preferences:
                     self._unknown = {k: v for k, v in saved.items() if k not in defaults and k not in retired}
                     self._stamp = stamp
                     self._corrupt = False
-                elif not self.values:
-                    self.values = _clone_defaults()
+                else:
+                    if not self.values:
+                        self.values = _clone_defaults()
+                    self._corrupt = True
             except FileNotFoundError:
                 if self._stamp is not None or not self.values:
                     self.values = _clone_defaults()

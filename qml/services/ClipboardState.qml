@@ -79,6 +79,7 @@ QtObject {
     property Connections captureLink: Connections {
         target: ShellState
         function onCaptureSaved(startedAt) { root.copyCapture(startedAt) }
+        function onPreferencesChanged() { if (root.started && root.ready) root.syncWatchers(); }
     }
     function copyCapture(startedAtMs) {
         const since = Math.floor((startedAtMs - 1500) / 1000);

@@ -39,13 +39,27 @@ AbstractButton {
         radius: root.radiusTarget
         property color stateFill: root.active ? Theme.primaryContainer
                            : root.hovered ? Theme.iconHover : Theme.alpha(Theme.iconHover, 0)
+        readonly property bool morphWanted: root.hovered || root.down || root.active || root.visualFocus
+        property bool morphRetiring: false
+        onMorphWantedChanged: {
+            if (morphWanted) { morphRetireTimer.stop(); morphRetiring = false; }
+            else if (Theme.shapeMorph && Theme.animations) { morphRetiring = true; morphRetireTimer.restart(); }
+            else { morphRetireTimer.stop(); morphRetiring = false; }
+        }
+        Timer {
+            id: morphRetireTimer
+            interval: Motion.durationFor("spatial", false, 0) + 32
+            repeat: false
+            onTriggered: bgPlate.morphRetiring = false
+        }
         Behavior on stateFill { enabled: !Theme.shapeMorph; ColorMotion {} }
         color: Theme.shapeMorph ? "transparent" : stateFill
         Loader {
             anchors.fill: parent
-            active: Theme.shapeMorph && (root.hovered || root.down || root.active || root.visualFocus)
+            active: Theme.shapeMorph && (bgPlate.morphWanted || bgPlate.morphRetiring)
             visible: active
             sourceComponent: MorphShape {
+                initialShape: "circle"
                 shape: root.down && Theme.animations ? "flower" : root.hovered && Theme.animations ? "square" : "circle"
                 color: bgPlate.stateFill
                 strokeColor: root.visualFocus ? Theme.accent : "transparent"

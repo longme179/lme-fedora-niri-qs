@@ -51,5 +51,11 @@ Singleton {
             else if (expected) Qt.callLater(root.sync);
             else if (root.wanted) { root.error = "Audio visualizer stopped"; root.failed = true; }
         }
+        onRunningChanged: {
+            if (!running && !everStarted && !root.stopping && !root.failed && root.wanted) {
+                root.error = "Install cava to enable the audio visualizer";
+                root.failed = true;
+            }
+        }
     }
 }

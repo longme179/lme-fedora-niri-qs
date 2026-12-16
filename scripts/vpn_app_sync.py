@@ -325,14 +325,14 @@ def adopt_running_apps(
             target = app_slice / slice_name / 'adopted.scope'
             stale_netsvc = find_stale_network_service_pids(pids, procs, slice_name)
             moved = _move_pids_to_cgroup(pids, target)
-            recycled = 0
-            for ns_pid in stale_netsvc:
-                try:
-                    os.kill(int(ns_pid), 15)  # SIGTERM: Chromium/CEF respawns NetworkService inside the new slice
-                    recycled += 1
-                except OSError:
-                    pass
             if moved:
+                recycled = 0
+                for ns_pid in stale_netsvc:
+                    try:
+                        os.kill(int(ns_pid), 15)  # SIGTERM: Chromium/CEF respawns NetworkService inside the new slice
+                        recycled += 1
+                    except OSError:
+                        pass
                 adopted[fname] = {'slot': slot, 'pids': moved, 'recycledNetworkService': recycled}
                 active_pids.update(pids)
 

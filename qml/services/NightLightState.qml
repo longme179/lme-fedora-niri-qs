@@ -138,7 +138,8 @@ QtObject {
                 scheduleError = String(schedule);
             }
         }
-        const temperature = lastPreferences.nightLightTemperature;
+        const rawTemp = Number(lastPreferences.nightLightTemperature);
+        const temperature = Number.isFinite(rawTemp) && rawTemp > 0 ? Math.round(rawTemp) : 4500;
         const signature = active + "\u0000" + temperature;
         if (signature !== root.signature && !(active && !probeSettled)) {
             // If wlsunset is currently running, stop it first and respawn in childExited()
@@ -216,11 +217,13 @@ QtObject {
         // running tracks the spawned command, not the QProcess state — close() clears it
         // synchronously like the backend's child = None.
         const running = wlsunset.command.length > 0;
+        const rawTemp = Number(lastPreferences.nightLightTemperature);
+        const safeTemp = Number.isFinite(rawTemp) && rawTemp > 0 ? Math.round(rawTemp) : 4500;
         const next = {enabled: lastPreferences.nightLightEnabled === true,
                    active: running && !error, running: running,
                    available: probeSettled ? probeAvailable : true,
-                   temperature: lastPreferences.nightLightTemperature,
-                   mode: lastPreferences.nightLightMode, start: start, end: end,
+                   temperature: safeTemp,
+                   mode: lastPreferences.nightLightMode || "manual", start: start, end: end,
                    error: scheduleError || error};
         if (section && section.enabled === next.enabled && section.active === next.active
                 && section.running === next.running && section.available === next.available

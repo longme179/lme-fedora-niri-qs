@@ -21,7 +21,7 @@ QtObject {
 
     property var section: ({path: "", bindings: [], errors: []})
     property var traversal: null
-    property var pending: null      // the active done callback
+    property var pendingCallbacks: []
     property string reading: ""
 
     readonly property var handledActions: ["keybindRefresh"]
@@ -38,13 +38,17 @@ QtObject {
     }
 
     function perform(action, request, done, context) {
+        if (traversal) {
+            if (done) pendingCallbacks.push(done);
+            return;
+        }
         const preferences = context && context.preferences ? context.preferences : {};
         const configured = String(preferences.niriConfigPath || "");
         const home = Quickshell.env("HOME") || "";
         const raw = configured || Quickshell.env("NIRI_CONFIG") || "";
         const fallback = (Quickshell.env("XDG_CONFIG_HOME") || (home ? home + "/.config" : "")) + "/niri/config.kdl";
         traversal = KeybindsModel.start(raw || fallback, home);
-        pending = done;
+        pendingCallbacks = done ? [done] : [];
         step();
     }
 
@@ -54,10 +58,10 @@ QtObject {
         if (path === null) {
             section = KeybindsModel.finish(traversal);
             traversal = null;
-            const done = pending;
-            pending = null;
+            const callbacks = pendingCallbacks;
+            pendingCallbacks = [];
             reading = "";
-            if (done) done(true, "Keybindings refreshed");
+            for (let i = 0; i < callbacks.length; i++) callbacks[i](true, "Keybindings refreshed");
             return;
         }
         reading = path;

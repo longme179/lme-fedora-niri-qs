@@ -17,7 +17,7 @@ from wallpaper import Wallpapers
 
 def restore_displays(runner: CommandRunner, prefs: Preferences) -> int:
     ctrl = DisplayControl(runner)
-    saver = _make_saver(runner, prefs, ctrl)
+    saver = _make_saver(runner, prefs.path.parent, ctrl)
     if saver.snapshot().get("active"):
         print("Displays: Battery saver is active; keeping current modes", file=sys.stderr)
         return 0

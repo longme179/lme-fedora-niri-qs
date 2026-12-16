@@ -1186,8 +1186,19 @@ def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
     nft_bin = shutil.which('nft')
     cur_slots = state.get('appSplitSlots') if isinstance(state.get('appSplitSlots'), list) else []
     cur_specs = [f"{s.get('key')}:{s.get('iface')}@{s.get('dns') or _DEFAULT_DNS}" for s in cur_slots]
+    down_slots = state.get('appSplitDownSlots') if isinstance(state.get('appSplitDownSlots'), list) else []
+    routes_healthy = not down_slots
+    if routes_healthy and not dry_run and fail_closed and cur_slots:
+        ip_bin = shutil.which('ip')
+        if ip_bin:
+            for slot in cur_slots:
+                r = _run([ip_bin, 'route', 'show', 'table', str(slot.get('table', ''))])
+                if r.returncode == 0 and 'blackhole' in (r.stdout or '') and f"dev {slot.get('iface', '')}" not in (r.stdout or ''):
+                    routes_healthy = False
+                    break
     if (
         not dry_run
+        and routes_healthy
         and _table_exists(nft_bin, 'lme_vpn_split')
         and cur_specs == specs
         and int(state.get('appSplitUid') or 0) == uid
@@ -1228,6 +1239,9 @@ def _iface_down(iface, dry_run=False):
             if ip_bin:
                 for slot in removed:
                     _run([ip_bin, 'route', 'del', 'default', 'dev', iface_clean, 'table', str(slot['table'])])
+            prev_down = state.get('appSplitDownSlots') if isinstance(state.get('appSplitDownSlots'), list) else []
+            down_keys = sorted(set(prev_down) | {str(s.get('key') or '') for s in removed if s.get('key')})
+            _write_state({**state, 'appSplitDownSlots': down_keys})
             return {'ok': True, 'dryRun': False, 'iface': iface_clean, 'matched': True, 'failClosed': True, 'removedSlots': removed, 'remainingSlots': remaining}
         if not remaining:
             return _clear_split(dry_run=False)

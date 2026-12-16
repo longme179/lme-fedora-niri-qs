@@ -9,6 +9,7 @@ REL: config/architecture.json::legacyFeatures,sharedFiles,hosts,legacyEdges,cycl
 """
 import ast
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -24,7 +25,7 @@ def files(root):
 
 
 def local(root, path):
-    path = path.resolve()
+    path = Path(os.path.normpath(str(path)))
     return path.relative_to(root).as_posix() if path.is_relative_to(root) and path.is_file() else None
 
 

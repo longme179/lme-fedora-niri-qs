@@ -31,7 +31,7 @@ float sdSquare(vec2 p, float r) {
 
 float sdFlower(vec2 p, float r) {
     float len = length(p);
-    float ang = atan(p.y, p.x);
+    float ang = len < 1e-5 ? 0.0 : atan(p.y, p.x);
     float petal = r * (0.84 + 0.14 * cos(6.0 * ang));
     return (len - petal) * 0.78;
 }

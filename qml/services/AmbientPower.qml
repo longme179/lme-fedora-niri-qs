@@ -83,8 +83,8 @@ QtObject {
                 const win = wins[i];
                 const size = root._windowSize(win);
                 if (!size) continue;
-                if (size.width >= w * 0.98 && size.height >= h * 0.98) { screenCovered = true; break; }
                 if (activeWsId !== undefined && win.workspace_id !== activeWsId) continue;
+                if (size.width >= w * 0.98 && size.height >= h * 0.98) { screenCovered = true; break; }
                 if (win.is_floating === true) continue;
                 if (size.height >= usableH * 0.90) tiledWidth += size.width;
             }

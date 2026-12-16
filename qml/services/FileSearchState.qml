@@ -70,7 +70,7 @@ QtObject {
         if (!found) return done(false, "Search again before opening this file");
         if (opener.running) return done(false, "A file is already opening");
         opening = true;
-        opener.command = ["gio", "open", "file://" + path];
+        opener.command = ["gio", "open", path];
         opener.running = true;
         return done(true, "Opened file");
     }

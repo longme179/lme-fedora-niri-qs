@@ -26,6 +26,9 @@ LiquidButton {
     bottomPadding: 0
     selected: ShellState.isPanelOpen("vpn") || isConnected
     selectionColor: hasLeak || !!vpn.error ? Theme.yellow : (isConnected ? Theme.green : Theme.accent)
+    readonly property color foregroundColor: selected && selectionFill
+        ? Theme.readableOn(selectionColor)
+        : (hasLeak || !!vpn.error ? Theme.yellow : (isConnected ? Theme.green : Theme.barText))
 
     tooltip: isConnected
         ? ("VPN connected: " + activeNames.join(", "))
@@ -41,7 +44,7 @@ LiquidButton {
             name: root.hasLeak || !!root.vpn.error ? "shield-alert" : (root.isConnected ? "shield-check" : "shield")
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
-            color: root.hasLeak || !!root.vpn.error ? Theme.yellow : (root.isConnected ? Theme.green : Theme.barText)
+            color: root.foregroundColor
             Layout.alignment: Qt.AlignVCenter
         }
         LabelText {
@@ -49,7 +52,7 @@ LiquidButton {
             text: root.activeNames.length > 1
                 ? (root.activeNames[0] + " +" + (root.activeNames.length - 1))
                 : (root.activeNames[0] || "")
-            color: root.isConnected ? Theme.green : Theme.barText
+            color: root.foregroundColor
             font.family: Theme.barFamily
             font.pixelSize: Theme.barFontSize
             font.weight: Theme.barFontWeight

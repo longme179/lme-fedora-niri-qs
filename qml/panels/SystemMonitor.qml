@@ -151,7 +151,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 LabelText { text: "Processes"; font.weight: Font.Bold; font.pixelSize: 18; Layout.fillWidth: true }
-                LiquidComboBox { objectName: "processSort"; model: ["CPU", "Memory", "Name"]; currentIndex: root.order; onActivated: root.order = currentIndex; implicitWidth: 120 }
+                LiquidComboBox { objectName: "processSort"; model: ["CPU", "Memory", "Name"]; boundIndex: root.order; onActivated: root.order = currentIndex; implicitWidth: 120 }
             }
             ExpressiveField { id: processSearch; objectName: "processSearch"; Layout.fillWidth: true; placeholderText: "Search name, PID or user"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
             RowLayout {

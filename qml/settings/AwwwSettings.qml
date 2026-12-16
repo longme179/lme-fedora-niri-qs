@@ -44,7 +44,7 @@ SettingsCard {
         delegate: RowLayout {
             id:choice; required property var modelData; Layout.fillWidth:true
             LabelText { text:choice.modelData.title; Layout.fillWidth:true; wrapMode:Text.Wrap }
-            LiquidComboBox { model:choice.modelData.values; currentIndex:Math.max(0,choice.modelData.values.indexOf(ShellState.preferences[choice.modelData.key])); enabled:root.ready; Accessible.name:choice.modelData.title; onActivated:ShellState.run("setting",{key:choice.modelData.key,value:choice.modelData.values[currentIndex]}) }
+            LiquidComboBox { model:choice.modelData.values; boundIndex:Math.max(0,choice.modelData.values.indexOf(ShellState.preferences[choice.modelData.key])); enabled:root.ready; Accessible.name:choice.modelData.title; onActivated:ShellState.run("setting",{key:choice.modelData.key,value:choice.modelData.values[currentIndex]}) }
         }
     }
     Repeater {

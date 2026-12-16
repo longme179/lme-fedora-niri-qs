@@ -75,12 +75,15 @@ QtObject {
     }
 
     onCurrentTextChanged: {
-        if (currentText.length > 0)
+        if (currentText.length > 0) {
             showFailure = false;
-        // Typing a password takes over from the finger conversation.
-        if (currentText.length > 0 && fingerPam.active)
-            stopFingerPam();
-        passwordClearTimer.restart();
+            // Typing a password takes over from the finger conversation.
+            if (fingerPam.active)
+                stopFingerPam();
+            passwordClearTimer.restart();
+        } else {
+            passwordClearTimer.stop();
+        }
     }
 
     function tryUnlock(alsoInhibitIdle = false): void {

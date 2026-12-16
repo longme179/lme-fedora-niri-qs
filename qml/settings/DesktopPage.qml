@@ -48,7 +48,7 @@ ColumnLayout {
                 objectName: "desktopShapeStyle"
                 readonly property var styles: ["mixed", "flower", "circle", "square"]
                 model: ["Mixed", "Flowers", "Circles", "Rounded squares"]
-                currentIndex: styles.indexOf(ShellState.preferences.desktopShapeStyle || "mixed")
+                boundIndex: styles.indexOf(ShellState.preferences.desktopShapeStyle || "mixed")
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting
                 Accessible.name: "Wallpaper shape style"
                 onActivated: ShellState.run("setting", {key:"desktopShapeStyle",value:styles[currentIndex]})
@@ -104,7 +104,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 readonly property var choices: [...new Set([...root.outputs,entry.record.output])]
                 model: choices.map(name=>name==="primary" ? "Primary display" : name)
-                currentIndex: choices.indexOf(entry.record.output)
+                boundIndex: choices.indexOf(entry.record.output)
                 Accessible.name: "Widget display"
                 onActivated: DesktopState.patch(entry.modelData,{output:choices[currentIndex]})
             }

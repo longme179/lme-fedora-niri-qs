@@ -386,13 +386,9 @@ def select_uplink_route(routes_json, vpn_iface=''):
 
 def resolve_uid(cli_uid=None, env=None):
     """Resolve target UID for split-tunneling, honoring PKEXEC_UID when --uid is omitted."""
-    if cli_uid is not None:
-        if type(cli_uid) is not int or not 0 <= cli_uid <= 2147483647:
-            raise ValueError(f'Invalid uid: {cli_uid!r}')
-        return cli_uid
-
     environ = os.environ if env is None else env
     pkexec_raw = str(environ.get('PKEXEC_UID') or '').strip()
+    pkexec_uid = None
     if pkexec_raw:
         try:
             pkexec_uid = int(pkexec_raw)
@@ -400,6 +396,15 @@ def resolve_uid(cli_uid=None, env=None):
             raise ValueError(f'Invalid PKEXEC_UID: {pkexec_raw!r}') from exc
         if not 0 < pkexec_uid <= 2147483647:
             raise ValueError(f'PKEXEC_UID must be a positive integer: {pkexec_raw!r}')
+
+    if cli_uid is not None:
+        if type(cli_uid) is not int or not 0 <= cli_uid <= 2147483647:
+            raise ValueError(f'Invalid uid: {cli_uid!r}')
+        if pkexec_uid is not None and cli_uid != pkexec_uid:
+            raise ValueError(f'Refusing mismatched --uid {cli_uid} under PKEXEC_UID={pkexec_uid}')
+        return cli_uid
+
+    if pkexec_uid is not None:
         return pkexec_uid
 
     uid = os.getuid()
@@ -883,6 +888,8 @@ def _apply_multi_split(
             'table': _MULTI_TABLE_BASE + idx,
             'down': True,
         })
+    if fail_closed and not block_ipv6:
+        raise ValueError('--fail-closed requires IPv6 blocking (--block-ipv6)')
     if auto_revert_seconds and not (5 <= int(auto_revert_seconds) <= 300):
         raise ValueError('--auto-revert-seconds must be between 5 and 300')
     nft_script = build_multi_split_nft(slots, uid, block_ipv6=block_ipv6)
@@ -910,33 +917,45 @@ def _apply_multi_split(
         raise FileNotFoundError('iproute2 (ip) is not installed.')
     sysctl_bin = shutil.which('sysctl')
 
-    # Clean stale legacy or previous multi-slot rules before applying atomically.
-    _clear_ip_rule()
-    _flush_all_split_tables()
+    # Apply target routes & nftables BEFORE removing stale rules/tables to avoid a fail-open window.
     slice_paths = [
         f'user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-lme_vpn_c_{slot["key"]}.slice'
         for slot in slots
     ]
     _ensure_slice_cgroups(slice_paths)
-    _apply_nft(nft_script)
+    active_tables = {int(slot['table']) for slot in slots}
     try:
         for cmd in plan['routes']:
             res = _run([ip_bin, *cmd[1:]])
             if res.returncode != 0:
                 raise RuntimeError(res.stderr.strip() or f'Failed to populate route: {" ".join(cmd)}')
+        _apply_nft(nft_script)
+        _clear_ip_rule()
         for cmd in plan['rules']:
             res = _run([ip_bin, *cmd[1:]])
             if res.returncode != 0:
                 raise RuntimeError(res.stderr.strip() or f'Failed to add ip rule: {" ".join(cmd)}')
+        for table in range(_MULTI_TABLE_BASE, _MULTI_TABLE_BASE + _MAX_SLOTS):
+            if table not in active_tables:
+                _flush_route_table(table)
+        _flush_route_table(_ROUTE_TABLE)
         if sysctl_bin:
             for cmd in plan['sysctls']:
                 _run([sysctl_bin, *cmd[1:]])
     except Exception:
-        for fn in (_clear_ip_rule, _flush_all_split_tables, lambda: _delete_table('lme_vpn_split')):
-            try:
-                fn()
-            except Exception:
-                pass
+        if fail_closed:
+            # Fail closed on error: keep nftables/rules and ensure every slot table has a blackhole fallback.
+            for slot in slots:
+                try:
+                    _run([ip_bin, 'route', 'replace', 'blackhole', 'default', 'metric', '10000', 'table', str(slot['table'])])
+                except Exception:
+                    pass
+        else:
+            for fn in (_clear_ip_rule, _flush_all_split_tables, lambda: _delete_table('lme_vpn_split')):
+                try:
+                    fn()
+                except Exception:
+                    pass
         raise
 
     _write_state({
@@ -1073,11 +1092,24 @@ def _discover_reconcile_uid(cli_uid=None):
             continue
         cfg = Path(entry.pw_dir) / '.config/lme-shell/settings.json'
         try:
-            if cfg.is_file() and not cfg.is_symlink() and cfg.stat().st_size <= 1048576:
-                data = json.loads(cfg.read_text(encoding='utf-8'))
-                if isinstance(data, dict) and data.get('vpnSplitMode') in ('inclusive', 'vpn-only'):
-                    return entry.pw_uid
-        except (OSError, json.JSONDecodeError):
+            if cfg.is_symlink():
+                continue
+            fd = os.open(cfg, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+            try:
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_size > 1048576:
+                    continue
+                if os.geteuid() == 0 and st.st_uid != entry.pw_uid:
+                    continue
+                with os.fdopen(fd, 'r', encoding='utf-8') as stream:
+                    fd = -1
+                    data = json.load(stream)
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+            if isinstance(data, dict) and data.get('vpnSplitMode') in ('inclusive', 'vpn-only'):
+                return entry.pw_uid
+        except (OSError, UnicodeError, json.JSONDecodeError):
             continue
     return 0
 

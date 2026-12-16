@@ -72,7 +72,16 @@ Item {
         }
         Component.onCompleted: syncArt()
         onImageLoaded: {
-            if (loadingUrl.length > 0 && isImageLoaded(loadingUrl)) {
+            if (loadingUrl.length === 0)
+                return
+            if (isImageError(loadingUrl)) {
+                root.hasSample = false
+                unloadImage(loadingUrl)
+                loadingUrl = ""
+                artReady = false
+                return
+            }
+            if (isImageLoaded(loadingUrl)) {
                 artReady = true
                 requestPaint()
             }

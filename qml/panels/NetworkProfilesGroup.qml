@@ -51,7 +51,7 @@ ColumnLayout {
                             const device = root.controller.device(id);
                             return device ? device.interface + (device.carrier === false && card.modelData.kind === "ethernet" ? " · cable unplugged" : "") : card.modelData.interface + " · saved virtual adapter";
                         }) : ["No compatible adapter"]
-                        currentIndex: Math.max(0,card.modelData.compatible.indexOf(card.selected))
+                        boundIndex: Math.max(0,card.modelData.compatible.indexOf(card.selected))
                         enabled: !root.controller.busy && card.modelData.compatible.length > 0 && card.activeConnections.length === 0
                         Accessible.name: card.modelData.name + " network adapter"
                         onActivated: index => root.controller.choose(card.modelData,card.modelData.compatible[index])

@@ -95,7 +95,7 @@ ColumnLayout {
             }
             LabelText { anchors.centerIn: parent; visible: !root.drafts.length; text: ShellState.demo ? "Loading demo displays…" : "No active niri displays"; color: Theme.muted }
         }
-        LiquidComboBox { Layout.fillWidth: true; model: root.drafts.map(d => d.name); currentIndex: Math.max(0, root.drafts.findIndex(d => d.name === root.selectedName)); Accessible.name: "Display"; onActivated: root.selectedName = root.drafts[currentIndex].name }
+        LiquidComboBox { Layout.fillWidth: true; model: root.drafts.map(d => d.name); boundIndex: Math.max(0, root.drafts.findIndex(d => d.name === root.selectedName)); Accessible.name: "Display"; onActivated: root.selectedName = root.drafts[currentIndex].name }
         LabelText { text: root.output ? root.output.description : "Open Settings inside a niri session."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
     }
     SettingsCard {
@@ -104,14 +104,14 @@ ColumnLayout {
         LiquidComboBox {
             objectName: "displayMode"
             Layout.fillWidth: true; model: root.output ? root.output.modes.map(m => m.label) : []
-            currentIndex: root.output && root.selected ? root.output.modes.findIndex(m => m.width === root.selected.width && m.height === root.selected.height && m.refresh === root.selected.refresh) : -1
+            boundIndex: root.output && root.selected ? root.output.modes.findIndex(m => m.width === root.selected.width && m.height === root.selected.height && m.refresh === root.selected.refresh) : -1
             enabled: !root.testing; Accessible.name: "Resolution and refresh rate"
             onActivated: { const mode = root.output.modes[currentIndex]; root.patch({width: mode.width, height: mode.height, refresh: mode.refresh}); }
         }
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: "Scale"; Layout.fillWidth: true }
-            LiquidComboBox { property var scales: [.5, .75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]; model: scales.map(v => Math.round(v * 100) + "%"); currentIndex: root.selected ? scales.indexOf(root.selected.scale) : -1; enabled: !root.testing; Accessible.name: "Display scale"; onActivated: root.patch({scale: scales[currentIndex]}) }
+            LiquidComboBox { property var scales: [.5, .75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]; model: scales.map(v => Math.round(v * 100) + "%"); boundIndex: root.selected ? scales.indexOf(root.selected.scale) : -1; enabled: !root.testing; Accessible.name: "Display scale"; onActivated: root.patch({scale: scales[currentIndex]}) }
         }
         RowLayout {
             Layout.fillWidth: true

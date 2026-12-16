@@ -193,18 +193,29 @@ class Sampler:
                 self.write(t=round(now_ms(), 3), kind="ping", error=str(error))
                 break
             missed = False
+            timed_out = False
             try:
                 proc.communicate(timeout=stall)
             except subprocess.TimeoutExpired:
                 # Not answered within the stall budget: the GUI thread is busy right now.
                 missed = True
                 stack = self.take_stack()
-            out, _ = proc.communicate(timeout=60)
+                try:
+                    proc.communicate(timeout=60)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    proc.kill()
+                    try:
+                        proc.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.wait(timeout=5)
             rtt = (time.perf_counter() - started) * 1000.0
             record = {"t": round(started_wall, 3), "kind": "ping", "rtt_ms": round(rtt, 2), "rc": proc.returncode}
             if missed:
                 record["stack"] = stack
                 record["stall_ms"] = self.args.stall_ms
+            if timed_out:
+                record["timed_out"] = True
             self.write(**record)
             if proc.returncode != 0 and not alive(self.args.pid):
                 self.write(t=round(now_ms(), 3), kind="gone", pid=self.args.pid)

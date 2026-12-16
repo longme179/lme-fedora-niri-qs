@@ -21,7 +21,7 @@ ColumnLayout {
     LiquidComboBox {
         objectName: "palettePresetChoice"; Layout.fillWidth: true
         model: root.matches.map(p => p.name)
-        currentIndex: root.matches.findIndex(p => p.id === root.chosenId)
+        boundIndex: root.matches.findIndex(p => p.id === root.chosenId)
         Accessible.name: "Built-in color palette"
         onActivated: root.chosenId = root.matches[currentIndex].id
     }

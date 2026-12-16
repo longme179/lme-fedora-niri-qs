@@ -338,7 +338,7 @@ Flickable {
                         Layout.fillWidth: true
                         enabled: root.outputs.length > 0
                         model: root.outputs.length ? root.outputs.map(node => root.label(node)) : [ShellState.demo ? "Live session only" : "No output"]
-                        currentIndex: Math.max(0, root.outputs.findIndex(node => Pipewire.defaultAudioSink && node.id === Pipewire.defaultAudioSink.id))
+                        boundIndex: Math.max(0, root.outputs.findIndex(node => Pipewire.defaultAudioSink && node.id === Pipewire.defaultAudioSink.id))
                         onActivated: Pipewire.preferredDefaultAudioSink = root.outputs[currentIndex]
                         Accessible.name: "Default audio output"
                     }
@@ -365,7 +365,7 @@ Flickable {
                         Layout.fillWidth: true
                         enabled: root.inputs.length > 0
                         model: root.inputs.length ? root.inputs.map(node => root.label(node)) : [ShellState.demo ? "Live session only" : "No microphone"]
-                        currentIndex: Math.max(0, root.inputs.findIndex(node => Pipewire.defaultAudioSource && node.id === Pipewire.defaultAudioSource.id))
+                        boundIndex: Math.max(0, root.inputs.findIndex(node => Pipewire.defaultAudioSource && node.id === Pipewire.defaultAudioSource.id))
                         onActivated: Pipewire.preferredDefaultAudioSource = root.inputs[currentIndex]
                         Accessible.name: "Default microphone"
                     }

@@ -297,9 +297,15 @@ def live(args) -> int:
         if ctx is not None:
             ctx.meta["ended"] = failure or "finished"
             if ctx.eyes is not None:
-                ctx.meta["eyes"] = len(ctx.eyes.dump())
-            ctx.meta["warmup_end_ms"] = scenarios.warmup_end(ctx) or ctx.now()
-            scenarios.dump(ctx, out / "records.json")
+                try:
+                    ctx.meta["eyes"] = len(ctx.eyes.dump())
+                except Exception:  # noqa: BLE001
+                    keep_error(out, traceback.format_exc())
+            try:
+                ctx.meta["warmup_end_ms"] = scenarios.warmup_end(ctx) or ctx.now()
+                scenarios.dump(ctx, out / "records.json")
+            except Exception:  # noqa: BLE001
+                keep_error(out, traceback.format_exc())
         try:
             workspace_after = probe.focused_workspace() if probe is not None else {}
         except Exception:  # noqa: BLE001
@@ -332,12 +338,12 @@ def live(args) -> int:
         code = 1
     # The perf verdict rides on top of the session codes and never masks them:
     # 4 = the measured criteria FAILED, 5 = they could not be evaluated (INCOMPLETE).
-    # A restore problem (3) stays more severe than any perf outcome.
-    if code in (0, 1):
+    # Crash/abort (1) and restore problems (3) stay more severe than any perf outcome.
+    if code == 0:
         perf = (summary.get("verdict") or {}).get("verdict")
         if perf == "FAIL":
             code = 4
-        elif perf == "INCOMPLETE" and code == 0:
+        elif perf == "INCOMPLETE":
             code = 5
     say(f"verdict: {(summary.get('verdict') or {}).get('verdict')}; exit {code}")
     return code
@@ -361,16 +367,26 @@ def put_back(ctx, inj, sampler, ref, deadman, state, env, out) -> int:
         except Exception as error:  # noqa: BLE001
             failures.append(f"{name}: {error!r}")
             helper.kill()
+            try:
+                helper.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                pass
     if inj is not None:
         try:
             inj.release()              # every key and button the injector may still hold
         except Exception:  # noqa: BLE001  (the injector releases on its own dead-man as well)
             pass
-        inj.close()
+        try:
+            inj.close()
+        except Exception as error:  # noqa: BLE001
+            failures.append(f"injector close: {error!r}")
     if deadman is not None:
-        deadman.stop()
-        if deadman.error:
-            failures.append(f"dead-man timer: {deadman.error}")
+        try:
+            deadman.stop()
+            if deadman.error:
+                failures.append(f"dead-man timer: {deadman.error}")
+        except Exception as error:  # noqa: BLE001
+            failures.append(f"dead-man stop: {error!r}")
     if ctx is not None:
         try:
             ctx.probe.quit("settings")       # the stand-in's Settings lingers 60 s after its last close
@@ -383,7 +399,7 @@ def put_back(ctx, inj, sampler, ref, deadman, state, env, out) -> int:
         say(f"  RESTORE NOT CONFIRMED: {error}")
         failures.append(str(error))
         summary = standin.verify(state, env) if standin.LINK.is_symlink() else None
-    if summary is not None:
+    if summary is not None and (state / "events.log").is_file():
         for line in (state / "events.log").read_text().splitlines()[-14:]:
             say("  " + line)
     idlegate.stop(argparse.Namespace())

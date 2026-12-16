@@ -103,7 +103,7 @@ ColumnLayout {
             LabelText { text: "Shape"; Layout.fillWidth: true }
             LiquidComboBox {
                 model: ["Three islands", "Connected pill"]
-                currentIndex: ShellState.preferences.barStyle === "islands" ? 0 : 1
+                boundIndex: ShellState.preferences.barStyle === "islands" ? 0 : 1
                 enabled: root.ready
                 Accessible.name: "Top bar shape"
                 onActivated: ShellState.run("setting", {key: "barStyle", value: currentIndex ? "connected" : "islands"})
@@ -130,7 +130,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: "Screen edge"; Layout.fillWidth: true }
-            LiquidComboBox { objectName: "barEdge"; model: ["Top", "Bottom"]; currentIndex: Theme.barBottom ? 1 : 0; Accessible.name: "Bar screen edge"; onActivated: ShellState.run("setting", {key: "barEdge", value: currentIndex ? "bottom" : "top"}) }
+            LiquidComboBox { objectName: "barEdge"; model: ["Top", "Bottom"]; boundIndex: Theme.barBottom ? 1 : 0; Accessible.name: "Bar screen edge"; onActivated: ShellState.run("setting", {key: "barEdge", value: currentIndex ? "bottom" : "top"}) }
         }
         Repeater {
             model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 64}]
@@ -170,7 +170,7 @@ ColumnLayout {
         LiquidComboBox {
             objectName: "barCornerPreset"; Layout.fillWidth: true
             model: ["Pill", "Square", "Square left end", "Square right end", "Custom corners"]
-            currentIndex: {
+            boundIndex: {
                 const found = root.cornerPresets.findIndex(p => root.cornerKeys.every((key, index) => root.selectedCorners[key] === p[index]));
                 return found < 0 ? 4 : found;
             }
@@ -377,7 +377,7 @@ ColumnLayout {
                     objectName: "gesture-" + gestureRow.modelData
                     Layout.preferredWidth: 230; Layout.maximumWidth: root.width * .6
                     model: BarGestures.actions.map(a => a.title)
-                    currentIndex: Math.max(0, BarGestures.actions.findIndex(a => a.id === gestureRow.configured))
+                    boundIndex: Math.max(0, BarGestures.actions.findIndex(a => a.id === gestureRow.configured))
                     enabled: root.ready
                     Accessible.name: BarGestures.labels[gestureRow.index] + " action"
                     onActivated: {

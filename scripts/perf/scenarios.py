@@ -1131,12 +1131,12 @@ def s2_settings(ctx, variants=("all", "aba", "toast"), reps=10, burst=6, gap_ms=
                             rec["pages"].append({"page": key, "unreachable": True})
                             continue
                         ctx.note(f"page {key}")
+                        # Query before clicking: after the click, IPC latency (~20-50 ms) lets
+                        # the page switch complete first, which would make `already` spuriously
+                        # True and mask real react_ms / missed-click retries.
+                        already = ((ctx.ask("settings") or {}).get("settings") or {}).get("page") == key
                         at = ctx.click_at(*point)
                         entry = {"page": key, "t": round(at, 3)}
-                        # A click on the page that is already shown navigates nowhere
-                        # (navigate() returns early, no mark): "already there" is the
-                        # reaction. The entry's ok comes from final_state anyway.
-                        already = ((ctx.ask("settings") or {}).get("settings") or {}).get("page") == key
                         if not already:
                             # A press that never reaches the delegate leaves the timeline
                             # without a navigate mark. Press once more, flagged: the retry

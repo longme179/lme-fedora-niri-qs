@@ -56,7 +56,7 @@ Flickable {
             visible: root.adapters.length > 1
             Layout.fillWidth: true
             model: root.adapters.map(adapter => adapter.name)
-            currentIndex: Math.max(0, root.adapters.findIndex(adapter => adapter.path === root.bluetooth.adapter))
+            boundIndex: Math.max(0, root.adapters.findIndex(adapter => adapter.path === root.bluetooth.adapter))
             onActivated: ShellState.run("setting", {key: "bluetoothAdapter", value: root.adapters[currentIndex].path})
             Accessible.name: "Bluetooth adapter"
         }

@@ -19,7 +19,7 @@ ColumnLayout {
         visible: !root.stopwatch
         Layout.fillWidth: true
         model: ["Focus · 25 minutes", "Short break · 5 minutes", "Long break · 15 minutes"]
-        currentIndex: FocusTimer.mode
+        boundIndex: FocusTimer.mode
         onActivated: FocusTimer.selectMode(currentIndex)
         Accessible.name: "Focus timer session"
     }

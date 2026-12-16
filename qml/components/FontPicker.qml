@@ -47,7 +47,7 @@ ExpressiveField {
                 RowLayout {
                     Layout.fillWidth: true
                     LabelText { text: "Show all weight variants"; font.pixelSize: Theme.labelSize; color: Theme.muted; Layout.fillWidth: true }
-                    ExpressiveSwitch { checked: root.showAllVariants; Accessible.name: "Show all font weight variants"; onToggled: root.showAllVariants = checked }
+                    ExpressiveSwitch { checked: root.showAllVariants; Accessible.name: "Show all font weight variants"; onToggled: { root.showAllVariants = checked; checked = Qt.binding(() => root.showAllVariants); } }
                 }
                 ListView {
                     id: list; Layout.fillWidth: true; Layout.fillHeight: true; clip: true

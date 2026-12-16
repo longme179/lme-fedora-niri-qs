@@ -385,11 +385,14 @@ Singleton {
         daemonSet(state, ok => {
             if (!ok) return then(false);
             persist(state, () => {
-                if (commitBands || committed === null)
+                if (commitBands) {
                     committed = Object.assign({}, state, {pending: false});
-                else
+                } else {
+                    if (committed === null)
+                        committed = Object.assign({}, savedEqData, {pending: false});
                     for (const key of ["balance", "mono", "swap", "dynamics", "dyneq"])
                         committed[key] = state[key];
+                }
                 then(true);
             }, true);
         });

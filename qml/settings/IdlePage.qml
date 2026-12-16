@@ -58,7 +58,7 @@ ColumnLayout {
                         property var choices: root.choices(profile.modelData.key, timeout.modelData.key, minutes)
                         model: choices.map(n => ({label: n === 0 ? "Never" : n+" min", minutes:n}))
                         textRole: "label"
-                        currentIndex: choices.indexOf(minutes)
+                        boundIndex: choices.indexOf(minutes)
                         enabled: ShellState.backendReady && !ShellState.pendingActions.setting
                         Accessible.name: profile.modelData.title+" "+timeout.modelData.title
                         onActivated: root.update(profile.modelData.key, timeout.modelData.key, choices[currentIndex])

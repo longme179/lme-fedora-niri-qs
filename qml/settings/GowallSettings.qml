@@ -88,7 +88,7 @@ SettingsCard {
         visible:!!root.preview.url; Layout.fillWidth:true; Layout.preferredHeight:260; radius:16; color:Theme.surface; clip:true
         Image { anchors.fill:parent; anchors.margins:4; source:root.preview.url || ""; asynchronous:true; fillMode:Image.PreserveAspectFit; sourceSize.width:1000; sourceSize.height:600 }
     }
-    LiquidComboBox { visible:(root.result.images || []).length>1; Layout.fillWidth:true; model:(root.result.images || []).map(item=>item.name); currentIndex:root.selectedImage; Accessible.name:"Processed image"; onActivated:root.selectedImage=currentIndex }
+    LiquidComboBox { visible:(root.result.images || []).length>1; Layout.fillWidth:true; model:(root.result.images || []).map(item=>item.name); boundIndex:root.selectedImage; Accessible.name:"Processed image"; onActivated:root.selectedImage=currentIndex }
     Flow {
         Layout.fillWidth:true; spacing:8
         Repeater {

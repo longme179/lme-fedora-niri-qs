@@ -210,8 +210,8 @@ MUTANTS = [
     {
         "name": "vpn_presets.drop_ovpn_script_strip",
         "file": "scripts/vpn_presets.py",
-        "old": "        if directive in _FORBIDDEN_OVPN_DIRECTIVES:",
-        "new": "        if False and directive in _FORBIDDEN_OVPN_DIRECTIVES:",
+        "old": "        if directive in _FORBIDDEN_OVPN_DIRECTIVES or directive not in _ALLOWED_OVPN_DIRECTIVES:",
+        "new": "        if False and (directive in _FORBIDDEN_OVPN_DIRECTIVES or directive not in _ALLOWED_OVPN_DIRECTIVES):",
         "test": "ci/unit/test_vpn_presets.py",
     },
     {

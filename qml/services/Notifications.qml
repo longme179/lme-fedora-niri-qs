@@ -249,7 +249,10 @@ Singleton {
         schedulePersist();
     }
 
-    function closed(id, reason) {
+    function closed(target, reason) {
+        const isWatcher = target && typeof target === "object";
+        const id = isWatcher ? target.notificationId : target;
+        if (isWatcher && live[id] !== target) return;
         const next = Object.assign({}, live);
         const wrapper = next[id];
         delete next[id];
@@ -395,7 +398,7 @@ Singleton {
 
             property Connections changes: Connections {
                 target: watcher.notification
-                function onClosed(reason) { root.closed(watcher.notificationId, reason); }
+                function onClosed(reason) { root.closed(watcher, reason); }
                 function onSummaryChanged() { root.refresh(watcher.notification); watcher.resetTimeout(); }
                 function onBodyChanged() { root.refresh(watcher.notification); watcher.resetTimeout(); }
                 function onAppNameChanged() { root.refresh(watcher.notification); }

@@ -292,7 +292,7 @@ Item {
                     visible: root.players.length > 1
                     Layout.fillWidth: true
                     model: root.players.map(item => item.identity)
-                    currentIndex: root.players.indexOf(root.player)
+                    boundIndex: root.players.indexOf(root.player)
                     Accessible.name: "Media player"
                     onActivated: root.selectedPlayerName = root.players[currentIndex].dbusName
                     palette.button: Theme.panel

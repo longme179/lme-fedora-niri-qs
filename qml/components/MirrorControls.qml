@@ -61,7 +61,7 @@ ColumnLayout {
     LiquidComboBox {
         objectName: "mirrorSource"; Layout.fillWidth: true
         model: root.outputs.map(o => o.name + (o.description ? " · " + o.description : ""))
-        currentIndex: root.outputs.findIndex(o => o.name === root.sourceName)
+        boundIndex: root.outputs.findIndex(o => o.name === root.sourceName)
         enabled: !root.state.active && !root.busy
         Accessible.name: "Mirror source display"
         onActivated: root.sourceName = root.outputs[currentIndex].name
@@ -70,7 +70,7 @@ ColumnLayout {
     LiquidComboBox {
         objectName: "mirrorTarget"; Layout.fillWidth: true
         model: root.targets.map(o => o.name + (o.description ? " · " + o.description : ""))
-        currentIndex: root.targets.findIndex(o => o.name === root.targetName)
+        boundIndex: root.targets.findIndex(o => o.name === root.targetName)
         enabled: !root.state.active && !root.busy
         Accessible.name: "Mirror destination display"
         onActivated: root.targetName = root.targets[currentIndex].name

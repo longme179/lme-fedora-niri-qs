@@ -121,6 +121,8 @@ def sync_desktop_wrappers(
 ):
     """Create/update managed `~/.local/share/applications/<app>.desktop` wrappers and clean removed ones."""
     user_dir = Path(user_apps_dir) if user_apps_dir is not None else (Path.home() / '.local/share/applications')
+    if user_dir.is_symlink():
+        return {'wrapped': [], 'removed': [], 'skipped': []}
     user_dir.mkdir(parents=True, exist_ok=True)
 
     active_targets = {}
@@ -152,8 +154,6 @@ def sync_desktop_wrappers(
                 pass
 
     # 2. Create or update managed wrappers for active apps (never overwrite unmanaged user overrides).
-    if user_dir.is_symlink():
-        return {'wrapped': wrapped, 'removed': removed, 'skipped': sorted(active_targets.keys())}
     for fname, slot in sorted(active_targets.items()):
         dest = user_dir / fname
         if dest.is_symlink():

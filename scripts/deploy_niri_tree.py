@@ -152,20 +152,27 @@ def graph(root, skip=lambda path: False):
     def visit(path, depth=0):
         nonlocal total
         resolved = path.resolve()
+        parent_resolved = path.parent.resolve()
         if resolved in documents:
-            if bases[resolved] != path.parent: raise ValueError(f'Ambiguous relative include base: {path}')
+            if bases[resolved] != parent_resolved: raise ValueError(f'Ambiguous relative include base: {path}')
             return
         if depth > 12 or len(documents) >= 32: raise ValueError('Niri include limit reached')
         text = path.read_bytes().decode('utf-8')
         total += len(text.encode())
         if len(text.encode()) > 512*1024 or total > 2*1024*1024: raise ValueError('Niri config exceeds size limit')
         document = nodes(text, positions=True)
-        documents[resolved] = (path, text, document); bases[resolved] = path.parent
+        documents[resolved] = (path, text, document); bases[resolved] = parent_resolved
         for node in document:
             if node['disabled'] or node['name'] != 'include' or not node['args']: continue
             child = included(path, node)
             if skip(child): continue
-            if not child.exists() and node['props'].get('optional') == 'true': continue
+            optional = node['props'].get('optional') == 'true'
+            try:
+                child_exists = child.exists()
+            except OSError:
+                if optional: continue
+                raise
+            if not child_exists and optional: continue
             visit(child, depth+1)
     if root.exists(): visit(root)
     return documents
@@ -189,12 +196,21 @@ def validate(root, changes, binary='niri'):
         for node in document:
             if node['disabled'] or node['name'] != 'include' or not node['args']: continue
             child = included(path, node)
-            if child.resolve() not in changes and not child.exists() and node['props'].get('optional') == 'true': continue
+            optional = node['props'].get('optional') == 'true'
+            try:
+                child_key = child.resolve()
+                child_exists = child.exists()
+            except (OSError, RuntimeError):
+                if optional: continue
+                raise
+            if child_key not in changes and not child_exists and optional: continue
             visit(child, depth+1)
     import json
     try:
         visit(root)
         for key, (path, _, _) in documents.items():
+            if path.parent.is_symlink() and not path.parent.exists():
+                raise ValueError(f'Dangling symlink directory: {path.parent}')
             path.parent.mkdir(parents=True, exist_ok=True)
             fd, raw = tempfile.mkstemp(prefix='.lme-validate-', suffix='.kdl', dir=path.parent)
             os.close(fd); temporary[key] = Path(raw)

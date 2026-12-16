@@ -72,7 +72,7 @@ GlassPanel {
             Layout.fillWidth: true
             model: root.flow ? root.flow.identities : []
             textRole: "displayName"
-            currentIndex: root.flow ? Array.from(root.flow.identities).indexOf(root.flow.selectedIdentity) : -1
+            boundIndex: root.flow ? Array.from(root.flow.identities).indexOf(root.flow.selectedIdentity) : -1
             Accessible.name: "Authentication account"
             onActivated: index => { if (root.flow) root.flow.selectedIdentity = root.flow.identities[index]; }
         }

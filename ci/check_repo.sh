@@ -47,9 +47,9 @@ for f in tracked:
         hits.append((f, found))
 assert not hits, f'secret signatures found: {hits}'
 
-# 4. Hardcoded personal home paths in code surfaces and top-level markdown docs.
+# 4. Hardcoded personal home paths in code surfaces and top-level markdown/QML files.
 for f in tracked:
-    if not (f.startswith(('scripts/', 'qml/', 'config/', 'ci/', '.github/', '.agents/')) or ('/' not in f and f.endswith('.md'))):
+    if not (f.startswith(('scripts/', 'qml/', 'config/', 'ci/', '.github/', '.agents/')) or ('/' not in f and f.endswith(('.md', '.qml')))):
         continue
     text = pathlib.Path(f).read_text(encoding='utf-8', errors='replace')
     for m in re.finditer(r'(?<![A-Za-z0-9_./-])(?:/home/[A-Za-z0-9_-][A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_-][A-Za-z0-9_.-]+)', text):

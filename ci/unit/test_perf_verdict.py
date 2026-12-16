@@ -36,7 +36,7 @@ def threads_record(t, pid, gui_ms, render_ms, child_ms=0, voluntary=0, settings_
 class RunDir:
     """A minimal run directory: meta.json + empty records.json + sampler.jsonl."""
 
-    def __init__(self, refresh_hz=120.0, threads_lines=(), records=None, label="unit"):
+    def __init__(self, refresh_hz=120.0, threads_lines=(), records=None, label="unit", frame_lines=None):
         self.dir = tempfile.mkdtemp(prefix="lme-perf-unit-")
         root = pathlib.Path(self.dir)
         # epoch_ms 0: the warm boundary falls at 0 so the synthetic threads records
@@ -46,6 +46,15 @@ class RunDir:
         (root / "meta.json").write_text(json.dumps(meta))
         (root / "records.json").write_text(json.dumps({"records": records or [], "problems": [], "meta": {}}))
         (root / "sampler.jsonl").write_text("".join(json.dumps(line) + "\n" for line in threads_lines))
+        if frame_lines is None and isinstance(refresh_hz, (int, float)) and refresh_hz > 0:
+            step = 1000.0 / float(refresh_hz)
+            frame_lines = ["@@PROBE sink epoch=1000 clock=0 t0=0 hires=true\n"] + [
+                f"@@PROBE F {1000.0 + i * step:.2f} bar\n" for i in range(6)
+            ]
+        if frame_lines is not None:
+            probe_dir = root / "probe"
+            probe_dir.mkdir(exist_ok=True)
+            (probe_dir / "probe.shell.log").write_text("".join(frame_lines))
 
     def summary(self):
         return analyze.summarize(self.dir)

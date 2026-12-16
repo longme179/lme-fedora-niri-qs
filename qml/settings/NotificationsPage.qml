@@ -54,7 +54,7 @@ ColumnLayout {
                 objectName: "notificationPosition"
                 readonly property var positions: ["bar", "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"]
                 model: ["Follow the bar", "Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"]
-                currentIndex: positions.indexOf(ShellState.preferences.notificationPosition || "bar")
+                boundIndex: positions.indexOf(ShellState.preferences.notificationPosition || "bar")
                 Accessible.name: "Notification position"
                 onActivated: ShellState.run("setting", {key: "notificationPosition", value: positions[currentIndex]})
             }
@@ -100,7 +100,7 @@ ColumnLayout {
                 objectName: "statusToastPosition"
                 readonly property var positions: ["bar", "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"]
                 model: ["Follow the bar", "Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"]
-                currentIndex: positions.indexOf(ShellState.preferences.statusToastPosition || "bottom-center")
+                boundIndex: positions.indexOf(ShellState.preferences.statusToastPosition || "bottom-center")
                 Accessible.name: "Status message position"
                 onActivated: ShellState.run("setting", {key: "statusToastPosition", value: positions[currentIndex]})
             }

@@ -31,7 +31,7 @@ ColumnLayout {
             LabelText { text: "Schedule"; Layout.fillWidth: true }
             LiquidComboBox {
                 objectName: "nightLightMode"; model: ["Manual", "Custom times", "Sunset to sunrise"]
-                currentIndex: ["manual", "schedule", "sunset"].indexOf(ShellState.preferences.nightLightMode || "manual")
+                boundIndex: ["manual", "schedule", "sunset"].indexOf(ShellState.preferences.nightLightMode || "manual")
                 Accessible.name: "Night Light schedule"
                 onActivated: ShellState.run("setting", {key: "nightLightMode", value: ["manual", "schedule", "sunset"][currentIndex]})
             }

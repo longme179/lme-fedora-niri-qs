@@ -79,7 +79,7 @@ SettingsCard {
         LiquidComboBox {
             objectName: "glassMaterialPreset"; Layout.fillWidth: true; Accessible.name: "Material preset"
             model: ["Clear","Frosted","Vivid"]
-            currentIndex: Math.max(0, ["Clear","Frosted","Vivid"].indexOf(root.detectedPreset))
+            boundIndex: Math.max(0, ["Clear","Frosted","Vivid"].indexOf(root.detectedPreset))
             displayText: root.detectedPreset === "Custom" ? "Custom" : currentText
             onActivated: root.applyMaterialPreset(model[currentIndex])
         }

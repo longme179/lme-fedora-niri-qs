@@ -19,7 +19,7 @@ ColumnLayout {
             LiquidComboBox {
                 model: ["20 items", "50 items", "100 items", "200 items", "500 items"]
                 readonly property var limits: [20, 50, 100, 200, 500]
-                currentIndex: limits.indexOf(ShellState.preferences.clipboardLimit || 100)
+                boundIndex: limits.indexOf(ShellState.preferences.clipboardLimit || 100)
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting
                 Accessible.name: "Clipboard history size"
                 onActivated: ShellState.run("setting", {key: "clipboardLimit", value: limits[currentIndex]})

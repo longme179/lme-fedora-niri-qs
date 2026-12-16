@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -74,6 +75,91 @@ _FORBIDDEN_OVPN_DIRECTIVES = frozenset({
     'log',
     'log-append',
     'status',
+    'config',
+    'cd',
+    'writepid',
+    'redirect-private',
+    'pull-filter',
+    'dns',
+    'ifconfig',
+})
+
+_ALLOWED_OVPN_DIRECTIVES = frozenset({
+    'client',
+    'tls-client',
+    'dev',
+    'dev-type',
+    'proto',
+    'remote',
+    'remote-random',
+    'remote-random-hostname',
+    'float',
+    'nobind',
+    'resolv-retry',
+    'persist-key',
+    'persist-tun',
+    'explicit-exit-notify',
+    'connect-retry',
+    'connect-retry-max',
+    'connect-timeout',
+    'server-poll-timeout',
+    'hand-window',
+    'tran-window',
+    'inactive',
+    'ping',
+    'ping-restart',
+    'ping-exit',
+    'keepalive',
+    'fast-io',
+    'sndbuf',
+    'rcvbuf',
+    'tun-mtu',
+    'tun-mtu-extra',
+    'link-mtu',
+    'mssfix',
+    'fragment',
+    'mtu-disc',
+    'mtu-test',
+    'txqueuelen',
+    'socket-flags',
+    'cipher',
+    'data-ciphers',
+    'data-ciphers-fallback',
+    'ncp-ciphers',
+    'ncp-disable',
+    'auth',
+    'auth-nocache',
+    'auth-retry',
+    'auth-user-pass',
+    'key-direction',
+    'keysize',
+    'tls-version-min',
+    'tls-version-max',
+    'tls-cipher',
+    'tls-ciphersuites',
+    'tls-timeout',
+    'reneg-sec',
+    'reneg-bytes',
+    'reneg-pkts',
+    'remote-cert-tls',
+    'ns-cert-type',
+    'verify-x509-name',
+    'x509-username-field',
+    'tls-cert-profile',
+    'ecdh-curve',
+    'compat-mode',
+    'compress',
+    'comp-lzo',
+    'allow-compression',
+    'block-outside-dns',
+    'route-nopull',
+    'pull',
+    'verb',
+    'mute',
+    'mute-replay-warnings',
+    'replay-window',
+    'suppress-timestamps',
+    'ignore-unknown-option',
 })
 
 _ALLOWED_INLINE_BLOCKS = frozenset({'ca', 'cert', 'key', 'tls-auth', 'tls-crypt', 'tls-crypt-v2'})
@@ -204,9 +290,16 @@ def sanitize_ovpn_text(raw_text):
             out.append(line)
             continue
 
-        parts = line.split()
+        try:
+            parts = shlex.split(line, comments=True, posix=True)
+        except ValueError as exc:
+            raise ValueError(f'Malformed quoting in OpenVPN config: {exc}') from exc
+        if not parts:
+            continue
         directive = parts[0].lstrip('-').lower()
-        if directive in _FORBIDDEN_OVPN_DIRECTIVES:
+        if directive in _FORBIDDEN_OVPN_DIRECTIVES or directive not in _ALLOWED_OVPN_DIRECTIVES:
+            continue
+        if directive == 'auth-user-pass' and len(parts) > 1:
             continue
         if directive == 'remote' and len(parts) >= 2:
             has_remote = True
@@ -216,7 +309,7 @@ def sanitize_ovpn_text(raw_text):
             has_aes_cbc = True
         elif directive == 'data-ciphers-fallback':
             has_fallback = True
-        out.append(line)
+        out.append(shlex.join([directive, *parts[1:]]))
 
     if in_block:
         raise ValueError(f'Unclosed inline block <{in_block}> in OpenVPN config.')

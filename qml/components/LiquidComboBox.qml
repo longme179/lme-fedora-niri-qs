@@ -9,6 +9,18 @@ import "../theme"
 ComboBox {
     id: root
     property var disabledIndices: []
+    // Declarative index binding immune to ComboBox's imperative currentIndex
+    // overwrite on user selection (set >= -1 to opt in; -2 keeps native mode).
+    property int boundIndex: -2
+    Binding {
+        target: root
+        property: "currentIndex"
+        value: root.boundIndex
+        when: root.boundIndex >= -1
+        restoreMode: Binding.RestoreNone
+    }
+    onModelChanged: if (boundIndex >= -1) currentIndex = boundIndex
+    onActivated: if (boundIndex >= -1) Qt.callLater(() => { if (boundIndex >= -1 && currentIndex !== boundIndex) currentIndex = boundIndex; })
     implicitWidth: Math.max(132, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: 40
     leftPadding: 10

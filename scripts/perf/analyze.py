@@ -298,12 +298,11 @@ def culprit(marks):
 def frame_gaps(events, since_ms=0.0, budget_ms=None):
     """Per window: the gaps between two frame swaps, as long as they are frames of an animation.
 
-    A gap is a frame of an animation only up to two refreshes (2 * budget_ms): one
-    refresh is a frame, two is one dropped frame, and anything longer between two frame
-    marks is more likely the pause between two animations (the window closed and opened
-    again) than one very late frame — the log cannot tell the two apart, so the criterion
-    counts only what is certainly a frame. Longer gaps are listed as hitches and pauses."""
+    Gaps up to max(FRAME_HITCH_MS, 2 * budget_ms + FRAME_TOLERANCE_MS) count as animation
+    frames (so slow 20 FPS / 50 ms animations are measured and fail p99 and 2x-budget
+    checks instead of being discarded). Longer gaps are listed as hitches and pauses."""
     budget = budget_ms if budget_ms is not None else FRAME_BUDGET_MS
+    frame_cap = max(FRAME_HITCH_MS, 2 * budget + FRAME_TOLERANCE_MS)
     per_window = {}
     for event in events:
         if event.kind == "F" and event.epoch >= since_ms:
@@ -312,10 +311,10 @@ def frame_gaps(events, since_ms=0.0, budget_ms=None):
     for window, times in per_window.items():
         times.sort()
         gaps = [b - a for a, b in zip(times, times[1:])]
-        frames = [gap for gap in gaps if gap <= 2 * budget + FRAME_TOLERANCE_MS]
+        frames = [gap for gap in gaps if gap <= frame_cap]
         out[window] = {"frames": len(frames), "frame_ms": stats(frames), "max_ms": round(max(frames), 2) if frames else None,
                        "over_16.6": sum(1 for gap in frames if gap > 2 * budget),
-                       "hitches_50_250": sum(1 for gap in gaps if 2 * budget < gap <= 250),
+                       "hitches_50_250": sum(1 for gap in gaps if frame_cap < gap <= 250),
                        "pauses_over_250": sum(1 for gap in gaps if gap > 250)}
     return out
 
@@ -377,10 +376,10 @@ def sampler_summary(path, since_ms):
             amd_busy += [card[1] for card in (record.get("amdgpu") or []) if card[1] is not None]
     summary["ping_ms"], summary["niri_ms"] = stats(pings), stats(niri)
     for name, series in rss.items():
-        first = next((kb for t, kb in series if t >= since_ms), None)
+        first = next((kb for t, kb in series if t >= since_ms and kb > 0), None)
         top = max((kb for _, kb in series), default=0)
-        summary["rss"][name] = {"first_mb": round(first / 1024, 1) if first else None, "max_mb": round(top / 1024, 1),
-                                "delta_mb": round((top - first) / 1024, 1) if first else None, "samples": len(series)}
+        summary["rss"][name] = {"first_mb": round(first / 1024, 1) if first is not None else None, "max_mb": round(top / 1024, 1),
+                                "delta_mb": round((top - first) / 1024, 1) if first is not None else None, "samples": len(series)}
     if gpu or amd_busy:
         gpu_out = {}
         if gpu:
@@ -701,12 +700,31 @@ def criteria(summary, budget_ms=None):
     checks.append(["No event-loop stall over 33 ms after warm-up",
                    f"{stalls['over_33']} of {stalls['count']} stalls, worst {stalls['max']} ms", stalls["over_33"] == 0])
     if budget_ms is not None:
-        over = sum(values["over_16.6"] for values in g["frames"].values())
-        checks.append([f"No frame over 2x budget ({2 * budget_ms:.1f} ms)", f"{over} frames", over == 0])
-        for window, values in g["frames"].items():
-            checks.append([f"p99 frame time <= {budget_ms:g} ms ({window}; +{FRAME_TOLERANCE_MS:g} ms for the measured refresh)",
-                           f"{values['frame_ms'].get('p99')} ms (n={values['frames']})",
-                           (values["frame_ms"].get("p99") or 0) <= budget_ms + FRAME_TOLERANCE_MS])
+        if not g["frames"]:
+            checks.append([f"No frame over 2x budget ({2 * budget_ms:.1f} ms)", "no frame samples in probe log", None])
+        else:
+            total_frames = sum(values["frames"] for values in g["frames"].values())
+            total_hitches = sum(values["hitches_50_250"] for values in g["frames"].values())
+            over = sum(values["over_16.6"] for values in g["frames"].values())
+            if total_frames == 0 and total_hitches == 0:
+                checks.append([f"No frame over 2x budget ({2 * budget_ms:.1f} ms)", "no frame samples in probe log", None])
+            else:
+                checks.append([f"No frame over 2x budget ({2 * budget_ms:.1f} ms)", f"{over} frames",
+                               over == 0 and (total_frames > 0 or total_hitches == 0)])
+            for window, values in g["frames"].items():
+                p99_val = values["frame_ms"].get("p99")
+                if values["frames"] == 0 or p99_val is None:
+                    if values["hitches_50_250"] > 0:
+                        measured = f"0 frames, {values['hitches_50_250']} hitches > {FRAME_HITCH_MS:g} ms"
+                        holds = False
+                    else:
+                        measured = "no frame samples (n=0)"
+                        holds = None
+                else:
+                    measured = f"{p99_val} ms (n={values['frames']})"
+                    holds = p99_val <= budget_ms + FRAME_TOLERANCE_MS
+                checks.append([f"p99 frame time <= {budget_ms:g} ms ({window}; +{FRAME_TOLERANCE_MS:g} ms for the measured refresh)",
+                               measured, holds])
     else:
         checks.append(["Frame budget known (refresh rate recorded)", "no usable refresh_hz in meta", None])
     feedback = g["input_to_frame_ms"]
@@ -720,8 +738,10 @@ def criteria(summary, budget_ms=None):
         checks.append(["Input to first visual feedback <= %g ms" % FEEDBACK_BUDGET_MS,
                        "no input->frame samples in records", None])
     for name, values in g["rss"].items():
+        delta = values["delta_mb"]
         checks.append([f"RSS <= first sample + {RSS_BUDGET_MB:g} MB ({name})",
-                       f"+{values['delta_mb']} MB (max {values['max_mb']} MB)", (values["delta_mb"] or 0) <= RSS_BUDGET_MB])
+                       f"+{delta} MB (max {values['max_mb']} MB)" if delta is not None else f"no baseline RSS (max {values['max_mb']} MB)",
+                       None if delta is None else delta <= RSS_BUDGET_MB])
     return checks
 
 
@@ -911,7 +931,8 @@ def to_markdown(summary):
         reasons = verdict_block.get("failed", []) + verdict_block.get("incomplete", [])
         lines += [f"**Verdict: {verdict_block.get('verdict')}**" + (f" — {'; '.join(reasons)}" if reasons else ""), ""]
     lines += ["Exit criteria:", ""]
-    lines += table(["criterion", "measured", "holds"], [[name, value, "yes" if ok else "NO"] for name, value, ok in summary["criteria"]]) + [""]
+    lines += table(["criterion", "measured", "holds"],
+                   [[name, value, "yes" if ok is True else "INCOMPLETE" if ok is None else "NO"] for name, value, ok in summary["criteria"]]) + [""]
     rows = [[window, values["frames"], fmt(values["frame_ms"]), values["over_16.6"], values["hitches_50_250"], values["pauses_over_250"]]
             for window, values in g["frames"].items()]
     lines += ["Frame gaps per window (gaps up to 50 ms count as frames of an animation; longer ones are listed apart):", ""] + table(

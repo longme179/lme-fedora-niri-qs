@@ -268,7 +268,7 @@ class Probe:
             mode = modes[current] or {}        # the index form every live run has shown
         refresh_mhz = mode.get("refresh_rate") or mode.get("refresh") or 0
         return {"name": name, "x": logical.get("x", 0), "y": logical.get("y", 0), "width": logical.get("width", 0),
-                "height": logical.get("height", 0), "scale": info.get("logical", {}).get("scale"),
+                "height": logical.get("height", 0), "scale": logical.get("scale"),
                 "refresh_hz": round(refresh_mhz / 1000.0, 2) if refresh_mhz else None,
                 "outputs": len(outputs)}
 

@@ -108,8 +108,8 @@ class TestB01ToB05AndPythonBugs(unittest.TestCase):
                 "vpnSplitMode": "inclusive",
                 "vpnSplitFailClosed": True,
                 "vpnCountryPresets": [
-                    {"id": "us", "profileUuid": "uuid-us", "dns": "1.1.1.1"},
-                    {"id": "jp", "profileUuid": "uuid-jp", "dns": "9.9.9.9"},
+                    {"id": "us", "countryCode": "us", "profileUuid": "uuid-us", "dns": "1.1.1.1"},
+                    {"id": "jp", "countryCode": "jp", "profileUuid": "uuid-jp", "dns": "9.9.9.9"},
                 ],
                 "vpnAppRoutes": {
                     "app1.desktop": {"enabled": True, "country": "us"},
@@ -119,6 +119,7 @@ class TestB01ToB05AndPythonBugs(unittest.TestCase):
 
             with mock.patch.object(vpn_control, "STATE_PATH", state_path), \
                  mock.patch.object(vpn_control, "_require_root"), \
+                 mock.patch.object(vpn_control.shutil, "which", side_effect=lambda cmd: f"/usr/sbin/{cmd}"), \
                  mock.patch.object(vpn_control, "_run", return_value=subprocess.CompletedProcess([], 0, stdout="", stderr="")), \
                  mock.patch.object(vpn_control, "_ensure_slice_cgroups"), \
                  mock.patch.object(vpn_control, "_apply_nft") as nft_mock, \
@@ -216,8 +217,11 @@ class TestB01ToB05AndPythonBugs(unittest.TestCase):
             # Every key in `changes` must be resolved so validate() finds managed fragment by path.resolve()
             managed_resolved = (root_cfg.parent / "lme-shell-deploy.kdl").resolve()
             self.assertIn(managed_resolved, changes, "Managed fragment key in changes is not resolved for symlinked ~/.config/niri")
-            # Also verify deploy_tree.validate lookup finds it without FileNotFoundError
             self.assertEqual(len(changes), 2)
+            # Invoke deploy_tree.validate() to prove staged validation resolves managed fragment without FileNotFoundError
+            with mock.patch.object(deploy_tree.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="", stderr="")) as run_mock:
+                deploy_tree.validate(root_cfg, changes, binary="niri")
+                run_mock.assert_called_once()
 
     def test_b18_perf_probe_timeout_cap_is_seconds_not_milliseconds(self):
         probe_mod = _load("probe_b18", "scripts/perf/probe.py")

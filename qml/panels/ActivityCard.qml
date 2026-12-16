@@ -58,7 +58,7 @@ ColumnLayout {
                 LiquidComboBox {
                     objectName: "activityPlayerSelector"
                     Layout.fillWidth: true; model: ActivityState.players.map(p => p.identity)
-                    currentIndex: Math.max(0, ActivityState.players.indexOf(ActivityState.player))
+                    boundIndex: Math.max(0, ActivityState.players.indexOf(ActivityState.player))
                     onActivated: ActivityState.preferredPlayer = ActivityState.players[currentIndex].dbusName
                 }
             }

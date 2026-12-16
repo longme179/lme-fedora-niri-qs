@@ -120,7 +120,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: "Interface density"; Layout.fillWidth: true }
-            LiquidComboBox { model: ["Comfortable", "Compact"]; currentIndex: Theme.compact ? 1 : 0; Accessible.name: "Interface density"; onActivated: ShellState.run("setting", {key: "density", value: currentIndex ? "compact" : "comfortable"}) }
+            LiquidComboBox { model: ["Comfortable", "Compact"]; boundIndex: Theme.compact ? 1 : 0; Accessible.name: "Interface density"; onActivated: ShellState.run("setting", {key: "density", value: currentIndex ? "compact" : "comfortable"}) }
         }
     }
     SettingsCard {
@@ -221,7 +221,7 @@ ColumnLayout {
             LiquidComboBox {
                 objectName: "motionPreset"
                 model: Theme.motionPresets.map(preset => preset.label)
-                currentIndex: Math.max(0, Theme.motionPresets.findIndex(preset => preset.id === Theme.motionPreset))
+                boundIndex: Math.max(0, Theme.motionPresets.findIndex(preset => preset.id === Theme.motionPreset))
                 Accessible.name: "Motion preset"
                 onActivated: index => {
                     const preset = Theme.motionPresets[index];

@@ -81,7 +81,7 @@ ColumnLayout {
             LiquidComboBox {
                 objectName:"wallpaperOutput"; Layout.fillWidth:true
                 model:root.outputs.map(name=>name || "Shared background")
-                currentIndex:Math.max(0,root.outputs.indexOf(root.targetOutput))
+                boundIndex:Math.max(0,root.outputs.indexOf(root.targetOutput))
                 enabled:!root.wallpaperBusy && !ShellState.pendingActions.setting
                 Accessible.name:"Wallpaper display target"
                 onActivated:ShellState.run("setting",{key:"wallpaperPlaylistOutput",value:root.outputs[currentIndex]})
@@ -91,7 +91,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth:true
             LabelText { text:"Transition"; Layout.fillWidth:true }
-            LiquidComboBox { objectName:"wallpaperTransition"; model:root.transitions.map(t=>Theme.tokenTitle(t)); currentIndex:Math.max(0,root.transitions.indexOf(ShellState.preferences.wallpaperTransition || "fade")); Accessible.name:"Wallpaper transition"; onActivated:ShellState.run("setting",{key:"wallpaperTransition",value:root.transitions[currentIndex]}) }
+            LiquidComboBox { objectName:"wallpaperTransition"; model:root.transitions.map(t=>Theme.tokenTitle(t)); boundIndex:Math.max(0,root.transitions.indexOf(ShellState.preferences.wallpaperTransition || "fade")); Accessible.name:"Wallpaper transition"; onActivated:ShellState.run("setting",{key:"wallpaperTransition",value:root.transitions[currentIndex]}) }
         }
         LabelText { text:"Duration · "+Number(ShellState.preferences.wallpaperTransitionDuration || 3).toFixed(1)+" s"; font.weight:Font.Bold }
         LiquidSlider { id:duration; objectName:"wallpaperDuration"; Layout.fillWidth:true; from:.1; to:10; stepSize:.1; Accessible.name:"Wallpaper transition duration"; onMoved:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}); onPressedChanged:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}) }
@@ -172,8 +172,8 @@ ColumnLayout {
         }
         RowLayout {
             Layout.fillWidth: true
-            LiquidComboBox { objectName: "paletteScheme"; Layout.fillWidth: true; model: root.schemes.map(s => Theme.tokenTitle(s.replace(/-/g, " "))); currentIndex: root.schemes.indexOf(ShellState.preferences.paletteScheme || "tonal-spot"); Accessible.name: "Material color scheme"; onActivated: ShellState.run("setting", {key:"paletteScheme",value:root.schemes[currentIndex]}) }
-            LiquidComboBox { model: ["Dark", "Light"]; currentIndex: ShellState.preferences.paletteMode === "light" ? 1 : 0; Accessible.name: "Material color mode"; onActivated: ShellState.run("setting", {key:"paletteMode",value:currentIndex ? "light" : "dark"}) }
+            LiquidComboBox { objectName: "paletteScheme"; Layout.fillWidth: true; model: root.schemes.map(s => Theme.tokenTitle(s.replace(/-/g, " "))); boundIndex: root.schemes.indexOf(ShellState.preferences.paletteScheme || "tonal-spot"); Accessible.name: "Material color scheme"; onActivated: ShellState.run("setting", {key:"paletteScheme",value:root.schemes[currentIndex]}) }
+            LiquidComboBox { model: ["Dark", "Light"]; boundIndex: ShellState.preferences.paletteMode === "light" ? 1 : 0; Accessible.name: "Material color mode"; onActivated: ShellState.run("setting", {key:"paletteMode",value:currentIndex ? "light" : "dark"}) }
         }
         LabelText { text: "Contrast · " + materialContrast.value.toFixed(1) + " (0 = standard)"; font.weight: Font.Bold }
         LiquidSlider {

@@ -11,6 +11,7 @@ import "../theme"
 Item {
     id: root
     property string shape: "circle"
+    property string initialShape: ""
     property color color: Theme.accent
     property color strokeColor: "transparent"
     property real strokeWidth: 0
@@ -27,11 +28,22 @@ Item {
     property bool _ready: false
 
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
+    readonly property bool animating: morphAnim.running
     readonly property bool useShader: !software && (toShape > 0.5 || fromShape > 0.5 || morphAnim.running)
 
     Component.onCompleted: {
         morphAnim.stop();
-        fromShape = toShape = shapeIdFor(shape);
+        const targetId = shapeIdFor(shape);
+        const startId = initialShape.length > 0 ? shapeIdFor(initialShape) : targetId;
+        if (Theme.animations && !software && Math.abs(targetId - startId) >= 0.01) {
+            fromShape = startId;
+            toShape = targetId;
+            morphT = 0;
+            _ready = true;
+            morphAnim.restart();
+            return;
+        }
+        fromShape = toShape = targetId;
         morphT = 1;
         _ready = true;
     }

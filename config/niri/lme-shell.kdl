@@ -90,6 +90,17 @@ binds {
     }
 }
 
+// The capture overlay (App ID "flameshot", title "flameshot") opens as a
+// screen-covering FLOATING window over the current layout; open-fullscreen
+// false blocks its map-time fullscreen request so tiled apps stay put.
+window-rule {
+    match app-id="^flameshot$"
+    match app-id="^flameshot$" title="^Screenshot (.*)$"
+    open-floating true
+    open-fullscreen false
+    open-maximized false
+}
+
 // blur-section: requires niri >= 26.04; deploy trims this whole section on older builds.
 // The shell requests blur for glass surfaces and optional full-screen popup overlays.
 // xray=false includes application windows in the blur, rather than wallpaper only.
@@ -117,14 +128,4 @@ blur {
     offset 3.0
     noise 0.02
     saturation 1.0
-}
-// The capture overlay (App ID "flameshot", title "flameshot") opens as a
-// screen-covering FLOATING window over the current layout; open-fullscreen
-// false blocks its map-time fullscreen request so tiled apps stay put.
-window-rule {
-    match app-id="^flameshot$"
-    match app-id="^flameshot$" title="^Screenshot (.*)$"
-    open-floating true
-    open-fullscreen false
-    open-maximized false
 }

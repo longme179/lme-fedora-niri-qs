@@ -111,6 +111,18 @@ QtObject {
                 eDone(ok, ok ? (recordProc.lastMessage || "Recording saved.") : ((root.recording && root.recording.error) || recordProc.lastMessage || "Failed to stop recording."));
             }
         }
+        onRunningChanged: {
+            if (!running && (recordProc.startDone || recordProc.stopDone || (root.recording && (root.recording.preparing || root.recording.active || root.recording.finishing)))) {
+                const sDone = recordProc.startDone;
+                const eDone = recordProc.stopDone;
+                recordProc.startDone = null;
+                recordProc.stopDone = null;
+                recordProc.stopRequested = false;
+                root.recording = Object.assign({}, root.recording || {}, {active: false, owned: false, preparing: false, finishing: false});
+                if (sDone) sDone(false, (root.recording && root.recording.error) || recordProc.lastMessage || "Recording failed to start.");
+                if (eDone) eDone(false, (root.recording && root.recording.error) || recordProc.lastMessage || "Recording stopped unexpectedly.");
+            }
+        }
     }
 
     function handles(action) {

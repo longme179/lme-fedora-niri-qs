@@ -29,6 +29,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true; implicitHeight: 32
         WaveProgress {
+            id: wave
             objectName: "mediaProgressWave"
             anchors.fill: parent
             presented: root.presented
@@ -90,7 +91,7 @@ ColumnLayout {
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true
-        running: root.presented && root.visible && root.progressAvailable && (root.Window.window?.visible ?? false) && root.playing && (!Theme.mediaWave || !Theme.animations)
+        running: root.presented && root.visible && root.progressAvailable && (root.Window.window?.visible ?? false) && root.playing && !wave.animating
         onTriggered: if (root.player) root.player.positionChanged()
     }
 }

@@ -269,7 +269,8 @@ def _scan_python_ast(text, rel):
     hits = []
     try:
         tree = ast.parse(text, filename=rel)
-    except SyntaxError:
+    except SyntaxError as exc:
+        hits.append((rel, f"syntax-error: {exc.msg}", exc.lineno or 1))
         return hits
 
     helpers = {}

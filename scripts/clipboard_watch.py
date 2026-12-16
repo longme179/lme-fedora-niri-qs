@@ -191,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            start_new_session=True,
             preexec_fn=_child_preexec,
         )
 
@@ -243,14 +244,18 @@ def main(argv: list[str] | None = None) -> int:
         _request_stop()
         if wl_proc is not None and wl_proc.poll() is None:
             try:
-                wl_proc.terminate()
+                os.killpg(wl_proc.pid, signal.SIGTERM)
                 wl_proc.wait(timeout=2)
             except (OSError, subprocess.TimeoutExpired):
                 try:
-                    wl_proc.kill()
+                    os.killpg(wl_proc.pid, signal.SIGKILL)
                     wl_proc.wait(timeout=1)
                 except (OSError, subprocess.TimeoutExpired):
-                    pass
+                    try:
+                        wl_proc.kill()
+                        wl_proc.wait(timeout=1)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
         if history is not None:
             try:
                 history.db.close()

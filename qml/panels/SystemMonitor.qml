@@ -41,15 +41,19 @@ Item {
     // keeps one subscription across the walk; the parked page still unsubscribes
     // once the cycling stops.
     property bool presented: false
+    property bool backendSubscribed: false
     property Timer unsubscribeDelay: Timer {
         interval: 5000
         onTriggered: root.syncSubscription()   // presented is settled false by now
     }
     function syncSubscription() {
         const wanted = presented;
-        if (wanted === MonitorState.enabled) return;   // no state change, no IPC
-        if (wanted) { unsubscribeDelay.stop(); MonitorState.enabled = true; if (ShellState.backendReady) ShellState.run("monitor", {enabled: true}); }
-        else { MonitorState.enabled = false; if (ShellState.backendReady) ShellState.run("monitor", {enabled: false}); }
+        if (wanted) unsubscribeDelay.stop();
+        if (wanted !== MonitorState.enabled) MonitorState.enabled = wanted;
+        if (!ShellState.backendReady) return;
+        if (wanted === backendSubscribed) return;
+        backendSubscribed = wanted;
+        ShellState.run("monitor", {enabled: wanted});
     }
     onPresentedChanged: {
         if (presented) syncSubscription();   // subscribe at once; park/close defers to the debounce
@@ -61,7 +65,7 @@ Item {
         }
     }
     Component.onCompleted: syncSubscription()   // presented is false: nothing subscribed until the first presentation
-    Component.onDestruction: { unsubscribeDelay.stop(); MonitorState.enabled = false; if (ShellState.backendReady) ShellState.run("monitor", {enabled: false}); }
+    Component.onDestruction: { unsubscribeDelay.stop(); MonitorState.enabled = false; if (backendSubscribed && ShellState.backendReady) ShellState.run("monitor", {enabled: false}); backendSubscribed = false; }
     Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady && root.presented) root.syncSubscription(); } }
     Flickable {
         id: scroll; anchors.fill: parent; clip: true

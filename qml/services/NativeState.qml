@@ -180,12 +180,13 @@ QtObject {
         const disconnected = {};
         for (const device of bluetooth) {
             if (!device.connected) { disconnected[device.id] = true; continue; }
-            result[device.id] = Peripheral.percentage(device.percentage) === null
-                ? device : Object.assign({}, device, {percentage: Peripheral.percentage(device.percentage)});
+            const pct = Peripheral.percentage(device.percentage);
+            result[device.id] = pct === null
+                ? Object.assign({}, device) : Object.assign({}, device, {percentage: pct});
         }
         for (const device of PowerState.upowerPeripherals) {
             if (disconnected[device.id] && !(device.id in result)) continue; // lingering HID node after disconnect
-            if (!(device.id in result)) result[device.id] = device;
+            if (!(device.id in result)) result[device.id] = Object.assign({}, device);
             else for (const key of ["percentage", "charging"])
                 if (result[device.id][key] === null && device[key] !== null) result[device.id][key] = device[key];
         }

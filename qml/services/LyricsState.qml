@@ -32,6 +32,7 @@ QtObject {
         request.timeout = 7000;
         request.onload = () => {
             if (request.status === 404) return onDone({});
+            if (request.status < 200 || request.status >= 300) return onFail("Lyrics unavailable. Check your connection or retry.");
             try {
                 const body = String(request.responseText || "");
                 if (body.length > Lyrics.MAX_BYTES) throw new Error("Lyrics response is too large");
@@ -62,7 +63,10 @@ QtObject {
             if (path.indexOf("localhost") === 0) path = path.slice(9);
             let decoded = path;
             try { decoded = decodeURIComponent(path); } catch (failure) { decoded = path; }
-            const sidecar = decoded.replace(/\.[^.]*$/, ".lrc");
+            const slash = decoded.lastIndexOf("/");
+            const dir = slash >= 0 ? decoded.slice(0, slash + 1) : "";
+            const base = slash >= 0 ? decoded.slice(slash + 1) : decoded;
+            const sidecar = dir + base.replace(/\.[^.]+$/, "") + ".lrc";
             return readFile(sidecar, body => {
                 if (mine !== serial) return;
                 if (body) {

@@ -101,7 +101,7 @@ QtObject {
                     target: LockState
                     function onScreenLockedChanged() {
                         if (LockState.screenLocked && surfaceLoader.item)
-                            Qt.callLater(() => surfaceLoader.item.forceActiveFocus());
+                            Qt.callLater(() => { if (LockState.screenLocked && surfaceLoader.item) surfaceLoader.item.forceActiveFocus(); });
                     }
                 }
             }

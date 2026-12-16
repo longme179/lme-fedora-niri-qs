@@ -876,12 +876,13 @@ class TestP0P1P2QmlAndJsFixes(unittest.TestCase):
         parse_stat = "function parseStat(text, previous, includeCores) {" + _extract_block(src, r"function\s+parseStat\s*\([^)]*\)\s*\{") + "}"
         pct_between = "function percentBetween(total, idle, old) {" + _extract_block(src, r"function\s+percentBetween\s*\([^)]*\)\s*\{") + "}"
         round1 = "function round1(value) {" + _extract_block(src, r"function\s+round1\s*\([^)]*\)\s*\{") + "}"
+        js_payload = json.dumps(round1 + "\n" + pct_between + "\n" + parse_stat)
         res = _run_node_eval(
             f"""
             const vm = require('vm');
             const ctx = {{}};
             vm.createContext(ctx);
-            vm.runInContext({json.dumps(round1 + "\n" + pct_between + "\n" + parse_stat)}, ctx);
+            vm.runInContext({js_payload}, ctx);
             const statText = "cpu  100 0 50 500 0 0 0 0\\ncpu0 50 0 25 250 0 0 0 0\\n";
             const prev = {{total: [100, 50], cores: {{CPU0: [50, 25]}}}};
             console.log(JSON.stringify(ctx.parseStat(statText, prev, false)));

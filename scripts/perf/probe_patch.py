@@ -301,23 +301,6 @@ edit_any("shell.qml", [
      "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
      "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
      "                            // handler sees Escape any more and the island stops closing.\n"
-     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n",
-     "                    function onPanelOpenChanged() {\n"
-     "                        Probe.mark(\"shell.panelOpen\" + \" state=\" + ShellState.panelOpen + \" activity=\" + ShellState.activityOpen + \" kind=\" + ShellState.panelKind + \" stage=\" + (panelLoader.item ? \"retained\" : \"none\"));\n"
-     "                        if (ShellState.panelOpen) {\n"
-     "                            // The panel stage is hidden while the activity island is the\n"
-     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
-     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
-     "                            // handler sees Escape any more and the island stops closing.\n"
-     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
-     "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
-     "branch (post-fix) panel-open focus"),
-    ("                    function onPanelOpenChanged() {\n"
-     "                        if (ShellState.panelOpen) {\n"
-     "                            // The panel stage is hidden while the activity island is the\n"
-     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
-     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
-     "                            // handler sees Escape any more and the island stops closing.\n"
      "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
      "                            if (panelLoader.warmupActive) panelLoader.finishControlWarmup();\n"
      "                            if (activityIsland.warmupActive) activityIsland.finishControlWarmup();\n",
@@ -333,6 +316,23 @@ edit_any("shell.qml", [
      "                            if (activityIsland.warmupActive) activityIsland.finishControlWarmup();\n"
      "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
      "main after PR #203 (warmup lines) panel-open focus"),
+    ("                    function onPanelOpenChanged() {\n"
+     "                        if (ShellState.panelOpen) {\n"
+     "                            // The panel stage is hidden while the activity island is the\n"
+     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
+     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
+     "                            // handler sees Escape any more and the island stops closing.\n"
+     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n",
+     "                    function onPanelOpenChanged() {\n"
+     "                        Probe.mark(\"shell.panelOpen\" + \" state=\" + ShellState.panelOpen + \" activity=\" + ShellState.activityOpen + \" kind=\" + ShellState.panelKind + \" stage=\" + (panelLoader.item ? \"retained\" : \"none\"));\n"
+     "                        if (ShellState.panelOpen) {\n"
+     "                            // The panel stage is hidden while the activity island is the\n"
+     "                            // open surface (shown: panelOpen && !activityOpen). Focusing a\n"
+     "                            // hidden item clears the window's activeFocusItem, so no Keys\n"
+     "                            // handler sees Escape any more and the island stops closing.\n"
+     "                            if (panelLoader.item && !ShellState.activityOpen) (panelLoader.item as Item).forceActiveFocus();\n"
+     "                            Probe.defer(\"shell.focusAfterOpen\", () => Probe.mark(\"shell.focusAfterOpen \" + Probe.focusOf(\"overlay\")));\n",
+     "branch (post-fix) panel-open focus"),
 ], note="panel-open focus + marks")
 
 # ---- Settings --------------------------------------------------------------------
@@ -361,7 +361,9 @@ edit("qml/settings/SettingsView.qml",
      '                                onCanceled: Probe.mark("settings.cancel nav " + modelData.key)\n'
      "                                required property var modelData\n")
 edit("qml/settings/SettingsView.qml",
+     "        target: root.frameCounterActive ? hostWindow : null\n"
      "        function onFrameSwapped() { root.framesRendered++ }\n",
+     '        target: hostWindow\n'
      '        function onFrameSwapped() { root.framesRendered++; Probe.frame("settings") }\n')
 edit("qml/settings/SettingsView.qml",
      "    property int framesRendered: 0\n",
@@ -474,7 +476,11 @@ def wrap_deferred(tree: Path, check: bool) -> None:
         if path.name == "Probe.qml":
             continue
         rel = str(path.relative_to(tree))
-        lines = path.read_text().split("\n")
+        content = path.read_text()
+        in_services = rel.startswith("qml/services/")
+        if not in_services and not re.search(r'^\s*import\s+"[^"]*services"', content, re.M):
+            continue
+        lines = content.split("\n")
         counter = 0
         for index, text in enumerate(lines):
             if "Qt.callLater(" not in _strip_js_line_comment(text):

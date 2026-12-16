@@ -162,6 +162,8 @@ QtObject {
         if (!keyringEnabled || Quickshell.env("LME_SHELL_LOCK_KEYRING") === "0")
             return;
         const secret = lockContext.currentText;
+        if (!secret)
+            return;
         keyringWatchdog.restart();
         keyringProc.stdinEnabled = true;
         keyringProc.command = ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")];

@@ -47,6 +47,7 @@ QtObject {
         request.timeout = 7000;
         const fail = () => onFail("Weather service is unavailable. Check your connection and retry.");
         request.onload = () => {
+            if (request.status < 200 || request.status >= 300) return fail();
             try {
                 const body = String(request.responseText || "");
                 if (body.length > 1048576) throw new Error("Weather response is too large.");

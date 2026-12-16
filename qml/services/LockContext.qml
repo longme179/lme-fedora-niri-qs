@@ -84,10 +84,17 @@ QtObject {
     }
 
     function tryUnlock(alsoInhibitIdle = false): void {
+        if (root.unlockInProgress || pam.active) return;
+        passwordClearTimer.stop();
         root.alsoInhibitIdle = alsoInhibitIdle;
         root.unlockInProgress = true;
         pamTimeoutTimer.restart();
-        pam.start();
+        if (!pam.start()) {
+            pamTimeoutTimer.stop();
+            root.unlockInProgress = false;
+            root.showFailure = true;
+            root.failed();
+        }
     }
 
     // Safety timeout: if PAM never answers, surface the failure and re-arm input.

@@ -257,6 +257,24 @@ usage count` in `journalctl -b -1` / `-b -2`):
    `EnableS0ixPowerManagement: 0` on an `s2idle` laptop, test
    `options nvidia NVreg_EnableS0ixPowerManagement=1` in `/etc/modprobe.d/` and
    regenerate initramfs if needed.
+4. **NVIDIA dGPU disappears after suspend (`nvidia-smi` reports `No devices were found`):**
+   Some AMD/Intel + NVIDIA `s2idle` laptops (for example Lenovo IdeaPad Gaming 3
+   / Legion / LOQ) expose the soldered dGPU PCIe slot to `acpiphp`. On resume,
+   firmware ACPI events can trigger `kacpi_hotplug` to hot-remove the dGPU
+   (`[drm] [nvidia-drm] ... Removing device` followed by
+   `NVRM: Attempting to remove device ... with non-zero usage count!`).
+   Confirm that your laptop has no external Thunderbolt/USB4 PCIe hotplug dock
+   (`ls /sys/bus/thunderbolt/devices/`), then disable `acpiphp` and enable S0ix
+   power management:
+   ```bash
+   sudo grubby --update-kernel=ALL --args="acpiphp.disable=1"
+   printf 'options nvidia NVreg_EnableS0ixPowerManagement=1\n' | sudo tee /etc/modprobe.d/nvidia-s0ix.conf
+   sudo dracut --force
+   ```
+   Reboot and verify `/sys/module/acpiphp/parameters/disable` reports `Y` and
+   `/proc/driver/nvidia/params` reports `EnableS0ixPowerManagement: 1`. Do not
+   apply `acpiphp.disable=1` on machines that rely on Thunderbolt or eGPU PCIe
+   hotplug.
 
 ## Niri rejects the integration fragment
 

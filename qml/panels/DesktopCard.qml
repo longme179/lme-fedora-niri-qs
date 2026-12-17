@@ -145,7 +145,7 @@ GlassPanel {
                         width: month.width / 7 - 2; height: width; radius: 10
                         color: now ? Theme.alpha(Theme.accent, .8) : "transparent"
                         opacity: index >= cal.lead ? 1 : 0
-                        LabelText { anchors.centerIn: parent; text: parent.index >= cal.lead ? String(parent.day) : ""; color: parent.now ? "#ffffff" : Theme.muted; font.pixelSize: 11 }
+                        LabelText { anchors.centerIn: parent; text: parent.index >= cal.lead ? String(parent.day) : ""; color: parent.now ? Theme.onPrimary : Theme.muted; font.pixelSize: 11 }
                     }
                 }
             }
@@ -158,6 +158,7 @@ GlassPanel {
             spacing: 10
             readonly property string name: Quickshell.env("USER") || "user"
             RowLayout {
+                Layout.fillWidth: true
                 spacing: 12
                 Rectangle {
                     objectName: "userAvatar"; Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: 32
@@ -165,9 +166,10 @@ GlassPanel {
                     LabelText { anchors.centerIn: parent; text: account.name.charAt(0).toUpperCase(); font.pixelSize: 26; font.weight: Font.Bold }
                 }
                 ColumnLayout {
+                    Layout.fillWidth: true
                     spacing: 2
-                    LabelText { text: account.name; font.weight: Font.Bold; font.pixelSize: 16 }
-                    LabelText { text: "Signed in"; color: Theme.muted; font.pixelSize: 12 }
+                    LabelText { text: account.name; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold; font.pixelSize: 16 }
+                    LabelText { text: "Signed in"; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: 12 }
                 }
             }
         }

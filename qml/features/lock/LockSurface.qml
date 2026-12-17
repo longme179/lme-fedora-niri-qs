@@ -110,7 +110,7 @@ MouseArea {
     LockLoginView {
         id: loginView
         anchors.centerIn: parent
-        visible: root.showLoginView
+        visible: opacity > 0
         opacity: root.showLoginView ? 1 : 0
         scale: root.showLoginView ? 1 : 0.98
         context: root.context

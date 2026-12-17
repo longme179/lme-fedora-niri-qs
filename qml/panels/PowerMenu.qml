@@ -50,10 +50,10 @@ Item {
         }
         contentItem: RowLayout {
             spacing: 12
-            ShellIcon { name: powerButton.iconName; width: 20; height: 20; color: powerButton.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 20 }
+            ShellIcon { name: powerButton.iconName; color: powerButton.accent; Layout.preferredWidth: 24; Layout.preferredHeight: 20 }
             ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Medium }
             Item { Layout.fillWidth: true }
-            ShellIcon { name: "chevron-right"; width: 14; height: 14; color: Theme.muted }
+            ShellIcon { name: "chevron-right"; Layout.preferredWidth: 14; Layout.preferredHeight: 14; color: Theme.muted }
         }
     }
 

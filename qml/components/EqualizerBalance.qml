@@ -50,7 +50,6 @@ Rectangle {
             stepSize: 0.01
             hoverEnabled: true
             enabled: root.eqData && root.eqData.mono !== true
-            opacity: enabled ? 1 : 0.35
             readonly property real trackHeight: 14
             readonly property real handleSize: 22
 
@@ -121,7 +120,7 @@ Rectangle {
                     : balanceSlider.hovered ? Qt.lighter(root.accentColor, 1.15)
                     : root.accentColor
                 border.width: 2
-                border.color: Theme.alpha(Theme.text, 0.25)
+                border.color: balanceSlider.visualFocus ? Theme.accent : Theme.alpha(Theme.text, 0.25)
                 scale: balanceSlider.pressed ? 1.25 : (balanceSlider.hovered ? 1.12 : 1.0)
                 Behavior on color { enabled: Theme.animations; ColorMotion { duration: Motion.fadeExit } }
                 Behavior on scale { enabled: Theme.animations; MotionAnimation { role: "spatialFast"; ms: 150 } }

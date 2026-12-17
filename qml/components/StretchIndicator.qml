@@ -53,7 +53,7 @@ Rectangle {
     transform: Scale {
         origin.x: root.width / 2
         origin.y: root.height / 2
-        xScale: root.liftMagnify
+        xScale: root.vertical ? 1.0 : root.liftMagnify
         yScale: root.liftMagnify
     }
     scale: targetItem ? targetItem.scaleTarget : 1

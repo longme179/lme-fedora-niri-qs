@@ -101,16 +101,18 @@ void main() {
         return;
     }
 
-    // Smoked/Material mode: clean SDF fill + merged perimeter stroke.
+    // Smoked/Material mode: clean SDF fill + Porter-Duff over perimeter stroke.
     if (solidMode >= 0.5) {
-        float fillA = clamp(panelOpacity * tintColor.a, 0.0, 1.0);
+        float fillCov = clamp(panelOpacity * tintColor.a, 0.0, 1.0) * coverage;
+        vec3 fillPremul = tintColor.rgb * fillCov;
         float bw = max(borderWidth, 0.0);
         float innerCov = bw > 0.01 ? clamp(0.5 - (dist + bw), 0.0, 1.0) : coverage;
         float ring = clamp(coverage - innerCov, 0.0, 1.0);
         float bA = clamp(borderColor.a, 0.0, 1.0) * ring;
-        vec3 rgb = tintColor.rgb * (fillA * innerCov) + borderColor.rgb * bA;
-        float outA = clamp(fillA * innerCov + bA, 0.0, 1.0) + shadow * (1.0 - coverage);
-        fragColor = vec4(clamp(rgb, 0.0, 1.0) * qt_Opacity, clamp(outA, 0.0, 1.0) * qt_Opacity);
+        vec3 rgb = borderColor.rgb * bA + fillPremul * (1.0 - bA);
+        float surfA = clamp(bA + fillCov * (1.0 - bA), 0.0, 1.0);
+        float outA = clamp(surfA + shadow * (1.0 - coverage), 0.0, 1.0);
+        fragColor = vec4(clamp(rgb, vec3(0.0), vec3(surfA)) * qt_Opacity, outA * qt_Opacity);
         return;
     }
 
@@ -145,14 +147,16 @@ void main() {
     vec3 tcol = tintColor.rgb;
     float B = clamp(tintAmount * 0.85, 0.0, 0.15);
     float A = clamp(B + panelOpacity * (1.0 - 0.45 * nest) * 0.75, 0.0, 0.92);
+    float surfA = clamp(A + lightScalar, 0.0, 1.0);
     vec3 premul = tcol * A + vec3(lightScalar);
 
     if (grain > 0.0) {
         float gn = hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy * 1.7 + 17.0) - 1.0;
         premul += vec3(gn * grain * (1.0 - 0.7 * nest)) * A;
     }
+    premul = clamp(premul, vec3(0.0), vec3(surfA));
 
     float a = coverage * qt_Opacity;
-    float outA = clamp(A + lightScalar, 0.0, 1.0) * coverage + shadow * (1.0 - coverage);
-    fragColor = vec4(clamp(premul, 0.0, 1.0) * a, clamp(outA, 0.0, 1.0) * qt_Opacity);
+    float outA = surfA * coverage + shadow * (1.0 - coverage);
+    fragColor = vec4(premul * a, clamp(outA, 0.0, 1.0) * qt_Opacity);
 }

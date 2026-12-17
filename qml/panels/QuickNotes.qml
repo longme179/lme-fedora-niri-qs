@@ -28,7 +28,8 @@ ColumnLayout {
     }
     LabelText { visible: !!NotesState.error; text: NotesState.error; color: Theme.red; wrapMode: Text.Wrap; Layout.fillWidth: true }
     RowLayout {
-        LabelText { text: NotesState.content.length+" characters · autosave"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true }
+        Layout.fillWidth: true
+        LabelText { text: NotesState.content.length+" characters · autosave"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight }
         LiquidButton { text: "Copy"; onClicked: ShellState.run("copyText",{text:NotesState.content}) }
         LiquidButton { text: NotesState.conflict ? "Reload disk version" : "Save"; onClicked: { if(NotesState.conflict) NotesState.reload(); else NotesState.save(); } }
     }

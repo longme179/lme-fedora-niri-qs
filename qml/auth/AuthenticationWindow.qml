@@ -17,8 +17,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "lme-authentication"
-    BackgroundEffect.blurRegion: !visible ? null : ShellState.liquidBlurEnabled ? glassBlur : ShellState.popupBlurEnabled && root.pending ? authBlurRegion : null
-    Region { id: authBlurRegion; item: root.contentItem }
+    BackgroundEffect.blurRegion: !visible ? null : (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? authGlassBlur : null
+    Region { id: authGlassBlur; regions: [glassBlur, ...GlassState.popupsFor(root)] }
     SurfaceBlurRegion { id: glassBlur; surface: dialog.contentDialog }
     mask: Region { item: root.pending ? root.contentItem : null }
     WlrLayershell.keyboardFocus: pending ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

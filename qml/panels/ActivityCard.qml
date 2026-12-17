@@ -19,7 +19,7 @@ ColumnLayout {
         RowLayout {
             id: recordingContent
             anchors.fill: parent; anchors.margins: 14; spacing: 12
-            ShellIcon { name: "record"; width: 22; height: 22; color: Theme.red }
+            ShellIcon { name: "record"; Layout.preferredWidth: 22; Layout.preferredHeight: 22; color: Theme.red }
             ColumnLayout {
                 Layout.fillWidth: true
                 LabelText { text: "Recording · " + FocusTimer.format(ActivityState.recording.elapsed || 0); font.family: Theme.monoFamily; font.weight: Font.Bold; Layout.fillWidth: true }

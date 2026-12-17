@@ -65,14 +65,15 @@ ColumnLayout {
         LiquidButton { objectName:"launchpadAdd"; text:"Add command"; enabled:ShellState.backendReady && Object.keys(root.entries).length<100; onClicked:root.edit("") }
     }
     ListView {
-        id:list; Layout.fillWidth:true; Layout.preferredHeight:Math.min(280,Math.max(60,contentHeight)); clip:true
+        id:list; visible: root.matches.length > 0; Layout.fillWidth:true; Layout.preferredHeight:Math.min(280,contentHeight); clip:true
         reuseItems:true; cacheBuffer:250
         model:root.matches; spacing:8; boundsBehavior:Flickable.StopAtBounds; ScrollBar.vertical:ScrollBar {}
         delegate: Rectangle {
-            id:row; required property var modelData; width:list.width-8; height:100; radius:16; color:Theme.surface
+            id:row; required property var modelData; width:list.width-8; height:Math.max(100, rowCol.implicitHeight + 20); radius:16; color:Theme.surface
             readonly property var job:(ShellState.launchpadJobs || {})[modelData.id] || ({})
             ColumnLayout {
-                anchors.fill:parent; anchors.margins:10; spacing:5
+                id: rowCol
+                anchors.left:parent.left; anchors.right:parent.right; anchors.top:parent.top; anchors.margins:10; spacing:5
                 RowLayout {
                     Layout.fillWidth:true
                     LabelText { text:row.modelData.name; font.weight:Font.Bold; Layout.fillWidth:true; elide:Text.ElideRight }
@@ -127,6 +128,7 @@ ColumnLayout {
             ExpressiveField { id: folder; Layout.fillWidth: true; placeholderText: "Working directory (empty = home)"; onTextEdited: root.draftCwd = text; Accessible.name: "Working directory" }
             LabelText { text: root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color: root.error ? Theme.red : Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
             RowLayout {
+                Layout.fillWidth: true
                 LiquidButton { objectName: "launchpadSave"; text: "Save"; enabled: !ShellState.pendingActions.setting; onClicked: root.save() }
                 LiquidButton { text: "Cancel"; onClicked: root.editing = false }
                 Item { Layout.fillWidth: true }

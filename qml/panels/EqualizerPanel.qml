@@ -67,6 +67,7 @@ GlassPanel {
             introBalance = 1; introFlags = 1; introDynamics = 1;
             return;
         }
+        introBalance = 0; introFlags = 0; introDynamics = 0;
         audioIntroAnim.restart();
     }
 
@@ -107,8 +108,9 @@ GlassPanel {
             Layout.fillWidth: true
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 2
-                LabelText { text: qsTr("Equalizer"); font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
+                LabelText { Layout.fillWidth: true; text: qsTr("Equalizer"); font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
                 LabelText {
+                    Layout.fillWidth: true
                     visible: root.pageIndex === 0
                     text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"
                     color: Theme.muted; font.pixelSize: 12; font.weight: Font.Medium

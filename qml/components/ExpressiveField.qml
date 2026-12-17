@@ -7,6 +7,7 @@ import "../theme"
 TextField {
     id: root
     implicitHeight: 48
+    opacity: enabled ? 1 : 0.4
     leftPadding: 16; rightPadding: 16
     color: Theme.fieldText
     placeholderTextColor: Theme.muted

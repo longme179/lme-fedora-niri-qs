@@ -168,7 +168,7 @@ GlassPanel {
             ColumnLayout {
                 visible: history.count === 0
                 anchors.centerIn: parent; width: parent.width - 64; spacing: 10
-                ShellIcon { name: "clipboard"; color: Theme.accent; width: 36; height: 36; Layout.alignment: Qt.AlignHCenter }
+                ShellIcon { name: "clipboard"; color: Theme.accent; Layout.preferredWidth: 36; Layout.preferredHeight: 36; Layout.alignment: Qt.AlignHCenter }
                 LabelText { text: search.text ? "No matching clipboard items" : "Your next copy starts here"; font.weight: Font.Bold; font.pixelSize: 18; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
                 LabelText { text: search.text ? "Try another word or filter." : "Copy text or an image from an application. It will appear in this history."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
             }

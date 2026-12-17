@@ -109,8 +109,8 @@ GlassPanel {
                                 padding: 0; hoverEnabled: true
                                 Accessible.name: "Focus workspace " + (workspaceCard.modelData.name || workspaceCard.modelData.idx)
                                 contentItem: RowLayout {
-                                    LabelText { text: (workspaceCard.modelData.name || "Workspace " + workspaceCard.modelData.idx); font.weight: Font.Bold; color: workspaceCard.modelData.is_focused ? Theme.accent : Theme.text }
-                                    Item { Layout.fillWidth: true }
+                                    spacing: 6
+                                    LabelText { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; text: (workspaceCard.modelData.name || "Workspace " + workspaceCard.modelData.idx); font.weight: Font.Bold; color: workspaceCard.modelData.is_focused ? Theme.accent : Theme.text }
                                     LabelText { text: workspaceCard.modelData.output || "Detached"; font.pixelSize: 10; color: Theme.muted }
                                 }
                                 onClicked: { ShellState.run("workspace", {id: workspaceCard.modelData.id}); ShellState.closePanels(); }
@@ -158,7 +158,7 @@ GlassPanel {
                                                         horizontalAlignment: Text.AlignHCenter
                                                         verticalAlignment: Text.AlignVCenter
                                                     }
-                                                    ShellIcon { name: "chevron-down"; width: 12; height: 12; color: Theme.muted }
+                                                    ShellIcon { name: "chevron-down"; Layout.preferredWidth: 12; Layout.preferredHeight: 12; color: Theme.muted }
                                                 }
                                             }
                                         }

@@ -12,6 +12,7 @@ IconButton {
     implicitHeight: 30
     iconName: BarRegistry.info("equalizer").icon
     tooltip: BarRegistry.info("equalizer").title
+    showTooltip: false
     Accessible.name: BarRegistry.info("equalizer").title
     active: ShellState.isPanelOpen("equalizer")
     onClicked: {

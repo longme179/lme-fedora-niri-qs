@@ -67,6 +67,7 @@ MotionPopup {
                 onMoved: { root.alpha = value; value = Qt.binding(() => root.alpha); }
             }
             RowLayout {
+                Layout.fillWidth: true; spacing: 8
                 Rectangle { Layout.preferredWidth: 38; Layout.preferredHeight: 38; radius: 12; color: root.selectedColor; border.width: 1; border.color: Theme.border }
                 ExpressiveField {
                     id: hex; objectName: "pickerHex"; Layout.fillWidth: true; maximumLength: 9
@@ -81,6 +82,7 @@ MotionPopup {
             }
             LabelText { visible: !!root.errorText; text: root.errorText; color: Theme.red; Layout.fillWidth: true }
             RowLayout {
+                Layout.fillWidth: true; spacing: 8
                 Item { Layout.fillWidth: true }
                 LiquidButton { text: "Cancel"; onClicked: root.close() }
                 LiquidButton { text: "Apply color"; onClicked: { if (/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(hex.text)) { root.load(hex.text); root.chosen(root.selectedColor); root.close(); } else root.errorText = "Use #RRGGBB or #AARRGGBB"; } }

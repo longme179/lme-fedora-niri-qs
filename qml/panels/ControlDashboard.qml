@@ -33,7 +33,7 @@ Item {
     Component.onDestruction: MonitorState.watchSummary(root, false)
     property alias grid: quickGrid
     readonly property var cards: (ShellState.preferences.controlLayout || []).filter(item => ControlRegistry.cardIds.includes(item.id))
-    readonly property var cardComponents: ({weather: ShellState.settingsPageAvailable("weather") ? weatherModule : null, charging: chargingModule, media: mediaModule, resources: resourcesModule, capture: captureModule})
+    readonly property var cardComponents: ({weather: ShellState.settingsPageAvailable("weather") ? weatherModule : null, charging: chargingModule, media: mediaModule, resources: resourcesModule, capture: ShellState.preferences.recordingEnabled !== false ? captureModule : null})
 
     function numeric(value, suffix) {
         return value === null || value === undefined ? "—" : Math.round(value) + (suffix || "");
@@ -123,7 +123,7 @@ Item {
                         objectName: "controlCard-" + (modelData ? modelData.id : "")
                         active: modelData !== null && modelData.enabled && root.cardComponents[modelData.id] !== null
                         enabled: !root.editing
-                        visible: active
+                        visible: active && (!item || (item as Item).visible)
                         Layout.fillWidth: true; Layout.preferredWidth: 1
                         Layout.columnSpan: content.columns === 1 || modelData && modelData.size === "full" ? content.columns : 1
                         Layout.preferredHeight: item ? (item as Item).implicitHeight : 0

@@ -31,9 +31,40 @@ ExpressiveField {
     }
     MotionPopup {
         id: menu
-        width: Math.max(300, root.width); height: 340; x: Math.min(0, root.width - width); y: root.height + 6
+        property bool openUp: false
+        property real maxMenuHeight: 340
+        property real menuX: Math.min(0, root.width - width)
+        margins: 8
+        width: Math.max(300, root.width); height: Math.min(340, maxMenuHeight); x: menuX; y: openUp ? -height - 6 : root.height + 6
         padding: 12; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Loader { active: menu.visible; sourceComponent: GlassPanel { radius: 20 } }
+        onAboutToShow: {
+            const ov = root.Overlay.overlay;
+            if (!ov) {
+                openUp = false;
+                maxMenuHeight = 340;
+                menuX = Math.min(0, root.width - width);
+                return;
+            }
+            const pos = root.mapToItem(ov, 0, 0);
+            const margin = 8, gap = 6;
+            const spaceBelow = Math.max(0, ov.height - (pos.y + root.height + gap) - margin);
+            const spaceAbove = Math.max(0, pos.y - gap - margin);
+            openUp = spaceBelow < 340 && spaceAbove > spaceBelow;
+            maxMenuHeight = Math.max(140, Math.min(340, openUp ? spaceAbove : spaceBelow));
+            const idealX = Math.min(0, root.width - width);
+            const clampedOverlayX = Math.max(margin, Math.min(ov.width - width - margin, pos.x + idealX));
+            menuX = clampedOverlayX - pos.x;
+        }
+        background: Loader {
+            active: menu.visible
+            sourceComponent: Rectangle {
+                radius: 20
+                color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.alpha(Theme.panel, Theme.panelOpacity)
+                border.width: Theme.liquidGlass ? 0 : 1
+                border.color: Theme.outlineVariant
+                GlassMaterial { anchors.fill: parent; radius: parent.radius }
+            }
+        }
         contentItem: Loader {
             active: menu.visible
             sourceComponent: ColumnLayout {
@@ -81,7 +112,7 @@ ExpressiveField {
                                 ShellText {
                                     text: "Aa 0123"
                                     font: option.font
-                                    color: Theme.muted
+                                    color: option.selected && option.selectionFill ? Theme.alpha(Theme.readableOn(option.selectionColor), 0.72) : Theme.muted
                                 }
                             }
                         }

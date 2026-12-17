@@ -12,6 +12,7 @@ AbstractButton {
     property int glyphSize: 17
     property real cornerRadius: height / 2
     property string tooltip: text
+    property bool showTooltip: true
     property bool active: false
     readonly property Rectangle plate: background as Rectangle
     property color accentColor: Theme.accent
@@ -97,7 +98,7 @@ AbstractButton {
             }
         }
     }
-    ToolTip.visible: hovered && tooltip.length > 0
+    ToolTip.visible: showTooltip && hovered && tooltip.length > 0
     ToolTip.text: tooltip
     ToolTip.delay: 550
 }

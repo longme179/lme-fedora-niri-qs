@@ -71,12 +71,12 @@ ShellRoot {
                 // surface on every side so the drop shadow is never clipped; collapses when off.
                 margins { left: Theme.barWindowSideMargin; right: Theme.barWindowSideMargin; top: Theme.barWindowTopMargin; bottom: 0 }
                 implicitHeight: Theme.barWindowHeight
-                exclusiveZone: Theme.barHeight
+                exclusiveZone: Theme.barHeight + (Theme.barBottom ? Theme.barTopMargin : Theme.barTopMargin - Theme.barWindowTopMargin)
                 color: "transparent"
                 WlrLayershell.namespace: "lme-bar"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 BackgroundEffect.blurRegion: visible && ShellState.barBlurEnabled ? bar.blurRegion : null
-                mask: Region { item: bar }
+                mask: bar.inputMask
                 Bar {
                     id: bar
                     anchors.top: parent.top
@@ -97,7 +97,7 @@ ShellRoot {
     PanelWindow {
         id: liquidScrim
         screen: overlay.screen
-        visible: overlay.surfaceLive && ShellState.liquidBlurEnabled
+        visible: !root.preview && !ShellState.authenticationActive && overlay.surfaceLive && ShellState.liquidBlurEnabled
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -119,7 +119,7 @@ ShellRoot {
         readonly property rect viewport: {
             const w = screen ? screen.width : 1920, h = screen ? screen.height : 1080;
             if (!surfaceLive && !activityIsland.warmupActive && !panelLoader.warmupActive) return Qt.rect(0, 0, 1, 1);
-            if (!ShellState.liquidBlurEnabled) return Qt.rect(0, 0, w, h);
+            if (!ShellState.liquidBlurEnabled || GlassState.hasModalFor(overlay)) return Qt.rect(0, 0, w, h);
             const frames = [];
             const liquidPad = Theme.liquidBlend ? Math.ceil(activityIsland.liquidSmoothFactor) : 0;
             function reserve(x, y, width, height, edge) {
@@ -150,7 +150,9 @@ ShellRoot {
                         : w - pw - 14)
                     : panelLoader.x;
                 const py = useStableBounds
-                    ? (panelLoader.centered ? (h - ph) / 2 : Theme.barBottom ? h - ph - Theme.panelTopMargin : Theme.panelTopMargin)
+                    ? (panelLoader.centered
+                        ? (Theme.barBottom ? Math.max(8, (h - Theme.panelTopMargin - ph) / 2) : Math.max(Theme.panelTopMargin, Theme.panelTopMargin + (h - Theme.panelTopMargin - ph) / 2))
+                        : Theme.barBottom ? h - ph - Theme.panelTopMargin : Theme.panelTopMargin)
                     : panelLoader.y;
                 reserve(px, py, pw, ph, panelLoader.localReveal ? -1 : panelLoader.travelEdge);
             }
@@ -190,8 +192,8 @@ ShellRoot {
         // Closing visuals must not block another bar click or the application beneath.
         mask: Region { item: ShellState.panelOpen ? overlay.contentItem : null }
         WlrLayershell.keyboardFocus: ShellState.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        PopupBackdrop { parent: ShellState.liquidBlurEnabled ? liquidScrim.contentItem : overlay.contentItem; anchors.fill: parent; shown: ShellState.panelOpen || ShellState.activityOpen; strength: FeatureCatalog.panel(ShellState.panelKind)?.scrim ?? (["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind) ? .40 : ShellState.panelKind === "tray" ? 0 : .13) }
-        MouseArea { anchors.fill: parent; onClicked: ShellState.closePanels() }
+        PopupBackdrop { z: -2; parent: ShellState.liquidBlurEnabled ? liquidScrim.contentItem : overlay.contentItem; anchors.fill: parent; shown: ShellState.panelOpen || ShellState.activityOpen; strength: ShellState.activityOpen ? .13 : (FeatureCatalog.panel(ShellState.panelKind)?.scrim ?? (["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind) ? .40 : ShellState.panelKind === "tray" ? 0 : .13)) }
+        MouseArea { z: -1; anchors.fill: parent; onClicked: ShellState.closePanels() }
         Item {
             x: -overlay.viewport.x
             y: -overlay.viewport.y
@@ -254,7 +256,9 @@ ShellRoot {
                 x: centered ? (parent.width - width) / 2
                    : ShellState.panelKind === "tray" && ShellState.trayAnchorX >= 0 ? Math.max(14, Math.min(parent.width - width - 14, ShellState.trayAnchorX - width))
                    : parent.width - width - 14
-                y: centered ? (parent.height - height) / 2 : Theme.barBottom ? parent.height - height - Theme.panelTopMargin : Theme.panelTopMargin
+                y: centered
+                   ? (Theme.barBottom ? Math.max(8, (parent.height - Theme.panelTopMargin - height) / 2) : Math.max(Theme.panelTopMargin, Theme.panelTopMargin + (parent.height - Theme.panelTopMargin - height) / 2))
+                   : Theme.barBottom ? parent.height - height - Theme.panelTopMargin : Theme.panelTopMargin
                 MouseArea { anchors.fill: parent; z: -1; onClicked: mouse => mouse.accepted = true }
                 Connections {
                     target: ShellState

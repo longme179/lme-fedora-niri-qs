@@ -86,14 +86,16 @@ void main() {
     vec3 tcol = tintColor.rgb;
     float B = clamp(tintAmount * 0.85, 0.0, 0.15);
     float A = clamp(B + panelOpacity * (1.0 - 0.45 * nest) * 0.75, 0.0, 0.92);
+    float surfA = clamp(A + lightScalar, 0.0, 1.0);
     vec3 premul = tcol * A + vec3(lightScalar);
 
     if (grain > 0.0) {
         float gn = hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy * 1.7 + 17.0) - 1.0;
         premul += vec3(gn * grain * (1.0 - 0.7 * nest)) * A;
     }
+    premul = clamp(premul, vec3(0.0), vec3(surfA));
 
     float a = coverage * qt_Opacity;
-    float outA = clamp(A + lightScalar, 0.0, 1.0) * coverage + shadow * (1.0 - coverage);
-    fragColor = vec4(clamp(premul, 0.0, 1.0) * a, clamp(outA, 0.0, 1.0) * qt_Opacity);
+    float outA = surfA * coverage + shadow * (1.0 - coverage);
+    fragColor = vec4(premul * a, clamp(outA, 0.0, 1.0) * qt_Opacity);
 }

@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../services"
 import "../theme"
 
 Popup {
@@ -20,7 +21,13 @@ Popup {
     readonly property real progress: Theme.springMotion ? spring.value : curveProgress
     readonly property real fadeWindow: Math.max(.05, Number(Theme.activeMotionPreset.fadeWindow) || .35)
     readonly property Item surface: background ? background.parent : contentItem ? contentItem.parent : null
+    readonly property var hostWindow: surface ? surface.QsWindow.window : (parent ? parent.QsWindow.window : null)
     readonly property Region glassBlurRegion: SurfaceBlurRegion { surface: root.positioned ? root.background : null; sourceOpacity: root.opacity; popup: true }
+    function syncModal() { GlassState.watchModal(root, hostWindow, root.modal && root.mounted); }
+    onMountedChanged: syncModal()
+    onModalChanged: syncModal()
+    onHostWindowChanged: syncModal()
+    Component.onDestruction: GlassState.watchModal(root, null, false)
     opacity: !positioned ? 0 : Theme.animations ? Math.max(0, Math.min(1, progress / fadeWindow)) : 1
     popupType: Popup.Item
     MotionValue {

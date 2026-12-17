@@ -172,7 +172,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
                             LabelText { text: row.modelData.name; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
-                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 10 }
+                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 10 }
                         }
                         LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
                         LabelText { text: root.bytes(row.modelData.memoryBytes); font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }

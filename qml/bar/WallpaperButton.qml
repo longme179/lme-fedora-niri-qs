@@ -12,6 +12,7 @@ IconButton {
     implicitHeight: 30
     iconName: BarRegistry.info("wallpaper").icon
     tooltip: BarRegistry.info("wallpaper").title
+    showTooltip: false
     Accessible.name: BarRegistry.info("wallpaper").title
     enabled: (ShellState.preferences.wallpaperPlaylist || []).length > 0
         && !ShellState.pendingActions.wallpaperNext

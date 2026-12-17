@@ -14,6 +14,11 @@ Item {
     readonly property var layout: ShellState.preferences.barLayout || BarRegistry.defaults
     readonly property bool islands: ShellState.preferences.barStyle === "islands"
     readonly property Region blurRegion: Region { regions: [surface.blurRegion, leftGroup.blurRegion, centerGroup.blurRegion, rightGroup.blurRegion] }
+    readonly property Region inputMask: Region { regions: root.islands ? [leftMask, centerMask, rightMask] : [fullMask] }
+    Region { id: fullMask; item: root }
+    Region { id: leftMask; item: root.hasLeft ? leftGroup : null }
+    Region { id: centerMask; item: root.hasCenter ? centerGroup : null }
+    Region { id: rightMask; item: root.hasRight ? rightGroup : null }
     readonly property real liquidSmoothFactor: 20
     readonly property bool hasLeft: leftGroup.visible && leftGroup.width > 0
     readonly property bool hasCenter: centerGroup.visible && centerGroup.width > 0

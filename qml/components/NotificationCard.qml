@@ -20,8 +20,8 @@ GlassPanel {
     readonly property bool overflowing: details.contentHeight > details.height + 1
     role: "notificationFill"
     radius: Theme.notificationRadius
-    color: Theme.alpha(Theme.notificationFill, Theme.notificationOpacity)
-    border.width: Theme.notificationBorderWidth
+    color: Theme.liquidGlass ? "transparent" : Theme.alpha(Theme.notificationFill, Theme.notificationOpacity)
+    border.width: Theme.liquidGlass ? (entry.urgency === 2 ? 1 : 0) : Theme.notificationBorderWidth
     border.color: entry.urgency === 2 ? Theme.red : Theme.notificationBorder
     implicitHeight: Math.min(maximumHeight, header.implicitHeight + message.implicitHeight + padding * 2 + 16)
 
@@ -37,7 +37,7 @@ GlassPanel {
             elide: Text.ElideRight
         }
         LabelText { visible: !!root.timeText; text: root.timeText; color: Theme.notificationBody; font.family: Theme.monoFamily; font.pixelSize: Math.max(10, Theme.notificationBodySize - 2) }
-        IconButton { visible: root.dismissible; glyph: "×"; tooltip: "Dismiss notification"; implicitWidth: 28; implicitHeight: 28; onClicked: root.dismissRequested() }
+        IconButton { visible: root.dismissible; glyph: "×"; tooltip: "Dismiss notification"; showTooltip: false; implicitWidth: 28; implicitHeight: 28; onClicked: root.dismissRequested() }
     }
     Flickable {
         id: details

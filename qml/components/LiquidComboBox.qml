@@ -32,8 +32,8 @@ ComboBox {
     font.pixelSize: Theme.bodySize - 1
     font.weight: Font.Medium
     palette.button: Theme.liquidGlass ? Theme.buttonFill : Theme.fieldFill
-    palette.buttonText: Theme.fieldText
-    palette.text: Theme.fieldText
+    palette.buttonText: Theme.liquidGlass ? Theme.buttonText : Theme.fieldText
+    palette.text: Theme.liquidGlass ? Theme.buttonText : Theme.fieldText
     palette.base: Theme.panel
     palette.window: Theme.panel
     palette.windowText: Theme.text
@@ -55,7 +55,7 @@ ComboBox {
     contentItem: ShellText {
         text: root.displayText
         textFormat: Text.PlainText
-        color: root.enabled ? Theme.fieldText : Theme.muted
+        color: root.enabled ? (Theme.liquidGlass ? Theme.buttonText : Theme.fieldText) : Theme.muted
         font: root.font
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -113,16 +113,40 @@ ComboBox {
 
     popup: MotionPopup {
         id: menu
-        x: root.width - width
-        y: root.height + 6
+        property bool openUp: false
+        property real maxMenuHeight: 300
+        property real menuX: root.width - width
+        margins: 8
+        x: menuX
+        y: openUp ? -height - 6 : root.height + 6
         width: Math.max(root.width, 176)
-        implicitHeight: Math.min((menuLoader.item ? (menuLoader.item as ListView).contentHeight : 0) + topPadding + bottomPadding, 300)
+        implicitHeight: Math.min((menuLoader.item ? (menuLoader.item as ListView).contentHeight : Math.max(36, root.count * 36)) + topPadding + bottomPadding, maxMenuHeight)
         padding: 6
         // Keep the menu inside the shell's surface, independent of the system Qt style.
         popupType: Popup.Item
+        onAboutToShow: {
+            const ov = root.Overlay.overlay;
+            if (!ov) {
+                openUp = false;
+                maxMenuHeight = 300;
+                menuX = root.width - width;
+                return;
+            }
+            const pos = root.mapToItem(ov, 0, 0);
+            const margin = 8, gap = 6;
+            const estH = Math.min(300, Math.max(36, root.count * 36) + topPadding + bottomPadding);
+            const spaceBelow = Math.max(0, ov.height - (pos.y + root.height + gap) - margin);
+            const spaceAbove = Math.max(0, pos.y - gap - margin);
+            openUp = spaceBelow < estH && spaceAbove > spaceBelow;
+            maxMenuHeight = Math.max(72, Math.min(300, openUp ? spaceAbove : spaceBelow));
+            const idealX = root.width - width;
+            const clampedOverlayX = Math.max(margin, Math.min(ov.width - width - margin, pos.x + idealX));
+            menuX = clampedOverlayX - pos.x;
+        }
 
         background: Rectangle {
-            color: Theme.liquidGlass ? "transparent" : Theme.panel
+            // High-opacity glass-tinted backing prevents same-window sibling controls from bleeding through.
+            color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel
             radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1
             border.color: Theme.border

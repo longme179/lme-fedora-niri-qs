@@ -234,7 +234,7 @@ ColumnLayout {
                     LabelText { text: colorRow.modelData.title; Layout.fillWidth: true }
                     IconButton {
                         visible: ShellState.preferences.colorPicker !== false; enabled: root.ready; tooltip: "Choose " + colorRow.modelData.title.toLowerCase()
-                        contentItem: Rectangle { color: colorRow.selectedColor; radius: 8; border.width: 1; border.color: Theme.border }
+                        contentItem: Item { Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: 8; color: colorRow.selectedColor; border.width: 1; border.color: Theme.border } }
                         onClicked: { root.pickerField = colorRow.modelData.key; borderPicker.initialColor = colorRow.selectedColor; borderPicker.open(); }
                     }
                     ExpressiveField {

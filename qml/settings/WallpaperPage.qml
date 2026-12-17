@@ -183,7 +183,8 @@ ColumnLayout {
             onPressedChanged: if (!pressed) ShellState.run("setting", {key:"paletteContrast",value:Math.round(value*10)/10})
         }
         Binding { target: materialContrast; property: "value"; value: ShellState.preferences.paletteContrast || 0; when: !materialContrast.pressed; restoreMode: Binding.RestoreNone }
-        RowLayout {
+        Flow {
+            Layout.fillWidth: true; spacing: 8
             LiquidButton { text: ShellState.pendingActions.palettePreview ? "Generating…" : "Preview palette"; enabled: !ShellState.demo && !!root.palettePath && !ShellState.pendingActions.palettePreview; onClicked: ShellState.run("palettePreview",{path:root.palettePath}) }
             LiquidButton { text: "Apply palette"; enabled: !ShellState.demo && root.previewMatches && !!root.palette.colors.accent; onClicked: ShellState.run("paletteApply",{path:root.palettePath}) }
             LiquidButton { text: "Use Dracula"; onClicked: ShellState.run("paletteReset") }
@@ -239,7 +240,8 @@ ColumnLayout {
             color: Theme.muted; font.pixelSize: 13
             Layout.fillWidth: true; wrapMode: Text.Wrap
         }
-        RowLayout {
+        Flow {
+            Layout.fillWidth: true; spacing: 8
             LiquidButton {
                 text: "Add include to kitty.conf"
                 visible: sinkCard.sinkOn && !sinkCard.includeActive

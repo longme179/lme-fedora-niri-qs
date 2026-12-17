@@ -79,7 +79,7 @@ ColumnLayout {
             Layout.fillWidth: true; implicitHeight: Math.max(74, apRow.implicitHeight + 24); radius: 16; color: Theme.surfaceContainerHigh
             RowLayout {
                 id: apRow; anchors.fill: parent; anchors.margins: 12; spacing: 12
-                ShellIcon { name: "wifi"; width: 20; height: 20; color: ap.modelData.connected ? Theme.cyan : Theme.muted }
+                ShellIcon { name: "wifi"; Layout.preferredWidth: 20; Layout.preferredHeight: 20; color: ap.modelData.connected ? Theme.cyan : Theme.muted }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 5
                     LabelText { text: ap.modelData.ssid; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Bold }

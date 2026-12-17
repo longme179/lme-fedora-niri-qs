@@ -159,7 +159,7 @@ Item {
                                 }
                                 contentItem: RowLayout {
                                     spacing: 12
-                                    ShellIcon { name: nav.modelData.icon; color: nav.selected ? Theme.accent : Theme.muted; width: 20; height: 20 }
+                                    ShellIcon { name: nav.modelData.icon; color: nav.selected ? Theme.accent : Theme.muted; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
                                     LabelText { text: nav.text; Layout.fillWidth: true; Layout.minimumWidth: 0; maximumLineCount: 1; elide: Text.ElideRight; font.family: Theme.buttonFamily; font.pixelSize: Math.min(Theme.bodySize, 14); font.weight: nav.selected ? Font.Bold : Font.Medium }
                                 }
                             }
@@ -176,7 +176,7 @@ Item {
                 Layout.fillWidth: true; spacing: 12
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 6
-                    LabelText { text: root.currentPage.title; font.family: Theme.headingFamily; font.pixelSize: Theme.pageTitleSize; font.weight: Theme.headingWeight }
+                    LabelText { text: root.currentPage.title; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.family: Theme.headingFamily; font.pixelSize: Theme.pageTitleSize; font.weight: Theme.headingWeight }
                     LabelText { text: root.currentPage.description; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
                 IconButton { glyph: "×"; tooltip: "Close settings"; onClicked: root.closeRequested() }

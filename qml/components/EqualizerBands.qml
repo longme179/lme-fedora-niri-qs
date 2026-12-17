@@ -191,6 +191,8 @@ Item {
                         color: bandSlider.pressed ? Qt.lighter(root.accentColor, 1.30)
                             : bandSlider.hovered ? Qt.lighter(root.accentColor, 1.15)
                             : Theme.text
+                        border.width: bandSlider.visualFocus ? 2 : 0
+                        border.color: Theme.accent
                         Behavior on color { enabled: Theme.animations; ColorAnimation { duration: 150 } }
 
                         property real targetScale: bandSlider.pressed ? 1.25 : bandSlider.hovered ? 1.08 : 1.0
@@ -266,7 +268,7 @@ Item {
         anchors.fill: parent
         z: 0
         opacity: 1.0 - EqualizerState.eqLightningFade
-        visible: opacity > 0.001
+        visible: opacity > 0.001 && GraphicsInfo.api !== GraphicsInfo.Software
 
         property real animTime: 0.0
         NumberAnimation on animTime {
@@ -291,7 +293,7 @@ Item {
             root.eqData ? (Number(root.eqData.b5) || 0) : 0, root.eqData ? (Number(root.eqData.b6) || 0) : 0,
             root.eqData ? (Number(root.eqData.b7) || 0) : 0, root.eqData ? (Number(root.eqData.b8) || 0) : 0)
         property vector4d bands2: Qt.vector4d(
-            root.eqData ? (Number(root.eqData.b9) || 0) : 0, root.eqData ? (Number(root.eqData.b10) || 0) : 0, 0, 16)
+            root.eqData ? (Number(root.eqData.b9) || 0) : 0, root.eqData ? (Number(root.eqData.b10) || 0) : 0, 8, 24)
 
         fragmentShader: Qt.resolvedUrl("shaders/eq-lightning.frag.qsb")
     }

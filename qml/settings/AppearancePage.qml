@@ -162,8 +162,8 @@ ColumnLayout {
                     onClicked: ShellState.run("setting", {key: "accent", value: modelData.toString()})
                     background: Rectangle {
                         radius: 18; color: accentChoice.modelData
-                        border.width: Theme.accent.toString().toLowerCase() === color.toString().toLowerCase() ? 3 : 0
-                        border.color: Theme.text
+                        border.width: Theme.accent.toString().toLowerCase() === color.toString().toLowerCase() ? 3 : (accentChoice.visualFocus || accentChoice.hovered ? 2 : 0)
+                        border.color: accentChoice.visualFocus ? Theme.accent : Theme.text
                     }
                 }
             }

@@ -14,6 +14,7 @@ IconButton {
     implicitWidth: 30; implicitHeight: 30
     iconName: moduleId === "notifications" ? (Notifications.dnd ? "bell-off" : "bell") : BarRegistry.info(moduleId).icon
     tooltip: ["overview", "launcher"].includes(moduleId) ? "" : BarRegistry.info(moduleId).title
+    showTooltip: false
     Accessible.name: BarRegistry.info(moduleId).title
     active: !["overview", "desktop", "settings"].includes(moduleId) && ShellState.isPanelOpen(moduleId)
     onClicked: {

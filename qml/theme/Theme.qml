@@ -269,8 +269,8 @@ QtObject {
         const ratio = Math.max(.2, (activeMotionPreset.springDampingBase ?? 1) - (activeMotionPreset.springDampingBounce || 0) * effectiveMotionBounce);
         return 2 * Math.sqrt(springStiffness(large)) * ratio;
     }
-    function alpha(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity * color.a); }
-    function mix(a, b, amount) { return Qt.rgba(a.r * (1 - amount) + b.r * amount, a.g * (1 - amount) + b.g * amount, a.b * (1 - amount) + b.b * amount, 1); }
+    function alpha(color, opacity) { const c = Qt.color(color); return Qt.rgba(c.r, c.g, c.b, opacity * c.a); }
+    function mix(a, b, amount) { const ca = Qt.color(a), cb = Qt.color(b); return Qt.rgba(ca.r * (1 - amount) + cb.r * amount, ca.g * (1 - amount) + cb.g * amount, ca.b * (1 - amount) + cb.b * amount, 1); }
     function readableOn(bg, dark, light) { const c = Qt.color(bg); const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return l > 0.45 ? (dark || "#151b23") : (light || "#f2f7fc"); }
     function rawFontFamilies() { return NativeCache.cachedFontFamilies(() => Qt.fontFamilies().filter(f => !f.startsWith(".")).sort((a, b) => a < b ? -1 : a > b ? 1 : 0)); }
     function installedFontFamilies(includeVariants) { return includeVariants ? rawFontFamilies() : FontCatalog.cleanFamilies(rawFontFamilies()); }

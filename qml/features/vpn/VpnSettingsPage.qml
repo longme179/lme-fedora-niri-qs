@@ -347,6 +347,8 @@ ColumnLayout {
                 text: qsTr("Plugins: ") + (root.vpn.plugins || []).join(", ")
                 color: Theme.muted
                 font.pixelSize: 12
+                Layout.maximumWidth: 260
+                elide: Text.ElideRight
             }
         }
 
@@ -493,6 +495,7 @@ ColumnLayout {
                                 + (sProf.modelData.active ? " · Connected" : "")
                             color: sProf.modelData.active ? Theme.green : Theme.muted
                             font.pixelSize: 12
+                            elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
@@ -573,91 +576,102 @@ ColumnLayout {
                     border.width: 1
                     border.color: savedPreset.isActive ? Theme.alpha(Theme.cyan, 0.45) : Theme.border
 
-                    RowLayout {
+                    ColumnLayout {
                         id: spRow
                         anchors.fill: parent
                         anchors.margins: 8
                         spacing: 8
 
-                        LabelText {
-                            text: VpnModel.countryFlag(savedPreset.modelData.countryCode)
-                            font.pixelSize: 18
-                        }
-
-                        ColumnLayout {
+                        RowLayout {
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: 8
+
                             LabelText {
-                                text: savedPreset.modelData.label || savedPreset.modelData.countryName
-                                font.weight: Font.Medium
-                                elide: Text.ElideRight
+                                text: VpnModel.countryFlag(savedPreset.modelData.countryCode)
+                                font.pixelSize: 18
+                            }
+
+                            ColumnLayout {
                                 Layout.fillWidth: true
+                                spacing: 2
+                                LabelText {
+                                    text: savedPreset.modelData.label || savedPreset.modelData.countryName
+                                    font.weight: Font.Medium
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                LabelText {
+                                    text: (savedPreset.modelData.countryCode || "??")
+                                        + " · " + String(savedPreset.modelData.source || "nm").toUpperCase()
+                                        + (savedPreset.isDefault ? " · Default" : "")
+                                        + (savedPreset.isActive ? " · Connected" : "")
+                                    color: savedPreset.isActive ? Theme.cyan : Theme.muted
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
                             }
-                            LabelText {
-                                text: (savedPreset.modelData.countryCode || "??")
-                                    + " · " + String(savedPreset.modelData.source || "nm").toUpperCase()
-                                    + (savedPreset.isDefault ? " · Default" : "")
-                                    + (savedPreset.isActive ? " · Connected" : "")
-                                color: savedPreset.isActive ? Theme.cyan : Theme.muted
-                                font.pixelSize: 11
-                                Layout.fillWidth: true
-                            }
-                        }
 
-                        LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: 11 }
-                        ExpressiveSwitch {
-                            checked: savedPreset.modelData.pinned !== false
-                            onToggled: {
-                                const requested = checked;
-                                checked = Qt.binding(() => savedPreset.modelData.pinned !== false);
-                                root.togglePresetPinned(savedPreset.modelData.id, requested);
-                            }
-                        }
-
-                        LiquidButton {
-                            text: savedPreset.isDefault ? qsTr("Default") : qsTr("Set default")
-                            selected: savedPreset.isDefault
-                            selectionColor: Theme.accent
-                            enabled: !!savedPreset.modelData.countryCode
-                            onClicked: ShellState.run("setting", {
-                                key: "vpnDefaultCountry",
-                                value: VpnModel.normalizeSlotKey(savedPreset.modelData.countryCode)
-                            })
-                        }
-
-                        LiquidButton {
-                            text: savedPreset.isActive ? qsTr("Disconnect") : qsTr("Connect")
-                            selected: savedPreset.isActive
-                            selectionColor: Theme.green
-                            enabled: !root.busy && !!savedPreset.modelData.profileUuid
-                            onClicked: {
-                                if (savedPreset.isActive && savedPreset.prof) {
-                                    ShellState.run("vpnDisconnect", {uuid: savedPreset.prof.uuid, activePath: savedPreset.prof.activePath});
-                                } else {
-                                    ShellState.run("vpnCountryConnect", {
-                                        uuid: savedPreset.modelData.profileUuid,
-                                        countryCode: savedPreset.modelData.countryCode
-                                    });
+                            LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: 11 }
+                            ExpressiveSwitch {
+                                checked: savedPreset.modelData.pinned !== false
+                                onToggled: {
+                                    const requested = checked;
+                                    checked = Qt.binding(() => savedPreset.modelData.pinned !== false);
+                                    root.togglePresetPinned(savedPreset.modelData.id, requested);
                                 }
                             }
                         }
 
-                        LiquidButton {
-                            visible: savedPreset.modelData.source === "vpngate"
-                            text: qsTr("Refresh")
-                            enabled: !root.busy && !!savedPreset.modelData.countryCode
-                            onClicked: ShellState.run("vpnPresetRefresh", {
-                                provider: "vpngate",
-                                country: savedPreset.modelData.countryCode,
-                                oldUuid: savedPreset.modelData.profileUuid,
-                                id: savedPreset.modelData.id,
-                                pinned: savedPreset.modelData.pinned !== false
-                            })
-                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
 
-                        LiquidButton {
-                            text: qsTr("Remove")
-                            onClicked: root.removePreset(savedPreset.modelData.id)
+                            LiquidButton {
+                                text: savedPreset.isDefault ? qsTr("Default") : qsTr("Set default")
+                                selected: savedPreset.isDefault
+                                selectionColor: Theme.accent
+                                enabled: !!savedPreset.modelData.countryCode
+                                onClicked: ShellState.run("setting", {
+                                    key: "vpnDefaultCountry",
+                                    value: VpnModel.normalizeSlotKey(savedPreset.modelData.countryCode)
+                                })
+                            }
+
+                            LiquidButton {
+                                text: savedPreset.isActive ? qsTr("Disconnect") : qsTr("Connect")
+                                selected: savedPreset.isActive
+                                selectionColor: Theme.green
+                                enabled: !root.busy && !!savedPreset.modelData.profileUuid
+                                onClicked: {
+                                    if (savedPreset.isActive && savedPreset.prof) {
+                                        ShellState.run("vpnDisconnect", {uuid: savedPreset.prof.uuid, activePath: savedPreset.prof.activePath});
+                                    } else {
+                                        ShellState.run("vpnCountryConnect", {
+                                            uuid: savedPreset.modelData.profileUuid,
+                                            countryCode: savedPreset.modelData.countryCode
+                                        });
+                                    }
+                                }
+                            }
+
+                            LiquidButton {
+                                visible: savedPreset.modelData.source === "vpngate"
+                                text: qsTr("Refresh")
+                                enabled: !root.busy && !!savedPreset.modelData.countryCode
+                                onClicked: ShellState.run("vpnPresetRefresh", {
+                                    provider: "vpngate",
+                                    country: savedPreset.modelData.countryCode,
+                                    oldUuid: savedPreset.modelData.profileUuid,
+                                    id: savedPreset.modelData.id,
+                                    pinned: savedPreset.modelData.pinned !== false
+                                })
+                            }
+
+                            LiquidButton {
+                                text: qsTr("Remove")
+                                onClicked: root.removePreset(savedPreset.modelData.id)
+                            }
                         }
                     }
                 }
@@ -800,11 +814,13 @@ ColumnLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: 13 }
                             LabelText {
                                 text: rCard.modelData.proto.toUpperCase() + " :" + rCard.modelData.port + " · " + rCard.modelData.gatewayCount + " gateway(s)"
                                 color: Theme.muted
                                 font.pixelSize: 11
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
                         }
                         LiquidButton {
@@ -873,11 +889,13 @@ ColumnLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: 13 }
                             LabelText {
                                 text: vgCard.modelData.relayCount + " relay(s) · " + vgCard.modelData.bestPingMs + " ms · " + vgCard.modelData.bestSpeedMbps + " Mbps"
                                 color: Theme.muted
                                 font.pixelSize: 11
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
                         }
                         LiquidButton {
@@ -1045,6 +1063,7 @@ ColumnLayout {
                 color: Theme.red
                 font.pixelSize: 12
                 Layout.fillWidth: true
+                wrapMode: Text.Wrap
             }
 
             RowLayout {
@@ -1449,6 +1468,7 @@ ColumnLayout {
                         color: (root.vpn.appSplitActive && appRow.liveSlot) ? Theme.cyan : Theme.yellow
                         font.pixelSize: 10
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
                     }
                 }
                 LiquidComboBox {

@@ -163,6 +163,18 @@ if [[ -r /proc/driver/nvidia/params ]]; then
     if grep -qs 'EnableS0ixPowerManagement: 0' /proc/driver/nvidia/params; then
         printf 'INFO     NVIDIA EnableS0ixPowerManagement=0; on s2idle laptops, test NVreg_EnableS0ixPowerManagement=1 if resume freezes (see docs/TROUBLESHOOTING.md)\n'
     fi
+    if [[ -r /sys/power/mem_sleep ]] && grep -qs '\[s2idle\]' /sys/power/mem_sleep &&
+        [[ -r /sys/module/acpiphp/parameters/disable ]] && [[ "$(cat /sys/module/acpiphp/parameters/disable)" == "N" ]]; then
+        for nv_gpu in /proc/driver/nvidia/gpus/*; do
+            [[ -d "$nv_gpu" ]] || continue
+            nv_bdf="${nv_gpu##*/}"
+            nv_slot_addr="${nv_bdf%.*}"
+            if grep -qsx "$nv_slot_addr" /sys/bus/pci/slots/*/address 2>/dev/null; then
+                printf 'INFO     NVIDIA GPU %s is exposed to acpiphp on s2idle; if nvidia-smi loses the GPU after suspend (kacpi_hotplug), see docs/TROUBLESHOOTING.md\n' "$nv_bdf"
+                break
+            fi
+        done
+    fi
 fi
 
 config_base="${XDG_CONFIG_HOME:-$HOME/.config}"

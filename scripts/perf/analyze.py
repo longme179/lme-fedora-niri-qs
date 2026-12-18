@@ -397,12 +397,26 @@ def sampler_summary(path, since_ms):
 
 # ---- CPU aggregation (CPU plan P0) ----------------------------------------------------------------------
 
-GUI_THREAD_HINTS = ("quickshell", "qml")           # tid == pid is the GUI thread; names are a fallback
+GUI_THREAD_HINTS = ("quickshell",)                 # tid == pid is primary; avoid matching QQmlThread
 RENDER_THREAD_HINTS = ("qsgr", "render", "renderthread")
 
 
 def _thread_is_gui(name, tid, pid):
     return tid == pid or any(hint in name.lower() for hint in GUI_THREAD_HINTS)
+
+
+def _find_gui_thread(threads, pid):
+    if pid is not None:
+        direct = threads.get(str(pid)) or threads.get(pid)
+        if direct is not None:
+            return (str(pid), direct)
+    for tid, entry in threads.items():
+        if int(tid) == pid:
+            return (tid, entry)
+    for tid, entry in threads.items():
+        if any(hint in entry[0].lower() for hint in GUI_THREAD_HINTS):
+            return (tid, entry)
+    return None
 
 
 def _thread_is_render(name):
@@ -458,12 +472,14 @@ def cpu_summary(path, since_ms):
                 thread = threads.get(str(tid)) or threads.get(tid)
                 return (thread[2] + thread[3]) if thread else None
             return sum(entry[2] + entry[3] for entry in threads.values())
-        total = (cpu_of(last[2]) or 0) - (cpu_of(first[2]) or 0)
+        p_first, p_last = first[4].get("proc_ms"), last[4].get("proc_ms")
+        if p_first is not None and p_last is not None:
+            total = p_last - p_first
+        else:
+            total = (cpu_of(last[2]) or 0) - (cpu_of(first[2]) or 0)
         gui_ms = None
-        for threads in (first[2], last[2]):
-            pass
-        gui_first = next(((tid, entry) for tid, entry in first[2].items() if _thread_is_gui(entry[0], int(tid), last[1])), None)
-        gui_last = next(((tid, entry) for tid, entry in last[2].items() if _thread_is_gui(entry[0], int(tid), last[1])), None)
+        gui_first = _find_gui_thread(first[2], last[1])
+        gui_last = _find_gui_thread(last[2], last[1])
         if gui_first and gui_last and gui_first[0] == gui_last[0]:
             gui_ms = (gui_last[1][2] + gui_last[1][3]) - (gui_first[1][2] + gui_first[1][3])
         render_first = {tid for tid, entry in first[2].items() if _thread_is_render(entry[0])}

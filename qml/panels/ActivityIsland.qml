@@ -91,8 +91,15 @@ SlideLoader {
     // still be mid-expansion during the few forced frames) and rewinds to the
     // compact park size so every real open expands from the pill.
     onWarmupActiveChanged: {
-        if (warmupActive) { widthSpring.snapTo(root.expandedWidth); heightSpring.snapTo(root.expandedHeight); radiusSpring.snapTo(root.expandedRadius); }
-        else { widthSpring.snapTo(root.compactWidth); heightSpring.snapTo(30); radiusSpring.snapTo(root.compactRadius); }
+        if (warmupActive) {
+            widthSpring.snapTo(root.expandedWidth); heightSpring.snapTo(root.expandedHeight); radiusSpring.snapTo(root.expandedRadius);
+        } else if (root.shown && root.status === Loader.Ready) {
+            if (widthSpring.morphMs > 0) widthSpring.morphRetarget(root.expandedWidth); else widthSpring.retarget(root.expandedWidth);
+            if (heightSpring.morphMs > 0) heightSpring.morphRetarget(root.expandedHeight); else heightSpring.retarget(root.expandedHeight);
+            if (radiusSpring.morphMs > 0) radiusSpring.morphRetarget(root.expandedRadius); else radiusSpring.retarget(root.expandedRadius);
+        } else {
+            widthSpring.snapTo(root.compactWidth); heightSpring.snapTo(30); radiusSpring.snapTo(root.compactRadius);
+        }
     }
     content: GlassPanel { role: "islandFill"; keepMaterialWarm: Theme.liquidBlend; suppressVisual: dropletBlob.ready;
         implicitHeight: islandLayout.implicitHeight + 28

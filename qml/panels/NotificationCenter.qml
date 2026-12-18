@@ -16,6 +16,9 @@ Item {
     focus: true
     property bool embedded: false
     property bool presented: false
+    property bool suppressVisual: false
+    property string role: "notificationFill"
+    property real radius: Theme.radius
     property date now: new Date()
     property string query: ""
     readonly property var filtered: presented ? Notifications.history.filter(e => [e.appName, e.summary, e.body].join(" ").toLowerCase().includes(query.toLowerCase().trim())) : []
@@ -51,7 +54,7 @@ Item {
     }
     Keys.onEscapePressed: ShellState.closePanels()
 
-    GlassPanel { role: "notificationFill"; anchors.fill: parent; visible: !root.embedded }
+    GlassPanel { role: root.role; radius: root.radius; suppressVisual: root.suppressVisual; anchors.fill: parent; visible: !root.embedded }
 
     ColumnLayout {
         anchors.fill: parent

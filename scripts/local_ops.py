@@ -144,6 +144,8 @@ def dispatch(op: str, payload: dict) -> dict:
         if (
             not isinstance(entry_id, str)
             or not entry_id.strip()
+            or entry_id.startswith("-")
+            or entry_id.strip().startswith("-")
             or len(entry_id) > 256
             or "/" in entry_id
             or any(ord(c) < 32 for c in entry_id)

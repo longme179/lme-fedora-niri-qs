@@ -14,6 +14,9 @@ Item {
     id: root
     implicitWidth: 700; implicitHeight: 650
     property bool presented: false
+    property bool suppressVisual: false
+    property string role: "launcherFill"
+    property real radius: Theme.radius
     property string query: ""
     property string selectedId: ""
     property var emoji: []
@@ -82,7 +85,7 @@ Item {
             root.calculating = false; root.calculation = result.ok ? result.message : ""; root.calculationError = result.ok ? "" : result.message;
         }
     }
-    GlassPanel { role: "launcherFill"; anchors.fill: parent }
+    GlassPanel { role: root.role; radius: root.radius; suppressVisual: root.suppressVisual; anchors.fill: parent }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 16
         RowLayout {

@@ -14,7 +14,7 @@ LiquidButton {
     implicitHeight: 30
     implicitWidth: Math.min(Math.ceil(measure.implicitWidth) + 54, Math.max(0, Math.min(Theme.activityCompactMaxWidth, budget)))
     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
-    visible: !(ShellState.activityOpen && (!ShellState.panelScreen || ShellState.panelScreen === screenInfo))
+    visible: !(ShellState.activityOpen && (!ShellState.activePanelScreen || ShellState.activePanelScreen === screenInfo))
     Accessible.name: "Activity: " + ActivityState.title + ". Expand media and timers."
     Behavior on implicitWidth { enabled: Theme.animations && root.visible; MotionAnimation { role: "spatialFast"; ms: 160 } }
     background: Rectangle { radius: height / 2; color: root.hovered || ShellState.activityOpen ? Theme.barHover : "transparent"; border.width: root.visualFocus ? 2 : 0; border.color: Theme.accent }

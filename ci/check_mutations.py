@@ -1,10 +1,10 @@
 """Stdlib-only parallel mutation gate: proves unit tests kill realistic bugs in temp copies.
 
 Never mutates the working tree. Copies ci/, scripts/, config/, and qml/ into each
-mutant's TemporaryDirectory, applies 26 realistic mutants across Python gates,
-scripts, QML action dispatch contracts, and pure-JS QML modules, runs the
+mutant's TemporaryDirectory, applies realistic mutants across Python gates,
+scripts, QML action/state contracts, and pure-JS QML modules, runs the
 corresponding unit test suites in parallel via ThreadPoolExecutor, and requires
-a 100% kill rate (26/26 killed).
+a 100% kill rate.
 """
 import concurrent.futures
 import os
@@ -241,6 +241,41 @@ MUTANTS = [
         "old": "    if mode not in ('inclusive', 'vpn-only'):",
         "new": "    if False:",
         "test": "ci/unit/test_vpn_control.py",
+    },
+    {
+        "name": "ActionPending.js_ignore_settled_serial",
+        "file": "qml/services/ActionPending.js",
+        "old": "    if (serial !== undefined && state.local[action] !== undefined && state.local[action] > serial) return state;",
+        "new": "    if (false && serial !== undefined && state.local[action] !== undefined && state.local[action] > serial) return state;",
+        "test": "ci/unit/test_adversarial_audit_bf9206b.py",
+    },
+    {
+        "name": "PageHost.qml_mutate_prewarm_in_place",
+        "file": "qml/components/PageHost.qml",
+        "old": "                const next = root.prewarmQueue[0];\n                root.prewarmQueue = root.prewarmQueue.slice(1);",
+        "new": "                const next = root.prewarmQueue.shift();",
+        "test": "ci/unit/test_adversarial_audit_bf9206b.py",
+    },
+    {
+        "name": "VpnState.qml_drop_refresh_queue",
+        "file": "qml/services/VpnState.qml",
+        "old": "        if (refreshing) {\n            refreshQueued = true;\n            if (done) queuedRefreshCallbacks.push(done);\n            return;\n        }",
+        "new": "        if (done) pendingRefreshCallbacks.push(done);\n        if (refreshing) return;",
+        "test": "ci/unit/test_adversarial_audit_bf9206b.py",
+    },
+    {
+        "name": "qml_ratchet.allow_piggybacked_disable",
+        "file": "ci/qml_ratchet.py",
+        "old": "        if not tokens or not set(tokens).issubset(allowed):",
+        "new": "        if not any(a in line for a in allowed):",
+        "test": "ci/unit/test_adversarial_audit_bf9206b.py",
+    },
+    {
+        "name": "vpn_control.reintroduce_killswitch_established",
+        "file": "scripts/vpn_control.py",
+        "old": "        '        oifname \"lo\" accept',\n    ]",
+        "new": "        '        oifname \"lo\" accept',\n        '        ct state established,related accept',\n    ]",
+        "test": "ci/unit/test_adversarial_audit_bf9206b.py",
     },
 ]
 

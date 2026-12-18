@@ -32,16 +32,16 @@ PanelWindow {
     readonly property real cardHeight: transition.item ? (transition.item as Item).implicitHeight : 0
     readonly property bool statusToasts: ShellState.preferences.statusToasts !== false
     readonly property bool shown: !preview && statusToasts && !ShellState.authenticationActive && !!ShellState.statusMessage
-    screen: ShellState.panelScreen || Quickshell.screens[0]
+    screen: ShellState.activePanelScreen
     visible: transition.mounted
     anchors { top: position.startsWith("top"); bottom: position.startsWith("bottom"); left: position.endsWith("left"); right: position.endsWith("right") }
     margins { top: topGap - topPad; bottom: bottomGap - bottomPad; left: edgeMargin - leftPad; right: edgeMargin - rightPad }
     implicitWidth: cardWidth + leftPad + rightPad
-    implicitHeight: cardHeight > 0 ? cardHeight + topPad + bottomPad : 0
+    implicitHeight: cardHeight > 0 ? cardHeight + topPad + bottomPad : 1
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-osd"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null
+    BackgroundEffect.blurRegion: visible && (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassBlur : null
     SurfaceBlurRegion { id: glassBlur; surface: transition.item as Item }
     mask: Region { item: root.shown ? transition : null }
     function retain() { if (ShellState.statusMessage) { message = ShellState.statusMessage; error = ShellState.statusError; } }

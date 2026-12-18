@@ -27,16 +27,16 @@ PanelWindow {
     readonly property real rightPad: position.endsWith("right") ? Math.min(flightPad, edgeMargin) : flightPad
     readonly property real cardWidth: Math.min(Theme.notificationWidth, Math.max(160, (screen?.width || 1920) - edgeMargin * 2))
     readonly property real availableHeight: Math.max(160, (screen?.height || 1080) - barMargin - edgeMargin)
-    screen: ShellState.panelScreen || Quickshell.screens[0]
+    screen: ShellState.activePanelScreen
     visible: toastModel.count > 0 && !preview
     anchors { top: position.startsWith("top"); bottom: position.startsWith("bottom"); left: position.endsWith("left"); right: position.endsWith("right") }
     margins { top: topGap - topPad; bottom: bottomGap - bottomPad; left: edgeMargin - leftPad; right: edgeMargin - rightPad }
     implicitWidth: cardWidth + leftPad + rightPad
-    implicitHeight: toastColumn.implicitHeight > 0 ? Math.min(availableHeight, toastColumn.implicitHeight) + topPad + bottomPad : 0
+    implicitHeight: toastColumn.implicitHeight > 0 ? Math.min(availableHeight, toastColumn.implicitHeight) + topPad + bottomPad : 1
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay; WlrLayershell.namespace: "lme-notifications"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    BackgroundEffect.blurRegion: visible && ShellState.liquidBlurEnabled ? glassBlur : null
+    BackgroundEffect.blurRegion: visible && (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassBlur : null
     Region { id: glassBlur; regions: GlassState.popupsFor(root) }
     mask: Region { item: root.accepting && Notifications.popups.length ? toastColumn : null }
     ListModel { id: toastModel }

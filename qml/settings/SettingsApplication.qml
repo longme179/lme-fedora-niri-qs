@@ -57,7 +57,7 @@ ShellRoot {
         implicitWidth: 1100; implicitHeight: 780
         minimumSize: Qt.size(800, 600)
         color: "transparent"
-        BackgroundEffect.blurRegion: window.visible && ShellState.liquidBlurEnabled ? glassBlur : null
+        BackgroundEffect.blurRegion: window.visible && (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassBlur : null
         Region { id: glassBlur; regions: [bodyBlur, ...GlassState.popupsFor(window)] }
         SurfaceBlurRegion { id: bodyBlur; surface: view; radius: 28 }
         // Keep native window-manager close consistent with Escape and the close button.
@@ -77,6 +77,7 @@ ShellRoot {
         // The undo-first offer surface for the standalone Settings process: the
         // registry is per process, so a reset offered here settles here.
         UndoCard {
+            opaqueGlass: true
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: 24

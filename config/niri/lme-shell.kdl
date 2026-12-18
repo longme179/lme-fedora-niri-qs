@@ -108,7 +108,7 @@ window-rule {
 // Non-xray effects are experimental in niri and may disappear during
 // window open/close animations or while dragging tiled windows.
 layer-rule {
-    match namespace="^lme-(bar|overlay|authentication|desktop|notifications|osd)$"
+    match namespace="^lme-(bar|overlay|authentication|desktop|desktop-edit|notifications|osd|undo)$"
     background-effect {
         xray false
     }

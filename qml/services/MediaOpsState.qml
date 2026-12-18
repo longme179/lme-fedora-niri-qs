@@ -55,7 +55,7 @@ QtObject {
     function applyParsed(parsed) {
         if (!parsed || typeof parsed !== "object") return;
         if (parsed.library !== undefined) root.wallpaperLibrary = parsed.library;
-        if (parsed.preferences !== undefined) StorageState.publishValues(parsed.preferences);
+        if (parsed.preferences !== undefined) StorageState.refresh();
         if (parsed.palettePreview !== undefined) root.palettePreview = parsed.palettePreview;
         if (parsed.paletteSinks !== undefined) root.paletteSinks = parsed.paletteSinks;
         if (parsed.imageUtilities !== undefined) {

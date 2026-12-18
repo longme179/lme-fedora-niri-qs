@@ -129,7 +129,7 @@ Singleton {
         }
         root.historyLoaded = true;
         const restored = (ShellState.notificationHistory || []).filter(e => !root.history.some(liveEntry => String(liveEntry.id) === String(e.id))).map(e => Object.assign({}, e, {id: String(e.id).startsWith("saved-") ? e.id : "saved-" + e.timestamp + "-" + e.id, active: false, popup: false, actions: []}));
-        if (restored.length) root.history = [...root.history, ...restored].slice(0, 200);
+        if (restored.length) root.history = trimHistory([...root.history, ...restored]);
         persistedFingerprint = persistedProjection();
     }
 
@@ -159,8 +159,11 @@ Singleton {
             if (!root.saving || !result || result.action !== "notificationSave" || result.pending) return;
             const attempted = root.submittedRevision;
             root.submittedRevision = -1;
-            if (result.ok) { root.savedRevision = attempted; root.saveError = ""; }
-            else root.saveError = result.message || "Notification history could not be saved.";
+            if (result.ok) {
+                root.savedRevision = attempted;
+                root.persistedFingerprint = root.submittedFingerprint;
+                root.saveError = "";
+            } else root.saveError = result.message || "Notification history could not be saved.";
             if (root.historyRevision > attempted) persistDelay.restart();
         }
         function onSnapshotChanged() {
@@ -173,11 +176,9 @@ Singleton {
             root.local(title, body);
         }
     }
+    property string submittedFingerprint: ""
     function schedulePersist() {
         if (!enabled || !historyLoaded || ShellState.demo || ShellState.settingsApp) return;
-        const projection = persistedProjection();
-        if (projection === persistedFingerprint) return;
-        persistedFingerprint = projection;
         historyRevision++;
         if (!saving) persistDelay.restart();
     }
@@ -190,10 +191,36 @@ Singleton {
     function persistedProjection() {
         return JSON.stringify(history.filter(entry => !entry.transient).map(savedEntry));
     }
+    function trimHistory(list) {
+        if (list.length <= 200) return list;
+        const kept = list.slice(0, 200);
+        const evicted = list.slice(200);
+        let nextLive = null;
+        for (let i = 0; i < evicted.length; i++) {
+            const id = evicted[i].id;
+            const wrapper = (nextLive || live)[id];
+            if (!wrapper) continue;
+            if (!nextLive) nextLive = Object.assign({}, live);
+            delete nextLive[id];
+            if (wrapper.notification) wrapper.notification.tracked = false;
+            Qt.callLater(() => wrapper.destroy());
+        }
+        if (nextLive) live = nextLive;
+        return kept;
+    }
     function saveHistory() {
         if (!enabled || !historyLoaded || !historyDirty || saving || !ShellState.backendReady || ShellState.demo || ShellState.settingsApp) return;
+        const entries = history.filter(entry => !entry.transient).map(savedEntry);
+        const projection = JSON.stringify(entries);
+        if (projection === persistedFingerprint) {
+            savedRevision = historyRevision;
+            return;
+        }
         submittedRevision = historyRevision;
-        ShellState.run("notificationSave", {entries: history.filter(entry => !entry.transient).map(savedEntry)});
+        submittedFingerprint = projection;
+        if (!ShellState.run("notificationSave", {entries: entries})) {
+            submittedRevision = -1;
+        }
     }
     function retrySave() { persistDelay.stop(); saveHistory(); }
     Timer {
@@ -237,7 +264,7 @@ Singleton {
         next[notification.id] = wrapper;
         live = next;
         if (previousWrapper) Qt.callLater(() => previousWrapper.destroy());
-        history = [snapshot(notification, Date.now(), !effectiveDnd && !quietHoursActive && !mutedApps.includes(notification.appName) && !notification.lastGeneration && !ShellState.notificationsOpen), ...history.filter(entry => entry.id !== notification.id)].slice(0, 200);
+        history = trimHistory([snapshot(notification, Date.now(), !effectiveDnd && !quietHoursActive && !mutedApps.includes(notification.appName) && !notification.lastGeneration && !ShellState.notificationsOpen), ...history.filter(entry => entry.id !== notification.id)]);
         if (!notification.lastGeneration && !ShellState.notificationsOpen) unreadCount++;
         schedulePersist();
     }
@@ -303,9 +330,9 @@ Singleton {
     function local(summary, body) {
         if (!enabled) return;
         const timestamp = Date.now();
-        history = [{id: "local-" + timestamp + "-" + (++localSequence), appName: ShellState.shellName, appIcon: "", summary: summary, body: body,
+        history = trimHistory([{id: "local-" + timestamp + "-" + (++localSequence), appName: ShellState.shellName, appIcon: "", summary: summary, body: body,
                     timestamp: timestamp, urgency: 1, actions: [], active: true, popup: !effectiveDnd && !quietHoursActive && !ShellState.notificationsOpen,
-                    transient: false, local: true}, ...history].slice(0, 200);
+                    transient: false, local: true}, ...history]);
         if (!ShellState.notificationsOpen) unreadCount++;
         schedulePersist();
     }

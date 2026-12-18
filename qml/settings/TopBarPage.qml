@@ -39,7 +39,7 @@ ColumnLayout {
         width: 148; padding: 6; popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: Theme.liquidGlass ? "transparent" : Theme.panel; radius: Theme.smallRadius
+            color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel; radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: zoneMenu.visible }
         }

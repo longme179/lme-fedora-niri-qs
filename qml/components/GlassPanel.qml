@@ -12,9 +12,12 @@ Rectangle {
     property bool allowed: true
     property bool suppressVisual: false
     property bool keepMaterialWarm: false
+    property bool opaqueGlass: false
     property real shadow: 0
     radius: Theme.radius
-    color: suppressVisual || Theme.liquidGlass ? "transparent" : Theme.alpha(Theme.tokenColor(role), Theme.panelOpacity)
+    color: suppressVisual ? "transparent"
+        : Theme.liquidGlass ? (opaqueGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : "transparent")
+        : Theme.alpha(Theme.tokenColor(role), Theme.panelOpacity)
     border.width: suppressVisual || Theme.liquidGlass ? 0 : 1
     border.color: Theme.outlineVariant
     GlassMaterial {

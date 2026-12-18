@@ -41,7 +41,7 @@ QtObject {
         surfaceContainer:"#0cffffff", surfaceContainerHigh:"#0cffffff", onPrimary:readableOn(glassAccent),
         buttonFill:"#10ffffff", buttonHover:"#20ffffff", buttonPressed:"#30ffffff", buttonSelected:glassAccent,
         buttonText:glassInk, iconColor:glassInk, iconHover:"#33ffffff",
-        fieldFill:"#52101c28", fieldText:"#ffffff", switchTrack:glassAccent, switchThumb:readableOn(glassAccent, "#273442", "#eef4fb"),
+        fieldFill:readableOn(glassBase, "#52ffffff", "#52101c28"), fieldText:glassInk, switchTrack:glassAccent, switchThumb:readableOn(glassAccent, "#273442", "#eef4fb"),
         sliderTrack:"#18ffffff", sliderFill:glassAccent, barFill:glassBase, barBorder:"#55ffffff",
         barText:glassInk, barMuted:glassMutedInk, barHover:"#18ffffff", workspaceActive:"#28ffffff", workspaceText:glassInk,
         panelFill:glassBase, cardFill:"#0cffffff", controlFill:glassBase, launcherFill:glassBase, islandFill:glassBase, settingsFill:glassBase,
@@ -123,7 +123,7 @@ QtObject {
     readonly property color surfaceContainer: colorFor("surfaceContainer", mix(background, surface, 0.66))
     readonly property color surfaceContainerHigh: colorFor("surfaceContainerHigh", mix(panel, surface, 0.74))
     readonly property color outlineVariant: alpha(border, 0.52)
-    readonly property color onPrimary: colorFor("onPrimary", background)
+    readonly property color onPrimary: colorFor("onPrimary", readableOn(accent))
     readonly property color buttonFill: colorFor("buttonFill", surfaceContainerHigh)
     readonly property color buttonHover: colorFor("buttonHover", mix(buttonFill, text, .08))
     readonly property color buttonPressed: colorFor("buttonPressed", mix(buttonFill, text, .14))

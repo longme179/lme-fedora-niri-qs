@@ -30,6 +30,7 @@ MAX_PINS = 20
 # Undo-first (the iNiR pattern, rewritten): delete/clear park rows in the trash table
 # under a fresh batch id; --restore takes a batch back, --settle finishes the removal.
 MAX_KEEP_BATCHES = 12
+TRASH_TTL_SECONDS = 300.0
 # Browser markup (the iNiR Cliphist pattern, rewritten): Firefox and Chromium wrap
 # copied rich text in HTML. The two wrappers below are the only reliable sign the
 # payload is markup rather than text that happens to contain tags — anything else
@@ -69,6 +70,7 @@ class History:
         self.limit, self.max_total = limit, max_total
         self.db = sqlite3.connect(directory / "history.sqlite3", timeout=5)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA secure_delete = ON")
         if self.db.execute("PRAGMA user_version").fetchone()[0] < 1:
             self.db.executescript("""
                 CREATE TABLE IF NOT EXISTS entries (
@@ -87,6 +89,19 @@ class History:
                 PRAGMA user_version = 1;
             """)
             (directory / "history.sqlite3").chmod(0o600)
+        self.purge_expired_trash()
+
+    def purge_expired_trash(self, ttl_seconds: float = TRASH_TTL_SECONDS) -> int:
+        cutoff = time.time() - float(ttl_seconds)
+        try:
+            with self.db:
+                cursor = self.db.execute("DELETE FROM trash WHERE kept_at < ?", (cutoff,))
+                removed = cursor.rowcount
+        except sqlite3.Error:
+            return 0
+        if removed:
+            self._reclaim_if_needed()
+        return removed
 
     def _reclaim_if_needed(self):
         # Self-heal the file size after write/delete churn: reclaim once when waste passes 2048 pages (~8 MB).
@@ -180,10 +195,12 @@ class History:
                         handle.write(data); temporary = Path(handle.name)
                     os.replace(temporary, path)
             self.trim(); self.changed()
+        self.purge_expired_trash()
         return ident
 
     def entries(self, query: str = "", kind: str = "all") -> list[dict]:
         if kind not in {"all", "text", "image"}: raise ValueError("Unknown history filter")
+        self.purge_expired_trash()
         rows = self.db.execute("""SELECT id, kind, mime, preview, suffix, created, pinned, length(data) AS bytes
             FROM entries WHERE instr(search, ?) > 0 AND (?='all' OR kind=?)
             ORDER BY pinned DESC, created DESC, id""", (query.casefold()[:300], kind, kind))

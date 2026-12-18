@@ -124,7 +124,8 @@ Item {
             if (!root.active) return; // a hidden window shows nothing new by building
             if (root.prewarmGate && !root.prewarmGate()) return;
             while (root.prewarmQueue.length) {
-                const next = root.prewarmQueue.shift();
+                const next = root.prewarmQueue[0];
+                root.prewarmQueue = root.prewarmQueue.slice(1);
                 if (next === root.key || root.entries[next]) continue;
                 if (!root.entry(next, root.asyncPages)) continue; // unresolvable keys drop silently
                 const page = root.entries[next];
@@ -184,7 +185,7 @@ Item {
     // Cancels an incubating page and forgets it; a background page goes back to the queue.
     function drop(page) {
         if (!page || page.status !== Loader.Loading) return;
-        if (prewarming === page) { prewarming = null; prewarmQueue.unshift(page.pageKey); }
+        if (prewarming === page) { prewarming = null; root.prewarmQueue = [page.pageKey].concat(root.prewarmQueue); }
         if (pending === page) pending = null;
         delete entries[page.pageKey];
         pageCount--;

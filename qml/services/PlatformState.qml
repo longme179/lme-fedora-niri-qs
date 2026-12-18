@@ -154,6 +154,10 @@ QtObject {
                 if (done) done(false, "No recording owned by this shell is running.");
                 return;
             }
+            if (recordProcess.stopRequested) {
+                if (done) done(false, "Recorder is already finishing");
+                return;
+            }
             recordProcess.stopRequested = true;
             recordProcess.stopDone = done || null;
             root.recording = Object.assign({}, root.recording || {}, {finishing: true});

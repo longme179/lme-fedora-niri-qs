@@ -77,9 +77,9 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: warnRow.implicitHeight + 12
                     radius: 10
-                    color: Theme.alpha("#f5c249", 0.14)
+                    color: Theme.alpha(Theme.yellow, 0.14)
                     border.width: 1
-                    border.color: Theme.alpha("#f5c249", 0.45)
+                    border.color: Theme.alpha(Theme.yellow, 0.45)
                     RowLayout {
                         id: warnRow
                         anchors.fill: parent
@@ -89,7 +89,7 @@ ColumnLayout {
                         spacing: 8
                         LabelText {
                             text: fontRow.missingFont ? "Font not installed — Qt will use a system fallback." : "Single-weight face collapses bold/regular hierarchy."
-                            color: "#ffd166"; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
+                            color: Theme.yellow; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
                         }
                         LiquidButton {
                             visible: !fontRow.missingFont && fontRow.subWeightBase.length > 0

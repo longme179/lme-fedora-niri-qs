@@ -14,7 +14,7 @@ Scope {
     }
     Binding { target: ShellState; property: "authenticationActive"; value: agent.isActive }
     AuthenticationWindow {
-        screen: ShellState.panelScreen || Quickshell.screens[0]
+        screen: ShellState.activePanelScreen
         flow: agent.flow
     }
 }

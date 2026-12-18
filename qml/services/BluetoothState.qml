@@ -151,6 +151,7 @@ Singleton {
     }
 
     property CommandRunner rfkillTool: CommandRunner { }
+    property bool toggleInFlight: false
 
     function canRoute(action, payload, context) {
         return handles(action);
@@ -158,17 +159,19 @@ Singleton {
 
     function perform(action, request, done, context) {
         if (action === "bluetoothToggle") {
+            if (toggleInFlight) return done(false, "A Bluetooth toggle is already running.");
             const item = selectedAdapter();
             if (!item) return done(false, "No Bluetooth adapter is available. Check bluetooth.service and the adapter firmware.");
             const bluetooth = (context && context.system ? context.system.bluetooth : null) || {};
             if (!item.enabled && bluetooth.hardBlocked === true) {
                 return done(false, "Bluetooth is blocked by a hardware switch.");
             }
+            toggleInFlight = true;
             if (!item.enabled && bluetooth.softBlocked === true) {
                 rfkillTool.dispatch("rfkill", ["rfkill", "unblock", "bluetooth"], 3000, 65536, (ok, text, error) => {
-                    if (!ok) return done(false, error || "Failed to unblock Bluetooth.");
+                    if (!ok) { toggleInFlight = false; return done(false, error || "Failed to unblock Bluetooth."); }
                     const current = selectedAdapter();
-                    if (!current) return done(false, "No Bluetooth adapter is available. Check bluetooth.service and the adapter firmware.");
+                    if (!current) { toggleInFlight = false; return done(false, "No Bluetooth adapter is available. Check bluetooth.service and the adapter firmware."); }
                     current.enabled = true;
                     toggleConfirm.enabling = true; toggleConfirm.done = done; toggleConfirm.ticks = 0;
                     toggleConfirm.restart();
@@ -205,11 +208,13 @@ Singleton {
             const item = root.selectedAdapter();
             if (item && item.enabled === enabling) {
                 const done = toggleConfirm.done; toggleConfirm.done = null;
+                root.toggleInFlight = false;
                 if (done) done(true, "Bluetooth turned " + (enabling ? "on" : "off"));
                 return;
             }
             if (++ticks >= 8) {
                 const done = toggleConfirm.done; toggleConfirm.done = null;
+                root.toggleInFlight = false;
                 if (done) done(false, "BlueZ did not confirm the requested power state. Check journalctl -b -u bluetooth and rfkill list bluetooth.");
                 return;
             }

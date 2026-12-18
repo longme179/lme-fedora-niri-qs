@@ -18,6 +18,7 @@ and adds one IPC target ("probe": state, rect, ping, stage, watch, quit).
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -478,8 +479,7 @@ def wrap_deferred(tree: Path, check: bool) -> None:
         rel = str(path.relative_to(tree))
         content = path.read_text()
         in_services = rel.startswith("qml/services/")
-        if not in_services and not re.search(r'^\s*import\s+"[^"]*services"', content, re.M):
-            continue
+        has_services_import = in_services or bool(re.search(r'^\s*import\s+"[^"]*services"', content, re.M))
         lines = content.split("\n")
         counter = 0
         for index, text in enumerate(lines):
@@ -493,6 +493,16 @@ def wrap_deferred(tree: Path, check: bool) -> None:
             if counter != counter_before:
                 lines[index] = line
         if counter:
+            if not has_services_import:
+                rel_services = os.path.relpath(tree / "qml" / "services", path.parent).replace(os.sep, "/")
+                insert_at = 0
+                for idx, ln in enumerate(lines):
+                    stripped = ln.strip()
+                    if stripped.startswith(("pragma ", "import ")):
+                        insert_at = idx + 1
+                    elif stripped and not stripped.startswith("//"):
+                        break
+                lines.insert(insert_at, f'import "{rel_services}"')
             table[rel] = counter
             path.write_text("\n".join(lines))
     marker["defer_sites"] = table

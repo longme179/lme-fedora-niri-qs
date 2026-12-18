@@ -110,20 +110,23 @@ class TestP0AndPythonFixes(unittest.TestCase):
         idx_warmup = next(i for i, v in enumerate(focus_edit.variants) if "warmup" in v[2])
         self.assertLess(idx_warmup, idx_prefix, "More specific warmup variant must precede shorter prefix variant")
 
-        # 2. wrap_deferred does not touch QML files that lack a services import (no Probe in scope)
+        # 2. wrap_deferred injects a relative services import before wrapping QML files lacking Probe in scope
         with tempfile.TemporaryDirectory() as tmp:
             tree = pathlib.Path(tmp)
             (tree / "qml/components").mkdir(parents=True)
             (tree / "qml/services").mkdir(parents=True)
             (tree / "qml/panels").mkdir(parents=True)
             (tree / "shell.qml").write_text('import "qml/services"\nQtObject { function f() { Qt.callLater(() => {}); } }\n')
-            (tree / "qml/components/SlideLoader.qml").write_text('import QtQuick\nItem { function f() { Qt.callLater(() => {}); } }\n')
+            (tree / "qml/components/SlideLoader.qml").write_text('pragma ComponentBehavior: Bound\nimport QtQuick\nItem { function f() { Qt.callLater(() => {}); } }\n')
             (tree / "qml/panels/WithServices.qml").write_text('import QtQuick\nimport "../services"\nItem { function f() { Qt.callLater(() => {}); } }\n')
             (tree / "qml/services/SiblingSvc.qml").write_text('import QtQuick\nQtObject { function f() { Qt.callLater(() => {}); } }\n')
             (tree / probe_patch.MARKER).write_text("{}\n")
 
             probe_patch.wrap_deferred(tree, check=False)
-            self.assertNotIn("Probe.defer(", (tree / "qml/components/SlideLoader.qml").read_text())
+            sl_text = (tree / "qml/components/SlideLoader.qml").read_text()
+            self.assertIn('import "../services"', sl_text)
+            self.assertLess(sl_text.index("pragma ComponentBehavior: Bound"), sl_text.index('import "../services"'))
+            self.assertIn("Probe.defer(", sl_text)
             self.assertIn("Probe.defer(", (tree / "qml/panels/WithServices.qml").read_text())
             self.assertIn("Probe.defer(", (tree / "qml/services/SiblingSvc.qml").read_text())
             self.assertIn("Probe.defer(", (tree / "shell.qml").read_text())

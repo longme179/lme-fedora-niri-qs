@@ -93,6 +93,7 @@ QtObject {
     // ---- the capture watchers ----------------------------------------------------------
     property bool stoppingText: false
     property bool stoppingImage: false
+    property var pendingUndoBatches: []
     function watcherCommand(kind) {
         return ["python3", Quickshell.shellPath("scripts/clipboard_watch.py"),
                 "--parent", String(Quickshell.processId), "--kind", kind, "--directory", directory];
@@ -133,11 +134,21 @@ QtObject {
         if (!wantText && textWatcher.running) { stoppingText = true; textWatcher.running = false; }
         if (wantImage && !imageWatcher.running) { stoppingImage = false; imageWatcher.command = watcherCommand("image"); imageWatcher.running = true; }
         if (!wantImage && imageWatcher.running) { stoppingImage = true; imageWatcher.running = false; }
-        const capturing = (wantText || wantImage) && (!wantText || textWatcher.running) && (!wantImage || imageWatcher.running);
+        const capturing = (wantText || wantImage)
+            && (!wantText || (textWatcher.running && !stoppingText))
+            && (!wantImage || (imageWatcher.running && !stoppingImage));
         if (state.capturing !== capturing) state = Object.assign({}, state, {capturing: capturing});
     }
     function watcherDied(kind, stopping) {
-        if (stopping || !started || ShellState.demo || ShellState.settingsApp) return;
+        if (kind === "text") stoppingText = false;
+        else if (kind === "image") stoppingImage = false;
+        if (stopping) {
+            if (started && !ShellState.demo && !ShellState.settingsApp && wantedKinds().includes(kind)) {
+                Qt.callLater(root.syncWatchers);
+            }
+            return;
+        }
+        if (!started || ShellState.demo || ShellState.settingsApp) return;
         // The serve daemon's capture-failure surface, message for message.
         state = Object.assign({}, state, {capturing: false,
             error: "Clipboard capture stopped. Check Wayland data-control support and the session."});
@@ -260,6 +271,7 @@ QtObject {
                 // The undo-first way back: delete/clear park the rows under a batch id.
                 if ((action === "delete" || action === "clear") && parsed.batch !== undefined) {
                     const batch = parsed.batch;
+                    if (!pendingUndoBatches.includes(batch)) pendingUndoBatches = pendingUndoBatches.concat([batch]);
                     UndoState.offer(action === "delete" ? "Removed from clipboard history" : "Cleared clipboard history",
                         () => restoreBatch(batch), () => settleBatch(batch));
                 }
@@ -270,6 +282,7 @@ QtObject {
 
     // ---- the undo batches (delete/clear park rows; restore takes them back) ------------
     function restoreBatch(batch) {
+        pendingUndoBatches = pendingUndoBatches.filter(id => id !== batch);
         runTool(baseArgs.concat(["--restore", String(batch)]), 8, (ok, text) => {
             const parsed = parseReply(text);
             if (ok && parsed && parsed.ok === true && parsed.revision !== undefined && parsed.revision !== lastRevision) {
@@ -278,5 +291,15 @@ QtObject {
             }
         });
     }
-    function settleBatch(batch) { runTool(baseArgs.concat(["--settle", String(batch)]), 8, () => {}); }
+    function settleBatch(batch) {
+        pendingUndoBatches = pendingUndoBatches.filter(id => id !== batch);
+        runTool(baseArgs.concat(["--settle", String(batch)]), 8, () => {});
+    }
+    Component.onDestruction: {
+        const pending = pendingUndoBatches.slice();
+        pendingUndoBatches = [];
+        for (let i = 0; i < pending.length; i++) {
+            runTool(baseArgs.concat(["--settle", String(pending[i])]), 4, () => {});
+        }
+    }
 }

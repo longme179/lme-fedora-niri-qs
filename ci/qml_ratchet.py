@@ -41,6 +41,27 @@ INLINE_ALLOWLIST = {"qml/services/BluetoothState.qml": ["signal-handler-paramete
 
 VERSION_RE = re.compile(r"qmllint (\S+)")
 NUMBERS_RE = re.compile(r"\d+")
+INLINE_DISABLE_RE = re.compile(r"qmllint\s+disable\b(.*)")
+
+
+def _parse_inline_disable(line: str) -> list[str] | None:
+    match = INLINE_DISABLE_RE.search(line)
+    if not match:
+        return None
+    tail = match.group(1).split("*/", 1)[0].strip()
+    return [tok for tok in re.split(r"[\s,]+", tail) if tok]
+
+
+def find_inline_disallowlist(relpath: str, text: str) -> list[str]:
+    allowed = set(INLINE_ALLOWLIST.get(relpath, []))
+    stray = []
+    for line in text.splitlines():
+        tokens = _parse_inline_disable(line)
+        if tokens is None:
+            continue
+        if not tokens or not set(tokens).issubset(allowed):
+            stray.append(line.strip())
+    return stray
 
 
 def qmllint_version(binary: str) -> str:
@@ -126,10 +147,7 @@ def scan(root: Path, binary: str, imports: str) -> dict:
                 categories[category] += 1
     inlines = {}
     for relpath in files:
-        hits = [line.strip() for line in (root / relpath).read_text(errors="replace").splitlines()
-                if "qmllint disable" in line]
-        allowed = INLINE_ALLOWLIST.get(relpath, [])
-        stray = [rule for rule in hits if not any(a in rule for a in allowed)]
+        stray = find_inline_disallowlist(relpath, (root / relpath).read_text(errors="replace"))
         if stray:
             inlines[relpath] = stray
     return {"version": qmllint_version(binary), "files": len(files), "findings": dict(findings),

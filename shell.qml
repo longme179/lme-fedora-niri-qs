@@ -109,7 +109,7 @@ ShellRoot {
     }
     PanelWindow {
         id: overlay
-        screen: ShellState.panelScreen || Quickshell.screens[0]
+        screen: ShellState.activePanelScreen
         // Keep the layer surface mapped for the whole session: re-mapping re-attaches
         // every retained item (~700ms of binding churn before each reopen). While idle it
         // shrinks to a 1x1 transparent, input-transparent sliver.

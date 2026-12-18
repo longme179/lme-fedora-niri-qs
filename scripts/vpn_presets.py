@@ -20,6 +20,7 @@ import re
 import shlex
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -245,8 +246,8 @@ def infer_country_from_name(filename):
     return ''
 
 
-def sanitize_ovpn_text(raw_text):
-    """Strip executable/route-hijack directives and enforce route-nopull on untrusted .ovpn configs."""
+def sanitize_ovpn_text(raw_text, *, force_route_nopull=True):
+    """Strip executable/route-hijack directives and optionally enforce route-nopull on untrusted .ovpn configs."""
     raw = str(raw_text or '')
     if not raw.strip():
         raise ValueError('OpenVPN config is empty.')
@@ -318,10 +319,43 @@ def sanitize_ovpn_text(raw_text):
     if not has_ca:
         raise ValueError('OpenVPN config is missing an inline <ca> certificate.')
 
-    if not has_route_nopull:
+    if force_route_nopull and not has_route_nopull:
         out.insert(0, 'route-nopull')
     if has_aes_cbc and not has_fallback:
-        out.insert(1, 'data-ciphers-fallback AES-128-CBC')
+        out.insert(1 if out and out[0] == 'route-nopull' else 0, 'data-ciphers-fallback AES-128-CBC')
+    return '\n'.join(out) + '\n'
+
+
+_FORBIDDEN_WG_KEYS = frozenset({'preup', 'postup', 'predown', 'postdown', 'saveconfig'})
+
+
+def sanitize_wg_text(raw_text):
+    """Strip shell-hook keys from a WireGuard .conf file and validate size/header."""
+    raw = str(raw_text or '')
+    if not raw.strip():
+        raise ValueError('WireGuard config is empty.')
+    if len(raw.encode('utf-8', errors='replace')) > MAX_CONFIG_BYTES:
+        raise ValueError('WireGuard config exceeds 256 KiB limit.')
+    out = []
+    has_interface = False
+    for raw_line in raw.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith('#') or stripped.startswith(';'):
+            continue
+        if stripped.lower() == '[interface]':
+            has_interface = True
+            out.append(stripped)
+            continue
+        if stripped.startswith('[') and stripped.endswith(']'):
+            out.append(stripped)
+            continue
+        if '=' in stripped:
+            key = stripped.split('=', 1)[0].strip().lower()
+            if key in _FORBIDDEN_WG_KEYS:
+                continue
+        out.append(stripped)
+    if not has_interface:
+        raise ValueError('WireGuard config is missing an [Interface] section.')
     return '\n'.join(out) + '\n'
 
 
@@ -794,6 +828,82 @@ def _import_folder(dir_path, only_files=None):
     return {'ok': len(imported) > 0 or not errors, 'imported': imported, 'errors': errors}
 
 
+def _read_regular_file_nofollow(file_path):
+    """Open a user-selected VPN config safely with O_NOFOLLOW and bounded size."""
+    raw_str = str(file_path or '').strip()
+    if not raw_str or raw_str.startswith('-') or any(ord(ch) < 32 for ch in raw_str):
+        raise ValueError('Invalid VPN config file path.')
+    target = Path(raw_str).expanduser()
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+    fd = os.open(target, flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('VPN config path must be a regular file.')
+        if st.st_size <= 0:
+            raise ValueError('VPN config file is empty.')
+        if st.st_size > MAX_CONFIG_BYTES:
+            raise ValueError('VPN config file exceeds 256 KiB limit.')
+        with os.fdopen(fd, 'rb') as fh:
+            fd = -1
+            data = fh.read(MAX_CONFIG_BYTES + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(data) > MAX_CONFIG_BYTES:
+        raise ValueError('VPN config file exceeds 256 KiB limit.')
+    return target, data.decode('utf-8', errors='replace')
+
+
+def _import_single_file(kind, file_path, *, inclusive=False):
+    norm_kind = 'wireguard' if str(kind or '').strip().lower() == 'wireguard' else 'openvpn'
+    target, raw = _read_regular_file_nofollow(file_path)
+    friendly_name = target.stem.strip() or 'lme-vpn'
+    nmcli = shutil.which('nmcli')
+    if not nmcli:
+        raise FileNotFoundError('nmcli is not installed.')
+    with tempfile.TemporaryDirectory(prefix='lme-vpn-imp-') as tmp:
+        if norm_kind == 'openvpn':
+            clean = sanitize_ovpn_text(raw, force_route_nopull=bool(inclusive))
+            safe_stem = _SAFE_NAME_RE.sub('-', friendly_name).strip('-')[:48] or 'lme-vpn'
+            tmp_file = Path(tmp) / f'{safe_stem}.ovpn'
+        else:
+            clean = sanitize_wg_text(raw)
+            stem = target.stem
+            if not _WG_BASENAME_RE.fullmatch(stem):
+                stem = (_SAFE_NAME_RE.sub('-', stem).strip('-') or 'wg-imp')[:15]
+                if not _WG_BASENAME_RE.fullmatch(stem):
+                    stem = 'wg-imp'
+            tmp_file = Path(tmp) / f'{stem}.conf'
+        fd = os.open(tmp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            fh.write(clean)
+        if inclusive:
+            uuid = _nmcli_import_and_harden(norm_kind, tmp_file, friendly_name)
+        else:
+            res = subprocess.run(
+                [nmcli, 'connection', 'import', 'type', norm_kind, 'file', str(tmp_file)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            if res.returncode != 0:
+                raise RuntimeError((res.stderr or res.stdout).strip() or 'nmcli connection import failed')
+            match = _UUID_RE.search(res.stdout + '\n' + res.stderr)
+            if not match:
+                raise RuntimeError('Could not determine imported NetworkManager connection UUID.')
+            uuid = match.group(0).lower()
+            mod = subprocess.run(
+                [nmcli, 'connection', 'modify', 'uuid', uuid, 'connection.id', friendly_name],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if mod.returncode != 0:
+                raise RuntimeError((mod.stderr or mod.stdout).strip() or 'nmcli connection modify failed')
+    return {'ok': True, 'uuid': uuid, 'name': friendly_name, 'kind': norm_kind, 'inclusive': bool(inclusive)}
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='cmd', required=True)
@@ -816,6 +926,11 @@ def build_parser():
     imf = sub.add_parser('import-folder')
     imf.add_argument('--dir', required=True)
     imf.add_argument('--file', action='append', default=[])
+
+    ims = sub.add_parser('import-file')
+    ims.add_argument('--kind', choices=('openvpn', 'wireguard'), required=True)
+    ims.add_argument('--file', required=True)
+    ims.add_argument('--inclusive', action='store_true')
 
     return parser
 
@@ -848,6 +963,8 @@ def main():
             result = scan_config_folder(args.dir)
         elif args.cmd == 'import-folder':
             result = _import_folder(args.dir, args.file)
+        elif args.cmd == 'import-file':
+            result = _import_single_file(args.kind, args.file, inclusive=args.inclusive)
         else:
             raise ValueError(f'Unknown subcommand: {args.cmd}')
         print(json.dumps(result))

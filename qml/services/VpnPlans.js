@@ -37,8 +37,10 @@ function disconnectArgs(target) {
 }
 
 function importArgs(kind, filePath) {
+    const raw = String(filePath || "").trim();
+    if (!raw || raw.charAt(0) === "-" || /[\x00-\x1f\x7f]/.test(raw)) return [];
     const normalized = String(kind || "").toLowerCase() === "wireguard" ? "wireguard" : "openvpn";
-    return ["nmcli", "connection", "import", "type", normalized, "file", String(filePath || "")];
+    return ["nmcli", "connection", "import", "type", normalized, "file", raw];
 }
 
 function deleteArgs(uuid) {
@@ -198,6 +200,10 @@ function presetCommand(scriptPath, subcmd, args) {
         for (let i = 0; i < files.length; i++) {
             if (files[i]) argv.push("--file", String(files[i]));
         }
+    } else if (subcmd === "import-file") {
+        const normalized = String(a.kind || "").toLowerCase() === "wireguard" ? "wireguard" : "openvpn";
+        argv.push("--kind", normalized, "--file", String(a.filePath || ""));
+        if (a.inclusive) argv.push("--inclusive");
     }
     return argv;
 }

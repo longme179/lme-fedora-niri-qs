@@ -72,7 +72,7 @@ def dependencies(root, source):
                     types[name] = folder/value
             for name, path in types.items():
                 symbol = re.escape((alias+'.' if alias else '')+name)
-                if re.search(r'\b'+symbol+r'\s*(?:\{|\.)', body) and (found := local(root, path)): edges.add(found)
+                if re.search(r'(?:\btarget\s*:\s*'+symbol+r'\b|\b'+symbol+r'\s*(?:\{|\.))', body) and (found := local(root, path)): edges.add(found)
         if source.suffix == '.js':
             for value in re.findall(r"""\b(?:import|export)\s+[^;\n]*?\bfrom\s*["']([^"']+)["']""", clean):
                 if found := resource(root, source, value): edges.add(found)

@@ -63,8 +63,9 @@ function received(state, metadata, result) {
 // Q3 native router: settle a locally-served action. The backend never sees the request, so
 // its acknowledged/active metadata must not be waited for — the mirror of the pre-negotiation
 // branch above (tests/test_native_wifi.py).
-function settled(state, action) {
+function settled(state, action, serial) {
     if (!(action in state.local) && !(action in state.pending)) return state;
+    if (serial !== undefined && state.local[action] !== undefined && state.local[action] > serial) return state;
     const local = Object.assign({}, state.local), pending = Object.assign({}, state.pending);
     delete local[action]; delete pending[action];
     return Object.assign({}, state, {local, pending});

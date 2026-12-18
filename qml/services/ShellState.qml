@@ -92,6 +92,16 @@ QtObject {
     property int panelSwap: 0
     property string nextPanelKind: ""
     property var panelScreen: null
+    readonly property var activePanelScreen: {
+        const screens = Quickshell.screens;
+        if (!screens || !screens.length) return null;
+        if (panelScreen) {
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i] === panelScreen) return panelScreen;
+            }
+        }
+        return screens[0];
+    }
     property string statusMessage: ""
     property bool statusError: false
     property bool readyFallback: false
@@ -102,7 +112,7 @@ QtObject {
         OSDManager.settingsApp = Qt.binding(() => root.settingsApp);
         OSDManager.outputPreference = Qt.binding(() => root.preferences.osdOutput || "focused");
         OSDManager.workspaces = Qt.binding(() => root.niri.workspaces || []);
-        OSDManager.panelScreen = Qt.binding(() => root.panelScreen);
+        OSDManager.panelScreen = Qt.binding(() => root.activePanelScreen);
 
         VpnState.demo = Qt.binding(() => root.demo);
         VpnState.settingsApp = Qt.binding(() => root.settingsApp);
@@ -362,28 +372,28 @@ QtObject {
                 statusError = !applied.result.ok;
                 statusTimer.restart();
             }
-            return;
+            return true;
         }
         if (action === "controlsRefresh") {
             PlatformState.probeSystem();
             nativeDone(action, true, "");
-            return;
+            return true;
         }
         if (action === "refresh") {
             StorageState.refresh();
             PlatformState.refresh();
             PlatformState.probeSystem();
             nativeDone(action, true, "");
-            return;
+            return true;
         }
         if (action === "monitor") {
             MonitorState.enabled = !!(payload && payload.enabled);
             nativeDone(action, true, "");
-            return;
+            return true;
         }
         if (action === "wifiWatch") {
             nativeDone(action, true, "");
-            return;
+            return true;
         }
         let owner = StorageState.handles(action) ? StorageState : nativeOwner(action);
         if (!owner) {
@@ -395,30 +405,32 @@ QtObject {
             const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
             if (owner.canRoute(action, payload || {}, context)) {
                 const busy = inventoryBusy(action) || (nativeMutationActions.includes(action) && nativeMutationActions.some(name => pendingActions[name]) ? "This operation is already running" : "");
-                if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return; }
+                if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return false; }
                 let sent;
                 try { sent = Pending.sent(pendingState, action); }
-                catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return; }
+                catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return false; }
                 pendingState = sent;
                 pendingActions = sent.pending;
-                owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra), context);
-                return;
+                const reqSerial = sent.serial;
+                owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra, reqSerial), context);
+                return true;
             }
         }
         console.warn("ShellState: Action unavailable:", action);
         statusMessage = "Action unavailable: " + action;
         statusError = true;
         statusTimer.restart();
+        return false;
     }
     // Settle a natively-served action: update Pending state and surface result/toast.
     readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "vpnRefresh", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
-    function nativeDone(action, ok, message, extra) {
-        pendingState = Pending.settled(pendingState, action);
+    function nativeDone(action, ok, message, extra, serial) {
+        pendingState = Pending.settled(pendingState, action, serial);
         pendingActions = pendingState.pending;
         const result = Object.assign({action: action, ok: ok, message: message, pending: false}, extra || {});
         lastResult = result;
         if (action === "nativeOverview" && !ok) togglePanel("overview");
-        if (ok && ["appearanceSave", "appearanceApply", "appearanceDelete", "palettePreset", "paletteReset", "settingsImport"].includes(action)) {
+        if (ok && ["appearanceSave", "appearanceApply", "appearanceDelete", "palettePreset", "paletteReset", "settingsImport"].includes(action) && !MediaOpsState.handles(action)) {
             StorageState.refresh();
         }
         if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
@@ -487,6 +499,16 @@ QtObject {
     property Connections mirrorScreenLink: Connections {
         target: Quickshell
         function onScreensChanged() {
+            if (root.panelScreen) {
+                const screens = Quickshell.screens;
+                let alive = false;
+                if (screens) {
+                    for (let i = 0; i < screens.length; i++) {
+                        if (screens[i] === root.panelScreen) { alive = true; break; }
+                    }
+                }
+                if (!alive) root.panelScreen = null;
+            }
             if (root.nativeSession && (MirrorState.section || {}).active) MirrorState.recheck(root.preferences);
         }
     }

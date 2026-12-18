@@ -71,13 +71,14 @@ def read_proc(pid: int) -> dict:
     burned on top". Without it a short-lived `niri msg` or `wlsunset` restart lands in no
     thread total and CPU can be undercounted (CPU plan N5).
     """
-    out = {"child_ms": None, "voluntary": None, "nonvoluntary": None, "sched_ns": None, "starttime": None}
+    out = {"proc_ms": None, "child_ms": None, "voluntary": None, "nonvoluntary": None, "sched_ns": None, "starttime": None}
     try:
         with open(f"/proc/{pid}/stat") as handle:
             stat = handle.read()
         close = stat.rindex(")") + 2
         fields = stat[close:].split()
         # fields[11..14] are utime, stime, cutime, cstime of the post-parenthesis split
+        out["proc_ms"] = round((int(fields[11]) + int(fields[12])) * TICK_MS)
         out["child_ms"] = round((int(fields[13]) + int(fields[14])) * TICK_MS)
         out["starttime"] = fields[19]
     except (OSError, ValueError, IndexError):

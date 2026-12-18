@@ -16,6 +16,9 @@ Item {
     property string page: "appearance"
     // false parks the shown page (a hidden Settings window keeps no page timers running).
     property bool active: true
+    property bool suppressVisual: false
+    property string role: "settingsFill"
+    property real radius: 28
     signal closeRequested()
     property var history: []
     readonly property var currentPage: SettingsRegistry.page(page)
@@ -81,7 +84,7 @@ Item {
         target: root.frameCounterActive ? hostWindow : null
         function onFrameSwapped() { root.framesRendered++ }
     }
-    GlassPanel { anchors.fill: parent; radius: 28; role: "settingsFill" }
+    GlassPanel { anchors.fill: parent; radius: root.radius; role: root.role; suppressVisual: root.suppressVisual }
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 24
         Rectangle {

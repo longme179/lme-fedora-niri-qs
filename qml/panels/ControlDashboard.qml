@@ -59,8 +59,8 @@ Item {
             radius: Theme.springMotion ? tileRadius.value : tile.active ? 24 : 16
             color: tile.active ? Theme.liquidGlass ? Theme.alpha(tile.accent, tile.hovered ? .12 : .08)
                 : Theme.mix(Theme.panel, tile.accent, tile.hovered ? 0.38 : 0.28) : Theme.surfaceContainerHigh
-            border.color: tile.activeFocus ? tile.accent : tile.active ? Theme.alpha(tile.accent, 0.48) : Theme.border
-            border.width: 1
+            border.color: tile.visualFocus ? tile.accent : tile.active ? Theme.alpha(tile.accent, 0.48) : Theme.border
+            border.width: tile.visualFocus ? 2 : 1
             Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
             Behavior on color { ColorMotion {} }
         }

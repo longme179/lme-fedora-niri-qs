@@ -22,7 +22,7 @@ MotionPopup {
     modal: true; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Loader {
         active: root.visible
-        sourceComponent: GlassPanel { radius: 24 }
+        sourceComponent: GlassPanel { radius: 24; opaqueGlass: true }
     }
     onAboutToShow: { errorText = ""; load(initialColor); }
     function load(color) {

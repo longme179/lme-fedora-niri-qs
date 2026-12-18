@@ -17,7 +17,7 @@ MIN_NIRI = (26, 4)
 # Blur-region rules mirroring the blur section of config/niri/lme-shell.kdl (keep in sync;
 # tests/test_glass_blur.py checks the match).
 _RULES = """layer-rule {
-    match namespace="^lme-(bar|overlay|authentication|desktop|notifications|osd)$"
+    match namespace="^lme-(bar|overlay|authentication|desktop|desktop-edit|notifications|osd|undo)$"
     background-effect {
         xray false
     }

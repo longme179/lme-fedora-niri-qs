@@ -13,6 +13,9 @@ Item {
     implicitWidth: 440
     implicitHeight: Math.max(310, bodyCol.implicitHeight + 48)
     focus: true
+    property bool suppressVisual: false
+    property string role: "panelFill"
+    property real radius: Theme.radius
     property string pendingAction: ""
     property string pendingLabel: ""
 
@@ -57,7 +60,7 @@ Item {
         }
     }
 
-    GlassPanel { anchors.fill: parent }
+    GlassPanel { role: root.role; radius: root.radius; suppressVisual: root.suppressVisual; anchors.fill: parent }
 
     ColumnLayout {
         id: bodyCol

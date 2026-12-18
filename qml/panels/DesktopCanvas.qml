@@ -23,13 +23,16 @@ Scope {
         }
     }
     PanelWindow {
+        id: editWindow
         visible: DesktopState.enabled && DesktopState.editing
-        anchors.bottom: true; margins.bottom: 18
+        anchors.bottom: true; margins.bottom: Theme.barBottom ? Theme.panelTopMargin + 10 : 18
         implicitWidth: Math.min(680,screen ? screen.width-28 : 680); implicitHeight: toolbar.implicitHeight+28
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "lme-desktop-edit"; WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-        GlassPanel { anchors.fill: parent }
+        BackgroundEffect.blurRegion: editWindow.visible && (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? editBlur : null
+        SurfaceBlurRegion { id: editBlur; surface: editGlass; radius: editGlass.radius }
+        GlassPanel { id: editGlass; anchors.fill: parent }
         ColumnLayout {
             id: toolbar; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
             RowLayout {

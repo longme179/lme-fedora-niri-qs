@@ -244,7 +244,6 @@ def build_killswitch_nft(
         '    chain output {',
         '        type filter hook output priority 0; policy drop;',
         '        oifname "lo" accept',
-        '        ct state established,related accept',
     ]
     if allow_lan:
         lines.extend([
@@ -714,13 +713,34 @@ def _delete_table(table_name):
             raise RuntimeError(res.stderr.strip() or f'Failed to delete table {table_name}')
 
 
-def _clear_ip_rule():
+_SHADOW_PRIO_OFFSET = 32
+
+
+def _clear_ip_rule(*, include_shadow=True):
     ip_bin = shutil.which('ip')
     if not ip_bin:
         return
     # Clean current rules + legacy 5190/5200..5209 without ever touching Tailscale's 5210..5270.
     lines = [f'rule del prio {prio}' for prio in (_RULE_PRIO, 5190, *range(5200, 5210))]
     lines.extend(f'rule del prio {_MULTI_RULE_PRIO_BASE + idx}' for idx in range(_MAX_SLOTS))
+    if include_shadow:
+        lines.append(f'rule del prio {_RULE_PRIO + _SHADOW_PRIO_OFFSET}')
+        lines.extend(
+            f'rule del prio {_MULTI_RULE_PRIO_BASE + _SHADOW_PRIO_OFFSET + idx}'
+            for idx in range(_MAX_SLOTS)
+        )
+    _run([ip_bin, '-force', '-batch', '-'], stdin_text='\n'.join(lines) + '\n')
+
+
+def _clear_shadow_rules():
+    ip_bin = shutil.which('ip')
+    if not ip_bin:
+        return
+    lines = [f'rule del prio {_RULE_PRIO + _SHADOW_PRIO_OFFSET}']
+    lines.extend(
+        f'rule del prio {_MULTI_RULE_PRIO_BASE + _SHADOW_PRIO_OFFSET + idx}'
+        for idx in range(_MAX_SLOTS)
+    )
     _run([ip_bin, '-force', '-batch', '-'], stdin_text='\n'.join(lines) + '\n')
 
 
@@ -829,10 +849,16 @@ def _apply_split(mode, uid, iface='', dry_run=False):
                 raise RuntimeError(res.stderr.strip() or f'Failed to populate route table {_ROUTE_TABLE}')
         for cmd in v6_cmds:
             _run([ip_bin, *cmd[1:]])
-        _clear_ip_rule()
+        # Insert shadow rule first so marked traffic never fails open while canonical rules swap.
+        shadow_rule = ['rule', 'add', 'prio', str(_RULE_PRIO + _SHADOW_PRIO_OFFSET), 'fwmark', f'0x{_FWMARK:x}', 'lookup', str(_ROUTE_TABLE)]
+        res = _run([ip_bin, *shadow_rule])
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.strip() or 'Failed to add shadow fwmark ip rule')
+        _clear_ip_rule(include_shadow=False)
         res = _run([ip_bin, *rule_cmd[1:]])
         if res.returncode != 0:
             raise RuntimeError(res.stderr.strip() or 'Failed to add fwmark ip rule')
+        _clear_shadow_rules()
     except Exception:
         try:
             _clear_ip_rule()
@@ -930,11 +956,21 @@ def _apply_multi_split(
             if res.returncode != 0:
                 raise RuntimeError(res.stderr.strip() or f'Failed to populate route: {" ".join(cmd)}')
         _apply_nft(nft_script)
-        _clear_ip_rule()
+        # Insert shadow rules before deleting canonical rules so live marked packets never fail open to table main.
+        for slot in slots:
+            shadow_cmd = [
+                ip_bin, 'rule', 'add', 'prio', str(int(slot['prio']) + _SHADOW_PRIO_OFFSET),
+                'fwmark', f"0x{int(slot['fwmark']):x}", 'lookup', str(int(slot['table'])),
+            ]
+            res = _run(shadow_cmd)
+            if res.returncode != 0:
+                raise RuntimeError(res.stderr.strip() or f'Failed to add shadow ip rule: {" ".join(shadow_cmd)}')
+        _clear_ip_rule(include_shadow=False)
         for cmd in plan['rules']:
             res = _run([ip_bin, *cmd[1:]])
             if res.returncode != 0:
                 raise RuntimeError(res.stderr.strip() or f'Failed to add ip rule: {" ".join(cmd)}')
+        _clear_shadow_rules()
         for table in range(_MULTI_TABLE_BASE, _MULTI_TABLE_BASE + _MAX_SLOTS):
             if table not in active_tables:
                 _flush_route_table(table)
@@ -944,10 +980,16 @@ def _apply_multi_split(
                 _run([sysctl_bin, *cmd[1:]])
     except Exception:
         if fail_closed:
-            # Fail closed on error: keep nftables/rules and ensure every slot table has a blackhole fallback.
+            # Fail closed on error: keep nftables, ensure every slot table has a blackhole fallback,
+            # and re-install fwmark rules so marked traffic cannot fall through to table main.
             for slot in slots:
                 try:
                     _run([ip_bin, 'route', 'replace', 'blackhole', 'default', 'metric', '10000', 'table', str(slot['table'])])
+                except Exception:
+                    pass
+            for cmd in plan['rules']:
+                try:
+                    _run([ip_bin, *cmd[1:]])
                 except Exception:
                     pass
         else:
@@ -1484,6 +1526,60 @@ def build_parser():
     return parser
 
 
+def _discover_tunnel_endpoint(iface):
+    """Best-effort live endpoint discovery for killswitch-on when caller omits --endpoint-ip."""
+    iface_clean = validate_iface(iface)
+    wg_bin = shutil.which('wg')
+    if wg_bin:
+        try:
+            res = _run([wg_bin, 'show', iface_clean, 'endpoints'])
+            if res.returncode == 0:
+                for line in (res.stdout or '').splitlines():
+                    parts = line.split()
+                    if len(parts) < 2 or parts[1] == '(none)':
+                        continue
+                    m = re.fullmatch(r'\[([^\]]+)\]:(\d+)', parts[1]) or re.fullmatch(r'([^:]+):(\d+)', parts[1])
+                    if m:
+                        ipaddress.ip_address(m.group(1))
+                        return m.group(1), int(m.group(2)), 'udp'
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    nmcli_bin = shutil.which('nmcli')
+    if nmcli_bin:
+        try:
+            res = _run([nmcli_bin, '-t', '-f', 'UUID,TYPE,DEVICE,STATE', 'connection', 'show', '--active'])
+            if res.returncode == 0:
+                for line in (res.stdout or '').splitlines():
+                    parts = _split_nmcli_terse(line)
+                    if len(parts) < 4:
+                        continue
+                    uuid, ctype, dev, state = parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip()
+                    if ctype != 'vpn' or state != 'activated' or (dev != iface_clean and dev != '--'):
+                        continue
+                    det = _run([nmcli_bin, '-t', '-m', 'multiline', '-f', 'vpn.data', 'connection', 'show', 'uuid', uuid])
+                    if det.returncode != 0:
+                        continue
+                    blob = det.stdout or ''
+                    rm = re.search(r'\bremote\s*=\s*([^\s,]+)', blob)
+                    if not rm:
+                        continue
+                    raw_remote = rm.group(1).strip()
+                    host, port = raw_remote, 0
+                    pm = re.fullmatch(r'\[([^\]]+)\]:(\d+)', raw_remote) or re.fullmatch(r'([^:]+):(\d+)', raw_remote)
+                    if pm:
+                        host, port = pm.group(1), int(pm.group(2))
+                    if not port:
+                        pm2 = re.search(r'\bport\s*=\s*(\d+)', blob)
+                        if pm2:
+                            port = int(pm2.group(1))
+                    proto = 'tcp' if re.search(r'\bproto-tcp\s*=\s*yes\b', blob) else 'udp'
+                    ipaddress.ip_address(host)
+                    return host, port, proto
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    return '', 0, 'udp'
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
@@ -1494,11 +1590,19 @@ def main():
             provs = [p.strip() for p in (args.providers or '').split(',') if p.strip()]
             result = _snapshot(include_static=args.include_static, providers=provs)
         elif args.cmd == 'killswitch-on':
+            ep_ip, ep_port, ep_proto = args.endpoint_ip, args.endpoint_port, args.endpoint_proto
+            if not args.dry_run and not str(ep_ip or '').strip():
+                d_ip, d_port, d_proto = _discover_tunnel_endpoint(args.iface)
+                if d_ip:
+                    ep_ip = d_ip
+                    if not ep_port:
+                        ep_port = d_port
+                    ep_proto = d_proto
             script = build_killswitch_nft(
                 args.iface,
-                endpoint_ip=args.endpoint_ip,
-                endpoint_port=args.endpoint_port,
-                endpoint_proto=args.endpoint_proto,
+                endpoint_ip=ep_ip,
+                endpoint_port=ep_port,
+                endpoint_proto=ep_proto,
                 allow_lan=args.allow_lan,
                 allow_tailscale=args.allow_tailscale,
             )

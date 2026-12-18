@@ -21,7 +21,9 @@ QtObject {
     property CommandRunner tools: CommandRunner { id: runner }
     property CommandRunner actionTools: CommandRunner { id: actionRunner }
     property bool refreshing: false
+    property bool refreshQueued: false
     property var pendingRefreshCallbacks: []
+    property var queuedRefreshCallbacks: []
     property string _lastAppSyncSig: ""
     property bool _autoReconcileBusy: false
     property bool _staticProbed: false
@@ -242,9 +244,16 @@ QtObject {
         }
         if (action === "vpnImport") {
             const filePath = String(req.filePath || "").trim();
-            if (!filePath) { done(false, "No config file selected"); return; }
-            const argv = VpnPlans.importArgs(req.kind, filePath);
-            actionRunner.dispatch("nmcli", argv, 15000, 65536, (ok, _out, err) => {
+            if (!filePath || filePath.startsWith("-") || /[\x00-\x1f\x7f]/.test(filePath)) {
+                done(false, filePath ? "Invalid VPN config file path" : "No config file selected");
+                return;
+            }
+            const argv = VpnPlans.presetCommand(Quickshell.shellPath("scripts/vpn_presets.py"), "import-file", {
+                kind: req.kind,
+                filePath: filePath,
+                inclusive: !!req.inclusive
+            });
+            actionRunner.dispatch("python3", argv, 25000, 65536, (ok, _out, err) => {
                 refresh(() => done(ok, ok ? "VPN profile imported" : (err || "Failed to import VPN profile")));
             });
             return;
@@ -665,8 +674,12 @@ QtObject {
     }
 
     function refresh(done) {
+        if (refreshing) {
+            refreshQueued = true;
+            if (done) queuedRefreshCallbacks.push(done);
+            return;
+        }
         if (done) pendingRefreshCallbacks.push(done);
-        if (refreshing) return;
         if (demo) {
             flushRefreshCallbacks(true, "Demo mode");
             return;
@@ -844,6 +857,14 @@ QtObject {
         };
         refreshing = false;
         flushRefreshCallbacks(!state.error, state.error || "VPN status refreshed");
+        if (refreshQueued) {
+            refreshQueued = false;
+            const queued = queuedRefreshCallbacks.slice();
+            queuedRefreshCallbacks = [];
+            for (let i = 0; i < queued.length; i++) pendingRefreshCallbacks.push(queued[i]);
+            refresh();
+            return;
+        }
         if (initialized && !demo) autoSyncTimer.restart();
     }
 

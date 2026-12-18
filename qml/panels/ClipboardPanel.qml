@@ -135,7 +135,7 @@ GlassPanel {
                         x: 4; width: parent.width - (clipScrollBar.visible ? 16 : 8); height: parent.height
                         radius: 18
                         color: history.currentIndex === entryWrap.index ? Theme.primaryContainer : Theme.surfaceContainerHigh
-                        border.width: history.currentIndex === entryWrap.index ? 1 : 0; border.color: Theme.accent
+                        border.width: rowBtn.visualFocus ? 2 : (history.currentIndex === entryWrap.index ? 1 : 0); border.color: Theme.accent
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 12; spacing: 12
                             Item {
@@ -145,6 +145,7 @@ GlassPanel {
                                 MouseArea { objectName: "clipboardImage" + entryWrap.index; anchors.fill: parent; onClicked: { root.previewImage = entryWrap.modelData.image; previewBack.forceActiveFocus(); } }
                             }
                             AbstractButton {
+                                id: rowBtn
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 Accessible.name: entryWrap.modelData.kind === "image" ? "Preview image" : "Copy clipboard text"
                                 enabled: entryWrap.modelData.kind === "image" || ClipboardState.available && !ClipboardState.copyPending

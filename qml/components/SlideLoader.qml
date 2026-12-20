@@ -30,7 +30,7 @@ Loader {
     property int travelEdge: -1
     property real exitX: 0
     property real exitY: 0
-    property real progress: Theme.springMotion ? spring.value : 0
+    property real slideProgress: Theme.springMotion ? spring.value : 0
     property bool mounted: false
     property bool initialized: false
     readonly property var motionPreset: Theme.activeMotionPreset
@@ -47,7 +47,7 @@ Loader {
     readonly property real effectiveLocalTravel: localTravel > 0 ? localTravel : (motionPreset.localTravelPx || 24)
     readonly property real fadeWindow: Math.max(.05, Number(motionPreset.fadeWindow) || .35)
     readonly property real exitStiffnessScale: Math.max(.2, Number(motionPreset.exitStiffnessScale) || 1)
-    readonly property real revealDelta: 1 - progress
+    readonly property real revealDelta: 1 - slideProgress
     readonly property bool horizontalDirection: direction === "right" || direction === "left"
     readonly property real revealScaleX: !Theme.animations || elasticity.engaged || suppressRevealScale ? 1
         : Math.max(.5, 1 - revealDelta * (1 - (localReveal ? (direction === "center" ? (motionPreset.centeredScale ?? .94)
@@ -65,7 +65,7 @@ Loader {
     // Scale also deforms the translation; include travel before declaring a popup off-screen.
     readonly property real overdraw: Math.max(width, height) * Math.abs(elasticity.strain) + Math.max(width, height, Math.abs(offsetX), Math.abs(offsetY)) * Math.abs(Theme.deformation * revealDelta) + 2
     readonly property bool outsideViewport: parent && (x + offsetX + width + overdraw < 0 || x + offsetX - overdraw > parent.width || y + offsetY + height + overdraw < 0 || y + offsetY - overdraw > parent.height)
-    readonly property bool invisibleClose: localReveal && !shown && (!Theme.animations || progress <= 0.015)
+    readonly property bool invisibleClose: localReveal && !shown && (!Theme.animations || slideProgress <= 0.015)
     active: mounted
     // Incubate content across frames so mounting a heavy panel never blocks the UI.
     asynchronous: true
@@ -74,10 +74,10 @@ Loader {
     // of main-thread time on reopen (visibility propagation through every node).
     enabled: shown
     opacity: warmupActive || pendingSwap || (keepAlive && dormant) ? 0
-        : (localReveal && Theme.animations) ? Math.max(0, Math.min(1, progress / fadeWindow)) : 1
+        : (localReveal && Theme.animations) ? Math.max(0, Math.min(1, slideProgress / fadeWindow)) : 1
     sourceComponent: retainedContent
-    Behavior on width { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
-    Behavior on height { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.progress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
+    Behavior on width { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.slideProgress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
+    Behavior on height { enabled: !root.springResizeActive && root.animateResize && root.shown && root.mounted && root.slideProgress >= .99 && Theme.animations; MotionAnimation { large: true; easing.bezierCurve: root.morphSwapEnabled ? Theme.spatialCurve : Theme.effectsCurve } }
     transform: [
         Translate { x: root.offsetX; y: root.offsetY },
         Scale {
@@ -98,7 +98,7 @@ Loader {
         resizeVelocityY: root.resizeVelocityY
         bounded: root.fillsTravelAxis
     }
-    onProgressChanged: if (shown && mounted && !dormant && !warmupActive && !pendingSwap && progress >= 0.5) resizeMorphReady = true
+    onSlideProgressChanged: if (shown && mounted && !dormant && !warmupActive && !pendingSwap && slideProgress >= 0.5) resizeMorphReady = true
     function snapResizeToTarget() {
         resizeMorphReady = false;
         if (morphTargetWidth > 0) resizeWidthSpring.snapTo(morphTargetWidth);
@@ -117,7 +117,7 @@ Loader {
             // trees preserve the ~800ms visibility optimization and clear blur.
             const park = edgeOffset(true);
             spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y);
-            if (!Theme.springMotion) progress = 0;
+            if (!Theme.springMotion) slideProgress = 0;
             exitX = park.x; exitY = park.y;
             travelEdge = -1;
             return;
@@ -126,7 +126,7 @@ Loader {
         pendingSwap = false;
         motion.stop(); exitMotionX.stop(); exitMotionY.stop();
         spring.snapTo(0); exitSpringX.snapTo(0); exitSpringY.snapTo(0);
-        if (!Theme.springMotion) progress = 0;
+        if (!Theme.springMotion) slideProgress = 0;
         exitX = 0; exitY = 0;
         travelEdge = -1;
     }
@@ -137,7 +137,7 @@ Loader {
         motion.stop(); exitMotionX.stop(); exitMotionY.stop();
         snapResizeToTarget();
         spring.snapTo(0);
-        if (!Theme.springMotion) progress = 0;
+        if (!Theme.springMotion) slideProgress = 0;
         travelEdge = -1;
         pendingSwap = true;
     }
@@ -168,14 +168,14 @@ Loader {
         snapResizeToTarget();
         const park = keepAlive ? edgeOffset(true) : {x: 0, y: 0};
         spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y);
-        if (!Theme.springMotion) progress = 0;
+        if (!Theme.springMotion) slideProgress = 0;
         exitX = park.x; exitY = park.y;
         travelEdge = -1;
         if (keepAlive) dormant = true;
         else mounted = false;
     }
-    function warmupShow() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); spring.snapTo(1); exitSpringX.snapTo(0); exitSpringY.snapTo(0); if (!Theme.springMotion) progress = 1; exitX = 0; exitY = 0; }
-    function warmupPark() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); const park = edgeOffset(true); spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y); if (!Theme.springMotion) progress = 0; exitX = park.x; exitY = park.y; travelEdge = -1; }
+    function warmupShow() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); spring.snapTo(1); exitSpringX.snapTo(0); exitSpringY.snapTo(0); if (!Theme.springMotion) slideProgress = 1; exitX = 0; exitY = 0; }
+    function warmupPark() { motion.stop(); exitMotionX.stop(); exitMotionY.stop(); snapResizeToTarget(); const park = edgeOffset(true); spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y); if (!Theme.springMotion) slideProgress = 0; exitX = park.x; exitY = park.y; travelEdge = -1; }
     Binding {
         target: root.layer
         property: "enabled"
@@ -258,13 +258,13 @@ Loader {
         moveExit(to === 1);
         if (Theme.springMotion) { spring.retarget(to); finishClose(); return; }
         spring.snapTo(to);
-        if (!Theme.animations) { progress = to; if (to === 0) finishClose(); return; }
+        if (!Theme.animations) { slideProgress = to; if (to === 0) finishClose(); return; }
         motion.to = to; motion.start();
     }
     onOutsideViewportChanged: if (outsideViewport) Qt.callLater(finishClose)
     onInvisibleCloseChanged: if (invisibleClose && mounted && !dormant) Qt.callLater(finishClose)
     function replay() {
-        if (Theme.springMotion) spring.snapTo(0); else progress = 0;
+        if (Theme.springMotion) spring.snapTo(0); else slideProgress = 0;
         if (shown) {
             if (localReveal || !Theme.animations) {
                 exitSpringX.snapTo(0); exitSpringY.snapTo(0);
@@ -320,7 +320,7 @@ Loader {
             seededEmptyGeometry = width <= 0 || height <= 0;
             const park = Theme.animations && !localReveal ? edgeOffset(true) : {x: 0, y: 0};
             spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y);
-            if (!Theme.springMotion) progress = 0;
+            if (!Theme.springMotion) slideProgress = 0;
             exitX = park.x; exitY = park.y;
         }
     }
@@ -371,7 +371,7 @@ Loader {
     MotionAnimation { id: exitMotionX; target: root; property: "exitX"; duration: root.shown ? Theme.slideDuration : Theme.exitDuration; easing.bezierCurve: root.shown ? Theme.effectsCurve : Theme.exitCurve; onFinished: root.finishClose() }
     MotionAnimation { id: exitMotionY; target: root; property: "exitY"; duration: exitMotionX.duration; easing.bezierCurve: exitMotionX.easing.bezierCurve; onFinished: root.finishClose() }
     MotionAnimation {
-        id: motion; target: root; property: "progress"; large: true
+        id: motion; target: root; property: "slideProgress"; large: true
         duration: to === 0 ? Theme.exitDuration : Theme.slideDuration
         easing.bezierCurve: to === 0 ? Theme.exitCurve : Theme.spatialCurve
         onFinished: root.finishClose()
@@ -381,7 +381,7 @@ Loader {
         function onSpringMotionChanged() {
             if (Theme.springMotion) { exitSpringX.snapTo(root.exitX); exitSpringY.snapTo(root.exitY); }
             else { root.exitX = exitSpringX.value; root.exitY = exitSpringY.value; }
-            root.progress = Qt.binding(() => Theme.springMotion ? spring.value : (root.shown ? 1 : 0));
+            root.slideProgress = Qt.binding(() => Theme.springMotion ? spring.value : (root.shown ? 1 : 0));
             root.move(root.shown ? 1 : 0);
         }
         function onAnimationsChanged() {
@@ -389,7 +389,7 @@ Loader {
                 motion.stop(); exitMotionX.stop(); exitMotionY.stop();
                 exitSpringX.snapTo(0); exitSpringY.snapTo(0); root.exitX = 0; root.exitY = 0;
                 if (Theme.springMotion) spring.snapTo(root.shown ? 1 : 0);
-                else root.progress = root.shown ? 1 : 0;
+                else root.slideProgress = root.shown ? 1 : 0;
                 if (root.shown) { root.dormant = false; root.mounted = true; }
                 else { root.finishClose(); }
             }

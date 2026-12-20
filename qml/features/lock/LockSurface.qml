@@ -14,7 +14,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../../services"
 import "../../theme"
-import "../../components"
 
 MouseArea {
     id: root
@@ -238,7 +237,7 @@ MouseArea {
             }
         }
         function onShouldReFocus() {
-            forceFieldFocus();
+            root.forceFieldFocus();
         }
         function onUnlocked(action) {
             if (Theme.animations) unlockFadeAnim.restart();

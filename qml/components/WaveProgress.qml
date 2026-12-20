@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 Avenge Media LLC
 // Adapted from DCommon M3WaveProgress at 50ca5ccb; LME theme and software fallback.
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import "../services"

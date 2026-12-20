@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../services"
@@ -88,7 +89,7 @@ Item {
 
                     Component.onCompleted: {
                         const data = root.eqData;
-                        const initial = data ? Number(data["b" + modelData.idx]) : NaN;
+                        const initial = data ? Number(data["b" + bandDelegate.modelData.idx]) : NaN;
                         if (Number.isFinite(initial))
                             value = initial;
                     }
@@ -98,7 +99,7 @@ Item {
                             const data = root.eqData;
                             if (bandSlider.pressed || !data)
                                 return;
-                            const next = Number(data["b" + modelData.idx]);
+                            const next = Number(data["b" + bandDelegate.modelData.idx]);
                             if (Number.isFinite(next))
                                 bandSlider.value = next;
                         }
@@ -109,7 +110,7 @@ Item {
                     }
                     onPressedChanged: {
                         if (!pressed)
-                            root.bandMoved(modelData.idx, Math.round(value));
+                            root.bandMoved(bandDelegate.modelData.idx, Math.round(value));
                     }
 
                     background: Rectangle {
@@ -253,7 +254,7 @@ Item {
                     anchors.top: bandSlider.bottom
                     anchors.topMargin: 2
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: modelData.lbl
+                    text: bandDelegate.modelData.lbl
                     color: Theme.muted
                     font.pixelSize: 10
                     font.bold: true

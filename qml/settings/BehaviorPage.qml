@@ -8,19 +8,19 @@ ColumnLayout {
     spacing: 20
     SettingsCard {
         id: saver
-        readonly property var state: ShellState.batterySaver || {}
+        readonly property var saverState: ShellState.batterySaver || {}
         title: "Battery saver"
         description: "Temporarily use opaque Material surfaces, no blur or animations, displays at up to 1920 × 1080 / 60 Hz, and your available power-saving profile. Turning it off restores your previous shell, display, brightness and power settings. Unsupported hardware is reported below."
         RowLayout {
             Layout.fillWidth: true; spacing: 20
             LabelText {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
-                text: saver.state.busy ? "Applying changes…" : ShellState.batterySaverActive ? "Battery saver is on" : "Use battery saver"
+                text: saver.saverState.busy ? "Applying changes…" : ShellState.batterySaverActive ? "Battery saver is on" : "Use battery saver"
             }
             ExpressiveSwitch {
                 objectName: "batterySaverSwitch"
                 checked: ShellState.batterySaverActive
-                enabled: ShellState.backendReady && !saver.state.busy && !ShellState.pendingActions.batterySaver
+                enabled: ShellState.backendReady && !saver.saverState.busy && !ShellState.pendingActions.batterySaver
                 Accessible.name: "Battery saver"
                 onToggled: {
                     const requested = checked;
@@ -45,13 +45,13 @@ ColumnLayout {
             text: "Applied once when battery saver starts. You can still change brightness normally while it is on. The audio spectrum and animated shapes pause; saved appearance preferences stay unchanged."
         }
         LabelText {
-            visible: !!saver.state.error
-            text: saver.state.error || ""; color: Theme.red; textFormat: Text.PlainText
+            visible: !!saver.saverState.error
+            text: saver.saverState.error || ""; color: Theme.red; textFormat: Text.PlainText
             Layout.fillWidth: true; wrapMode: Text.Wrap
         }
         LabelText {
-            visible: (saver.state.warnings || []).length > 0
-            text: (saver.state.warnings || []).join("\n"); color: Theme.yellow; textFormat: Text.PlainText
+            visible: (saver.saverState.warnings || []).length > 0
+            text: (saver.saverState.warnings || []).join("\n"); color: Theme.yellow; textFormat: Text.PlainText
             Layout.fillWidth: true; wrapMode: Text.Wrap
         }
     }

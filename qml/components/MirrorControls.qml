@@ -9,7 +9,7 @@ import "../theme"
 ColumnLayout {
     id: root
     spacing: 12
-    readonly property var state: ShellState.mirror || ({})
+    readonly property var mirrorState: ShellState.mirror || ({})
     readonly property var outputs: (ShellState.displays.outputs || []).filter(o => o.enabled)
     readonly property var targets: outputs.filter(o => o.name !== sourceName)
     readonly property bool busy: !!ShellState.pendingActions.mirrorStart || !!ShellState.pendingActions.mirrorStop
@@ -62,7 +62,7 @@ ColumnLayout {
         objectName: "mirrorSource"; Layout.fillWidth: true
         model: root.outputs.map(o => o.name + (o.description ? " · " + o.description : ""))
         boundIndex: root.outputs.findIndex(o => o.name === root.sourceName)
-        enabled: !root.state.active && !root.busy
+        enabled: !root.mirrorState.active && !root.busy
         Accessible.name: "Mirror source display"
         onActivated: root.sourceName = root.outputs[currentIndex].name
     }
@@ -71,27 +71,27 @@ ColumnLayout {
         objectName: "mirrorTarget"; Layout.fillWidth: true
         model: root.targets.map(o => o.name + (o.description ? " · " + o.description : ""))
         boundIndex: root.targets.findIndex(o => o.name === root.targetName)
-        enabled: !root.state.active && !root.busy
+        enabled: !root.mirrorState.active && !root.busy
         Accessible.name: "Mirror destination display"
         onActivated: root.targetName = root.targets[currentIndex].name
     }
     LabelText {
         Layout.fillWidth: true; wrapMode: Text.Wrap
-        color: root.state.error ? Theme.red : Theme.muted
-        text: root.state.error || (root.state.active ? "Mirroring " + root.state.source + " → " + root.state.target
-            : !root.state.available ? "Requires wl-mirror. Install it with: sudo dnf install wl-mirror"
+        color: root.mirrorState.error ? Theme.red : Theme.muted
+        text: root.mirrorState.error || (root.mirrorState.active ? "Mirroring " + root.mirrorState.source + " → " + root.mirrorState.target
+            : !root.mirrorState.available ? "Requires wl-mirror. Install it with: sudo dnf install wl-mirror"
             : root.outputs.length < 2 ? "Connect and enable a second display to start." : "Ready to present. Keep private windows off the source display.")
     }
     RowLayout {
         Layout.fillWidth: true
         LiquidButton {
             objectName: "mirrorStart"; text: root.busy ? "Please wait…" : "Start mirror"
-            enabled: ShellState.backendReady && ShellState.preferences.mirroringEnabled !== false && !!root.state.available && !root.state.active && !root.busy && !!root.sourceName && !!root.targetName
+            enabled: ShellState.backendReady && ShellState.preferences.mirroringEnabled !== false && !!root.mirrorState.available && !root.mirrorState.active && !root.busy && !!root.sourceName && !!root.targetName
             onClicked: { ShellState.run("mirrorStart", {source: root.sourceName, target: root.targetName}); root.refresh(); }
         }
         LiquidButton {
             objectName: "mirrorStop"; text: "Stop mirror"
-            enabled: !!root.state.active && !root.busy
+            enabled: !!root.mirrorState.active && !root.busy
             onClicked: { ShellState.run("mirrorStop"); root.refresh(); }
         }
     }

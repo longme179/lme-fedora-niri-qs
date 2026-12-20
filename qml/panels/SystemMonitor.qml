@@ -10,15 +10,15 @@ import "../theme"
 Item {
     id: root
     objectName: "systemMonitor"
-    readonly property var state: presented ? (NativeState.monitor(ShellState.snapshot.monitor) || {}) : ({}) // Q2: native cores/interfaces/history over the backend process table
+    readonly property var monitorState: presented ? (NativeState.monitor(ShellState.snapshot.monitor) || {}) : ({}) // Q2: native cores/interfaces/history over the backend process table
     readonly property var monitorFields: ShellState.backendDemo ? ShellState.system : MonitorState.systemFields
-    readonly property var samples: state.history || []
+    readonly property var samples: monitorState.history || []
     property string query: ""
     property int order: 0
     readonly property var processes: {
         if (!presented) return [];
         const needle = query.toLowerCase();
-        const list = (state.processes || []).filter(p => !needle || (p.name + " " + p.pid + " " + p.user).toLowerCase().includes(needle));
+        const list = (monitorState.processes || []).filter(p => !needle || (p.name + " " + p.pid + " " + p.user).toLowerCase().includes(needle));
         return list.sort((a, b) => order === 0 ? (b.cpu || 0) - (a.cpu || 0) || b.memoryBytes - a.memoryBytes
             : order === 1 ? b.memoryBytes - a.memoryBytes
             : (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -82,7 +82,7 @@ Item {
                 }
                 LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.family: Theme.monoFamily; font.weight: Font.Bold }
             }
-            LabelText { visible: !!root.state.error; text: root.state.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { visible: !!root.monitorState.error; text: root.monitorState.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
             GridLayout {
                 Layout.fillWidth: true; columns: root.width >= 500 ? 2 : 1; columnSpacing: 12; rowSpacing: 12
                 Repeater {
@@ -116,10 +116,10 @@ Item {
             Flow {
                 Layout.fillWidth: true; spacing: 6
                 Repeater {
-                    model: (root.state.cores || []).length
+                    model: (root.monitorState.cores || []).length
                     delegate: Rectangle {
                         id: core; required property int index
-                        readonly property var entry: (root.state.cores || [])[index] || ({name: "", percent: null})
+                        readonly property var entry: (root.monitorState.cores || [])[index] || ({name: "", percent: null})
                         width: 92; height: 42; radius: 12; color: Theme.surfaceContainerHigh
                         Column {
                             anchors.centerIn: parent; spacing: 1
@@ -135,10 +135,10 @@ Item {
                     id: networkBody; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 8
                     LabelText { text: "Network"; font.weight: Font.Bold }
                     Repeater {
-                        model: (root.state.interfaces || []).length
+                        model: (root.monitorState.interfaces || []).length
                         delegate: LabelText {
                             required property int index
-                            readonly property var iface: (root.state.interfaces || [])[index] || ({name: "", download: null, upload: null})
+                            readonly property var iface: (root.monitorState.interfaces || [])[index] || ({name: "", download: null, upload: null})
                             Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.monoFamily; font.pixelSize: 12
                             text: iface.name + "   ↓ " + root.bytes(iface.download) + "/s   ↑ " + root.bytes(iface.upload) + "/s"
                             color: Theme.muted
@@ -180,7 +180,7 @@ Item {
                 }
                 LabelText { anchors.centerIn: parent; visible: processList.count === 0; text: ShellState.backendReady ? "No matching processes" : "Connecting…"; color: Theme.muted }
             }
-            LabelText { text: root.processes.length+" / "+(root.state.processCount || 0)+" processes · *100% = one CPU thread"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { text: root.processes.length+" / "+(root.monitorState.processCount || 0)+" processes · *100% = one CPU thread"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
 }

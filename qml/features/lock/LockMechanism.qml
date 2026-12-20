@@ -9,7 +9,6 @@
 // REL: qml/services/LockState.qml (state, fallback, context), LockSurface.qml.
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import Quickshell.Wayland
 import "../../services"
 
@@ -111,15 +110,15 @@ QtObject {
     // When the lock object goes away (gate off, session end), the compositor
     // ack must not linger from a previous engagement.
     property Connections loaderWatch: Connections {
-        target: lockLoader
+        target: root.lockLoader
         function onItemChanged() {
-            if (!lockLoader.item) {
+            if (!root.lockLoader.item) {
                 LockState.secure = false;
                 LockState.surfaceReady = false;
             }
         }
         function onActiveChanged() {
-            if (!lockLoader.active) {
+            if (!root.lockLoader.active) {
                 LockState.secure = false;
                 LockState.surfaceReady = false;
             }

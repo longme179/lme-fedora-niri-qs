@@ -209,3 +209,28 @@ var HANDLERS = {
 function focusWindow(state, ident) {
     for (const item of state.windows) item.is_focused = item.id === ident;
 }
+
+function focusedOutput(workspaces) {
+    if (!Array.isArray(workspaces)) return "";
+    for (let i = 0; i < workspaces.length; i++) {
+        const ws = workspaces[i];
+        if (ws && ws.is_focused && ws.output) return String(ws.output);
+    }
+    return "";
+}
+
+function resolveScreen(screens, preferred, workspaces) {
+    if (!screens || !screens.length) return null;
+    if (preferred) {
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i] === preferred) return preferred;
+        }
+    }
+    const focused = focusedOutput(workspaces);
+    if (focused) {
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i] && screens[i].name === focused) return screens[i];
+        }
+    }
+    return screens[0];
+}

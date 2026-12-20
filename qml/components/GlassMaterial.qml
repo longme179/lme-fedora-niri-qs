@@ -6,7 +6,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import "../theme"
-import "../services"
 import "GlassNesting.js" as GlassNesting
 
 Item {
@@ -40,6 +39,7 @@ Item {
     readonly property real nest: Math.min(1, nestLevel * 0.5)
     property int nestWalks: 0
     property bool nestQueued: false
+    property bool ready: false
     readonly property real baseRim: .45 * (Theme.glass.rim ?? 1)
     objectName: "glassMaterial"
 
@@ -71,10 +71,12 @@ Item {
         nestQueued = true;
         Qt.callLater(updateNest);
     }
-    onActiveChanged: scheduleNestUpdate()
-    onParentChanged: { syncHostContainers(); scheduleNestUpdate(); }
-    onHostWindowChanged: { syncHostContainers(); scheduleNestUpdate(); }
-    Component.onCompleted: { syncHostContainers(); if (root.active) updateNest(); }
+    // Defer nest/host walks until completion so mid-construction parent assignment
+    // does not force LiquidButton.targetFill before its palette/selected bindings finalize.
+    onActiveChanged: if (ready) scheduleNestUpdate()
+    onParentChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
+    onHostWindowChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
+    Component.onCompleted: { ready = true; syncHostContainers(); if (root.active) updateNest(); }
 
     Loader {
         anchors.centerIn: parent

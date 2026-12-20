@@ -295,7 +295,7 @@ ColumnLayout {
                                 onCanceled: { proxy.Drag.cancel(); proxy.Drag.active = false; proxy.visible = false; }
                             }
                         }
-                        ShellIcon { name: BarRegistry.info(moduleRow.modelData).icon; color: Theme.accent; width: 18; height: 18 }
+                        ShellIcon { name: BarRegistry.info(moduleRow.modelData).icon; color: Theme.accent; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
                         LabelText { text: BarRegistry.info(moduleRow.modelData).title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
                         IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index > 0; tooltip: "Move module earlier"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index - 1) }
                         IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index < root.layout[zoneCard.modelData].length - 1; tooltip: "Move module later"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index + 2) }
@@ -316,7 +316,7 @@ ColumnLayout {
                                     elide: Text.ElideRight
                                     verticalAlignment: Text.AlignVCenter
                                 }
-                                ShellIcon { name: "chevron-down"; width: 12; height: 12; color: Theme.muted }
+                                ShellIcon { name: "chevron-down"; Layout.preferredWidth: 12; Layout.preferredHeight: 12; color: Theme.muted }
                             }
                         }
                         IconButton { glyph: "×"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready; tooltip: "Remove " + BarRegistry.info(moduleRow.modelData).title; onClicked: root.remove(moduleRow.modelData) }

@@ -16,7 +16,6 @@
 // the stopping flag marks an owned teardown.
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "DisplayModel.js" as DisplayModel
 

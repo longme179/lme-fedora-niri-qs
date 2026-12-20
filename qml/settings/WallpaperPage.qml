@@ -12,16 +12,16 @@ import "../theme"
 ColumnLayout {
     id: root
     spacing: 20
-    readonly property var palette: ShellState.palettePreview || {colors:{},path:""}
+    readonly property var previewPalette: ShellState.palettePreview || {colors:{},path:""}
     readonly property var paletteSinks: ShellState.paletteSinks || {}
     readonly property string targetOutput: ShellState.preferences.wallpaperPlaylistOutput || ""
     readonly property var outputs: ["",...new Set([...Quickshell.screens.map(s=>s.name),...Object.keys(ShellState.preferences.wallpaperOutputs || {}),...(targetOutput ? [targetOutput] : [])])]
     readonly property string currentWallpaper: (ShellState.preferences.wallpaperOutputs || {})[targetOutput] || ShellState.preferences.wallpaper || ""
     readonly property string palettePath: selectedPath || currentWallpaper
-    readonly property var transitions: ShellState.wallpaperTransitions || ["fade"]
+    readonly property var wallpaperTransitions: ShellState.wallpaperTransitions || ["fade"]
     readonly property bool wallpaperBusy: !!ShellState.pendingActions.wallpaper || !!ShellState.pendingActions.wallpaperResetOutput || !!ShellState.pendingActions.wallpaperNext
     readonly property var schemes: Theme.paletteSchemes
-    readonly property bool previewMatches: palette.path === palettePath && ["paletteScheme", "paletteMode", "paletteContrast"].every(key => palette[key] === ShellState.preferences[key])
+    readonly property bool previewMatches: previewPalette.path === palettePath && ["paletteScheme", "paletteMode", "paletteContrast"].every(key => previewPalette[key] === ShellState.preferences[key])
     property bool presented: false
     property string query: ""
     property string selectedPath: ""
@@ -91,7 +91,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth:true
             LabelText { text:"Transition"; Layout.fillWidth:true }
-            LiquidComboBox { objectName:"wallpaperTransition"; model:root.transitions.map(t=>Theme.tokenTitle(t)); boundIndex:Math.max(0,root.transitions.indexOf(ShellState.preferences.wallpaperTransition || "fade")); Accessible.name:"Wallpaper transition"; onActivated:ShellState.run("setting",{key:"wallpaperTransition",value:root.transitions[currentIndex]}) }
+            LiquidComboBox { objectName:"wallpaperTransition"; model:root.wallpaperTransitions.map(t=>Theme.tokenTitle(t)); boundIndex:Math.max(0,root.wallpaperTransitions.indexOf(ShellState.preferences.wallpaperTransition || "fade")); Accessible.name:"Wallpaper transition"; onActivated:ShellState.run("setting",{key:"wallpaperTransition",value:root.wallpaperTransitions[currentIndex]}) }
         }
         LabelText { text:"Duration · "+Number(ShellState.preferences.wallpaperTransitionDuration || 3).toFixed(1)+" s"; font.weight:Font.Bold }
         LiquidSlider { id:duration; objectName:"wallpaperDuration"; Layout.fillWidth:true; from:.1; to:10; stepSize:.1; Accessible.name:"Wallpaper transition duration"; onMoved:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}); onPressedChanged:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}) }
@@ -186,14 +186,14 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true; spacing: 8
             LiquidButton { text: ShellState.pendingActions.palettePreview ? "Generating…" : "Preview palette"; enabled: !ShellState.demo && !!root.palettePath && !ShellState.pendingActions.palettePreview; onClicked: ShellState.run("palettePreview",{path:root.palettePath}) }
-            LiquidButton { text: "Apply palette"; enabled: !ShellState.demo && root.previewMatches && !!root.palette.colors.accent; onClicked: ShellState.run("paletteApply",{path:root.palettePath}) }
+            LiquidButton { text: "Apply palette"; enabled: !ShellState.demo && root.previewMatches && !!root.previewPalette.colors.accent; onClicked: ShellState.run("paletteApply",{path:root.palettePath}) }
             LiquidButton { text: "Use Dracula"; onClicked: ShellState.run("paletteReset") }
         }
         Flow {
             Layout.fillWidth: true; spacing: 8
             Repeater {
-                model: Object.keys(root.palette.colors || {})
-                delegate: Rectangle { required property string modelData; width: 50; height: 42; radius: 12; color: root.palette.colors[modelData]; ToolTip.visible: hovered.hovered; ToolTip.text: Theme.tokenTitle(modelData); HoverHandler { id: hovered } }
+                model: Object.keys(root.previewPalette.colors || {})
+                delegate: Rectangle { required property string modelData; width: 50; height: 42; radius: 12; color: root.previewPalette.colors[modelData]; ToolTip.visible: hovered.hovered; ToolTip.text: Theme.tokenTitle(modelData); HoverHandler { id: hovered } }
             }
         }
         LabelText { text: "Current source: " + (ShellState.preferences.paletteSource || "dracula"); color: Theme.muted }

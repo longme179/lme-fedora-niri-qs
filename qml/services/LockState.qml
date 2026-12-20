@@ -137,7 +137,7 @@ QtObject {
 
     property Process keyringProc: Process {
         onExited: (exitCode, exitStatus) => {
-            keyringWatchdog.stop();
+            root.keyringWatchdog.stop();
             if (exitCode !== 0)
                 console.warn("[LockState] keyring unlock exited with", exitCode);
         }
@@ -145,9 +145,9 @@ QtObject {
     property Timer keyringWatchdog: Timer {
         interval: 8000
         onTriggered: {
-            if (keyringProc.running) {
+            if (root.keyringProc.running) {
                 console.warn("[LockState] keyring unlock timed out after 8s; stopping");
-                keyringProc.running = false;
+                root.keyringProc.running = false;
             }
         }
     }
@@ -191,14 +191,14 @@ QtObject {
         running: root.screenLocked && root.focusBurstRemaining > 0
         onTriggered: {
             root.focusBurstRemaining = Math.max(0, root.focusBurstRemaining - 1);
-            lockContext.shouldReFocus();
+            root.lockContext.shouldReFocus();
         }
     }
     property Connections screensWatch: Connections {
         target: Quickshell
         function onScreensChanged() {
             if (root.screenLocked) {
-                Qt.callLater(() => lockContext.shouldReFocus());
+                Qt.callLater(() => root.lockContext.shouldReFocus());
                 root.startFocusBurst();
             }
         }

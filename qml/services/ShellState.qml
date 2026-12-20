@@ -5,6 +5,7 @@ import Quickshell.Io
 import "ActionPending.js" as Pending
 import "DemoSnapshot.js" as DemoSnapshot
 import "NativeCache.js" as NativeCache
+import "NiriModel.js" as NiriModel
 
 QtObject {
     id: root
@@ -93,14 +94,9 @@ QtObject {
     property string nextPanelKind: ""
     property var panelScreen: null
     readonly property var activePanelScreen: {
-        const screens = Quickshell.screens;
-        if (!screens || !screens.length) return null;
-        if (panelScreen) {
-            for (let i = 0; i < screens.length; i++) {
-                if (screens[i] === panelScreen) return panelScreen;
-            }
-        }
-        return screens[0];
+        const ws = (!backendDemo && !settingsApp && NiriState.section.available)
+            ? (NiriState.workspaces || []) : ((niri || {}).workspaces || []);
+        return NiriModel.resolveScreen(Quickshell.screens, panelScreen, ws);
     }
     property string statusMessage: ""
     property bool statusError: false
@@ -218,6 +214,7 @@ QtObject {
             nextPanelKind = name;
             if (replacing) panelWillSwap++;
             if (screen) panelScreen = screen;
+            else if (!replacing) panelScreen = null;
             panelKind = name; catalogPanelOpen = true;
             if (name === "notifications") { notificationsOpen = true; notificationMarkReadRequested(); }
             closePanels(name === "notifications" ? "notificationsOpen" : "catalogPanelOpen");
@@ -234,6 +231,7 @@ QtObject {
         nextPanelKind = name;
         if (replacing) panelWillSwap++;
         if (screen) panelScreen = screen;
+        else if (!replacing) panelScreen = null;
         if (name !== "activity") panelKind = name;
         root[key] = true;
         closePanels(key);
@@ -277,6 +275,7 @@ QtObject {
     // below: the deadline bump has already raised the lock surface's capture
     // notice, and flameshot is never spawned while locked.
     property bool overlayVisible: false; property real captureDeadline: 0
+    onOverlayVisibleChanged: if (!overlayVisible && !panelOpen && panelScreen) panelScreen = null
     property real recordDeadline: 0
     property var recordingRequest: ({}); property bool snapshotWarning: false
     function startRecording(request) { if(demo || authenticationActive) return; closePanels(); captureDelay.stop(); statusMessage=""; recordingRequest=request; recordDeadline=Date.now()+3000; recordDelay.restart(); }
@@ -311,11 +310,11 @@ QtObject {
         onExited: exitCode => {
             root.captureDeadline = 0;
             if (exitCode !== 0) {
-                root.statusMessage = captureMode === "window" ? "Window screenshot failed. Focus a window and try again." : "Screenshot failed. Install Flameshot or check the shell log.";
+                root.statusMessage = root.captureMode === "window" ? "Window screenshot failed. Focus a window and try again." : "Screenshot failed. Install Flameshot or check the shell log.";
                 root.statusError = true; root.statusTimer.restart();
                 return;
             }
-            captureSaved(captureStartedAt);
+            root.captureSaved(root.captureStartedAt);
         }
     }
     // Q3 native router — the write families (plan §5 Q3). Real sessions route a family's
@@ -552,13 +551,13 @@ QtObject {
     property Connections audioOsd: Connections {
         target: AudioState
         function onOsd(volume, muted) {
-            osdLabel = muted ? "Muted" : "Volume"; osdValue = muted ? 0 : volume;
-            osdOpen = true; osdTimer.restart(); OSDManager.show(osdLabel, osdValue);
+            root.osdLabel = muted ? "Muted" : "Volume"; root.osdValue = muted ? 0 : volume;
+            root.osdOpen = true; root.osdTimer.restart(); OSDManager.show(root.osdLabel, root.osdValue);
         }
         function onBrightnessWritten(percent) {
             PlatformState.brightness = {available: true, percent: percent};
-            osdLabel = "Brightness"; osdValue = percent;
-            osdOpen = true; osdTimer.restart(); OSDManager.show(osdLabel, osdValue);
+            root.osdLabel = "Brightness"; root.osdValue = percent;
+            root.osdOpen = true; root.osdTimer.restart(); OSDManager.show(root.osdLabel, root.osdValue);
         }
     }
     property Process settingsProcess: Process {

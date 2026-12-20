@@ -10,7 +10,7 @@ ColumnLayout {
     signal navigateRequested(string pageId)
     id: root
     spacing: 20
-    readonly property var state: ShellState.nightLight || {}
+    readonly property var nightState: ShellState.nightLight || {}
     // Presentation gate (CPU plan P2b): retained page, `visible` stays true while
     // parked/closed (see IdlePage) — `presented` is set by the hosting PageHost and
     // gates the timer; one refresh fires when the page is presented again.
@@ -23,9 +23,9 @@ ColumnLayout {
     SettingsCard {
         title: "Warmer evenings"
         description: "Reduce blue light with display gamma control. Stop other gamma controllers before enabling."
-        PreferenceSwitch { title: "Night Light"; preference: "nightLightEnabled"; detail: root.state.active ? "Active · " + (root.state.temperature || 4500) + " K" : "A warmer display when you need it" }
-        LabelText { visible: !!root.state.error; text: root.state.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        LabelText { visible: root.state.available === false; text: "Install wlsunset and restart the shell. Your compositor and driver must support gamma control."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        PreferenceSwitch { title: "Night Light"; preference: "nightLightEnabled"; detail: root.nightState.active ? "Active · " + (root.nightState.temperature || 4500) + " K" : "A warmer display when you need it" }
+        LabelText { visible: !!root.nightState.error; text: root.nightState.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { visible: root.nightState.available === false; text: "Install wlsunset and restart the shell. Your compositor and driver must support gamma control."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: "Schedule"; Layout.fillWidth: true }
@@ -54,7 +54,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true; visible: ShellState.preferences.nightLightMode === "sunset"
             LabelText { text: "Uses your Weather location and local timezone. Approximate sunrise/sunset; no additional location request."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { text: root.state.start && root.state.end ? "Sunset " + root.state.start + " · Sunrise " + root.state.end : "Waiting for location"; color: Theme.accent; font.weight: Font.Bold }
+            LabelText { text: root.nightState.start && root.nightState.end ? "Sunset " + root.nightState.start + " · Sunrise " + root.nightState.end : "Waiting for location"; color: Theme.accent; font.weight: Font.Bold }
             LiquidButton { text: "Weather location settings"; enabled: ShellState.settingsPageAvailable("weather"); onClicked: root.navigateRequested("weather") }
         }
     }

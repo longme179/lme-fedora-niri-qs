@@ -5,7 +5,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 import "../services"
-import "../theme"
 GlassPanel {
     implicitWidth:700; implicitHeight:700
     focus: true

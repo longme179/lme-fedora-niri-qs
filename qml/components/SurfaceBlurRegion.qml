@@ -66,42 +66,40 @@ Region {
     readonly property bool active: bounds.width > 0 && bounds.height > 0
     readonly property var warps: elasticities.filter(effect => effect && effect.rendering && !effect.software)
     readonly property var contour: {
-        if (!active || !warps.length || !surface) return [];
+        if (!active || !warps.length || !surface) return null;
         const radii = ["topRightRadius", "bottomRightRadius", "bottomLeftRadius", "topLeftRadius"].map(name => plate && plate[name] >= 0 ? plate[name] : plate ? plate.radius : Theme.radius);
-        return Jelly.outline(surface.width, surface.height, radii);
+        return Jelly.outlineFlat(surface.width, surface.height, radii);
     }
     readonly property var deformation: warps.map(effect => [effect.strain, effect.horizontal, effect.bounded, effect.surface.width, effect.surface.height])
     readonly property var renderWindow: surface ? surface.Window.window : null
     property var strips: []
+    property var warpScratch: new Float64Array(192)
+    property string lastMaskKey: ""
     property bool dirty: false
     function invalidate() {
-        if (!active || !warps.length) { dirty = false; if (strips.length) strips = []; }
+        if (!active || !warps.length) { dirty = false; lastMaskKey = ""; if (strips.length) strips = []; }
         else { dirty = true; if (renderWindow) renderWindow.update(); }
     }
     function mapping(from, to) {
         const a = from.mapToItem(to, 0, 0), b = from.mapToItem(to, 1, 0), c = from.mapToItem(to, 0, 1);
         return [a.x, a.y, b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y];
     }
-    function mapped(point, matrix) {
-        return {x: matrix[0] + point.x * matrix[2] + point.y * matrix[4], y: matrix[1] + point.x * matrix[3] + point.y * matrix[5]};
-    }
     function rebuild() {
-        if (!dirty || !surface || !hostWindow) { dirty = false; return; }
+        if (!dirty || !surface || !hostWindow || !contour) { dirty = false; return; }
         dirty = false;
         const matrices = [];
         let owner = surface;
         for (const effect of warps) { matrices.push(mapping(owner, effect.surface)); owner = effect.surface; }
         const finalMap = mapping(owner, hostWindow.contentItem);
-        strips = Jelly.strips(contour.map(point => {
-            for (let i = 0; i < warps.length; ++i) {
-                const d = deformation[i];
-                point = Jelly.warp(mapped(point, matrices[i]), d[3], d[4], d[0], d[1], d[2]);
-            }
-            return mapped(point, finalMap);
-        }), hostWindow.width, hostWindow.height);
+        const key = Jelly.maskKey(matrices, deformation, finalMap, hostWindow.width, hostWindow.height);
+        if (key === lastMaskKey) return;
+        lastMaskKey = key;
+        if (!warpScratch || warpScratch.length < contour.length) warpScratch = new Float64Array(contour.length);
+        const count = Jelly.warpContourFlat(contour, matrices, deformation, finalMap, warpScratch);
+        strips = Jelly.stripsFlat(warpScratch, count, hostWindow.width, hostWindow.height);
     }
     onBoundsChanged: invalidate()
-    onContourChanged: invalidate()
+    onContourChanged: { lastMaskKey = ""; invalidate(); }
     onDeformationChanged: invalidate()
     onRenderWindowChanged: invalidate()
     readonly property Connections frames: Connections {

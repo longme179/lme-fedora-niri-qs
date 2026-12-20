@@ -1,4 +1,4 @@
-# Agent state (2026-12-15)
+# Agent state (2026-12-20)
 
 Read this file first; use [INDEX.md](INDEX.md) for docs, [ARCHITECTURE.md](ARCHITECTURE.md) for
 contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do not read
@@ -41,14 +41,26 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   Launcher, persistent-SQLite FIFO ingest in `clipboard_watch.py`, single-call
   `vpn_control.py snapshot` + static probe caching + filtered `nmMonitor`, 1–2 call batched
   `NetworkInventoryState` reads, and single-write `LiquidGlassSettings` presets.
-- **Current branch (`perf/pr3-gpu-shaders-render-thread-and-ci`)**: Performance PR-3
-  optimizing fragment shaders (`liquid-blob` 2-tap gradient, `liquid-glass` dead fillet
-  removal, `eq-lightning` 2-neighbor culling, `wave-progress` guards), replacing CPU
-  `Canvas` `qml/components/shapes/` (`-2,170` LOC) with GPU SDF `morph-shape.frag.qsb`,
-  removing `LiquidButton` opaque/nested glass overdraw and `LockWallpaper` blur-off FBO,
-  moving hover/press micro-motion to render-thread `ScaleAnimator`/native `Behavior`, and
-  speeding up `check_mutations.py` (symlink overlay) + `test_qml_js_logic.py` (persistent
-  Node.js worker).
+- **PRs #245–#246 (Performance PR-3)**: Optimized fragment shaders (`liquid-blob` 2-tap gradient,
+  `liquid-glass` dead fillet removal, `eq-lightning` 2-neighbor culling, `wave-progress` guards),
+  replaced CPU `Canvas` `qml/components/shapes/` (`-2,170` LOC) with GPU SDF `morph-shape.frag.qsb`,
+  removed `LiquidButton` opaque/nested glass overdraw and `LockWallpaper` blur-off FBO, moved
+  hover/press micro-motion to render-thread `ScaleAnimator`/native `Behavior`, and sped up
+  `check_mutations.py` (symlink overlay) + `test_qml_js_logic.py` (persistent Node.js worker).
+- **PRs #247–#251**: Resolved full-codebase P0/P1/P2 audit bugs, `733ef51` adversarial regressions,
+  Singularity stability items, and GUI visual display audit fixes (`G01–G14`).
+- **PR #252**: Added `s2idle`/`acpiphp` NVIDIA dGPU hotplug diagnostic to `scripts/doctor.sh` and
+  `docs/TROUBLESHOOTING.md`.
+- **PR #253 (`bf9206b` audit)**: Verified and resolved all 28 security, state-machine, perf,
+  visual, and CI findings (`SEC-01..05`, `STM-01..07`, `PRF-01..06`, `GUI-01..08`, `CI-01..02`);
+  expanded `ci/check_mutations.py` to `37/37` killed.
+- **PR #254**: Smoothed top-bar Activity Island lyric resize (`MotionValue` spring), added
+  dual-slot lyric crossfade, and kept `BarGroup` blur regions synchronized during pill morphs.
+- **Current branch (`fix/glass-loop-multimonitor-blur-and-lint-debt`)**: Deferred `GlassMaterial`
+  nest/host walks until `Component.onCompleted` (eliminates live `LiquidButton.targetFill` binding
+  loops), added Niri focused-output `activePanelScreen` targeting (`NiriModel.resolveScreen`),
+  moved `SurfaceBlurRegion`/`JellyGeometry.js` onto a flat zero-allocation quantized blur mask
+  pipeline, and tightened `ci/qml_lint_baseline.json` from `211` down to `26` findings.
 
 ## Completed Q6 architecture
 

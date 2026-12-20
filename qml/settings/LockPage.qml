@@ -7,7 +7,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../components"
-import "../services"
 import "../theme"
 
 ColumnLayout {

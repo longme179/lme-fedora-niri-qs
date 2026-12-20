@@ -111,7 +111,7 @@ SlideLoader {
             RowLayout {
                 id: islandHeader
                 Layout.fillWidth: true; spacing: 8
-                ShellIcon { name: ActivityState.icon; width: 18; height: 18; color: ActivityState.kind === "recording" ? Theme.red : Theme.accent }
+                ShellIcon { name: ActivityState.icon; Layout.preferredWidth: 18; Layout.preferredHeight: 18; color: ActivityState.kind === "recording" ? Theme.red : Theme.accent }
                 LabelText { objectName: "activityPanelTitle"; text: "Activity Island"; Layout.fillWidth: true; elide: Text.ElideRight; font.family: Theme.headingFamily; font.pixelSize: Theme.subheadingSize; font.weight: Theme.headingWeight }
                 IconButton { objectName: "activityClose"; implicitWidth: 30; implicitHeight: 30; glyph: "×"; Accessible.name: "Close activity"; onClicked: ShellState.closePanels(); Component.onCompleted: Qt.callLater(() => forceActiveFocus()) }
             }

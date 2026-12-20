@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../services"
@@ -56,10 +57,11 @@ ColumnLayout {
                         elide: Text.ElideRight
                     }
                     ExpressiveSwitch {
+                        id: flagSwitch
                         checked: root.eqData && root.eqData[flagCard.modelData.key] === true
                         onToggled: {
-                            const requested = checked;
-                            checked = Qt.binding(() => root.eqData && root.eqData[flagCard.modelData.key] === true);
+                            const requested = flagSwitch.checked;
+                            flagSwitch.checked = Qt.binding(() => root.eqData && root.eqData[flagCard.modelData.key] === true);
                             EqualizerState.setFlag(flagCard.modelData.key, requested);
                         }
                     }

@@ -10,10 +10,10 @@ import "../theme"
 ColumnLayout {
     id: root; objectName: "keybindPage"; spacing: 16
     property string savedPath: ""
-    readonly property var state: ShellState.keybinds || {}
+    readonly property var keybindState: ShellState.keybinds || {}
     property string query: ""
     readonly property var matches: {
-        const list = state.bindings || [];
+        const list = keybindState.bindings || [];
         const q = query.trim().toLowerCase();
         if (!q) return list;
         const words = q.split(/\s+/);
@@ -38,8 +38,8 @@ ColumnLayout {
             LiquidButton { id: savePath; text: "Use path"; enabled: ShellState.backendReady; onClicked: ShellState.run("setting", {key: "niriConfigPath", value: configPath.text.trim()}) }
             IconButton { iconName: "refresh"; Accessible.name: "Refresh keybindings"; tooltip: "Refresh keybindings"; onClicked: root.refresh() }
         }
-        LabelText { text: root.state.path || "Connecting…"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; textFormat: Text.PlainText }
-        Repeater { model: root.state.errors || []; delegate: LabelText { required property string modelData; text: modelData; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow } }
+        LabelText { text: root.keybindState.path || "Connecting…"; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; textFormat: Text.PlainText }
+        Repeater { model: root.keybindState.errors || []; delegate: LabelText { required property string modelData; text: modelData; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow } }
     }
     ExpressiveField { objectName: "keybindSearch"; Layout.fillWidth: true; placeholderText: "Search shortcut or action"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
     LabelText { text: root.matches.length+" shortcuts"; font.weight: Font.Bold; color: Theme.muted }

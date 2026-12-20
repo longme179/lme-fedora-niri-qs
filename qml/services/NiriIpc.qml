@@ -17,6 +17,7 @@
 // Socket (the backend's fresh-connection protocol, literally) and retires it with a
 // deferred destroy so the teardown finishes undisturbed.
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -48,7 +49,7 @@ QtObject {
 
     property Timer watchdog: Timer {
         interval: 3000
-        onTriggered: if (client) root.failed(client, "timed out")
+        onTriggered: if (root.client) root.failed(root.client, "timed out")
     }
 
     // The action round-trip: done(ok, errorMessage) — error strings frozen by tests.

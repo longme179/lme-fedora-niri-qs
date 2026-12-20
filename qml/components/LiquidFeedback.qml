@@ -2,6 +2,7 @@
 // Press/hold/release sequencing adapted from Caelestia StateLayer.qml (GPL-3.0).
 // Pointer-origin clip shader adapted from DCommon DRipple (MIT, Avenge Media 2025-2026).
 // See THIRD_PARTY.md for revisions and the compatible upstream license notices.
+pragma ComponentBehavior: Bound
 import QtQuick
 import "../theme"
 

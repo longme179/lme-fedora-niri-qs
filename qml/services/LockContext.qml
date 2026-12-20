@@ -169,11 +169,11 @@ QtObject {
 
         // A completion replaces the state; Error and MaxTries are failures too.
         onCompleted: result => {
-            pamTimeoutTimer.stop();
+            root.pamTimeoutTimer.stop();
             if (result == PamResult.Success) {
                 root.unlockInProgress = false;
                 root.unlocked(root.targetAction);
-                stopFingerPam();
+                root.stopFingerPam();
             } else {
                 root.clearText();
                 root.unlockInProgress = false;
@@ -191,13 +191,13 @@ QtObject {
 
         onCompleted: result => {
             if (result == PamResult.Success) {
-                fingerprintRetryTimer.stop();
+                root.fingerprintRetryTimer.stop();
                 root.unlocked(root.targetAction);
             } else if (root.locked && root.fingerprintsConfigured) {
                 // Failed scans, PAM errors and max-tries completions are recoverable
                 // while the lock stays active; retry through a timer so a broken
                 // device/PAM stack cannot create a tight loop (iNiR lesson).
-                fingerprintRetryTimer.restart();
+                root.fingerprintRetryTimer.restart();
             }
         }
     }

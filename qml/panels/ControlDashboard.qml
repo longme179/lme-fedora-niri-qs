@@ -188,10 +188,10 @@ Item {
         Tile {
             objectName: "batterySaverTile"
             label: "Battery saver"; iconName: "battery"; accent: Theme.green
-            readonly property var state: ShellState.batterySaver || {}
+            readonly property var saver: ShellState.batterySaver || {}
             active: ShellState.batterySaverActive
-            detail: state.busy ? "Applying changes…" : state.error ? "Needs attention · Settings" : active ? "Saving power" : "Normal settings"
-            enabled: ShellState.backendReady && !state.busy && !ShellState.pendingActions.batterySaver
+            detail: saver.busy ? "Applying changes…" : saver.error ? "Needs attention · Settings" : active ? "Saving power" : "Normal settings"
+            enabled: ShellState.backendReady && !saver.busy && !ShellState.pendingActions.batterySaver
             onClicked: ShellState.run("batterySaver", {enabled: !ShellState.batterySaverActive})
         }
     }
@@ -303,31 +303,31 @@ Item {
     Component {
         id: resourcesModule
         Rectangle {
-            implicitHeight: resources.implicitHeight + 28
+            implicitHeight: resourcesColumn.implicitHeight + 28
             radius: 20; color: Theme.cardFill
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
             ColumnLayout {
-                id: resources
+                id: resourcesColumn
                 anchors.fill: parent; anchors.margins: 14
                 RowLayout {
                     Layout.fillWidth: true
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
+                        Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "CPU" }
                         ShellText { text: root.presented ? root.numeric(root.monitorFields.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
+                        Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "RAM" }
                         ShellText { text: root.presented ? root.numeric(root.monitorFields.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredWidth: Math.max(60, (resources.width - 12) / 3)
+                        Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "Battery" }
                         ShellText { text: root.battery.available ? root.numeric(root.battery.percent, "%") + (root.battery.charging ? " +" : "") : "—"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: 17 }

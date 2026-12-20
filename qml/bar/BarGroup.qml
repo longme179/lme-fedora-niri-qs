@@ -20,6 +20,7 @@ Item {
     visible: implicitWidth > 0
     onXChanged: blurRegion.changed()
     onYChanged: blurRegion.changed()
+    onWidthChanged: blurRegion.changed()
     BarSurface { id: surface; zone: root.zone; anchors.fill: parent; visible: root.island; suppressVisual: root.suppressSurface }
     Flickable {
         id: scroller

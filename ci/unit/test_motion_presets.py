@@ -264,6 +264,40 @@ class MotionPresetsTests(unittest.TestCase):
         self.assertGreaterEqual(cap, 0.03)
         self.assertLessEqual(cap, 0.06)
 
+    def test_activity_pill_calm_motion_and_blur_tracking(self):
+        import re
+
+        act_btn_src = (REPO_ROOT / "qml/bar/ActivityButton.qml").read_text(encoding="utf-8")
+        bar_group_src = (REPO_ROOT / "qml/bar/BarGroup.qml").read_text(encoding="utf-8")
+
+        # Must not use the old 160ms fast-spatial snap on top-bar lyric width changes.
+        self.assertNotIn('role: "spatialFast"; ms: 160', act_btn_src)
+        self.assertIn("MotionValue {", act_btn_src)
+        self.assertIn("id: widthMotion", act_btn_src)
+        self.assertIn("enabled: Theme.animations && root.visible", act_btn_src)
+        self.assertIn("morphMs: Theme.springMotion ? 0 : Motion.morph", act_btn_src)
+        self.assertIn("implicitWidth: widthMotion.value", act_btn_src)
+
+        # Verify spring response stays calm (<= 0.6) and damping ratio floor prevents violent bar overshoot (>= 0.80).
+        resp_match = re.search(r"response:\s*([0-9.]+)", act_btn_src)
+        self.assertIsNotNone(resp_match, "widthMotion must declare a calm response scalar")
+        self.assertLessEqual(float(resp_match.group(1)), 0.6)
+        self.assertGreaterEqual(float(resp_match.group(1)), 0.35)
+        damp_match = re.search(r"2\s*\*\s*Math\.sqrt\([^\n]+\)\s*\*\s*([0-9.]+)", act_btn_src)
+        self.assertIsNotNone(damp_match, "widthMotion must enforce a smooth damping ratio floor")
+        self.assertGreaterEqual(float(damp_match.group(1)), 0.80)
+
+        # Dual-slot lyric crossfade must bypass 1-second counter ticks and use tabular numerals for counters.
+        self.assertIn("isCounterKind", act_btn_src)
+        self.assertIn('"tnum": 1', act_btn_src)
+        self.assertIn('MotionAnimation { role: "effects"', act_btn_src)
+        # Slot text must not keep a live binding to ActivityState.title (which would break outgoing crossfade).
+        self.assertNotIn("property string slot0Text: ActivityState.title", act_btn_src)
+        self.assertIn("Component.onCompleted:", act_btn_src)
+
+        # BarGroup must refresh Niri blur region on width resize (e.g. left-zone pill growth where x stays 0).
+        self.assertIn("onWidthChanged: blurRegion.changed()", bar_group_src)
+
 
 if __name__ == "__main__":
     unittest.main()

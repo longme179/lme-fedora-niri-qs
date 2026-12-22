@@ -1,10 +1,9 @@
 // Role: AudioState.qml (audio layer, fan-in 2) — native default sink/source state and the
 // audio/backlight control writes (QML-first plan Q1/Q3).
 // REL: Quickshell.Services.Pipewire::Pipewire – defaultAudioSink/defaultAudioSource;
-// PwNode.audio.muted/.volume (setAverageVolume writes the same scale wpctl prints — the Q1
-// A/B window validated the read side). Quickshell.Io::Process – brightnessctl with the
-// backend argv: quickshell 0.3.2 has no backlight service, so the write is a CLI call and
-// the read stays backend-fed (DEPRECATED(Q2->Q6) transitional key).
+// PwNode.audio.muted/.volume (setAverageVolume writes the same scale wpctl prints).
+// Quickshell.Io::Process – brightnessctl: quickshell 0.3.2 has no backlight service, so
+// writes use brightnessctl while reads come from PlatformState.probeSystem().
 // INVARIANT: section shapes and control writes (volume/mute bounds and wpctl --limit 1.0
 // clamp) are frozen by tests/test_native_state.py and tests/test_native_controls.py.
 // Demo fixtures live in DemoSnapshot.js; this singleton is pure native state + writes.

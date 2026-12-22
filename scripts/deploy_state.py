@@ -99,12 +99,19 @@ class Transaction:
         folder = Path(folder)
         manifest = json.loads((folder/'manifest.json').read_text())
         if manifest.get('version') != 1: raise ValueError('Unsupported deployment journal')
-        # Check all targets before restoring any: preserve later user edits as a unit.
+        # Check all targets and backups before restoring any: preserve later user edits as a unit.
         for item in manifest['entries']:
-            current = fingerprint(Path(item['path']))
+            path, before = Path(item['path']), item['before']
+            current = fingerprint(path)
             displaced = folder/(item['backup']+'.displaced')
-            if current not in (item['before'], item['after']) and not (current == ['absent'] and displaced.exists()):
+            if current not in (before, item['after']) and not (current == ['absent'] and displaced.exists()):
                 raise ValueError(f"File changed since deployment; rollback refused: {item['path']}")
+            if current != before and before[0] in ('file', 'directory'):
+                backup = folder/item['backup']
+                if before[0] == 'file' and (backup.is_symlink() or not backup.is_file()):
+                    raise ValueError(f"Deployment backup missing; rollback refused: {item['path']}")
+                if before[0] == 'directory' and (backup.is_symlink() or not backup.is_dir()):
+                    raise ValueError(f"Deployment backup missing; rollback refused: {item['path']}")
         for item in reversed(manifest['entries']):
             path, before = Path(item['path']), item['before']
             if fingerprint(path) == before: continue

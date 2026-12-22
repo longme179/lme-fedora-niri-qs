@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: LyricsState.qml (lyrics layer, fan-in 1) — Q5 native lyric lookup.
-// REL: scripts/lyrics.py::lookup – DEPRECATED(Q5->Q6); the chain (embedded → local LRC sidecar
-// → metadata check → disk cache → offline check → LRCLIB) and the result shapes are frozen by
-// tests/test_native_weather_lyrics.py.
+// REL: scripts/lyrics.py (cache-store helper); the chain (embedded → local LRC sidecar
+// → metadata check → disk cache → offline check → LRCLIB) and the result shapes stay stable.
 // INVARIANT: fixture modes never spawn the store helper or the network; the worker protocol
 // (LyricsSession's Process) is retired with this port.
 // GOTCHA: the cache key is the LyricsModel.cacheSlug filename with a storedAt timestamp inside

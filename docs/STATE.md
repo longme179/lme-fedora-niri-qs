@@ -1,4 +1,4 @@
-# Agent state (2026-12-20)
+# Agent state (2026-12-22)
 
 Read this file first; use [INDEX.md](INDEX.md) for docs, [ARCHITECTURE.md](ARCHITECTURE.md) for
 contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do not read
@@ -56,11 +56,17 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   expanded `ci/check_mutations.py` to `37/37` killed.
 - **PR #254**: Smoothed top-bar Activity Island lyric resize (`MotionValue` spring), added
   dual-slot lyric crossfade, and kept `BarGroup` blur regions synchronized during pill morphs.
-- **Current branch (`fix/glass-loop-multimonitor-blur-and-lint-debt`)**: Deferred `GlassMaterial`
-  nest/host walks until `Component.onCompleted` (eliminates live `LiquidButton.targetFill` binding
-  loops), added Niri focused-output `activePanelScreen` targeting (`NiriModel.resolveScreen`),
-  moved `SurfaceBlurRegion`/`JellyGeometry.js` onto a flat zero-allocation quantized blur mask
-  pipeline, and tightened `ci/qml_lint_baseline.json` from `211` down to `26` findings.
+- **PR #255 (`d6ba050`)**: Deferred `GlassMaterial` nest/host walks until `Component.onCompleted`
+  (eliminated live `LiquidButton.targetFill` binding loops), added Niri focused-output
+  `activePanelScreen` targeting (`NiriModel.resolveScreen`), moved `SurfaceBlurRegion`/
+  `JellyGeometry.js` onto a flat zero-allocation quantized blur mask pipeline, and tightened
+  `ci/qml_lint_baseline.json` from `211` down to `26` findings.
+- **Current branch (`feat/core-hardening-single-clipboard-and-docs`)**: Fixed 5 verified edge-case
+  bugs in untested core Python scripts (`display_control.py`, `charge_control.py`,
+  `deploy_state.py`, `sink_files.py`, `shell_update.py`), added real-boundary tests + 6 new
+  mutants (`43/43` killed), consolidated dual `clipboard_watch.py` processes into one
+  `--kind both` supervisor, archived superseded `AUDIT.md`/`OPTIMIZATION_PLAN.md`, and synced
+  `WORKSPACE_MAP.md` + obsolete Q6 comments.
 
 ## Completed Q6 architecture
 

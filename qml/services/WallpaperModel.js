@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: WallpaperModel.js (wallpaper layer, fan-in 1) — pure contracts for the Q5 native wallpaper.
-// REL: scripts/wallpaper.py (TRANSITIONS/output_name/query_outputs/query_images/image_arguments/
-// Wallpapers.due/_advance) – DEPRECATED(Q5->Q6); every message and the deadline semantics are
-// frozen by tests/test_native_wallpaper.py.
+// REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); deadline semantics stay synced.
 // INVARIANT: the plan() machine is a pure port of Wallpapers.due() — same bookkeeping order
 // (connected/applied, signature reset, paused/remaining, then restore before advance).
 // GOTCHA: file-existence prefilters become apply-failure-driven in the native port (quickshell

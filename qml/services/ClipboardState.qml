@@ -90,23 +90,18 @@ QtObject {
         });
     }
 
-    // ---- the capture watchers ----------------------------------------------------------
-    property bool stoppingText: false
-    property bool stoppingImage: false
+    // ---- the capture watcher (single supervisor for text + optional image) -------------
+    property bool stoppingWatcher: false
+    property string activeWatcherKind: ""
     property var pendingUndoBatches: []
     function watcherCommand(kind) {
         return ["python3", Quickshell.shellPath("scripts/clipboard_watch.py"),
                 "--parent", String(Quickshell.processId), "--kind", kind, "--directory", directory];
     }
-    property Process textWatcher: Process {
+    property Process watcher: Process {
         stdinEnabled: false
         stdout: SplitParser { onRead: line => root.noteWatcherOutput(line) }
-        onExited: (code, status) => root.watcherDied("text", root.stoppingText)
-    }
-    property Process imageWatcher: Process {
-        stdinEnabled: false
-        stdout: SplitParser { onRead: line => root.noteWatcherOutput(line) }
-        onExited: (code, status) => root.watcherDied("image", root.stoppingImage)
+        onExited: (code, status) => root.watcherDied(root.stoppingWatcher)
     }
     property bool captureDirty: false
     function noteWatcherOutput(line) {
@@ -127,23 +122,30 @@ QtObject {
         if (ShellState.preferences.clipboardEnabled === false || state.paused === true) return [];
         return ShellState.preferences.clipboardImages === false ? ["text"] : ["text", "image"];
     }
-    function syncWatchers() {
+    function wantedWatcherKind() {
         const wanted = wantedKinds();
-        const wantText = wanted.includes("text"), wantImage = wanted.includes("image");
-        if (wantText && !textWatcher.running) { stoppingText = false; textWatcher.command = watcherCommand("text"); textWatcher.running = true; }
-        if (!wantText && textWatcher.running) { stoppingText = true; textWatcher.running = false; }
-        if (wantImage && !imageWatcher.running) { stoppingImage = false; imageWatcher.command = watcherCommand("image"); imageWatcher.running = true; }
-        if (!wantImage && imageWatcher.running) { stoppingImage = true; imageWatcher.running = false; }
-        const capturing = (wantText || wantImage)
-            && (!wantText || (textWatcher.running && !stoppingText))
-            && (!wantImage || (imageWatcher.running && !stoppingImage));
+        if (!wanted.length) return "";
+        return wanted.includes("text") && wanted.includes("image") ? "both" : wanted[0];
+    }
+    function syncWatchers() {
+        const targetKind = wantedWatcherKind();
+        if (watcher.running && targetKind !== activeWatcherKind) {
+            stoppingWatcher = true;
+            watcher.running = false;
+        } else if (targetKind && !watcher.running) {
+            stoppingWatcher = false;
+            activeWatcherKind = targetKind;
+            watcher.command = watcherCommand(targetKind);
+            watcher.running = true;
+        }
+        const capturing = !!targetKind && watcher.running && !stoppingWatcher && activeWatcherKind === targetKind;
         if (state.capturing !== capturing) state = Object.assign({}, state, {capturing: capturing});
     }
-    function watcherDied(kind, stopping) {
-        if (kind === "text") stoppingText = false;
-        else if (kind === "image") stoppingImage = false;
+    function watcherDied(stopping) {
+        stoppingWatcher = false;
+        activeWatcherKind = "";
         if (stopping) {
-            if (started && !ShellState.demo && !ShellState.settingsApp && wantedKinds().includes(kind)) {
+            if (started && !ShellState.demo && !ShellState.settingsApp && wantedWatcherKind()) {
                 Qt.callLater(root.syncWatchers);
             }
             return;

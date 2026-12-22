@@ -246,7 +246,8 @@ class TestStateMachinesPerfVisualsAndCI(unittest.TestCase):
 
     def test_stm03_04_05_06_07_state_machine_guards(self):
         cb = (REPO_ROOT / "qml/services/ClipboardState.qml").read_text(encoding="utf-8")
-        self.assertIn('if (kind === "text") stoppingText = false;', cb)
+        self.assertIn("stoppingWatcher = false;", cb)
+        self.assertIn('activeWatcherKind = "";', cb)
         self.assertIn("Qt.callLater(root.syncWatchers)", cb)
 
         plat = (REPO_ROOT / "qml/services/PlatformState.qml").read_text(encoding="utf-8")

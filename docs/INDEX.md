@@ -33,9 +33,8 @@
 - [VALIDATION.md](VALIDATION.md) — Development checks, gates, and hardware verification history.
 - [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) — Release gating, PSS inventory, and ownership checks.
 - [RESOURCE_LIMITS.md](RESOURCE_LIMITS.md) — Memory/PSS monitoring and resource lifecycle notes.
-- [AUDIT.md](AUDIT.md) — Active defect audit tracker.
 - [ROADMAP.md](ROADMAP.md) — Project feature roadmap and acceptance status.
-- [DESKTOP_UPGRADES.md](DESKTOP_UPGRADES.md) · [EQUALIZER_UI_PATTERNS.md](EQUALIZER_UI_PATTERNS.md) · [INIR_PORT.md](INIR_PORT.md) · [LAPTOP_MEMORY_WORKLOAD.md](LAPTOP_MEMORY_WORKLOAD.md) · [M4C3_NOTIFICATIONS.md](M4C3_NOTIFICATIONS.md) · [OPTIMIZATION_PLAN.md](OPTIMIZATION_PLAN.md) — Supporting feature notes and active sub-plans.
+- [DESKTOP_UPGRADES.md](DESKTOP_UPGRADES.md) · [EQUALIZER_UI_PATTERNS.md](EQUALIZER_UI_PATTERNS.md) · [INIR_PORT.md](INIR_PORT.md) · [LAPTOP_MEMORY_WORKLOAD.md](LAPTOP_MEMORY_WORKLOAD.md) · [M4C3_NOTIFICATIONS.md](M4C3_NOTIFICATIONS.md) — Supporting feature notes and active sub-plans.
 
 ## Archive Policy
 - `docs/archive/` holds historical plans (`docs/archive/plans/`), superseded reviews/audits (`docs/archive/reviews/`), and older evidence.

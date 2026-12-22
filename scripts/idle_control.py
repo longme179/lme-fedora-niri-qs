@@ -1,12 +1,8 @@
-"""Own one swayidle child; the native lock owns locking, swaylock is the fallback.
+"""Session-infrastructure helper for swayidle, locking, prepare-sleep/resume, and PDEATHSIG wrapping.
 Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: idle; Phase 3 graph).
-Q4 split: IdleControl (the swayidle ownership/sync) is DEPRECATED(Q4->Q6) — the native
-IdleState.qml serves it — but this file STAYS as the session-infrastructure helper:
-the lock/prepare-sleep/resume subcommands (swayidle invokes them; flock + ready-fd +
-/proc birth checks + the IPC status polling are outside quickshell 0.3.2's API surface,
-the same infra-helper pattern as the pkexec charge helper), the PDEATHSIG client
-wrapper for both swayidle and wlsunset, and the probe subcommand the native services
-use for availability discovery.
+Native IdleState.qml owns live swayidle lifecycle; this helper provides the lock/prepare-sleep/resume
+subcommands (flock + ready-fd + /proc birth checks + IPC status polling), the PDEATHSIG wrapper
+for swayidle/wlsunset, and availability probes.
 
 Phase 2 (idle rewiring, iNiR Idle.qml v3.1.0 semantics): the shell's native lock
 (LockState.qml, the `lock` IPC target) is the primary locker; secure_lock()'s swaylock
@@ -77,7 +73,7 @@ def idle_command(profile, lock_before_sleep, runner):
 
 
 class IdleControl:
-    """DEPRECATED(Q4->Q6): native IdleState.qml owns the swayidle child; A/B window."""
+    """Legacy Python swayidle wrapper kept for helper/compatibility callers; native IdleState.qml owns live sessions."""
 
     def __init__(self, runner):
         self.runner, self.child, self.log = runner, None, None

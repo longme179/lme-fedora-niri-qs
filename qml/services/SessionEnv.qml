@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: SessionEnv.qml (shared layer) — per-process session environment flags.
 pragma Singleton
 import QtQuick
 import Quickshell

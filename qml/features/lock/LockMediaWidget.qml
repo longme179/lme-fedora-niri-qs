@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockMediaWidget.qml (lock layer, fan-in 1 — LockSurface's media card).
 // Ported from iNiR's LockMediaWidget.qml @ edca6cc (GPL-3.0; design reference
 // re-read at 2836543), Material path only — the owner's L3 decision after the
 // walkthrough: the card leaves liquid glass for a Material scheme adapted to

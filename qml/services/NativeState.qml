@@ -1,4 +1,3 @@
-// Role: NativeState.qml (shared layer, fan-in 1) — Q1/Q2 native-section composition for the merged system.
 // REL: AudioState/PowerState/BluetoothState/NetworkState – Q1 native sections; MonitorState – Q2 file-sourced
 // system fields; LauncherState – Q2 apps/usage; NativeCache.js – reference-stable caching.
 // INVARIANT: fixture modes (demo/preview, standalone Settings) pass the demo snapshot through unchanged;

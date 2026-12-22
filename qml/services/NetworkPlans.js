@@ -1,5 +1,3 @@
-// Role: NetworkPlans.js (wifi layer) — fresh profile/device selection, explicit hotspot
-// confirmation and the change-flow argv plan; no I/O (Q3 inventory families).
 // REL: qml/services/NetworkInventoryState.qml – the
 // pure contracts this ports (same validation order, same error strings, the sha256 plan token
 // over Python's exact json.dumps formatting); qml/services/NetworkModel.js – the uuid/path/

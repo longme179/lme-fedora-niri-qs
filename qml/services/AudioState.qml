@@ -1,5 +1,3 @@
-// Role: AudioState.qml (audio layer, fan-in 2) — native default sink/source state and the
-// audio/backlight control writes (QML-first plan Q1/Q3).
 // REL: Quickshell.Services.Pipewire::Pipewire – defaultAudioSink/defaultAudioSource;
 // PwNode.audio.muted/.volume (setAverageVolume writes the same scale wpctl prints).
 // Quickshell.Io::Process – brightnessctl: quickshell 0.3.2 has no backlight service, so
@@ -40,7 +38,6 @@ QtObject {
         return {available: true, volume: Math.round(node.audio.volume * 100), muted: node.audio.muted};
     }
 
-    // ---- Q3 write path: the router's audio leg. ----
 
     readonly property var handledActions: ["volume", "mute", "micVolume", "micMute", "brightness"]
     function handles(action) { return handledActions.includes(action); }

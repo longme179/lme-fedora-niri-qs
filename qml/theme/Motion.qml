@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: Motion.qml (theme layer, shared singleton) — the motion factory:
-// duration tokens that collapse when the shell's animations gate is off and
-// scale with the user's motionSpeed, plus the shared curve set and the
-// role→curve/duration mapping animation components are born from.
 // REL: Theme.qml (animations gate, motionSpeed, spatial/effects curves ported
 // from DMS Anims.qml, MIT); iNiR modules/common/pill/PillMotion.qml @ edca6cc
 // (GNU GPL version 3) for the pill token set — independent rewrite, see

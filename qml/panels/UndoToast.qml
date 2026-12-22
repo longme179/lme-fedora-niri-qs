@@ -1,5 +1,3 @@
-// Role: UndoToast.qml (shared layer) — the bottom-center toast window hosting UndoCard
-// while an undo offer is pending. One offer at a time (a newer act settles the last).
 // REL: qml/services/UndoState.qml; qml/components/UndoCard.qml. Mounted by shell.qml.
 pragma ComponentBehavior: Bound
 import QtQuick

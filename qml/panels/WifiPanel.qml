@@ -1,5 +1,3 @@
-// Role: WifiPanel.qml (wifi layer, fan-in 5).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts

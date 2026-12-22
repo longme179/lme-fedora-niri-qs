@@ -217,7 +217,6 @@ Singleton {
         }
     }
 
-    // ---- Q5 leg 3b: the native action surface -----------------------------------------
     // Staging semantics and preset persistence for the equalizer.
     // (pending/committed views, push's commit_bands rule, the revert view) and the messages
     // are frozen by tests/test_native_equalizer.py. The eq_state document reads through a
@@ -254,7 +253,6 @@ Singleton {
         }
     }
 
-    // ---- the daemon transport (delegated to CommandRunner) ----------------------------
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
         const name = (argv && argv.length) ? String(argv[0]) : "serpantinum-audio";

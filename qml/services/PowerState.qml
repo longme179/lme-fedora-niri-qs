@@ -1,4 +1,3 @@
-// Role: PowerState.qml (power layer, fan-in 2) — native battery/AC, power profiles, UPower peripherals (plan Q1).
 // REL: Quickshell.Services.UPower::UPower – displayDevice/onBattery/devices; PowerProfiles – profile/hasPerformanceProfile.
 // INVARIANT: section shapes are frozen by tests/test_native_state.py.
 // and scripts/peripheral_battery.py::kernel_batteries (tests/test_native_state.py freezes them).
@@ -80,7 +79,6 @@ QtObject {
     function round1(value) { return Math.round(value * 10) / 10; }
     function round2(value) { return Math.round(value * 100) / 100; }
 
-    // ---- Q3 write path: the router's charge leg. The sysfs charge state comes from PlatformState,
     // so admission reads the merged section through the router's context; the write
     // goes through the privileged pkexec helper. ----
 

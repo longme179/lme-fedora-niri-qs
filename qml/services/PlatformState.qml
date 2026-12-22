@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: PlatformState.qml (Q6 leg 2b) — one-shot owner for platform probe, displays, battery saver, and glass blur.
 // REL: scripts/platform_ops.py (--op <op> --payload <json>);
 //      qml/services/ShellState.qml (routes platform/display/saver/glassBlur actions here).
 // INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.

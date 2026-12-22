@@ -1,5 +1,3 @@
-// Role: PeripheralIdentity.js (shared layer, fan-in 2) — QML port of scripts/peripheral_values.py.
-// Shared component/helper; keep API stable for wide QML reuse.
 // INVARIANT: identity/kind/percentage mirror the Python helpers exactly (tests freeze the section shapes).
 .pragma library
 

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockSurface.qml (lock layer, fan-in 1 — instantiated per screen inside
-// LockState's WlSessionLockSurface).
 // Ported from the interaction half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0):
 // the clock→login view machine (Theme-curve transitions + the login smoke overlay),
 // any-key capture into the password field, Esc semantics, Ctrl+Enter (unlock + keep
@@ -54,7 +52,6 @@ MouseArea {
 
     LockWallpaper { anchors.fill: parent }
 
-    // ---- clock view (status row / weather / hint live in LockClockView) -------
     Item {
         id: clockView
         anchors.fill: parent
@@ -74,7 +71,6 @@ MouseArea {
         LockClockView { anchors.fill: parent }
     }
 
-    // ---- media card (lazy-loaded only while media is active; avoids FBOs/quantizer when idle) ----
     Loader {
         id: mediaWidget
         anchors.horizontalCenter: parent.horizontalCenter
@@ -105,7 +101,6 @@ MouseArea {
         }
     }
 
-    // ---- login view ----------------------------------------------------------
     LockLoginView {
         id: loginView
         anchors.centerIn: parent
@@ -124,7 +119,6 @@ MouseArea {
         }
     }
 
-    // ---- capture policy notice (owner L3 finding; details in the component) ---
     LockCaptureNotice {
         id: captureNoticeItem
         context: root.context
@@ -133,7 +127,6 @@ MouseArea {
         anchors.bottomMargin: 64
     }
 
-    // ---- input handling (iNiR semantics) -------------------------------------
     Keys.onPressed: event => {
         root.context.resetClearTimer();
 
@@ -210,7 +203,6 @@ MouseArea {
         }
     }
 
-    // ---- unlock success overlay (fades in while the lock recedes) --------------
     Rectangle {
         id: unlockOverlay
         anchors.fill: parent

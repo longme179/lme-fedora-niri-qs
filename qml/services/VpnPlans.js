@@ -1,5 +1,3 @@
-// Role: VpnPlans.js (vpn layer) — pure argv and privileged helper command builders for NetworkManager,
-// Tailscale, and the lme-shell-vpn privileged helper.
 .pragma library
 .import "VpnModel.js" as VpnModel
 

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: PanelStage.qml (host layer) — the retained overlay-panel stack and legacy panel map.
 // REL: shell.qml – panelLoader content; qml/components/PageHost.qml – retention/LRU.
 pragma ComponentBehavior: Bound
 import QtQuick

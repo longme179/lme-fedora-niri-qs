@@ -1,6 +1,3 @@
-// Role: BluetoothState.qml (bluetooth layer, fan-in 3) — pairing agent host + native adapter/device state
-// and device/radio writes.
-// Shared component/helper; keep API stable for wide QML reuse.
 // REL: Quickshell.Bluetooth::Bluetooth – defaultAdapter/adapters/devices; BluetoothAdapter.enabled/.dbusPath;
 // BluetoothDevice.paired/.connected/.battery. INVARIANT: sectionFor() shape is frozen by
 // tests/test_native_state.py; rfkill soft/hard-block flags come from PlatformState.
@@ -103,7 +100,6 @@ Singleton {
         }
     }
 
-    // ---- Q3 write path: the router's bluetooth leg (bluetoothToggle/bluetoothDevice).
     // Pairing stays with the agent above. INVARIANT: the user-facing strings are frozen by
     // tests/test_native_controls.py. ----
 

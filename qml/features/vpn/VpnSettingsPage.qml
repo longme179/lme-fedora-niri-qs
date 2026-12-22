@@ -1,4 +1,3 @@
-// Role: VpnSettingsPage.qml (vpn layer) — full VPN, split-tunneling, Tailscale, and kernel controls settings page.
 pragma ComponentBehavior: Bound
 
 import QtQuick

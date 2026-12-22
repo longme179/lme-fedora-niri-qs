@@ -1,5 +1,3 @@
-// Role: KeybindsState.qml (shared layer) — native niri keybinding viewer (Q4 session
-// families).
 // REL: qml/services/KeybindsModel.js – the action
 // this ports: the preference path (niriConfigPath), then NIRI_CONFIG, then
 // XDG_CONFIG_HOME/niri/config.kdl; the traversal itself runs in KeybindsModel.js over a

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: MorphShape.qml (shared layer, fan-in 3) — GPU SDF morphing for circle/square/flower.
-// Shared component/helper; keep API stable for wide QML reuse.
 // REL: qml/components/shaders/morph-shape.frag(.qsb) – 2D SDF shader; falls back to plain
 //      Rectangle when resting as a circle or running under software rendering.
 pragma ComponentBehavior: Bound

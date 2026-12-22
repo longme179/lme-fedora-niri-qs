@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Decode-size policy adapted from iNiR Hub families/iris/components/IrisImage.qml
 // (MIT © 2026 snowarch and the iNiR Hub contributors); modified for LME conventions.
-// Role: SmartImage.qml (shared layer, fan-in 3).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell

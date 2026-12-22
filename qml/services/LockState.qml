@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockState.qml (lock family, Phase 1 mechanism; owner: the lock IPC surface).
 // Ported from snowarch/iNiR v3.1.0 modules/shared/lock/Lock.qml @ edca6cc (GPL-3.0,
 // THIRD_PARTY.md): the gated state machine with a 150ms activate debounce, the v2
 // recovery file (a lock survives shell restarts inside one compositor session),
@@ -87,7 +86,6 @@ QtObject {
         Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/idle_control.py"), "lock"]);
     }
 
-    // ---- shared context + unlock flow ---------------------------------------
     property LockContext lockContext: LockContext {
         locked: root.screenLocked
         onUnlocked: targetAction => root.handleUnlocked(targetAction)
@@ -156,13 +154,11 @@ QtObject {
             });
     }
 
-    // ---- the 150ms activate debounce ------------------------------------------
     property Timer activateDelay: Timer {
         interval: 150
         onTriggered: root.screenLocked = true
     }
 
-    // ---- focus settle burst (niri can drop lock-surface focus right after lock/resume) ---
     // Bounded 5-tick burst avoids waking the CPU while locked overnight.
     property int focusBurstRemaining: 0
     function startFocusBurst(): void {
@@ -188,7 +184,6 @@ QtObject {
         }
     }
 
-    // ---- logind PrepareForSleep(false) resume recovery (independent of swayidle) ---
     property bool sleepMonitorAvailable: true
     function handleSystemResume(): void {
         if (!enabled || !screenLocked)
@@ -216,7 +211,6 @@ QtObject {
         }
     }
 
-    // ---- recovery across shell restarts --------------------------------------
     readonly property string sessionSocket: SessionEnv.niriSocket
     readonly property string recoveryPath: {
         const runtime = Quickshell.env("XDG_RUNTIME_DIR");
@@ -276,7 +270,6 @@ QtObject {
         }
     }
 
-    // ---- native router (PowerMenu "lock"; the backend stays the A/B fallback) --
     property CommandRunner fallbackLockTool: CommandRunner { }
     readonly property var handledActions: ["lock"]
     function handles(action) { return handledActions.includes(action); }

@@ -1,4 +1,3 @@
-// Role: NiriModel.js (shared layer) — niri workspace/window state machine (Q4 session families).
 // REL: niri IPC event cache – the IGNORED set, the
 // bounded 8 MiB buffer, one-key event objects, and every handler's validation rules (an
 // unknown/malformed/out-of-order event invalidates the cache instead of corrupting it).

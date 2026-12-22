@@ -1,4 +1,3 @@
-// Role: NetworkState.qml (network layer, fan-in 2) — native network summary, Wi-Fi lists and actions (plan Q1/Q3).
 // REL: Quickshell.Networking::Networking – devices/wifiEnabled/backend; NetworkDevice.disconnect;
 // WifiNetwork.signalStrength/.security/.nmSettings/.connect/.connectWithPsk; NMSettings.uuid/.id/.forget.
 // INVARIANT: section shape is frozen by tests/test_native_state.py (both summary and Wi-Fi
@@ -164,7 +163,6 @@ QtObject {
         return "WPA/WPA2 passwords need 8–63 bytes or 64 hexadecimal digits.";
     }
 
-    // ---- Q3 write path: the router's Wi-Fi leg (ShellState.run dispatches; done(ok, message)
     // resolves the pending slot exactly like a backend result would). ----
 
     readonly property var handledActions: ["wifiScan", "wifiConnect", "wifiSaved", "wifiDisconnect", "wifiForget", "wifiToggle"]

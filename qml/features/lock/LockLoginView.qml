@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockLoginView.qml (lock layer, fan-in 1 — LockSurface's login view).
 // Ported from the login half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0): the
 // password card (shake on failure), the authenticating indicator, and the power
 // buttons. Poweroff/Reboot arm a targetAction and ride the password attempt
@@ -38,7 +37,6 @@ ColumnLayout {
         passwordField.forceActiveFocus();
     }
 
-    // ---- password card ------------------------------------------------------
     Rectangle {
         id: passwordCard
         property real shakeOffset: 0
@@ -168,7 +166,6 @@ ColumnLayout {
         font.pixelSize: 11
     }
 
-    // ---- power buttons ------------------------------------------------------
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: 10

@@ -1,5 +1,3 @@
-// Role: NetworkInventoryState.qml (wifi layer, fan-in 1) — native saved connections, device
-// inventory and the connect/disconnect/hotspot flows (QML-first plan Q3 final leg).
 // REL: qml/services/NetworkModel.js – the
 // worker contracts this ports (read/inspect/change/cancel cadence, deadlines, message
 // strings, the operation projection and lastRequest hint); qml/services/NetworkModel.js +
@@ -51,7 +49,6 @@ QtObject {
         }, error => failed(error, null, done));
     }
 
-    // ---- Read: identity, radio, devices, listing, details ----
 
     function command(deadline, argv, mutation, ok, fail) {
         const remaining = deadline - Date.now();

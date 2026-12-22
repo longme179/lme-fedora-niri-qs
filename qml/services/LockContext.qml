@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockContext.qml (lock layer, fan-in 2 — LockState owns the one instance).
 // Ported from snowarch/iNiR v3.1.0 modules/shared/lock/LockContext.qml @ edca6cc
 // (GPL-3.0; see THIRD_PARTY.md): the state shared by every lock surface plus the two
 // PAM conversations (password via the system `login` stack; fingerprints via the

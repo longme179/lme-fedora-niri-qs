@@ -254,7 +254,6 @@ class History:
             self.changed()
         return batch
 
-    # ---- the undo-first seam: park rows in trash under one batch, take them back or finish --
     def _new_batch(self) -> int:
         batch = self.db.execute("SELECT value FROM meta WHERE key='trash_batch'").fetchone()[0] + 1
         self.db.execute("UPDATE meta SET value=? WHERE key='trash_batch'", (batch,))

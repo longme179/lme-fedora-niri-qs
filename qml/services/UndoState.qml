@@ -1,5 +1,3 @@
-// Role: UndoState.qml (shared layer) — the undo-first registry: the act happens now,
-// the way back is offered once and expires; a newer act settles the previous one.
 // Consumers: ClipboardState (delete/clear), LaunchpadEditor (entry delete) and the
 // settings reset actions (ElementsPage, AppearancePage) — instead of confirm dialogs.
 // Pattern credit: an independent rewrite of snowarch/iNiR services/Undo.qml inspected

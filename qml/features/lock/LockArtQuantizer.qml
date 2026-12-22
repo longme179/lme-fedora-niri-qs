@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockArtQuantizer.qml (lock layer, fan-in 1 — LockMediaWidget's
-// dominant-colour source). The cover averaged into an 8×8 canvas — iNiR's
-// ColorQuantizer at depth 0 / rescale 1 without a C++ plugin — leaned toward
-// the theme's primary container so the art never fully owns the card.
 // The canvas lessons from #158 live here: paint on request (Immediate), park
 // the canvas where nothing shows it but the paint pass still runs, and never
 // average a paint that arrived before the cover decoded.

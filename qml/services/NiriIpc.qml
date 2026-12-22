@@ -1,5 +1,3 @@
-// Role: NiriIpc.qml (shared layer) — niri IPC request/response client (Q4 session families;
-// plan §5 Q4: "niri IPC moves to Socket").
 // REL: niri IPC socket protocol — a fresh
 // connection per request, {"Action": ...} + newline with compact JSON, one reply line capped
 // at 1 MiB, the 3 s timeout surfacing as the TimeoutError string, and the error strings.

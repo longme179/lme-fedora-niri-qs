@@ -1,4 +1,3 @@
-// Role: LockPage.qml (lock layer settings, fan-in 1 — Settings' lock page).
 // Phase 3 PR2 of the native lock port: the owner decisions D2 (blur, off in
 // battery saver) and D3 (keyring auto-unlock, opt-out) plus the widget toggles.
 // The preferences themselves live in config/lock.json (catalog schema).

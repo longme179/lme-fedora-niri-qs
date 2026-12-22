@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WeatherState.qml (weather layer, fan-in 1) — Q5 native weather client; Q6 leg 1: select.
 // REL: qml/services/WeatherModel.js – native weather client; the section shape (available/
 // configured/automatic/location/loading/stale/error/search) and the scheduling constants
 // (geo 3600/120, forecast 900/120, keep-last-good) are frozen by tests/test_native_weather_lyrics.py.
@@ -125,7 +124,6 @@ QtObject {
         section = nextSection;
     }
 
-    // ---- Q5/Q6 action surface (Q6 leg 1: select writes preferences natively through StorageState) ----
     readonly property var handledActions: ["weatherSearch", "weatherDetect", "weatherRefresh", "weatherSelect"]
     function handles(action) { return handledActions.includes(action); }
 

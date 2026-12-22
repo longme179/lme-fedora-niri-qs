@@ -1,4 +1,3 @@
-// Role: VpnPanel.qml (vpn layer) — quick VPN & Tailscale control popup panel.
 pragma ComponentBehavior: Bound
 
 import QtQuick

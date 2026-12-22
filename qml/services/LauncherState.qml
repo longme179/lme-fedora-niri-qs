@@ -1,4 +1,3 @@
-// Role: LauncherState.qml (launcher layer, fan-in 3) — native app list, launch history store, app launch (plan Q2).
 // REL: Quickshell.DesktopEntries – applications/byId/execute(); Quickshell.Io.FileView – launcher.json store.
 // INVARIANT: the apps list and usage scores mirror the backend's apps/launcherUsage sections
 // (scripts/launcher_history.py; tests/test_native_files.py

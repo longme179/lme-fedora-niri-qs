@@ -1,5 +1,3 @@
-// Role: DisplayModel.js (shared layer) — the niri outputs normalizer (Q4 display/mirror
-// families; plan §5 Q4: display_control/display_actions/display_mirror/display_layout).
 // REL: scripts/display_control.py::normalized_outputs – the exact shape this ports: the
 // mode table (width/height/refresh + the "W × H · R Hz" label), the current-mode gating
 // that marks an output enabled, the logical geometry with the backend's defaults, the

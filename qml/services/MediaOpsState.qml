@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: MediaOpsState.qml (Q6 leg 2b) — one-shot owner for wallpaper, palette, and gowall ops.
 // REL: scripts/media_ops.py (--op <op> --payload <json>);
 //      qml/services/StorageState.qml (publishValues for live preferences updates);
 //      qml/services/ShellState.qml (routes media/palette/gowall actions here).

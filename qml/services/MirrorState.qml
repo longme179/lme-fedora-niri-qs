@@ -1,6 +1,3 @@
-// Role: MirrorState.qml (shared layer) — native display mirroring (Q4 display/mirror
-// families; plan §5 Q4: display_mirror/display_layout keep their plan→apply shape — the
-// mirror stays a wl-mirror window that never rewrites the niri output layout).
 // REL: wl-mirror child ownership: the wl-mirror argv
 // (fullscreen-output, fit scaling, the shell's title), the start validation over the
 // enabled output names, the stop/exit error tails from stderr, the mirroringEnabled

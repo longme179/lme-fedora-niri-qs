@@ -1,4 +1,3 @@
-// Role: ClipboardState.qml (clipboard layer) — owns clipboard history UI state and the native flows.
 // INVARIANT: watcher lifecycle stays main-shell scoped; Settings/demo must not start capture.
 // REL: scripts/clipboard.py (one-shot actions + the capture worker); scripts/clipboard_watch.py
 //      (flock + PR_SET_PDEATHSIG wl-paste supervisor — quickshell SIGKILLs its children on
@@ -55,7 +54,6 @@ QtObject {
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/clipboard.py"), "--directory", directory]
 
     property CommandRunner toolRunner: CommandRunner {}
-    // ---- capture-to-clipboard (the screenshot copier) ----------------------
     // ShellState signals a clean flameshot exit with the capture's start
     // time; the newest PNG of THAT capture goes onto the Wayland clipboard
     // so Ctrl+V and this service's wl-paste watcher both pick it up.
@@ -75,7 +73,6 @@ QtObject {
         });
     }
 
-    // ---- the capture watcher (single supervisor for text + optional image) -------------
     property bool stoppingWatcher: false
     property string activeWatcherKind: ""
     property var pendingUndoBatches: []
@@ -149,7 +146,6 @@ QtObject {
         onTriggered: root.refreshState()
     }
 
-    // ---- the capture event (the worker announces its commit on the watcher pipe) --------
     // clipboard.py --capture prints {"revision": N} after every store; wl-paste --watch
     // forwards the worker's stdout (probed live 2026-11-13), so the event rides the pipe
     // the watchers already own — no polling, no file watching (quickshell 0.3.2's file
@@ -167,7 +163,6 @@ QtObject {
         }
     }
 
-    // ---- state sync and search ---------------------------------------------------------
     function refreshState() {
         toolRunner.dispatchJson("clipboard", baseArgs.concat("--state"), 8000, 0, (ok, parsed) => {
             if (!ok || !parsed || parsed.ok !== true) {
@@ -205,7 +200,6 @@ QtObject {
         });
     }
 
-    // ---- the panel interface (unchanged surface) ---------------------------------------
     function start() {
         if (SessionEnv.liveSession) { started = true; refreshState(); }
     }
@@ -264,7 +258,6 @@ QtObject {
         });
     }
 
-    // ---- the undo batches (delete/clear park rows; restore takes them back) ------------
     function restoreBatch(batch) {
         pendingUndoBatches = pendingUndoBatches.filter(id => id !== batch);
         toolRunner.dispatchJson("clipboard", baseArgs.concat(["--restore", String(batch)]), 8000, 0, (ok, parsed) => {

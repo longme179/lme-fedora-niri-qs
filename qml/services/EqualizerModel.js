@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: EqualizerModel.js (equalizer layer, fan-in 1) — pure contracts for the Q5 native
-// equalizer: the staging math, the daemon report parsing and the set argv.
 // REL: PRESETS/normalize/state_from_daemon_line/preset_for_gains/
 // _daemon_set/saved_view – frozen by tests/test_native_equalizer.py.
 // INVARIANT: every message matches the Python source verbatim; the revert view keeps the

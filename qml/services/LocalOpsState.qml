@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LocalOpsState.qml (Q6 leg 2b) — one-shot owner for calculator, clipboard copy, notes, notifications, and launchpad.
 // REL: scripts/local_ops.py (--op <op> --payload <json>);
 //      qml/services/ShellState.qml (routes local/launchpad actions here).
 // INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.

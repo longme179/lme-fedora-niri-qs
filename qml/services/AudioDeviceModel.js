@@ -1,5 +1,3 @@
-// Role: AudioDeviceModel.js (audio layer) — bounded pactl JSON normalization, server-scoped
-// identities, request validation and change selection (Q3 inventory families).
 // Pure PipeWire routing/device-inventory contracts (ported to native QML in Q3).
 // (same bounds, same error strings, same argv plans); qml/services/AudioDeviceState.qml – the
 // I/O orchestration over these helpers; qml/services/Digest.js – the server-id hash.

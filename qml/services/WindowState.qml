@@ -1,5 +1,3 @@
-// Role: WindowState.qml (shared layer) — compositor window/workspace actions (Q4 session
-// families; plan §5 Q4 family 5).
 // REL: NiriIpc – all four live handlers (focusWindow, nativeOverview, moveWindow, workspace)
 // route directly over NiriIpc's Unix socket (avoiding `niri msg` subprocess forks). `launch`
 // routes through LauncherState; `fileOpen` routes through FileSearchState.

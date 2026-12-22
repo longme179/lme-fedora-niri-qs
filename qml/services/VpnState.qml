@@ -1,4 +1,3 @@
-// Role: VpnState.qml (vpn layer, fan-in 1) — native VPN & split-tunneling state and actions.
 // REL: qml/services/VpnModel.js – pure parsers/validators; qml/services/VpnPlans.js – argv builders;
 // qml/services/CommandRunner.qml – queued one-shot CLI runner.
 // INVARIANT: ZERO ShellState imports or references (cycleEdges: []).

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockWallpaper.qml (lock layer, fan-in 1 — LockSurface's backdrop).
 // Ported from the wallpaper half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0):
 // the current session wallpaper, blurred and dimmed behind the lock UI.
 // Phase 1 policy (plan decision D2): static image + MultiEffect blur only — the

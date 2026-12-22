@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockMechanism.qml (lock layer, fan-in 1 — instantiated by shell.qml).
 // Ported from the WlSessionLock half of iNiR's Lock.qml @ edca6cc (GPL-3.0):
 // owns the session-lock object and its per-screen surfaces, releases to the
 // idle_control fallback when the surface fails to load, and mirrors the

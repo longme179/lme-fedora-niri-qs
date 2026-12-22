@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: NativeCache.js (shared layer) — non-reactive identity caches for NativeState and NetworkState.
 // Stored in a .pragma library module rather than QML `property var` fields so reading and updating
 // the cache inside declarative bindings never registers a QML property dependency or triggers binding loops.
 .pragma library

@@ -1,5 +1,3 @@
-// Role: VpnModel.js (vpn layer) — pure, ES6/V4-safe, secret-free parsers and validators for VPN profiles,
-// split tunneling, DNS/leak detection, config file inspection, Tailscale status, and optional VPN CLIs.
 .pragma library
 
 var UUID_RE = /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;

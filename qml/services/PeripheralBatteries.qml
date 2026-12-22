@@ -1,5 +1,3 @@
-// Role: PeripheralBatteries.qml (peripherals layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma Singleton
 import QtQuick
 

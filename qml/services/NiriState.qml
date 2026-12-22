@@ -1,5 +1,3 @@
-// Role: NiriState.qml (shared layer) — native niri workspaces/windows section (Q4 session
-// families; plan §5 Q4: "niri IPC moves to Socket").
 // REL: niri IPC event stream – the event
 // loop – the lifecycle this ports: subscribe once with the bare "EventStream" request, skip
 // the {"Ok":...} ack, then feed every line to NiriModel; a dropped or erroring stream backs

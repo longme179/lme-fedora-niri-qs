@@ -1,4 +1,3 @@
-// Role: StorageState.qml (Q6 leg 1) — the shell's single-writer preferences surface.
 // REL: scripts/prefs_store.py::Preferences (the standalone locked, validated one-shot store);
 //      qml/services/WeatherState.qml (native consumer: weatherSelect);
 //      qml/services/ShellState.qml (native "setting" routing + preferences projection);

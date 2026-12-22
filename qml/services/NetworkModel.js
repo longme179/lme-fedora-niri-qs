@@ -1,5 +1,3 @@
-// Role: NetworkModel.js (wifi layer) — bounded, secret-free nmcli normalization and the shared
-// error mapping (Q3 inventory families).
 // REL: qml/services/NetworkInventoryState.qml – the pure contracts (same bounds, same error
 // strings); qml/services/NetworkInventoryState.qml – the I/O orchestration; qml/services/
 // Digest.js – the server identity hash.

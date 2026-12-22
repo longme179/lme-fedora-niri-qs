@@ -1,5 +1,3 @@
-// Role: NightLightModel.js (shared layer) — the Night Light schedule math (Q4
-// night-light/idle families; plan §5 Q4).
 // REL: qml/services/NightLightState.qml – clock_minutes, solar_times and desired_state:
 // the Almanac for Computers (1990) solar approximation with the exact constants and
 // operation order, the schedule modes (manual/schedule/sunset), the midnight-wrapping

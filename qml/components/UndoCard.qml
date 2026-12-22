@@ -1,5 +1,3 @@
-// Role: UndoCard.qml (shared layer, fan-in 2 — the shell toast window and the Settings
-// app overlay). The visible face of UndoState: one line, one way back, one countdown.
 // REL: qml/services/UndoState.qml (registry); qml/panels/UndoToast.qml and
 //      qml/settings/SettingsApplication.qml (the two hosts).
 pragma ComponentBehavior: Bound

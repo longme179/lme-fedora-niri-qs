@@ -1,5 +1,3 @@
-// Role: NightLightState.qml (shared layer) — native Night Light (Q4 night-light/idle
-// families; plan §5 Q4).
 // REL: qml/services/NightLightModel.js – the wlsunset ownership: the
 // signature (wanted, temperature) that restarts the child only on change, the argv
 // (-T temperature+1, -t temperature, the fixed 06:00/18:00 so manual mode never leaves a

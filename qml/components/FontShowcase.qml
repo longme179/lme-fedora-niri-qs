@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: FontShowcase.qml (shared layer) — live multi-role typography specimen for Settings -> Elements & fonts.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts

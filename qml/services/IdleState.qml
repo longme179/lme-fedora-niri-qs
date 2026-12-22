@@ -1,5 +1,3 @@
-// Role: IdleState.qml (shared layer) — native idle profiles (Q4 night-light/idle
-// families; plan §5 Q4) with the Phase 2 native-lock rewiring.
 // REL: scripts/idle_control.py::IdleControl.sync and idle_command – the swayidle
 // ownership this ports: the AC/battery profile selection, the signature that restarts
 // the child only on change, the availability gate over the profile's required tools,

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WeatherModel.js (weather layer, fan-in 1) — pure contracts for the Q5 native weather.
 // REL: qml/services/WeatherState.qml – Open-Meteo conditions, location, forecast, search, and detect helpers;
 // the response shapes and every error string are frozen by tests/test_native_weather_lyrics.py.
 // INVARIANT: validation mirrors the Python module exactly — same bounds, same messages.

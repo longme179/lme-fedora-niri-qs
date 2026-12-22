@@ -1,5 +1,3 @@
-// Role: CommandRunner.qml (shared layer) — queued one-shot allowlisted CLI runner (Q3 inventory
-// families; the plan §4 Q4 Process machinery, scoped to what these families need).
 // REL: scripts/command_runner.py – the argv/error contract this ports (no shell evaluation,
 // LC_ALL=C, timeouts, bounded output, TERM→KILL stop, FailedToStart detection). Instantiated
 // per service (AudioDeviceState/NetworkInventoryState) so one family never queues behind the

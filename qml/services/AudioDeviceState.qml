@@ -1,5 +1,3 @@
-// Role: AudioDeviceState.qml (audio layer, fan-in 1) — native audio device inventory and the
-// port/profile/route writes (QML-first plan Q3 final leg).
 // REL: qml/services/AudioDeviceModel.js – the worker contracts this
 // ports (read/change/observed/confirm cadence, deadlines, message strings); qml/services/
 // AudioDeviceModel.js – the pure validation/selection helpers; qml/services/CommandRunner.qml –

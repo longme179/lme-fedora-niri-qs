@@ -1,4 +1,3 @@
-// Role: SettingsRegistry.qml (shared layer) — resolves settings page IDs/entries for the Settings host.
 // REL: config/features.json, qml/services/FeatureCatalog.qml::publication – settings page descriptors/IDs.
 // REL: qml/settings/SettingsApplication.qml::openPage – IPC navigation entry; preserve legacyIndex/integer routes.
 pragma Singleton

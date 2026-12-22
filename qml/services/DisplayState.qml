@@ -1,6 +1,3 @@
-// Role: DisplayState.qml (shared layer) — native display refresh + the displays section
-// (Q4 display/mirror families; plan §5 Q4). The preview flow itself (apply/confirm/revert
-// with the independent watchdog) stays on the Settings backend path that owns it.
 // REL: scripts/display_control.py::outputs (`niri msg --json outputs` through the argv
 // runner) and the preview merge is DisplayControl.snapshot() — the journal is read (and
 // watched) from the same runtime path, scoped to this compositor session's NIRI_SOCKET so

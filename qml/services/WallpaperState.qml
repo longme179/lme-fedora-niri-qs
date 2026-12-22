@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WallpaperState.qml (wallpaper layer, fan-in 1) — Q5 native wallpaper daemon owner
-// and playlist scheduler.
 // REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); due()/advance()/restore() semantics stay synced.
 // INVARIANT: fixture modes (demo/preview, standalone Settings) never
 // spawn awww or touch preferences — sync() is inert and the backend keeps serving them.
@@ -38,7 +36,6 @@ QtObject {
         return output ? (outputs[output] || lastPreferences.wallpaper || "") : (lastPreferences.wallpaper || "");
     }
 
-    // ---- awww plumbing (delegated to CommandRunner to avoid watchdog/onExited races) ---
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(args, seconds, done) {
         toolRunner.dispatch("awww", ["awww"].concat(args), Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
@@ -103,7 +100,6 @@ QtObject {
         scheduleTimer.restart();
     }
 
-    // ---- the scheduler (reactive sync + exact one-shot deadline timer) -------------
     function sync(preferences, outputs, saving, writeSetting, runAction) {
         lastPreferences = preferences || {};
         lastOutputs = outputs || [];
@@ -192,7 +188,6 @@ QtObject {
         });
     }
 
-    // ---- Q5 action surface ----------------------------------------------------------
     readonly property var handledActions: ["wallpaperStatus", "wallpaperEnsure", "wallpaperNext"]
     function handles(action) { return handledActions.includes(action); }
 

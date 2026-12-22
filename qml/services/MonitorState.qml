@@ -1,5 +1,3 @@
-// Role: MonitorState.qml (systemMonitor layer, fan-in 2) — native /proc sampling for cpu, memory and
-// the monitor panel (plan Q2). REL: Quickshell.Io.FileView – /proc/stat, /proc/meminfo, /proc/net/dev.
 // INVARIANT: the section shapes are frozen by tests/test_native_files.py. Cadence stays 2 s. Process table and temperature come from PlatformState.
 // Monitor cores use the always-on 2 s stat windows, so the first sample after reopening the
 // panel is fresh rather than interval-averaged.

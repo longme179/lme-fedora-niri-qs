@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockClockView.qml (lock layer, fan-in 1 — LockSurface's clock view).
 // Ported from the clock half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0):
 // the status row (network · bluetooth · volume · battery), the large clock,
 // the bottom-left weather readout and the unlock hint that fades after 4s.
@@ -31,7 +30,6 @@ Item {
     readonly property alias batteryVisible: batteryRow.visible
     readonly property string clockLabel: clockText.text
 
-    // ---- status row: compact indicators along the top edge ---------------------
     Row {
         spacing: 18
         anchors { top: parent.top; topMargin: 24; horizontalCenter: parent.horizontalCenter }
@@ -86,7 +84,6 @@ Item {
         }
     }
 
-    // ---- the clock --------------------------------------------------------------
     Column {
         spacing: 6
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: root.clockOffset }
@@ -107,7 +104,6 @@ Item {
         }
     }
 
-    // ---- weather readout (bottom-left) -------------------------------------------
     Row {
         id: weatherRow
         spacing: 12
@@ -139,7 +135,6 @@ Item {
         }
     }
 
-    // ---- the unlock hint: fades out after 4s, resets on re-show (iNiR) ----------
     ShellText {
         id: hintText
         anchors { bottom: parent.bottom; bottomMargin: 40; horizontalCenter: parent.horizontalCenter }

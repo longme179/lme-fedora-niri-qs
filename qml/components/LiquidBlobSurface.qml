@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LiquidBlobSurface.qml (shared layer) — reusable 2D SDF liquid-blending surface.
 // REL: qml/components/shaders/liquid-blob.frag, qml/panels/ActivityIsland.qml, qml/panels/Bar.qml
 // INVARIANT: Unloads ShaderEffect via Loader whenever inactive, reduced-motion, batterySaver, or Software.
 pragma ComponentBehavior: Bound

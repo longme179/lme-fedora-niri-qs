@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: FontCatalog.js (shared layer) — pure font family filtering, Fedora-safe defaults, and sub-weight detection.
 .pragma library
 
 const SUBWEIGHT_RE = /^(.*?)\s+(?:Thin|Hairline|Extra\s*Light|Ultra\s*Light|Light|Regular|Book|Medium|Semi\s*Bold|Demi\s*Bold|Extra\s*Bold|Ultra\s*Bold|Bold|Black|Heavy|(?:Condensed|Semi\s*Condensed|Extra\s*Condensed)(?:\s+(?:Thin|Light|Regular|Medium|Semi\s*Bold|Bold|Extra\s*Bold|Black))?)$/i;

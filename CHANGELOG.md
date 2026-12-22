@@ -1,4 +1,43 @@
 ## Unreleased
+
+## 6.6.0 — 2026-12-22
+
+### Performance & architecture
+- **Core reactivity & 0-cost parked pages (#243):** Decoupled 2 s `MonitorState` ticks from `NativeState`/`ShellState.system`, unloaded `GlassMaterial` shaders on parked `PageHost`/`SlideLoader` trees (preserving `maxPages: 0` instant switching), disabled production `SettingsView.onFrameSwapped`, removed eager background prewarm loops, gated settings refreshes and large preview/album-art pixmap caches, replaced `Notifications.qml`'s 1 Hz polling timer with a one-shot expiry timer, suppressed self-write `FileView` echoes, and cached `:emoji` data in `Launcher.qml`.
+- **CLI, IPC & subprocess fast-paths (#244):** Made `command_runner` tool discovery and schema/module imports lazy across Python one-shots (`2×–3×` lower median CLI latency), routed `WindowState` focus/overview directly over `NiriIpc.act()`, added in-process `Calculator.js` for Launcher, consolidated `vpn_control.py snapshot` + filtered `nmMonitor` + batched `NetworkInventoryState` and `LiquidGlassSettings` presets, and switched `clipboard_watch.py` to persistent SQLite FIFO ingest (0 Python forks per copy).
+- **Single-process clipboard supervisor (#256):** Consolidated dual `clipboard_watch.py` (`--kind text` + `--kind image`) processes into one `--kind both` supervisor (~10–12 MB steady PSS savings; steady shell PSS ~212 MB).
+- **GPU shaders, zero-alloc blur & render-thread micro-motion (#245, #246, #255):** Optimized `liquid-blob`, `liquid-glass`, `eq-lightning`, and `wave-progress` fragment shaders, replaced 2,170 LOC of CPU `Canvas` shape morphing with a compact GPU SDF `morph-shape.frag.qsb`, eliminated opaque/nested glass overdraw on `LiquidButton` and blur-off `LockWallpaper` FBOs, moved hover/press micro-motion to render-thread `ScaleAnimator`/native `Behavior`, and moved `SurfaceBlurRegion`/`JellyGeometry.js` onto a flat zero-allocation quantized blur mask pipeline.
+
+### Features & UX
+- **Multi-monitor focused-output targeting (#255):** Added compositor-aware `NiriModel.focusedOutput()`/`resolveScreen()` and `ShellState.activePanelScreen` so IPC/hotkey popups, toasts, and Polkit auth follow Niri's focused output while bar clicks stay pinned to the clicked monitor until close.
+- **Calm Activity Island lyric motion (#254):** Smoothed top-bar Activity Island lyric resizing with a `MotionValue` spring, dual-slot lyric crossfade, and synchronized `BarGroup` blur regions.
+- **NVIDIA suspend diagnostics (#252):** Added `s2idle`/`acpiphp` NVIDIA dGPU hotplug detection to `scripts/doctor.sh` and `docs/TROUBLESHOOTING.md`.
+
+### Security, stability & bugfixes
+- **Full-codebase, Singularity & `bf9206b` security/stability audits (#247–#251, #253):** Resolved verified P0/P1/P2 bugs across session restore, VPN split-tunnel fail-closed reconciliation & killswitch isolation, `LockContext`/`LockState` races, `ClipboardState`/`VpnState`/`WeatherState`/`LyricsState`/`NightLightState` state machines, `MediaProgress`/`AmbientPower` workspace scoping, `GlassMaterial` live `LiquidButton.targetFill` binding loops (#255), and 14 GUI visual display findings (`G01–G14`).
+- **Core Python & utility script hardening (#256, 6.6.0 polish):** Fixed raw `current_mode` indexing & `deadline` guards in `display_control.py`, non-numeric sysfs guards in `charge_control.py`, pre-flight backup verification in `deploy_state.py`, `fsync`/per-target backups/symlink-restore refusal in `sink_files.py`, lock `OSError` handling in `shell_update.py`, `clipboard_watch.py` `'clipboard worker'` role mapping in `memory_report.py` (restoring `memory_workload.py` ownership/identity tracking), and Python 3.13+/3.14 `ELOOP` symlink-loop detection in `content_types.py`.
+
+### Testing, CI & docs
+- **Quality gates:** Tightened `ci/qml_lint_baseline.json` from `211` down to `26` findings (`-87.7%`, Qt 6.11.2), sped up `ci/check_mutations.py` and `ci/unit/test_qml_js_logic.py` (`3×–50×`), expanded the stdlib test suite to `377` unit tests (closing the remaining untested `scripts/*.py` modules) and `48/48` killed mutations, and enforced `ruff` + `shellcheck` + `check_pr_integrity.py`.
+- **Documentation:** Archived superseded `AUDIT.md` and `OPTIMIZATION_PLAN.md`, refreshed `docs/INDEX.md` and `docs/WORKSPACE_MAP.md`, and removed obsolete `DEPRECATED(Q2/Q4/Q5->Q6)` comments.
+
+[Compare 6.5.1 → 6.6.0](https://github.com/longme179/lme-fedora-niri-qs/compare/6.5.1...6.6.0)
+
+## 6.5.1 — 2026-12-14
+
+- Opt-in `"fluid"` motion preset with continuous container morphing and 2D SDF liquid blending (`#240`, `#241`).
+- Redesigned Control Center Audio tab with a 2-column layout and Equalizer scrolling fix (`#241`, `#242`).
+
+[Compare 6.5.0 → 6.5.1](https://github.com/longme179/lme-fedora-niri-qs/compare/6.5.0...6.5.1)
+
+## 6.5.0 — 2026-12-13
+
+- Native VPN manager, split tunneling, multi-country presets, per-app VPN Inclusive Mode, Tailscale integration, and opt-in kernel helper (`#230–#234`).
+- Full-codebase P0–P2 hardening, CI anti-tampering & mutation gates, safe performance optimizations, dead-code cleanup, and 14-invariant stdlib property tests (`#235–#239`).
+
+[Compare v6.3.0 → 6.5.0](https://github.com/longme179/lme-fedora-niri-qs/compare/v6.3.0...6.5.0)
+
+## Earlier 3.x–6.3 development history
 - README rewritten around real captures of the shell on the supported laptop (Fedora 44, niri 26.04, 1080p at 120 Hz): a hero shot, a 35-second tour (`docs/media/demo.mp4`), GIFs of the launcher, Control Center, notifications, the volume OSD and the power menu, and a screenshot gallery; the internals-heavy development notes moved to the docs they belong to, and the sample-data renders stay in `docs/previews`
 - Idle CPU work removed: timers that had nothing to do no longer wake the shell forever, parked pages stop their background work, and the deprecated system probes are gated off (about 2.7% of one core at idle)
 - Test harness: the CPU check is a proper verdict with aggregate CPU, a refresh-aware budget and PASS/FAIL/INCOMPLETE exit codes, and the refresh rate is read from niri's index-form `current_mode` (the "@ None Hz" gap)

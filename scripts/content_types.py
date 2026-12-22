@@ -2,6 +2,8 @@
 Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
 """
 from __future__ import annotations
+import errno
+import os
 from pathlib import Path
 
 MAX_TEXT = 1024 * 1024
@@ -24,7 +26,11 @@ def image_path(value):
     path=Path(value).expanduser()
     if not path.is_absolute():
         raise ValueError('Choose an absolute PNG, JPEG, WebP, GIF, or BMP path')
-    try: path=path.resolve()
+    try:
+        try: os.stat(path)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP: raise ValueError('Wallpaper path contains a symlink loop') from exc
+        path=path.resolve()
     except RuntimeError as exc: raise ValueError('Wallpaper path contains a symlink loop') from exc
     text=str(path)
     if path.suffix.lower() not in EXTENSIONS or len(text)>4096 or any(ord(c)<32 or 0xd800<=ord(c)<=0xdfff for c in text):

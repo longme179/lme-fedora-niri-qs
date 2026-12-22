@@ -319,6 +319,41 @@ MUTANTS = [
         "new": "    if False:",
         "test": "ci/unit/test_core_scripts_hardening.py",
     },
+    {
+        "name": "memory_report.drop_clipboard_watch_worker_role",
+        "file": "scripts/memory_report.py",
+        "old": "roles[pid] = {'clipboard_watch.py':'clipboard worker',",
+        "new": "roles[pid] = {'clipboard.py':'clipboard worker',",
+        "test": "ci/unit/test_remaining_scripts.py",
+    },
+    {
+        "name": "content_types.skip_eloop_symlink_check",
+        "file": "scripts/content_types.py",
+        "old": "if exc.errno == errno.ELOOP:",
+        "new": "if False:",
+        "test": "ci/unit/test_remaining_scripts.py",
+    },
+    {
+        "name": "bluetooth_agent.pin_skip_utf8_byte_length",
+        "file": "scripts/bluetooth_agent.py",
+        "old": "len(value.encode('utf-8'))",
+        "new": "len(value)",
+        "test": "ci/unit/test_remaining_scripts.py",
+    },
+    {
+        "name": "palette_render.skip_contrast_enforcement",
+        "file": "scripts/palette_render.py",
+        "old": "    if contrast_ratio(fg_hex, bg_hex) >= minimum:",
+        "new": "    if True:",
+        "test": "ci/unit/test_remaining_scripts.py",
+    },
+    {
+        "name": "image_utilities.allow_bad_dimensions",
+        "file": "scripts/image_utilities.py",
+        "old": "        if not isinstance(size,str) or not re.fullmatch(r'[1-9][0-9]{0,4}x[1-9][0-9]{0,4}',size): raise ValueError('Enter dimensions such as 1920x1080')",
+        "new": "        if False: raise ValueError('Enter dimensions such as 1920x1080')",
+        "test": "ci/unit/test_remaining_scripts.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

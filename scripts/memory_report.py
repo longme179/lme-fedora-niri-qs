@@ -14,7 +14,6 @@ SCRIPTS = {'prefs_store.py', 'platform_ops.py', 'media_ops.py', 'local_ops.py',
            'clipboard.py', 'clipboard_watch.py', 'bluetooth_agent.py',
            'lyrics.py', 'display_control.py', 'idle_control.py', 'detached_log.py',
            'managed_command.py', 'shell_update.py', 'session_restore.py'}
-MARKER = b"LME shell's unprivileged JSON-lines backend"
 
 
 def read_identity(folder):
@@ -84,7 +83,7 @@ def collect(proc=Path('/proc'), uid=None, extra=()):
             elif (value:=script_arg(argv)) and Path(value).name in SCRIPTS:
                 path = resolve(folder,value); root = checkout(path)
                 if root:
-                    roles[pid] = {'clipboard.py':'clipboard worker',
+                    roles[pid] = {'clipboard_watch.py':'clipboard worker',
                         'detached_log.py':'Launchpad relay'}.get(path.name,path.stem+' helper')
                     roots[pid] = root
                 else: issues.append(f'PID {pid}: unresolved LME-named script; review or add --pid')

@@ -5,6 +5,7 @@ Reads: config/features.json, descriptor preferences, config/preferences-legacy.j
 INVARIANT: schema/validator/default bindings are Python-owned; JSON contains no executable code (AGENTS/architecture).
 REL: qml/services/ShellState.qml – preferences consumers; scripts/storage.py – persistence remains with owners.
 """
+
 from collections.abc import Mapping
 import copy
 from functools import lru_cache
@@ -19,48 +20,67 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def freeze(value):
-    if isinstance(value, dict): return MappingProxyType({k:freeze(v) for k,v in value.items()})
-    if isinstance(value, list): return tuple(freeze(v) for v in value)
+    if isinstance(value, dict):
+        return MappingProxyType({k: freeze(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return tuple(freeze(v) for v in value)
     return value
 
 
 def thaw(value):
-    if isinstance(value, Mapping): return {k:thaw(v) for k,v in value.items()}
-    if isinstance(value, tuple): return [thaw(v) for v in value]
+    if isinstance(value, Mapping):
+        return {k: thaw(v) for k, v in value.items()}
+    if isinstance(value, tuple):
+        return [thaw(v) for v in value]
     return copy.deepcopy(value)
 
 
 def assemble(legacy, fragments):
     definitions = {}
-    for fragment in [legacy['preferences'], *fragments]:
+    for fragment in [legacy["preferences"], *fragments]:
         for key, value in fragment.items():
-            if key in definitions: raise ValueError('Duplicate preference owner: '+key)
+            if key in definitions:
+                raise ValueError("Duplicate preference owner: " + key)
             definitions[key] = value
-    expected = set(legacy['order'])
-    if missing := expected - definitions.keys(): raise ValueError('Missing preference owner: '+sorted(missing)[0])
-    if unknown := definitions.keys() - expected: raise ValueError('Unknown preference owner: '+sorted(unknown)[0])
-    return freeze({key:definitions[key] for key in legacy['order']})
+    expected = set(legacy["order"])
+    if missing := expected - definitions.keys():
+        raise ValueError("Missing preference owner: " + sorted(missing)[0])
+    if unknown := definitions.keys() - expected:
+        raise ValueError("Unknown preference owner: " + sorted(unknown)[0])
+    return freeze({key: definitions[key] for key in legacy["order"]})
 
 
 def fragment_documents(root, fallback=False):
     """Read preference data without starting the backend's UI-resource validation."""
-    def read(path): return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=pairs, parse_constant=nonfinite)
+
+    def read(path):
+        return json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=pairs,
+            parse_constant=nonfinite,
+        )
+
     try:
-        if fallback: raise ValueError('Retain known schema fragments')
-        index = read(root/'config/features.json')
-        if type(index['version']) is not int or index['version'] != 1: raise ValueError('Unsupported index')
-        records = index['features']
-        if len({r['id'] for r in records}) != len(records): raise ValueError('Duplicate feature')
-        return [read(resource(root,r['descriptor'],'.json')) for r in records]
+        if fallback:
+            raise ValueError("Retain known schema fragments")
+        index = read(root / "config/features.json")
+        if type(index["version"]) is not int or index["version"] != 1:
+            raise ValueError("Unsupported index")
+        records = index["features"]
+        if len({r["id"] for r in records}) != len(records):
+            raise ValueError("Duplicate feature")
+        return [read(resource(root, r["descriptor"], ".json")) for r in records]
     except (OSError, ValueError, KeyError, TypeError):
         # Keep schema/data when the UI catalog falls back to legacy-only with its diagnostic.
         # shortcut: descriptors currently live in config/; extend discovery with authorized M8 moves.
         result = []
-        for path in sorted((root/'config').glob('*.json')):
+        for path in sorted((root / "config").glob("*.json")):
             try:
-                value = read(resource(root,path.relative_to(root).as_posix(),'.json'))
-                if isinstance(value,dict) and 'id' in value and 'preferences' in value: result.append(value)
-            except (OSError,ValueError): continue
+                value = read(resource(root, path.relative_to(root).as_posix(), ".json"))
+                if isinstance(value, dict) and "id" in value and "preferences" in value:
+                    result.append(value)
+            except (OSError, ValueError):
+                continue
         return result
 
 
@@ -71,15 +91,30 @@ def _cached_fragment_documents(root, fallback=False):
 
 @lru_cache(maxsize=1)
 def metadata():
-    legacy = json.loads((ROOT/'config/preferences-legacy.json').read_text(encoding='utf-8'), object_pairs_hook=pairs, parse_constant=nonfinite)
-    fragments = [d.get('preferences',{}) for d in _cached_fragment_documents(ROOT)]
-    if set(legacy['order']) - set(legacy['preferences']) - {key for f in fragments for key in f}:
-        fragments = [d.get('preferences',{}) for d in _cached_fragment_documents(ROOT, fallback=True)]
+    legacy = json.loads(
+        (ROOT / "config/preferences-legacy.json").read_text(encoding="utf-8"),
+        object_pairs_hook=pairs,
+        parse_constant=nonfinite,
+    )
+    fragments = [d.get("preferences", {}) for d in _cached_fragment_documents(ROOT)]
+    if (
+        set(legacy["order"])
+        - set(legacy["preferences"])
+        - {key for f in fragments for key in f}
+    ):
+        fragments = [
+            d.get("preferences", {})
+            for d in _cached_fragment_documents(ROOT, fallback=True)
+        ]
     # New declared keys append; the original inventory preserves existing write/default order.
-    order = list(legacy['order'])
+    order = list(legacy["order"])
     for fragment in fragments:
         order.extend(key for key in fragment if key not in order)
-    return assemble(dict(legacy,order=order),fragments), tuple(legacy['appearanceOrder']), frozenset(legacy['preferences'])
+    return (
+        assemble(dict(legacy, order=order), fragments),
+        tuple(legacy["appearanceOrder"]),
+        frozenset(legacy["preferences"]),
+    )
 
 
 @lru_cache(maxsize=1)
@@ -88,34 +123,46 @@ def catalog_bar_and_gestures():
     for doc in _cached_fragment_documents(ROOT):
         if not isinstance(doc, dict):
             continue
-        bar = doc.get('bar')
-        if isinstance(bar, dict) and isinstance(bar.get('id'), str) and bar['id']:
-            bars.add(bar['id'])
-        gesture = doc.get('gesture')
-        if isinstance(gesture, dict) and isinstance(gesture.get('id'), str) and gesture['id']:
-            gestures.add(gesture['id'])
+        bar = doc.get("bar")
+        if isinstance(bar, dict) and isinstance(bar.get("id"), str) and bar["id"]:
+            bars.add(bar["id"])
+        gesture = doc.get("gesture")
+        if (
+            isinstance(gesture, dict)
+            and isinstance(gesture.get("id"), str)
+            and gesture["id"]
+        ):
+            gestures.add(gesture["id"])
     return frozenset(bars), frozenset(gestures)
 
 
 def portable_keys():
-    return frozenset(key for key,value in metadata()[0].items() if value.get('portable') is True)
+    return frozenset(
+        key for key, value in metadata()[0].items() if value.get("portable") is True
+    )
 
 
 def appearance_keys():
-    definitions,order,_ = metadata()
-    keys = [key for key,value in definitions.items() if value.get('appearance') is True]
-    return tuple([key for key in order if key in keys] + [key for key in keys if key not in order])
+    definitions, order, _ = metadata()
+    keys = [
+        key for key, value in definitions.items() if value.get("appearance") is True
+    ]
+    return tuple(
+        [key for key in order if key in keys]
+        + [key for key in keys if key not in order]
+    )
 
 
 @lru_cache(maxsize=1)
 def bar_layout():
-    source = (ROOT/'qml/bar/BarRegistry.qml').read_text()
-    value = re.search(r'property var defaults:\s*\((\{.*?\})\)',source).group(1)
-    return json.loads(re.sub(r'(\b(?:left|center|right)):',r'"\1":',value))
+    source = (ROOT / "qml/bar/BarRegistry.qml").read_text()
+    value = re.search(r"property var defaults:\s*\((\{.*?\})\)", source).group(1)
+    return json.loads(re.sub(r"(\b(?:left|center|right)):", r'"\1":', value))
 
 
 class Schema:
     """Composition supplies named existing validators/resolvers; JSON never executes code."""
+
     def __init__(self, *, legacy_validator=None, validators=None, resolvers=None):
         self._meta = None
         self._legacy = legacy_validator
@@ -132,24 +179,44 @@ class Schema:
         return self._ensure_meta()[0]
 
     def defaults(self, context=None):
-        home = Path(context['home']) if isinstance(context,dict) and 'home' in context else Path.home()
+        home = (
+            Path(context["home"])
+            if isinstance(context, dict) and "home" in context
+            else Path.home()
+        )
         builtin = {
-            'recordingFolder': lambda key: str(home/'Videos/Recordings'),
-            'fileSearchRoots': lambda key: [str(home/name) for name in ('Documents','Desktop','Downloads','Pictures')],
-            'barLayout': lambda key: bar_layout(),
+            "recordingFolder": lambda key: str(home / "Videos/Recordings"),
+            "fileSearchRoots": lambda key: [
+                str(home / name)
+                for name in ("Documents", "Desktop", "Downloads", "Pictures")
+            ],
+            "barLayout": lambda key: bar_layout(),
         }
-        resolvers = {**builtin,**self._resolvers}
-        return {key:copy.deepcopy(resolvers[definition['defaultResolver']](key)) if 'defaultResolver' in definition
-                else thaw(definition['default']) for key, definition in self.definitions.items()}
+        resolvers = {**builtin, **self._resolvers}
+        return {
+            key: copy.deepcopy(resolvers[definition["defaultResolver"]](key))
+            if "defaultResolver" in definition
+            else thaw(definition["default"])
+            for key, definition in self.definitions.items()
+        }
 
     def validate(self, key, value):
         definition = self.definitions.get(key)
-        if definition is None: raise ValueError(f'Invalid preference: {key}')
-        name = definition.get('validator',definition['type'])
-        if name == 'legacy':
-            if self._legacy is None: raise ValueError('Legacy validator is not bound')
-            return self._legacy(key,value)
-        if name in self._validators: return self._validators[name](value)
-        if name == 'boolean' and type(value) is bool: return value
-        if name == 'integer' and type(value) is int and definition['min'] <= value <= definition['max']: return value
-        raise ValueError(f'Invalid preference: {key}')
+        if definition is None:
+            raise ValueError(f"Invalid preference: {key}")
+        name = definition.get("validator", definition["type"])
+        if name == "legacy":
+            if self._legacy is None:
+                raise ValueError("Legacy validator is not bound")
+            return self._legacy(key, value)
+        if name in self._validators:
+            return self._validators[name](value)
+        if name == "boolean" and type(value) is bool:
+            return value
+        if (
+            name == "integer"
+            and type(value) is int
+            and definition["min"] <= value <= definition["max"]
+        ):
+            return value
+        raise ValueError(f"Invalid preference: {key}")

@@ -5,6 +5,7 @@ INVARIANT: writes are atomic (temp+fsync+os.replace+dir fsync); locks are adviso
 Preserve lock/reload/merge/fsync/atomic-write semantics (AGENTS.md owner constraint).
 REL: scripts/prefs_store.py::Preferences/save paths; scripts/clipboard.py, battery_saver.py – locked/write_json.
 """
+
 import contextlib
 import fcntl
 import json
@@ -15,7 +16,9 @@ import time
 
 LOCK_TIMEOUT = 2.0
 LOCK_RETRY_INTERVAL = 0.4
-RETIRED_PERSISTENCE = frozenset({"connectedPopups", "favoriteApps", "wallpaperFavorites"})
+RETIRED_PERSISTENCE = frozenset(
+    {"connectedPopups", "favoriteApps", "wallpaperFavorites"}
+)
 
 
 class CommandError(RuntimeError):
@@ -41,31 +44,40 @@ def acquire_exclusive(stream, path, timeout=LOCK_TIMEOUT):
 
 def fsync_directory(path):
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    try: os.fsync(descriptor)
-    finally: os.close(descriptor)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def write_json(path, value):
     import tempfile
+
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=path.parent, delete=False
+        ) as stream:
             temporary = stream.name
             os.chmod(temporary, 0o600)
             json.dump(value, stream, ensure_ascii=False, allow_nan=False)
-            stream.flush(); os.fsync(stream.fileno())
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temporary, path)
         fsync_directory(path.parent)
     finally:
-        if temporary and os.path.exists(temporary): os.unlink(temporary)
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def read_json(path, default, limit=8 * 1024 * 1024):
     try:
-        if path.stat().st_size > limit: return default
+        if path.stat().st_size > limit:
+            return default
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeError): return default
+    except (OSError, ValueError, UnicodeError):
+        return default
 
 
 @contextlib.contextmanager
@@ -79,15 +91,20 @@ def locked(path):
 
 def finite_number(value):
     """Accept only numbers a float conversion and range check can handle."""
-    if type(value) not in (int, float): return False
-    if type(value) is int and abs(value) > 2 ** 53: return False
-    try: return math.isfinite(value)
-    except (OverflowError, TypeError): return False
+    if type(value) not in (int, float):
+        return False
+    if type(value) is int and abs(value) > 2**53:
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError):
+        return False
 
 
 def _parse_op_args(argv, description):
     if any(tok in ("-h", "--help") for tok in argv):
         import argparse
+
         parser = argparse.ArgumentParser(description=description)
         parser.add_argument("--op", required=True)
         parser.add_argument("--payload", default="{}")
@@ -99,13 +116,17 @@ def _parse_op_args(argv, description):
     while i < len(argv):
         tok = argv[i]
         if tok == "--op" and i + 1 < len(argv):
-            op = argv[i + 1]; i += 2
+            op = argv[i + 1]
+            i += 2
         elif tok.startswith("--op="):
-            op = tok.split("=", 1)[1]; i += 1
+            op = tok.split("=", 1)[1]
+            i += 1
         elif tok == "--payload" and i + 1 < len(argv):
-            payload = argv[i + 1]; i += 2
+            payload = argv[i + 1]
+            i += 2
         elif tok.startswith("--payload="):
-            payload = tok.split("=", 1)[1]; i += 1
+            payload = tok.split("=", 1)[1]
+            i += 1
         else:
             raise ValueError(f"Unknown argument: {tok}")
     if not op:
@@ -115,7 +136,9 @@ def _parse_op_args(argv, description):
 
 def run_op_cli(dispatch, description, argv=None):
     try:
-        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv), description)
+        op, raw_payload = _parse_op_args(
+            sys.argv[1:] if argv is None else list(argv), description
+        )
         payload = json.loads(raw_payload)
         if not isinstance(payload, dict):
             raise ValueError("Payload must be a JSON object")
@@ -123,5 +146,8 @@ def run_op_cli(dispatch, description, argv=None):
         print(json.dumps(result, ensure_ascii=False), flush=True)
         return 0
     except Exception as exc:
-        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
+        print(
+            json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False),
+            flush=True,
+        )
         return 1

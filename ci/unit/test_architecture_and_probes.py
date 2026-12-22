@@ -30,14 +30,14 @@ class TestArchitectureCheck(unittest.TestCase):
                 shutil.copytree(REPO_ROOT / rel, root / rel)
 
             # 1. Inject a cycle between two shared JS modules.
-            sys_merge = root / "qml" / "services" / "SystemMerge.js"
+            digest = root / "qml" / "services" / "Digest.js"
             night_light = root / "qml" / "services" / "NightLightModel.js"
-            sys_merge.write_text(
-                '.import "NightLightModel.js" as NL\n' + sys_merge.read_text(encoding="utf-8"),
+            digest.write_text(
+                '.import "NightLightModel.js" as NL\n' + digest.read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
             night_light.write_text(
-                '.import "SystemMerge.js" as SM\n' + night_light.read_text(encoding="utf-8"),
+                '.import "Digest.js" as DG\n' + night_light.read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
 

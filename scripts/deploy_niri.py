@@ -1,11 +1,6 @@
-"""Plan minimal, reversible niri integration; never execute configuration commands.
+"""Plan minimal, reversible niri integration from config/niri/lme-shell.kdl.
 
-Callers: scripts/deploy.py. Uses deploy_niri_tree for bounded KDL/include analysis.
-INVARIANT: planning stage is non-executing; applied niri edits require staged validation and rollback safety chain.
-REL: scripts/deploy_niri_tree.py::graph/validate paths; scripts/deploy_state.py – journal/rollback artifacts.
-The managed fragment is RENDERED from config/niri/lme-shell.kdl (the single source):
-deploy swaps the startup line for its wrapper, rewrites shell IPC spawns through the
-wrapper, and trims the blur section per niri version / existing user blur.
+REL: scripts/deploy_niri_tree.py, scripts/deploy_state.py, config/niri/lme-shell.kdl
 """
 import hashlib
 import json
@@ -38,8 +33,6 @@ binds {
     Ctrl+Alt+Delete { quit; }
 }
 '''
-# Byte-exact archives of the removed fragments live in tests/niri_legacy/; a user
-# copy matching its digest is pure legacy (content now managed) and gets disabled.
 LEGACY_DIGESTS = {
     'lme-shell.kdl': {'582bb1ff98b72b416ab9447aae4c19ab8d6eb48d1fcffd5bf3e0f8c1e44ae77a'},
     'media-keys.kdl': {'a053a448033cf2833407dd0b6257cfef24ed1a0e5f8b30c8df747bdd26bdcff4'},
@@ -58,8 +51,6 @@ def normalized(key, modifier='super'):
 def legacy_include(path, repo):
     if path.resolve() == (repo/SOURCE).resolve(): return True
     if path.name not in LEGACY_DIGESTS or not path.is_file(): return False
-    # A copy identical to the current source is fully managed; customized copies
-    # stay in the graph: preserve their extra binds/blur/options.
     if path.name == 'lme-shell.kdl' and path.read_bytes() == (repo/SOURCE).read_bytes(): return True
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return digest in LEGACY_DIGESTS[path.name]
@@ -99,7 +90,7 @@ def fragment(repo, wrapper, config, blur, existing_blur):
                     if action['disabled'] or action['name'] != 'spawn': continue
                     args = action['args']
                     if args[:5] != ['quickshell', '-c', 'lme-shell', 'ipc', 'call'] or not action['argument_spans']:
-                        continue  # media keys spawn wpctl/brightnessctl/playerctl directly
+                        continue
                     rest = args[5:]
                     target = [wrapper, 'toggle', rest[2]] if rest[:2] == ['shell', 'toggle'] and len(rest) == 3 \
                         else [wrapper, 'ipc']+rest
@@ -111,7 +102,6 @@ def fragment(repo, wrapper, config, blur, existing_blur):
         if cut >= 0: rendered = rendered[:cut].rstrip()+'\n'
     else:
         if existing_blur:
-            # The user's own blur block owns the budget; the regions still apply.
             cut = rendered.find('\nblur {')
             if cut >= 0:
                 end = rendered.find('\n}', cut)
@@ -176,7 +166,6 @@ def plan(root, repo, config, wrapper, niri_version):
         if updated != text or not actual.exists(): changes[actual] = updated.encode()
     if not (len(managed_includes) == 1 and managed_includes[0][0] == root.resolve() and managed_includes[0][2]):
         for actual, node, _ in managed_includes:
-            # Offsets refer to originals; combine all insertions before rewriting.
             logical, text, _ = documents[actual]
             from deploy_niri_tree import nodes
             current = changes.get(actual, text.encode()).decode()

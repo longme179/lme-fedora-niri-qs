@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: PlatformState.qml (Q6 leg 2b) — one-shot owner for platform probe, displays, battery saver, and glass blur.
-// REL: scripts/platform_ops.py (--op <op> --payload <json>);
-//      qml/services/ShellState.qml (routes platform/display/saver/glassBlur actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview/backendDemo are inert.
+// REL: scripts/platform_ops.py, scripts/screen_recording.py, qml/services/ShellState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -12,10 +9,7 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
-        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
+    readonly property bool inert: SessionEnv.demo
 
     property var platform: ({niriVersion: "Checking…", popupBlurSupported: false})
     property var batterySaver: ({active: false, busy: false, error: "", warnings: []})
@@ -53,20 +47,6 @@ QtObject {
     }
 
     property CommandRunner toolRunner: CommandRunner {}
-
-    function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
-        const name = (argv && argv.length) ? String(argv[0]) : "platform_ops";
-        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
-            if (done) done(ok, text);
-        });
-    }
-
-    function parseReply(text) {
-        const lines = String(text || "").split("\n").filter(line => line.length > 0);
-        if (!lines.length) return null;
-        try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
-    }
 
     property Process recordProcess: Process {
         id: recordProc
@@ -129,10 +109,6 @@ QtObject {
         return handledActions.includes(action);
     }
 
-    function canRoute(action, payload, context) {
-        return !inert && handles(action);
-    }
-
     function perform(action, request, done, context) {
         const payload = Object.assign({}, request || {});
         if (action === "recordStart") {
@@ -167,8 +143,7 @@ QtObject {
         if (action === "batterySaver") {
             root.batterySaver = Object.assign({}, root.batterySaver || {}, {busy: true, error: ""});
         }
-        runTool(["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], 20, (ok, text) => {
-            const parsed = parseReply(text);
+        toolRunner.dispatchJson("platform_ops", ["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], 20000, 0, (ok, parsed) => {
             if (parsed && typeof parsed === "object") {
                 if (parsed.platform !== undefined) root.platform = parsed.platform;
                 if (parsed.batterySaver !== undefined) root.batterySaver = parsed.batterySaver;

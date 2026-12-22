@@ -1,5 +1,3 @@
-// Role: DeviceControls.qml (bluetooth layer, fan-in 2).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -10,9 +8,6 @@ import "../theme"
 
 Flickable {
     id: root
-    // Presentation gate (CPU plan P2b): set by the hosting PageHost (the same opt-in
-    // pattern as `embedded`) — true only while this tab is the shown one and the panel
-    // window is open. Passed down to MirrorControls so its polling stops when parked.
     property bool presented: false
     readonly property var bluetooth: ShellState.system.bluetooth || {}
     readonly property var network: ShellState.system.network || {}
@@ -116,8 +111,6 @@ Flickable {
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; Layout.topMargin: 8; Layout.bottomMargin: 8 }
         WifiWidget { presented: root.presented; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border; Layout.topMargin: 8; Layout.bottomMargin: 8 }
-        // presented follows this tab's PageHost presentation (CPU plan P2b): the
-        // mirror polling stops while the tab is parked or the panel is closed.
         MirrorControls { presented: root.presented; Layout.fillWidth: true }
     }
 }

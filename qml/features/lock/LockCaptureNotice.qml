@@ -1,15 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockCaptureNotice.qml (lock layer, fan-in 1 — LockSurface's capture
-// policy notice). Not an iNiR port: iNiR ships no lock-capture feedback and its
-// niri config has the same locked-session refusal. This answers the owner's L3
-// walkthrough finding that Print on the lock was perfectly silent: niri refuses
-// all screencopy while the session is locked (compositor security, like
-// Android/iOS), and the capture toasts live on layers below the
-// WlSessionLockSurface. The notice rides the ShellState attempt deadlines that
-// takeScreenshot/startRecording bump — instant, and independent of the error
-// path the backend takes afterwards.
-// REL: LockContext (context.locked), ShellState (attempt deadlines), Theme,
-// ShellText (components).
 pragma ComponentBehavior: Bound
 import QtQuick
 import "../../services"

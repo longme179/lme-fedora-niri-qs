@@ -1,5 +1,3 @@
-// Role: ElementsPage.qml (appearance layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -13,7 +11,9 @@ ColumnLayout {
     spacing: 20
     property alias colorMenu: picker
     property string pickerToken: ""
-    ColorPicker { id: picker; parent: Overlay.overlay; anchors.centerIn: parent; onChosen: color => root.save(root.pickerToken,color.toString(),false) }
+    QtObject {
+        property ColorPicker picker: ColorPicker { id: picker; parent: root.Overlay.overlay; anchors.centerIn: parent; onChosen: color => root.save(root.pickerToken,color.toString(),false) }
+    }
     function save(key, value, fonts) {
         const preference = fonts ? "fontOverrides" : "themeOverrides";
         ShellState.run("setting", {key: preference, token: key, value: value.trim()});

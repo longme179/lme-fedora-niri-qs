@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Role: settings.sh (unclassified) — orchestration/helper script; see docs/WORKSPACE_MAP.md.
 set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 page="appearance"
@@ -25,8 +24,6 @@ case "$page" in
             IFS= read -r -d '' -t 3 catalog_index < "$repo_dir/config/features.json" || true
         fi
         catalog_hit=false
-        # --check enforces one compact record per line and a literal, first page key.
-        # Admission is only a hint: QML still waits for the backend's validation.
         if [[ "$page" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]]; then
             while IFS= read -r catalog_record; do
                 if [[ "$catalog_record" == '{"id":'* && "$catalog_record" == *'"enabled":true'* &&
@@ -80,7 +77,6 @@ PY
     fi
     startup_pending="$("$qs_binary" -p "$entry" ipc call settings startupPending 2>/dev/null || true)"
     printf '%s settings launcher: openPage=%s startupPending=%s\n' "$(date -Is)" "$opened" "$startup_pending" >&2
-    # Reuse a cold instance that has queued the page and is still loading its appearance.
     if [[ "$startup_pending" == true ]]; then exit 0; fi
     instance_list="$("$qs_binary" -p "$entry" list --json 2>/dev/null || true)"
     if [[ -n "$instance_list" && "$instance_list" != "No running instances"* ]] && python3 -c '

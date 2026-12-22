@@ -1,6 +1,4 @@
-"""Bounded name search in explicit local roots; no indexer or hidden traversal.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: launcher; Phase 3 graph).
-"""
+"""Bounded name search in explicit local roots; no indexer or hidden traversal."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Bounded scandir helper invoked by qml/services/FileSearchState.qml (quickshell 0.3.2 cannot list directories).
 import os

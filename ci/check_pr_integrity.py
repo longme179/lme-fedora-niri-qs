@@ -122,10 +122,16 @@ def collect_test_info(source: str, filename: str = "<string>") -> dict[str, dict
     tree = ast.parse(source, filename=filename)
     info: dict[str, dict] = {}
 
-    def visit(node: ast.AST, prefix: list[str]) -> None:
+    def visit(node: ast.AST, prefix: list[str], class_header: str = "") -> None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, ast.ClassDef):
-                visit(child, [*prefix, child.name])
+                hdr_parts = []
+                for stmt in child.body:
+                    if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        seg = ast.get_source_segment(source, stmt)
+                        if seg:
+                            hdr_parts.append(seg)
+                visit(child, [*prefix, child.name], "\n".join(hdr_parts))
             elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if child.name.startswith("test_"):
                     qualname = ".".join([*prefix, child.name])
@@ -134,8 +140,9 @@ def collect_test_info(source: str, filename: str = "<string>") -> dict[str, dict
                         "assertions": _count_assertions_in_func(child),
                         "source_grep": _is_source_grep_test(child),
                         "segment": ast.get_source_segment(source, child) or "",
+                        "class_header": class_header,
                     }
-                visit(child, [*prefix, child.name])
+                visit(child, [*prefix, child.name], class_header)
 
     visit(tree, [])
     return info
@@ -314,7 +321,7 @@ def check_integrity(repo: pathlib.Path, base: str, head: str = "HEAD") -> tuple[
                 for q, v in sorted(base_behavioral.items()):
                     if q in head_info:
                         continue
-                    if _targets_deleted_code(v["segment"], base_src, deleted_code_paths, deleted_stems):
+                    if _targets_deleted_code(v["segment"] + "\n" + v.get("class_header", ""), base_src, deleted_code_paths, deleted_stems):
                         exempt_base_assertions += v["assertions"]
                         continue
                     if added_behavioral.get(v["name"], -1) >= v["assertions"]:
@@ -333,7 +340,7 @@ def check_integrity(repo: pathlib.Path, base: str, head: str = "HEAD") -> tuple[
                         if q in missing:
                             base_total += v["assertions"]
                         continue
-                    if _targets_deleted_code(v["segment"], base_src, deleted_code_paths, deleted_stems):
+                    if _targets_deleted_code(v["segment"] + "\n" + v.get("class_header", ""), base_src, deleted_code_paths, deleted_stems):
                         continue
                     base_total += v["assertions"]
                     head_total += head_info[q]["assertions"]

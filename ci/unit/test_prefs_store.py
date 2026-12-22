@@ -35,7 +35,9 @@ class PrefsStoreTests(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import sys; import prefs_store; assert 'desktop_backend' not in sys.modules",
+                "import sys, prefs_store; "
+                "leaked = [m for m in ('command_runner', 'subprocess', 'settings_schema', 'settings_transfer', 'selectors') if m in sys.modules]; "
+                "assert not leaked, f'eager imports leaked: {leaked}'",
             ],
             cwd=str(SCRIPTS_DIR),
             capture_output=True,

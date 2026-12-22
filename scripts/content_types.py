@@ -1,6 +1,4 @@
-"""Shared text/image formats and normalized image paths.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
-"""
+"""Shared text/image formats and normalized image paths."""
 from __future__ import annotations
 import errno
 import os

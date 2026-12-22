@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LocalOpsState.qml (Q6 leg 2b) — one-shot owner for calculator, clipboard copy, notes, notifications, and launchpad.
-// REL: scripts/local_ops.py (--op <op> --payload <json>);
-//      qml/services/ShellState.qml (routes local/launchpad actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview/backendDemo are inert.
+// REL: scripts/local_ops.py, qml/services/ShellState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -12,11 +9,8 @@ import "Calculator.js" as Calculator
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
-        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
+    readonly property bool inert: SessionEnv.demo
+    readonly property bool settingsApp: SessionEnv.settingsApp
 
     property var launchpadJobs: ({})
     property var notificationHistory: ([])
@@ -27,27 +21,12 @@ QtObject {
         "calculate", "copyText", "notesInit", "notificationSave", "notifyTest", "launchpadRun", "launcherHistoryClear", "launch"
     ]
 
-    Component.onCompleted: if (!inert && !settingsApp) loadNotifications()
+    Component.onCompleted: if (SessionEnv.liveSession) loadNotifications()
 
     property CommandRunner toolRunner: CommandRunner {}
 
-    function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
-        const name = (argv && argv.length) ? String(argv[0]) : "local_ops";
-        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
-            if (done) done(ok, text);
-        });
-    }
-
-    function parseReply(text) {
-        const lines = String(text || "").split("\n").filter(line => line.length > 0);
-        if (!lines.length) return null;
-        try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
-    }
-
     function loadNotifications() {
-        runTool(["python3", "-u", scriptPath, "--op", "notificationLoad", "--payload", "{}"], 10, (ok, text) => {
-            const parsed = parseReply(text);
+        toolRunner.dispatchJson("local_ops", ["python3", "-u", scriptPath, "--op", "notificationLoad", "--payload", "{}"], 10000, 0, (ok, parsed) => {
             if (ok && parsed && parsed.ok === true && Array.isArray(parsed.notificationHistory)) {
                 root.notificationHistory = parsed.notificationHistory;
             }
@@ -59,13 +38,9 @@ QtObject {
         return handledActions.includes(action);
     }
 
-    function canRoute(action, payload, context) {
-        return !inert && handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear" || action === "notifyTest");
-    }
-
     function perform(action, request, done, context) {
         const payload = Object.assign({}, request || {});
-        if (action === "calculate" && !runner) {
+        if (action === "calculate") {
             const query = payload.query;
             const evaluated = Calculator.evaluate(query);
             if (evaluated.ok) {
@@ -80,8 +55,7 @@ QtObject {
             nextJobs[String(payload.id)] = {running: true, log: ""};
             root.launchpadJobs = nextJobs;
         }
-        runTool(["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], 15, (ok, text) => {
-            const parsed = parseReply(text);
+        toolRunner.dispatchJson("local_ops", ["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], 15000, 0, (ok, parsed) => {
             if (parsed && typeof parsed === "object") {
                 if (parsed.notificationHistory !== undefined) root.notificationHistory = parsed.notificationHistory;
                 if (parsed.job !== undefined && payload.id !== undefined) {

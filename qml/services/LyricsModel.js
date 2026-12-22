@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LyricsModel.js (lyrics layer, fan-in 1) — pure LRC contracts for the Q5 native lyrics.
-// REL: scripts/lyrics.py (cache-store helper); bounds (512 KiB, 4000 lines/
-// cues), the offset tag, equal-time grouping and every status are frozen by tests.
-// INVARIANT: byte budgets use UTF-8 code-point sums (JS strings are UTF-16; the estimate
-// matches Python len(str.encode('utf-8')) for every representable code point).
-// GOTCHA: the BOM is stripped before parsing (the Python side decoded utf-8-sig).
+// REL: scripts/lyrics.py, qml/services/LyricsState.qml
 .pragma library
 
 var MAX_BYTES = 512 * 1024;
@@ -19,7 +14,7 @@ function byteLength(text) {
         const code = text.charCodeAt(i);
         if (code < 0x80) total += 1;
         else if (code < 0x800) total += 2;
-        else if (code >= 0xd800 && code <= 0xdbff) { total += 4; i++; }  // surrogate pair
+        else if (code >= 0xd800 && code <= 0xdbff) { total += 4; i++; }
         else total += 3;
     }
     return total;
@@ -50,7 +45,6 @@ function parse(text) {
         if (cues.length >= MAX_LINES) break;
     }
     cues.sort(function (a, b) { return a.time - b.time; });
-    // Group equal timestamps so translations/duets remain visible together.
     var grouped = [];
     for (var c = 0; c < cues.length; c++) {
         const cue = cues[c];
@@ -96,8 +90,6 @@ function fnv1aHex(text, seed) {
     return ("00000000" + h.toString(16)).slice(-8);
 }
 
-// The native cache slug (QML has no sha256): encodeURIComponent keeps every Linux-filename
-// byte except '/' (encoded as %2F); long names truncate with a 64-bit hash to stay under NAME_MAX.
 function cacheSlug(song) {
     const raw = [song.title, song.artist, song.album, song.duration].map(function (part) {
         return encodeURIComponent(String(part === undefined ? "" : part));

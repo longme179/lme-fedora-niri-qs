@@ -1010,7 +1010,6 @@ def _apply_multi_split(
         'appSplitBlockIpv6': bool(block_ipv6),
     })
     if auto_revert_seconds:
-        # Optional dead-man switch for safe manual live testing.
         subprocess.Popen(
             ['/bin/sh', '-c', f'sleep {int(auto_revert_seconds)} && /usr/bin/python3 -I {HELPER_PATH} split-clear >/dev/null 2>&1 || true'],
             start_new_session=True,
@@ -1128,7 +1127,6 @@ def _discover_reconcile_uid(cli_uid=None):
     state = _read_state()
     if int(state.get('appSplitUid') or 0) > 0:
         return int(state['appSplitUid'])
-    # Scan desktop user accounts (uid >= 1000) for an lme-shell settings.json with inclusive mode.
     for entry in pwd.getpwall():
         if entry.pw_uid < 1000 or entry.pw_uid >= 65534:
             continue
@@ -1300,7 +1298,6 @@ def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
             and state.get('appSplitFailClosed')
             and (dry_run or _table_exists(nft_bin, 'lme_vpn_split'))
         ):
-            # Preserve active fail-closed blackhole routes when the last VPN tunnel drops.
             return {'ok': True, 'dryRun': bool(dry_run), 'action': 'preserved_fail_closed', 'uid': uid, 'specs': []}
         if state.get('appSplitMode') != 'off' or _table_exists(nft_bin, 'lme_vpn_split'):
             if dry_run:
@@ -1309,14 +1306,12 @@ def _reconcile(cli_uid=None, settings_path=None, dry_run=False):
             return {**res, 'action': 'cleared', 'uid': uid}
         return {'ok': True, 'dryRun': bool(dry_run), 'action': 'noop', 'uid': uid, 'specs': []}
 
-    # Fast no-op when already in exact sync.
     state = _read_state()
     nft_bin = shutil.which('nft')
     cur_slots = state.get('appSplitSlots') if isinstance(state.get('appSplitSlots'), list) else []
     active_keys = {s.split(':', 1)[0] for s in specs}
     preserved_down = []
     if fail_closed and state.get('appSplitFailClosed') and mode in ('inclusive', 'vpn-only'):
-        # Keep previously active fail-closed slots blackholed when only a subset of tunnels dropped.
         for prev in cur_slots:
             pkey = str((prev or {}).get('key') or '').strip()
             if pkey and pkey not in active_keys:
@@ -1406,7 +1401,6 @@ def _iface_down(iface, dry_run=False):
             dry_run=False,
         )
 
-    # Legacy single-interface split rule cleanup: only clear if matching iface went down.
     legacy_iface = str(state.get('appSplitIface') or '').strip()
     if mode != 'off' and legacy_iface and legacy_iface == iface_clean:
         if dry_run:

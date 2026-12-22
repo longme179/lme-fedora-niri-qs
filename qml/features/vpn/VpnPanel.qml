@@ -1,4 +1,3 @@
-// Role: VpnPanel.qml (vpn layer) — quick VPN & Tailscale control popup panel.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -105,7 +104,6 @@ GlassPanel {
         anchors.margins: 20
         spacing: 12
 
-        // Header
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -189,7 +187,6 @@ GlassPanel {
                 width: Math.max(0, scroll.width - (scrollBar.visible ? 12 : 0))
                 spacing: 12
 
-                // Outdated helper banner
                 Rectangle {
                     visible: !!root.vpn.helperOutdated
                     Layout.fillWidth: true
@@ -209,7 +206,6 @@ GlassPanel {
                     }
                 }
 
-                // Error banner
                 Rectangle {
                     visible: !!(root.vpn.error && root.vpn.error.length)
                     Layout.fillWidth: true
@@ -229,7 +225,6 @@ GlassPanel {
                     }
                 }
 
-                // Active Tunnels Summary
                 Rectangle {
                     visible: root.activeTunnels.length > 0
                     Layout.fillWidth: true
@@ -325,7 +320,6 @@ GlassPanel {
                     }
                 }
 
-                // Multi-Country Presets Quick Connect
                 ColumnLayout {
                     visible: root.pinnedPresets.length > 0
                     Layout.fillWidth: true
@@ -425,7 +419,6 @@ GlassPanel {
                     }
                 }
 
-                // NM Profiles Header + Allow Multiple
                 RowLayout {
                     Layout.fillWidth: true
                     LabelText {
@@ -521,7 +514,6 @@ GlassPanel {
                     }
                 }
 
-                // Tailscale / Headscale Card
                 Rectangle {
                     visible: !!root.ts.installed
                     Layout.fillWidth: true
@@ -626,7 +618,6 @@ GlassPanel {
             }
         }
 
-        // Footer (Flow prevents wide buttons from pushing ColumnLayout past root.width)
         Flow {
             Layout.fillWidth: true
             spacing: 8

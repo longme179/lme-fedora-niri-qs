@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockLoginView.qml (lock layer, fan-in 1 — LockSurface's login view).
-// Ported from the login half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0): the
-// password card (shake on failure), the authenticating indicator, and the power
-// buttons. Poweroff/Reboot arm a targetAction and ride the password attempt
-// (requirePasswordToPower); Suspend acts immediately — the lock stays engaged.
-// REL: LockContext (context) — no direct service access beyond Theme/ShellState.run.
+// Adapted from iNiR LockSurface.qml @ edca6cc (GPL-3.0).
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -17,7 +12,6 @@ ColumnLayout {
     required property var context
     property bool hasAttemptedUnlock: false
     readonly property alias passwordActiveFocus: passwordField.activeFocus
-    // Test seam for the failure-state caret policy below.
     readonly property alias caretVisible: passwordField.cursorVisible
 
     spacing: 12
@@ -38,7 +32,6 @@ ColumnLayout {
         passwordField.forceActiveFocus();
     }
 
-    // ---- password card ------------------------------------------------------
     Rectangle {
         id: passwordCard
         property real shakeOffset: 0
@@ -98,11 +91,6 @@ ColumnLayout {
                     }
                     onAccepted: root.submit(false)
                     onActiveFocusChanged: if (activeFocus) cursorPosition = length
-                    // A failed attempt clears the field but keeps focus, so the blinking
-                    // caret sat at position 0 right beside "Incorrect password" and read
-                    // as part of the message (owner L1 walkthrough nit). Hide it while
-                    // the failure is up; the first keystroke clears showFailure
-                    // (LockContext) and this binding restores the caret.
                     cursorVisible: !root.context.showFailure
                 }
             }
@@ -141,8 +129,6 @@ ColumnLayout {
             }
         }
 
-        // The wrong-password shake (iNiR): the context clears the text and raises
-        // showFailure; only an attempt we started shakes the card.
         SequentialAnimation {
             id: wrongPasswordShake
             NumberAnimation { target: passwordCard; property: "shakeOffset"; to: -18; duration: 50 }
@@ -168,7 +154,6 @@ ColumnLayout {
         font.pixelSize: 11
     }
 
-    // ---- power buttons ------------------------------------------------------
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: 10

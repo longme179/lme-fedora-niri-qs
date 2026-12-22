@@ -1,5 +1,3 @@
-// Role: ActivityIsland.qml (activity layer, fan-in 4).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -11,7 +9,7 @@ import "../theme"
 SlideLoader {
     id: root
     property bool expanded: ShellState.activityOpen && !ShellState.authenticationActive
-    readonly property real expansion: progress
+    readonly property real expansion: slideProgress
     readonly property real compactRadius: 15
     readonly property real expandedRadius: compactRadius + Motion.rTile
     readonly property real sideInset: parent ? Math.min(14, Math.max(0, parent.width / 2 - 1)) : 14
@@ -20,7 +18,6 @@ SlideLoader {
     readonly property real expandedWidth: Math.max(1, Math.min(Theme.activityPopupMaxWidth, parent ? parent.width - 2 * sideInset : Theme.activityPopupMaxWidth))
     readonly property Item panel: item as Item
     readonly property real expandedHeight: Math.max(1, Math.min(panel ? panel.implicitHeight : 680, Theme.activityPopupMaxHeight || Infinity, parent ? parent.height - edgeInset - 14 : 680))
-    // 2D SDF droplet detach parameters (fluid preset only; unloaded at rest for zero idle GPU cost).
     readonly property real liquidSmoothFactor: 22
     readonly property real neckProgress: Math.max(0, Math.min(1, expansion))
     readonly property real neckStrength: Math.max(0, 1 - Math.max(0, (neckProgress - 0.15) / 0.62))
@@ -30,13 +27,11 @@ SlideLoader {
             || widthSpring.morphAnimator.running || heightSpring.morphAnimator.running || radiusSpring.morphAnimator.running
             || neckProgress < 0.99)
     shown: expanded
-    // Retain the built island across closes for instant animated reopens.
     keepAlive: true
     exitToEdge: false
     localTravel: Theme.liquidBlend ? 16 : 12
     exitEdge: Theme.barBottom ? "bottom" : "top"
     animateResize: false
-    // Keep elasticity and reveal scale permanently off in fluid mode so dropletBlob rect1 never shifts or clips.
     allowElasticity: !Theme.liquidBlend
     suppressRevealScale: Theme.liquidBlend
     direction: Theme.barBottom ? "up" : "down"
@@ -46,11 +41,8 @@ SlideLoader {
     y: Theme.barBottom && parent ? parent.height - edgeInset - height : edgeInset
     focus: expanded
     Keys.onEscapePressed: ShellState.closePanels()
-    // The pill family's motion language (A4b): fluid uses live spatial springs when enabled; legacy presets keep morph tokens.
-    // Gate on status === Loader.Ready so cold async opens never expand while opacity is still 0.
     MotionValue { id: widthSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactWidth; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedWidth : root.compactWidth }
     MotionValue { id: heightSpring; large: true; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Math.min(Motion.shapeshift, Motion.morph + 120); value: 30; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedHeight : 30 }
-    // A4c: the corner radius rides the same morph as the width — one flight, not two clocks.
     MotionValue { id: radiusSpring; morphMs: Theme.liquidBlend && Theme.springMotion ? 0 : Motion.morph; value: root.compactRadius; target: root.status === Loader.Ready && (root.shown || root.warmupActive) ? root.expandedRadius : root.compactRadius }
     LiquidBlobSurface {
         id: dropletBlob
@@ -82,14 +74,7 @@ SlideLoader {
         rect1: Qt.vector4d(sidePad + (anchorScreenX - root.x) - root.offsetX, topPad + (ghostScreenY - root.y) - root.offsetY, ghostHalfW, ghostHalfH)
         radii1: Qt.vector4d(ghostRadius, ghostRadius, ghostRadius, ghostRadius)
     }
-    // Rewind to the compact size when dormant so the next open re-expands.
     onDormantChanged: if (dormant) { widthSpring.snapTo(root.compactWidth); heightSpring.snapTo(30); radiusSpring.snapTo(root.compactRadius) }
-    // The size morph must follow the flight, not just the mount state: a close
-    // mid-expansion (open + ESC in quick succession) reverses the morph with
-    // the exit instead of the island visibly still growing while it leaves.
-    // The warm pass renders at full open geometry instantly (springs would
-    // still be mid-expansion during the few forced frames) and rewinds to the
-    // compact park size so every real open expands from the pill.
     onWarmupActiveChanged: {
         if (warmupActive) {
             widthSpring.snapTo(root.expandedWidth); heightSpring.snapTo(root.expandedHeight); radiusSpring.snapTo(root.expandedRadius);

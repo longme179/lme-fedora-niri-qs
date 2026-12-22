@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: EqualizerModel.js (equalizer layer, fan-in 1) — pure contracts for the Q5 native
-// equalizer: the staging math, the daemon report parsing and the set argv.
-// REL: PRESETS/normalize/state_from_daemon_line/preset_for_gains/
-// _daemon_set/saved_view – frozen by tests/test_native_equalizer.py.
-// INVARIANT: every message matches the Python source verbatim; the revert view keeps the
-// committed bands with the current live values (restoreLastSavedEqualizer).
+// REL: qml/services/EqualizerState.qml
 .pragma library
 
 var DYNAMICS = ["off", "balanced", "night"];
@@ -25,7 +20,6 @@ function defaultState() {
             mono: false, swap: false, dynamics: "off", dyneq: false};
 }
 
-// Accept only a complete, well-typed eq_state document (the normalize port).
 function normalize(state) {
     if (!state || typeof state !== "object") return null;
     const result = {};
@@ -89,7 +83,6 @@ function presetForGains(state) {
     return "Custom";
 }
 
-// Seed an eq_state from the daemon's 17-token `ctl get` report.
 function stateFromDaemonLine(line) {
     const tokens = String(line || "").trim().split(/\s+/);
     if (tokens.length !== 17 || tokens[0] !== "set") return null;
@@ -116,7 +109,6 @@ function stateFromDaemonLine(line) {
     return state;
 }
 
-// The full-state push argv (audio_ctl port).
 function daemonSetArgs(state) {
     const args = ["serpantinum-audio", "ctl", "set"];
     for (let index = 1; index <= 10; index++) args.push(String(state["b" + index]));
@@ -125,7 +117,6 @@ function daemonSetArgs(state) {
     return args;
 }
 
-// Revert target: committed bands, current live values (restoreLastSavedEqualizer).
 function savedView(committed, state) {
     const base = Object.assign({}, committed || state);
     for (const key of ["balance", "mono", "swap", "dynamics", "dyneq"]) base[key] = state[key];

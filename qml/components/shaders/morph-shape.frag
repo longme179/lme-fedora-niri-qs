@@ -1,7 +1,5 @@
 #version 440
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Compact GPU 2D SDF morphing shader for circle (0), rounded square (1), and 6-petal flower (2).
-// Replaces CPU Canvas ShapeCanvas/rounded-polygon JS rasterization with zero main-thread repaints.
 // REL: qml/components/MorphShape.qml – std140 UBO uniforms must match ShaderEffect properties.
 
 layout(location = 0) in vec2 qt_TexCoord0;

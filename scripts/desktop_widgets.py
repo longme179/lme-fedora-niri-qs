@@ -1,6 +1,4 @@
-"""Validated desktop widget records and atomic per-widget patches.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: desktop; Phase 3 graph).
-"""
+"""Validated desktop widget records and atomic per-widget patches."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import math
 import re

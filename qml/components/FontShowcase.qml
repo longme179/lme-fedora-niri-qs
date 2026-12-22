@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: FontShowcase.qml (shared layer) — live multi-role typography specimen for Settings -> Elements & fonts.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -19,7 +18,6 @@ Rectangle {
         anchors.margins: 12
         spacing: 10
 
-        // 1. Mini Top Bar specimen
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.max(32, barRow.implicitHeight + 10)
@@ -60,7 +58,6 @@ Rectangle {
             }
         }
 
-        // 2. Heading + Body + Caption + Mono + Controls grid
         GridLayout {
             Layout.fillWidth: true
             columns: root.width >= 520 ? 2 : 1
@@ -127,7 +124,6 @@ Rectangle {
                 }
             }
 
-            // 3. Mini Notification card specimen
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true

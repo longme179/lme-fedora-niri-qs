@@ -63,15 +63,15 @@ MUTANTS = [
     {
         "name": "prefs_store.font_size_skip_bounds",
         "file": "scripts/prefs_store.py",
-        "old": '    if key == "fontSize" and type(value) is int and 12 <= value <= 20: return value',
-        "new": '    if key == "fontSize" and type(value) is int: return value',
+        "old": '    if key == "fontSize" and type(value) is int and 12 <= value <= 20:\n        return value',
+        "new": '    if key == "fontSize" and type(value) is int:\n        return value',
         "test": "ci/unit/test_prefs_store.py",
     },
     {
         "name": "prefs_store.corrupt_json_allow_overwrite",
         "file": "scripts/prefs_store.py",
-        "old": "                if self._corrupt: raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
-        "new": "                if False and self._corrupt: raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
+        "old": "                if self._corrupt:\n                    raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
+        "new": "                if False and self._corrupt:\n                    raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",
         "test": "ci/unit/test_prefs_store.py",
     },
     {
@@ -98,8 +98,8 @@ MUTANTS = [
     {
         "name": "check_architecture.skip_cycle_reporting",
         "file": "scripts/check_architecture.py",
-        "old": "    for edge in sorted(current_cycles - cycles.keys()): errors.append('New cycle edge: '+' -> '.join(edge))",
-        "new": "    for edge in []: errors.append('New cycle edge: '+' -> '.join(edge))",
+        "old": '    for edge in sorted(current_cycles - cycles.keys()):\n        errors.append("New cycle edge: " + " -> ".join(edge))',
+        "new": '    for edge in []:\n        errors.append("New cycle edge: " + " -> ".join(edge))',
         "test": "ci/unit/test_architecture_and_probes.py",
     },
     {
@@ -117,10 +117,10 @@ MUTANTS = [
         "test": "ci/unit/test_qml_js_logic.py",
     },
     {
-        "name": "ActionPending.js_drop_local_unacknowledged",
+        "name": "ActionPending.js_drop_pending_flag",
         "file": "qml/services/ActionPending.js",
-        "old": "        if (state.local[action] > metadata.acknowledged) {",
-        "new": "        if (false && state.local[action] > metadata.acknowledged) {",
+        "old": "        pending: Object.assign({}, state.pending, {[action]: true})});",
+        "new": "        pending: state.pending});",
         "test": "ci/unit/test_qml_js_logic.py",
     },
     {
@@ -315,15 +315,15 @@ MUTANTS = [
     {
         "name": "feature_catalog.allow_noncanonical_index",
         "file": "scripts/feature_catalog.py",
-        "old": "    if path.read_text(encoding='utf-8') != canonical_index(index):",
+        "old": '    if path.read_text(encoding="utf-8") != canonical_index(index):',
         "new": "    if False:",
         "test": "ci/unit/test_core_scripts_hardening.py",
     },
     {
         "name": "memory_report.drop_clipboard_watch_worker_role",
         "file": "scripts/memory_report.py",
-        "old": "roles[pid] = {'clipboard_watch.py':'clipboard worker',",
-        "new": "roles[pid] = {'clipboard.py':'clipboard worker',",
+        "old": '                        "clipboard_watch.py": "clipboard worker",',
+        "new": '                        "clipboard.py": "clipboard worker",',
         "test": "ci/unit/test_remaining_scripts.py",
     },
     {
@@ -336,7 +336,7 @@ MUTANTS = [
     {
         "name": "bluetooth_agent.pin_skip_utf8_byte_length",
         "file": "scripts/bluetooth_agent.py",
-        "old": "len(value.encode('utf-8'))",
+        "old": 'len(value.encode("utf-8"))',
         "new": "len(value)",
         "test": "ci/unit/test_remaining_scripts.py",
     },

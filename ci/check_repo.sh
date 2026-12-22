@@ -17,7 +17,10 @@ import json, pathlib, re, subprocess, sys
 sys.path.insert(0, 'ci')
 import ci_lib
 
-tracked = subprocess.run(['git', 'ls-files'], capture_output=True, text=True, check=True).stdout.split()
+tracked = [
+    f for f in subprocess.run(['git', 'ls-files'], capture_output=True, text=True, check=True).stdout.splitlines()
+    if pathlib.Path(f).exists()
+]
 assert tracked, 'git ls-files returned nothing - not a git checkout?'
 
 # 1. JSON
@@ -78,7 +81,7 @@ print(f'OK: requirements valid ({len(required)} required packages, no drift)')
 # renamed or removed, so a blanket scan would flag intentional history.
 # The curated list below is the honest boundary; it is a limit, recorded in
 # docs/CI.md.
-LIVING_DOCS = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY.md',
+LIVING_DOCS = ['AGENTS.md', 'README.md', 'THIRD_PARTY.md',
                'docs/INDEX.md', 'docs/WORKSPACE_MAP.md',
                'docs/STATE.md', 'docs/INSTALL.md', 'docs/DEPLOYMENT.md',
                'docs/CONFIGURATION.md', 'docs/TROUBLESHOOTING.md',
@@ -88,8 +91,6 @@ LIVING_DOCS = ['AGENTS.md', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY.md',
                )
 mentions = set()
 for doc in LIVING_DOCS:
-    if doc == 'CHANGELOG.md':
-        continue
     p = pathlib.Path(doc)
     if p.exists():
         mentions |= ci_lib.script_mentions(p.read_text(encoding='utf-8', errors='replace'))
@@ -107,8 +108,6 @@ if state_path.exists():
 # 8. Relative markdown links in living docs resolve.
 broken_links = []
 for doc in LIVING_DOCS:
-    if doc == 'CHANGELOG.md':
-        continue
     p = pathlib.Path(doc)
     if not p.exists():
         continue
@@ -131,5 +130,19 @@ print(f'OK: {len(tag_refs)} code tag path references all exist')
 tamper_hits = ci_lib.scan_test_tampering('.')
 assert not tamper_hits, f'test-tampering markers found: {tamper_hits}'
 print('OK: no test-tampering markers in ci/unit/ or ci/check_mutations.py')
+
+# 11. Comment-fossil guard in production source surfaces.
+fossil_hits = []
+for f in tracked:
+    if not (f in ('shell.qml', 'settings.qml', 'settings-demo.qml', 'deploy.sh') or f.startswith(('qml/', 'scripts/'))):
+        continue
+    p = pathlib.Path(f)
+    if p.suffix not in ('.qml', '.js', '.py', '.sh', '.frag', '.vert'):
+        continue
+    found = ci_lib.scan_comment_fossils(p.read_text(encoding='utf-8', errors='replace'), p.suffix)
+    if found:
+        fossil_hits.append((f, found))
+assert not fossil_hits, f'banned comment fossils found: {fossil_hits}'
+print('OK: no banned comment fossils in production sources')
 EOF
 echo "repo-hygiene: PASS"

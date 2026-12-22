@@ -1,11 +1,4 @@
-// Role: AudioDeviceModel.js (audio layer) — bounded pactl JSON normalization, server-scoped
-// identities, request validation and change selection (Q3 inventory families).
-// Pure PipeWire routing/device-inventory contracts (ported to native QML in Q3).
-// (same bounds, same error strings, same argv plans); qml/services/AudioDeviceState.qml – the
-// I/O orchestration over these helpers; qml/services/Digest.js – the server-id hash.
-// GOTCHA: identities are ids, never display labels; pactl output shapes vary by PipeWire
-// version, so every field is validated defensively before use. Errors are thrown as the exact
-// backend message strings (the state layer surfaces String(error)).
+// REL: qml/services/AudioDeviceState.qml, qml/services/Digest.js
 .pragma library
 .import "Digest.js" as Digest
 
@@ -56,6 +49,7 @@ function selected(value) {
     return name(value);
 }
 
+// pactl --format=json emits profiles/ports as an object map or array and availability as string or bool across PipeWire versions.
 function options(values) {
     if (values && typeof values === "object" && !Array.isArray(values)) {
         const listed = [];
@@ -186,8 +180,6 @@ function selection(model, action, request) {
         message: profile ? "Audio profile confirmed" : "Audio port confirmed"};
 }
 
-// Port of scripts/audio_pipewire.py::route_plan — prove the Pulse/native core before metadata
-// writes (cookie match, unambiguous node serials).
 function routePlan(info, objects, streamSerial, sinkSerial) {
     if (!info || typeof info !== "object") throw "Invalid audio server information";
     const cookie = info.cookie;
@@ -217,13 +209,12 @@ function routePlan(info, objects, streamSerial, sinkSerial) {
     return [source, sinkSerial];
 }
 
-// The two pw-metadata writes apply_route performs (the deprecated object.id target included).
+// Write target.object (object.serial) and clear deprecated target.node (object.id) metadata so WirePlumber routes cleanly.
 function applyRouteArgv(node, serial) {
     return [["pw-metadata", "-n", "default", String(node), "target.object", serial, "Spa:Id"],
             ["pw-metadata", "-n", "default", String(node), "target.node"]];
 }
 
-// Bounded read-back check for one audio device change.
 function observed(data, change) {
     const kind = {cards: "card", sinks: "sink", sources: "source", streams: "stream"}[change.group];
     if (!Array.isArray(data) || data.length > 128) throw "Invalid audio read-back";

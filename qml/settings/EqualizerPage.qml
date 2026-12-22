@@ -4,8 +4,6 @@ import "../components"
 import "../services"
 import "../theme"
 
-// Settings surface for the Serpantinum equalizer port: enable the optional
-// daemon, stage band edits with presets, and tune the audio view.
 ColumnLayout {
     id: root
     property bool presented: true

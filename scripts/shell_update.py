@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""User-triggered Git updates, detached from Quickshell's hot-reload lifetime.
-
-Consumed by backend/action providers and/or QML surfaces; keep contracts stable. (update layer, fan-in 3)
-REL: docs/WORKSPACE_MAP.md – update owner/callers (Phase 3 graph; see config/architecture.json).
-"""
+"""User-triggered Git updates, detached from Quickshell's hot-reload lifetime."""
 import argparse
 import fcntl
 import hashlib
@@ -146,7 +142,6 @@ class ShellUpdate:
             value = self.state('available', f"{behind} new commit{'s' if behind != 1 else ''} on origin/main.", current=current, latest=latest)
             value['canUpdate'] = True
             return value
-        # Recheck after the network request; edits made while fetching must be retained.
         if self.local() != current: raise ValueError('The checkout changed while fetching. Check again before updating.')
         self.git('-c', 'merge.autoStash=false', '-c', 'core.hooksPath=/dev/null',
                  'merge', '--ff-only', '--no-edit', latest, timeout=45)

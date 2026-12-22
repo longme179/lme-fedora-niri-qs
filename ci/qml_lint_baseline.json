@@ -1,28 +1,16 @@
 {
  "categories": {
-  "info": 24
+  "info": 10
  },
- "files": 208,
+ "files": 209,
  "findings": {
-  "info|qml/components/EqualizerAudioControls.qml|Detected y on an item that is managed by a layout. This is undefined behavior; use Layout.topMargin or Layout.bottomMargin instead.": 1,
-  "info|qml/components/EqualizerBands.qml|Property \"X\" already exists in base type \"X\", use a different name.": 1,
   "info|qml/components/OSDWindow.qml|unknown grouped property scope margins.": 1,
   "info|qml/components/StatusWindow.qml|unknown grouped property scope margins.": 1,
   "info|qml/panels/DesktopCanvas.qml|unknown grouped property scope margins.": 1,
   "info|qml/panels/DesktopWidgetWindow.qml|unknown grouped property scope margins.": 1,
-  "info|qml/panels/EqualizerPanel.qml|Detected y on an item that is managed by a layout. This is undefined behavior; use Layout.topMargin or Layout.bottomMargin instead.": 2,
   "info|qml/panels/NotificationToasts.qml|unknown grouped property scope margins.": 1,
   "info|qml/panels/UndoToast.qml|unknown grouped property scope margins.": 1,
-  "info|qml/panels/WifiWidget.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
-  "info|qml/panels/WifiWidget.qml|Detected width on an item that is managed by a layout. This is undefined behavior; use implicitWidth or Layout.preferredWidth instead.": 1,
   "info|qml/services/Heartbeat.qml|Unqualified access": 2,
-  "info|qml/settings/ControlLayoutPage.qml|Detected height on an item that is managed by a layout. This is undefined behavior; use implictHeight or Layout.preferredHeight instead.": 1,
-  "info|qml/settings/ControlLayoutPage.qml|Detected width on an item that is managed by a layout. This is undefined behavior; use implicitWidth or Layout.preferredWidth instead.": 1,
-  "info|qml/settings/ElementsPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
-  "info|qml/settings/NotificationsPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
-  "info|qml/settings/TopBarPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
-  "info|qml/settings/TopBarPage.qml|Detected height on an item that is managed by a layout. This is undefined behavior; use implictHeight or Layout.preferredHeight instead.": 1,
-  "info|qml/settings/TopBarPage.qml|Detected width on an item that is managed by a layout. This is undefined behavior; use implicitWidth or Layout.preferredWidth instead.": 2,
   "info|shell.qml|unknown grouped property scope margins.": 2
  },
  "inline_disallowlist": {},

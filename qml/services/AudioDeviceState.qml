@@ -1,15 +1,4 @@
-// Role: AudioDeviceState.qml (audio layer, fan-in 1) — native audio device inventory and the
-// port/profile/route writes (QML-first plan Q3 final leg).
-// REL: qml/services/AudioDeviceModel.js – the worker contracts this
-// ports (read/change/observed/confirm cadence, deadlines, message strings); qml/services/
-// AudioDeviceModel.js – the pure validation/selection helpers; qml/services/CommandRunner.qml –
-// the queued pactl/pw-dump/pw-metadata one-shots (argv allowlist by construction).
-// INVARIANT: the section mirrors the backend projection's audioDevices shape exactly (tests/
-// test_native_inventory.py freezes normalize parity against audio_inventory.py); every dispatch
-// settles exactly once through done(ok, message) with the backend's exact strings, errors ride
-// the observed state like AudioFailure did. The read double-checks the server identity; the
-// pw-tools route falls back to the pactl argv when the tools are missing (the backend's
-// available() gate). Fixture modes never reach this singleton (the router gates them out).
+// REL: qml/services/AudioDeviceModel.js, qml/services/CommandRunner.qml
 pragma Singleton
 import QtQuick
 import "AudioDeviceModel.js" as AudioDeviceModel
@@ -23,14 +12,11 @@ QtObject {
 
     readonly property var handledActions: ["audioDevicesRefresh", "audioPort", "audioProfile", "audioRoute"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (a missing pactl keeps the
-    // install message), so real sessions always route here; fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         const deadline = Date.now() + (action === "audioDevicesRefresh" ? 6000 : 8000);
         try { AudioDeviceModel.validate(action, request); }
-        catch (error) { return done(false, String(error)); }  // prepare-time rejection: no state install
+        catch (error) { return done(false, String(error)); }
         read(deadline, model => {
             if (action === "audioDevicesRefresh") { install(model, ""); return done(true, "Audio devices refreshed"); }
             change(action, request, deadline, model, done);
@@ -40,8 +26,6 @@ QtObject {
         });
     }
 
-    // Read sequence: info, the four list groups, then info again; the server
-    // identity must hold across the whole read.
     function read(deadline, ok, fail) {
         const argvs = [["pactl", "--format=json", "info"], ["pactl", "--format=json", "list", "cards"],
             ["pactl", "--format=json", "list", "sinks"], ["pactl", "--format=json", "list", "sources"],
@@ -78,7 +62,6 @@ QtObject {
         });
     }
 
-    // Change sequence: select, mutate, settle-wait, confirm on a fresh read.
     function change(action, request, deadline, initial, done) {
         let change;
         try { change = AudioDeviceModel.selection(initial, action, request); }
@@ -97,8 +80,6 @@ QtObject {
             });
     }
 
-    // The audioRoute fast path: prove the local PipeWire core, then the two pw-metadata writes;
-    // missing pw tools fall back to the pactl argv (the backend's available() gate).
     function route(request, deadline, initial, change, done) {
         query(deadline, ["pactl", "--format=json", "info"], info => {
             let id;
@@ -136,8 +117,7 @@ QtObject {
         });
     }
 
-    // Pulse acknowledges before WirePlumber finishes linking: only this change's affected list
-    // is retried (8 reads, 150 ms apart), then the confirmation re-reads the whole inventory.
+    // PipeWire's Pulse shim acks before WirePlumber finishes linking; poll the affected list until observed.
     function settle(attempt, deadline, initial, change, request, done) {
         const group = change.group === "streams" ? "sink-inputs" : change.group;
         query(deadline, ["pactl", "--format=json", "list", group], data => {
@@ -164,8 +144,6 @@ QtObject {
         }, error => failChange(error, true, initial, deadline, done));
     }
 
-    // The backend's except arm: after a mutation was attempted, refresh the observed state
-    // best-effort (same deadline) before surfacing; otherwise the initial read rides along.
     function failChange(message, attempted, initial, deadline, done) {
         if (!attempted) return failExact(message, initial, done);
         read(deadline, model => failExact(message, model, done), () => failExact(message, null, done));
@@ -176,8 +154,6 @@ QtObject {
         done(false, message.slice(0, 400));
     }
 
-    // Install the observed model with the error attached, or
-    // the stale fallback when nothing was observed.
     function install(model, message) {
         if (model) section = message ? Object.assign({}, model, {error: String(message).slice(0, 400)}) : model;
         else section = {available: false, cards: [], sinks: [], sources: [], streams: [],

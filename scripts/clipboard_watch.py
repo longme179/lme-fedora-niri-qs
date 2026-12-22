@@ -8,8 +8,7 @@ Both this supervisor and its wl-paste child arm PR_SET_PDEATHSIG(SIGTERM) so
 neither can orphan if the shell crashes or is SIGKILLed.
 """
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: qml/services/ClipboardState.qml (the native watchers); scripts/clipboard.py (the
-# History SQLite store + preferences); scripts/idle_control.py (the prctl pattern).
+# REL: qml/services/ClipboardState.qml, scripts/clipboard.py, scripts/idle_control.py
 from __future__ import annotations
 
 import ctypes
@@ -130,7 +129,6 @@ def main(argv: list[str] | None = None) -> int:
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     kinds = ("text", "image") if kind == "both" else (kind,)
-    # Hold each per-kind capture lock for the watcher's entire lifetime (rejects duplicate instances).
     lock_fds: list[int] = []
     for k in kinds:
         fd = os.open(directory / f"capture-{k}.lock", os.O_WRONLY | os.O_CREAT, 0o600)

@@ -1,5 +1,3 @@
-// Role: LiquidComboBox.qml (shared layer, fan-in 32).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -9,8 +7,7 @@ import "../theme"
 ComboBox {
     id: root
     property var disabledIndices: []
-    // Declarative index binding immune to ComboBox's imperative currentIndex
-    // overwrite on user selection (set >= -1 to opt in; -2 keeps native mode).
+    // Opt-in declarative index (>= -1; -2 disables): Qt ComboBox breaks currentIndex bindings on user selection.
     property int boundIndex: -2
     Binding {
         target: root
@@ -47,7 +44,7 @@ ComboBox {
         border.color: root.visualFocus ? Theme.accent : Theme.alpha(Theme.border, root.enabled ? 0.65 : 0.35)
         Behavior on color { ColorMotion {} }
         Behavior on radius { MotionAnimation {} }
-        GlassMaterial { anchors.fill: parent; radius: parent.radius; hovered: root.hovered; pressed: root.down }
+        GlassMaterial { anchors.fill: parent; radius: parent.radius }
         LiquidFeedback { id: feedback; hovered: root.hovered; pressed: root.down; radius: parent.radius }
     }
 
@@ -145,7 +142,6 @@ ComboBox {
         }
 
         background: Rectangle {
-            // High-opacity glass-tinted backing prevents same-window sibling controls from bleeding through.
             color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel
             radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1

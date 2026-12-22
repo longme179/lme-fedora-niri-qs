@@ -1,12 +1,4 @@
-// Role: WindowState.qml (shared layer) — compositor window/workspace actions (Q4 session
-// families; plan §5 Q4 family 5).
-// REL: NiriIpc – all four live handlers (focusWindow, nativeOverview, moveWindow, workspace)
-// route directly over NiriIpc's Unix socket (avoiding `niri msg` subprocess forks). `launch`
-// routes through LauncherState; `fileOpen` routes through FileSearchState.
-// Identifier validation requires a non-negative numeric ID.
-// INVARIANT: every dispatch settles exactly once through done(ok, message) with the
-// backend's exact strings; requests serialize through NiriIpc's queue (no busy gate —
-// rapid workspace/window switches never block).
+// REL: qml/services/NiriIpc.qml
 pragma Singleton
 import QtQuick
 
@@ -15,10 +7,6 @@ QtObject {
 
     readonly property var handledActions: ["focusWindow", "moveWindow", "nativeOverview", "workspace"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (missing NIRI_SOCKET
-    // surfaces through NiriIpc's exact string), so real sessions always route here;
-    // fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         try {
@@ -30,7 +18,6 @@ QtObject {
         } catch (error) { done(false, String(error)); }
     }
 
-    // Non-negative numeric ID validation.
     function identifier(value) {
         if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
             throw "A non-negative numeric ID is required";
@@ -76,9 +63,6 @@ QtObject {
             (ok, error) => done(ok, ok ? "Workspace focused" : error));
     }
 
-    // Fresh Workspaces/Windows read pair; an
-    // unavailable read yields the empty model so the membership checks fail exactly like
-    // the backend's `niri_state()` fallback.
     function refresh(ok) {
         NiriIpc.reads(model => ok(model || {available: false, workspaces: [], windows: []}));
     }

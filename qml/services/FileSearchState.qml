@@ -1,16 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: FileSearchState.qml (launcher layer, fan-in 1) — Q5 native file search owner
-// and the fileOpen entry validation.
-// REL: scripts/file_search.py – messages and section shape frozen by
-// tests/test_native_search_visualizer.py.
-// INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings)
-// never spawn the worker — the backend keeps serving them.
-// GOTCHA: the scandir core cannot leave Python (quickshell 0.3.2 has no directory
-// listing), so the search runs in file_search.py --worker — one request line in, one
-// result line out. A new search kills the previous worker (the cancel Event's native
-// half). fileOpen validates against the live entries; the Python re-stat of the target
-// (resolve + is_file) has no QML equivalent — a file moved after the search degrades to
-// gio failing silently instead of 'File moved or became unavailable'.
+// REL: scripts/file_search.py
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -19,16 +8,13 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1" || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool inert: !SessionEnv.liveSession
 
     property var section: ({query: "", entries: [], truncated: false})
-    property string pendingPath: ""
     property bool opening: false
 
     readonly property var handledActions: ["fileSearch", "fileOpen"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         if (inert) return done(false, "File search is unavailable in this mode");
@@ -47,8 +33,6 @@ QtObject {
         const trimmedQuery = query.trim();
         const encodedFolders = JSON.stringify(folders);
         section = {query: trimmedQuery, entries: [], truncated: false};
-        // One worker at a time: a new search replaces (kills) the previous — the cancel
-        // Event's native half. Defer relaunch until onExited so Process restarts cleanly.
         if (!worker.running && !worker.restartPending) {
             worker.query = trimmedQuery;
             worker.folders = encodedFolders;
@@ -75,6 +59,7 @@ QtObject {
         return done(true, "Opened file");
     }
 
+    // Quickshell has no directory-traversal API; delegate recursive search to scripts/file_search.py.
     property Process worker: Process {
         id: searchWorker
         property string query: ""

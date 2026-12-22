@@ -1,34 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WallpaperState.qml (wallpaper layer, fan-in 1) — Q5 native wallpaper daemon owner
-// and playlist scheduler.
-// REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); due()/advance()/restore() semantics stay synced.
-// INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings) never
-// spawn awww or touch preferences — sync() is inert and the backend keeps serving them.
-// The in-QML busy guard replaces the Python flock's in-process half (one awww operation at a
-// time); user-initiated shared saves delegate to the backend 'wallpaper' action, which stays
-// atomic under its flock (the setting action refuses the 'wallpaper' key by design).
-// GOTCHA: ShellState injects writeSetting/runAction at each sync (services stay ShellState-free;
-// composition stays acyclic). The shared playlist rotation (output '') rides the backend action
-// end to end; per-output rotations apply natively and persist through the setting token write.
-// Per-output advances also fire the paletteSync action when wallpaper-following Material palettes
-// are on; the shared rotation is covered inside the backend wallpaper apply itself (P1-1).
+// REL: scripts/wallpaper.py, qml/services/WallpaperModel.js
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "WallpaperModel.js" as Wallpaper
 
 QtObject {
     id: root
 
-    property var runner        // (args, seconds, done) => void — done(ok, stdout); tests inject
-    property var spawner       // () => void — spawn awww-daemon --no-cache
-    property var clock
-    property var writeSetting  // (key, value, token) => void — injected by ShellState.accept
-    property var runAction     // (action, payload) => void — injected by ShellState.accept
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
+    property var writeSetting
+    property var runAction
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool inert: SessionEnv.demo
 
     property var machine: ({connected: null, applied: {}, signature: null, cursor: null,
                            deadline: null, remaining: null, wasPaused: false, retryAt: 0})
@@ -36,30 +19,26 @@ QtObject {
     property bool powerSaving: false
     property bool busy: false
     property var statusResult: ({available: true, running: false, query: "", error: ""})
-    property string daemonError: ""
 
-    function now() { return clock ? clock() : Date.now() / 1000; }
+    function now() { return Date.now() / 1000; }
     function current(output) {
         const outputs = lastPreferences.wallpaperOutputs || {};
         return output ? (outputs[output] || lastPreferences.wallpaper || "") : (lastPreferences.wallpaper || "");
     }
 
-    // ---- awww plumbing (delegated to CommandRunner to avoid watchdog/onExited races) ---
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(args, seconds, done) {
-        if (runner) return runner(args, seconds, done);
         toolRunner.dispatch("awww", ["awww"].concat(args), Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
         });
     }
 
-    // ready(): query; on failure spawn the daemon once and poll for 4 s (the Python deadline).
     function ready(done, deadline, spawned) {
         const limit = deadline !== undefined ? deadline : now() + 4;
         runTool(["query"], 1.2, (ok, text) => {
             if (ok) return done(true, text);
             if (now() >= limit) return done(false, "awww-daemon did not become ready. Check your Wayland session.");
-            if (!spawned) { if (spawner) spawner(); else spawnDaemon(); spawned = true; }
+            if (!spawned) { spawnDaemon(); spawned = true; }
             retryTimer.restart();
             retryTimer.callback = () => ready(done, limit, true);
         });
@@ -110,7 +89,6 @@ QtObject {
         scheduleTimer.restart();
     }
 
-    // ---- the scheduler (reactive sync + exact one-shot deadline timer) -------------
     function sync(preferences, outputs, saving, writeSetting, runAction) {
         lastPreferences = preferences || {};
         lastOutputs = outputs || [];
@@ -131,7 +109,6 @@ QtObject {
         busy = true;
         ready((ok, text) => {
             if (!ok) { busy = false; return; }
-            // Another agent may have just started a transition; don't cancel it.
             const displayed = Wallpaper.queryImages(text);
             const pending = names.slice();
             const step = () => {
@@ -178,9 +155,6 @@ QtObject {
                 const path = choices.shift();
                 machine.cursor = [spot, path, current(spot)];
                 if (!spot) {
-                    // Shared rotation: the backend 'wallpaper' action validates, applies and
-                    // saves atomically under its flock — the setting action refuses the
-                    // 'wallpaper' key, so the native side never applies it itself.
                     if (runAction) runAction("wallpaper", {path: path, output: ""});
                     busy = false;
                     if (done) done(true, "Wallpaper updated");
@@ -199,10 +173,8 @@ QtObject {
         });
     }
 
-    // ---- Q5 action surface ----------------------------------------------------------
     readonly property var handledActions: ["wallpaperStatus", "wallpaperEnsure", "wallpaperNext"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return !(settingsApp && action === "wallpaperNext"); }
 
     function perform(action, request, done, context) {
         if (busy) return done(false, "A wallpaper change is already running");

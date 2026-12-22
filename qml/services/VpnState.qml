@@ -1,7 +1,4 @@
-// Role: VpnState.qml (vpn layer, fan-in 1) — native VPN & split-tunneling state and actions.
-// REL: qml/services/VpnModel.js – pure parsers/validators; qml/services/VpnPlans.js – argv builders;
-// qml/services/CommandRunner.qml – queued one-shot CLI runner.
-// INVARIANT: ZERO ShellState imports or references (cycleEdges: []).
+// REL: qml/services/VpnModel.js, qml/services/VpnPlans.js, qml/services/CommandRunner.qml
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -75,10 +72,6 @@ QtObject {
         return handledActions.indexOf(action) >= 0;
     }
 
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
-
     function isRelevantNmMonitorLine(line) {
         const text = String(line || "").trim().toLowerCase();
         if (!text) return false;
@@ -149,7 +142,6 @@ QtObject {
             _lastAppSyncSig = sig;
             runAppSync(mode, routes, null);
         }
-        // Live shell auto-reconciles kernel rules silently when v5 helper (with hardened Polkit rule) is installed.
         if (!settingsApp && section.ready && section.helperInstalled && !section.helperOutdated && !_autoReconcileBusy) {
             const desired = (mode === "inclusive" || mode === "vpn-only")
                 ? VpnModel.buildActiveCountrySlots(
@@ -474,7 +466,6 @@ QtObject {
             if (!uuid) { done(false, "Missing country preset VPN UUID"); return; }
             const prof = (section.profiles || []).find(p => p.uuid === uuid);
             const cmds = [];
-            // In inclusive mode (or when connecting a country preset), never let it hijack host table main.
             if (!prof || !prof.ipv4NeverDefault) {
                 cmds.push(VpnPlans.inclusiveHardenArgs(uuid));
             }

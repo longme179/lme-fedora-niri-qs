@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-"""Generic bounded JSON document writer for the native QML services (lyrics --store pattern).
-
-The native services own their flows but quickshell 0.3.2 has no file-write API, so a
-service stages its document on stdin and this helper persists it exactly like
-storage.write_json: a 0o600 temp file, fsync, atomic os.replace.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: equalizer; Phase 3 graph).
-"""
+"""Bounded atomic JSON document writer (Quickshell 0.3.2 has no file-write API)."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: qml/services/EqualizerState.qml (the eq_state document writes); scripts/storage.py::write_json.
+# REL: qml/services/EqualizerState.qml, scripts/storage.py::write_json
 import argparse
 import json
 import os

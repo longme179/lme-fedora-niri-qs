@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Role: lme-vpn-run — launch a command inside a specific LME Shell VPN country slice.
 set -euo pipefail
 
 if (($# < 2)); then

@@ -1,15 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockSurface.qml (lock layer, fan-in 1 — instantiated per screen inside
-// LockState's WlSessionLockSurface).
-// Ported from the interaction half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0):
-// the clock→login view machine (Theme-curve transitions + the login smoke overlay),
-// any-key capture into the password field, Esc semantics, Ctrl+Enter (unlock + keep
-// awake), the unlock recede overlay and the niri focus machinery (focusEnsureTimer
-// 100ms×30; the 2s heartbeat lives in LockState). Phase 3 adds the composed views:
-// LockClockView (status row/weather/hint) and LockMediaWidget below the clock.
-// REL: LockContext (context), LockWallpaper/LockClockView/LockMediaWidget/
-// LockCaptureNotice/LockLoginView (own dir), ActivityState (player),
-// ShellState (preferences), Theme.
+// Adapted from iNiR LockSurface.qml @ edca6cc (GPL-3.0).
 pragma ComponentBehavior: Bound
 import QtQuick
 import "../../services"
@@ -19,19 +9,13 @@ MouseArea {
     id: root
     required property var context
 
-    // Views: "clock" (initial) or "login" (password entry).
     property string currentView: "clock"
     readonly property bool showLoginView: currentView === "login"
     property bool ctrlHeld: false
-    // How long the surfaces recede on unlock before LockState releases the lock
-    // (iNiR recede); the unlock overlay's fade duration matches it.
     readonly property int recedeDuration: 250
-    // Media only while a track is actually up (iNiR: a title is present) and the
-    // widget preference (Phase 3 PR2, config/lock.json) allows the card.
     readonly property bool mediaActive: ShellState.preferences.lockMediaWidget !== false
         && ActivityState.player !== null
         && !!(ActivityState.display && ActivityState.display.title)
-    // The capture policy notice state (composed below) — exposed for engine cases.
     readonly property alias captureNotice: captureNoticeItem.notice
     readonly property alias captureNoticeText: captureNoticeItem.noticeText
     property alias captureNoticeMs: captureNoticeItem.noticeMs
@@ -54,7 +38,6 @@ MouseArea {
 
     LockWallpaper { anchors.fill: parent }
 
-    // ---- clock view (status row / weather / hint live in LockClockView) -------
     Item {
         id: clockView
         anchors.fill: parent
@@ -74,7 +57,6 @@ MouseArea {
         LockClockView { anchors.fill: parent }
     }
 
-    // ---- media card (lazy-loaded only while media is active; avoids FBOs/quantizer when idle) ----
     Loader {
         id: mediaWidget
         anchors.horizontalCenter: parent.horizontalCenter
@@ -92,7 +74,6 @@ MouseArea {
         }
     }
 
-    // The login view dims everything behind it (iNiR smoke overlay).
     Rectangle {
         id: smokeOverlay
         anchors.fill: parent
@@ -105,7 +86,6 @@ MouseArea {
         }
     }
 
-    // ---- login view ----------------------------------------------------------
     LockLoginView {
         id: loginView
         anchors.centerIn: parent
@@ -124,7 +104,6 @@ MouseArea {
         }
     }
 
-    // ---- capture policy notice (owner L3 finding; details in the component) ---
     LockCaptureNotice {
         id: captureNoticeItem
         context: root.context
@@ -133,7 +112,6 @@ MouseArea {
         anchors.bottomMargin: 64
     }
 
-    // ---- input handling (iNiR semantics) -------------------------------------
     Keys.onPressed: event => {
         root.context.resetClearTimer();
 
@@ -151,7 +129,6 @@ MouseArea {
             return;
         }
 
-        // Any key switches to the login view and captures the character.
         if (!root.showLoginView) {
             root.currentView = "login";
             const inputChar = event.text;
@@ -190,7 +167,7 @@ MouseArea {
         Qt.callLater(() => root.forceActiveFocus());
     }
 
-    // Ensure focus on first show (Loader focus workaround, iNiR): 100ms × 30.
+    // Retry keyboard focus after session-lock surface map/resume (Niri/Qt Loader focus race).
     Timer {
         id: focusEnsureTimer
         interval: 100
@@ -210,7 +187,6 @@ MouseArea {
         }
     }
 
-    // ---- unlock success overlay (fades in while the lock recedes) --------------
     Rectangle {
         id: unlockOverlay
         anchors.fill: parent

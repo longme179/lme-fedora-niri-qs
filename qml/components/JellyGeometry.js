@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 .pragma library
 
-// Generates jelly/popup mesh vertex data consumed by popup-jelly shaders and QML popup motion.
 // REL: qml/components/shaders/popup-jelly.vert – mesh layout (16x16) and vertex semantics must match.
-// GOTCHA: Changing vertex order/fields breaks shader deformation; update both sides together.
 function vertex(x, y, strain, horizontal, bounded) {
     const along = horizontal ? x : y, across = horizontal ? y : x;
     const stretch = 1 + .7 * Math.abs(strain);
@@ -152,7 +150,6 @@ function outline(width, height, radii) {
 
 function line(points, end) {
     const start = points[points.length - 1];
-    // Sample straight edges to match the 16x16 deformation mesh.
     for (let i = 1; i < 16; ++i) points.push({x: start.x + (end.x - start.x) * i / 16, y: start.y + (end.y - start.y) * i / 16});
 }
 
@@ -166,7 +163,6 @@ function scanlinesFlat(flat, count) {
     }
     edges.sort((a, b) => a.top - b.top);
     let cursor = 0, active = [];
-    // Scan in increasing y: only the edges crossing this row need evaluation.
     return function(y, hits) {
         hits.length = 0;
         while (cursor < edges.length && edges[cursor].top <= y) active.push(edges[cursor++]);
@@ -197,8 +193,6 @@ function stripsFlat(flat, count, width, height) {
     const spans = scanlinesFlat(flat, count);
     const topHits = [], middleHits = [], bottomHits = [];
     let previous = [];
-    // Hybrid scanlines: 2px precision across the curved top/bottom 36px caps to avoid
-    // corner stair-stepping, 6px across the gentle middle to keep Region count low.
     for (let y = top; y < bottom; ) {
         const cap = (y - top < 36) || (bottom - y <= 36);
         const step = cap ? 2 : 6;

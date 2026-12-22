@@ -1,10 +1,7 @@
-// Role: PeripheralBatteries.qml (peripherals layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma Singleton
 import QtQuick
 
 QtObject {
-    // Keep low-battery latches across disconnects and backend reconnects, within this shell session.
     property var alerts: ({})
 
     function check(devices, enabled, threshold) {
@@ -28,7 +25,6 @@ QtObject {
                 }
             }
             if (!existed || previous.warned !== beforeWarned) mutated = true;
-            // Refresh insertion order, so old disconnected identities cannot grow the ledger indefinitely.
             delete next[device.id];
             next[device.id] = previous;
         }

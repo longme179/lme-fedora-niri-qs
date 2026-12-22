@@ -7,7 +7,6 @@ function overlaps(taken, x, y, w) {
     return taken.some(cell => x < cell.col + cell.cols && cell.col < x + w && cell.row === y);
 }
 
-// Move one tile or swap two matching footprints; never reflow unrelated controls.
 function move(layout, tiles, id, col, row, columns, rows) {
     const widths = {};
     tiles.forEach(tile => widths[tile.id] = tile.cols);

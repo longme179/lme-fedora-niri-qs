@@ -1,6 +1,4 @@
-// Role: ControlRegistry.qml (shared layer) — control/card/tab metadata projected to panels/settings.
-// REL: config/control-grid.json – layout/tile/tab IDs and defaults; scripts/feature_catalog.py::legacy_ids/load_catalog – parsing.
-// INVARIANT: control IDs/tab legacyIndex routing must stay aligned with panels and settings (implicit coupling #5).
+// REL: config/control-grid.json, scripts/feature_catalog.py
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -27,7 +25,7 @@ QtObject {
     function visibleAgendaTabs(notesEnabled) { return agendaTabs.filter(tab => !tab.setting || notesEnabled !== false); }
     property FileView catalog: FileView {
         path: Quickshell.shellPath("config/control-grid.json")
-        // Tab identity must be available before the first loader/entry hook runs.
+        // blockLoading populates catalog.text() synchronously for navigation's initial binding.
         blockLoading: true
         onLoaded: { const data = JSON.parse(text()); root.cards = data.cards; root.tiles = data.tiles; }
     }

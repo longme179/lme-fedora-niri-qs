@@ -1,6 +1,4 @@
-// Role: SettingsView.qml (host layer) — Settings page host/navigation; handles page IDs and routing.
 // REL: qml/settings/SettingsRegistry.qml – page resolution; qml/components/PageNavigation.qml – local routing.
-// INVARIANT: page IDs/legacyIndex routes remain compatible with CLI/catalog (implicit coupling #3/#5).
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -12,7 +10,6 @@ import "../theme"
 Item {
     id: root
     property string page: "appearance"
-    // false parks the shown page (a hidden Settings window keeps no page timers running).
     property bool active: true
     property bool suppressVisual: false
     property string role: "settingsFill"
@@ -24,54 +21,23 @@ Item {
     property real now: Date.now()
     onDisplayPreviewChanged: now = Date.now()
     Timer { interval: 1000; repeat: true; running: ["applying", "pending", "reverting"].includes(root.displayPreview.status); onTriggered: { root.now = Date.now(); if (ShellState.backendReady) ShellState.run("displayRefresh"); } }
-    // One filter pass per keystroke, shared by the list, the indicator and the empty label.
-    // The navigation Repeater keeps a constant model and hides the non-matches (layouts skip
-    // invisible items): replacing the model tore every delegate down and up again, which cost
-    // up to ~200 ms on a single keystroke.
-    // FeatureCatalog.ready is read DIRECTLY so the binding re-runs when the catalog settles:
-    // SettingsRegistry.pages is a plain function call whose result a binding latches at
-    // creation, and the model and this list could latch on different sides of the settle
-    // (deployed regression: catalog entries in results, legacy entries in the model, every
-    // comparison by reference failed and the sidebar went blank). Before the catalog settles
-    // both fall back to the SAME legacy list, and delegates match by key, never by reference.
-    readonly property var results: FeatureCatalog.ready ? SettingsRegistry.search(search.text) : SettingsRegistry.legacyPages
-    // Background builds (pageLoader.prewarm) start only while the window is quiet and
-    // visible: the pointer still, nothing typed or clicked, neither list moving and the last
-    // page change finished entering, for quietMs. A function, not a binding: it reads the clock.
-    readonly property int quietMs: 600
-    property real lastActivity: 0
-    property point pointerSample: Qt.point(-1, -1)
-    property bool pointerInside: false
-    function activity() { lastActivity = Date.now(); }
-    function quiet() {
-        const p = pointerWatch.point.position;
-        if (p.x !== pointerSample.x || p.y !== pointerSample.y || pointerWatch.hovered !== pointerInside) {
-            pointerSample = p; pointerInside = pointerWatch.hovered;
-            activity();
-        }
-        return active && !pageScroll.moving && !navigationScroll.moving && !pageLoader.entering
-               && Date.now() - lastActivity >= quietMs;
-    }
+    readonly property var availablePages: FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages
+    readonly property var results: availablePages.length && search.text.trim().length > 0
+        ? SettingsRegistry.search(search.text)
+        : availablePages
     function navigate(key) {
         if (key === page) return;
         history = history.concat(page); page = SettingsRegistry.page(key).key;
         search.clear(); pageScroll.contentY = 0;
-        activity();
     }
     PageNavigation { target: pageLoader.item; onRequested: pageId => root.navigate(pageId) }
     function goBack() {
         if (!history.length) return;
         page = history[history.length - 1]; history = history.slice(0, -1); pageScroll.contentY = 0;
-        activity();
     }
     Shortcut { sequence: "Ctrl+F"; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Alt+Left"; onActivated: root.goBack() }
     Shortcut { sequence: "Escape"; onActivated: { if (search.text) search.clear(); else root.closeRequested(); } }
-    // Pointer motion anywhere in the window counts as activity. Qt delivers hover to the
-    // topmost hover-accepting item only, so a MouseArea under the controls would miss the
-    // pointer over every button and field; a non-blocking HoverHandler on this item keeps
-    // following it. Its point has no change signals, hence the sampling in quiet().
-    HoverHandler { id: pointerWatch }
     GlassPanel { anchors.fill: parent; radius: root.radius; role: root.role; suppressVisual: root.suppressVisual }
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 24
@@ -92,25 +58,18 @@ Item {
                     placeholderText: "Search settings"
                     Accessible.name: "Search settings"
                     onAccepted: { if (root.results.length) root.navigate(root.results[0].key); }
-                    onTextChanged: root.activity()
                 }
                 Flickable {
                     id: navigationScroll
                     Layout.fillWidth: true; Layout.fillHeight: true
                     contentWidth: width; contentHeight: navigationColumn.implicitHeight + 8
                     clip: true; boundsBehavior: Flickable.StopAtBounds
-                    onContentYChanged: root.activity()
                     ScrollBar.vertical: ScrollBar {}
                     StretchIndicator {
                         parent: navigationScroll.contentItem; vertical: true
-                        // itemAt() is not notifiable: async incubation can leave the
-                        // count stable before delegates exist, latching the indicator
-                        // to null. Re-evaluate on every population change; the index is a
-                        // place in the filtered results, which is what the Repeater shows.
                         targetItem: {
                             navRepeater.population;
-                            const pages = FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages;
-                            const idx = pages.findIndex(p => p.key === root.page);
+                            const idx = root.availablePages.findIndex(p => p.key === root.page);
                             const target = idx >= 0 ? navRepeater.itemAt(idx) : null;
                             return target && target.visible ? target : null;
                         }
@@ -119,21 +78,14 @@ Item {
                         id: navigationColumn; z: 1; x: 4; y: 4
                         width: navigationScroll.width - 16; spacing: 6
                         Repeater {
-                            // Gated like `results` (see there): both sides of the catalog
-                            // settle must swap in the same re-evaluation, or the delegates
-                            // and the filter compare different objects for the same page.
-                            id: navRepeater; model: FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages
-                            // Notifiable revision: itemAt() bindings latch null when count
-                            // settles before async delegates are instantiated.
+                            id: navRepeater; model: root.availablePages
+                            // Qt Repeater.itemAt() is non-notifiable during async incubation; bump population so bindings re-run.
                             property int population: 0
                             onItemAdded: population++
                             onItemRemoved: population--
                             delegate: LiquidButton {
                                 id: nav
                                 required property var modelData
-                                // Hidden delegates drop out of the layout. Match by key:
-                                // around a catalog settle, results and the model can hold
-                                // different objects for the same page.
                                 visible: root.results.some(p => p.key === modelData.key)
                                 Layout.fillWidth: true; Layout.preferredHeight: Math.max(48, contentItem.implicitHeight + 14)
                                 selectionFill: !Theme.animatedTabs
@@ -193,23 +145,16 @@ Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: width; contentHeight: pageLoader.item ? (pageLoader.item as Item).implicitHeight + 12 : 0
                 clip: true; boundsBehavior: Flickable.StopAtBounds
-                onContentYChanged: root.activity()
                 ScrollBar.vertical: ScrollBar {}
                 PageHost {
                     id: pageLoader
                     x: 6; y: 6
                     width: pageScroll.width - 12
-                    // The host clips, so it must be as tall as the page content (or the
-                    // viewport while the page is still loading), never zero.
                     height: item ? (item as Item).implicitHeight : pageScroll.height
                     active: root.active
                     key: root.currentPage.key
                     readonly property var legacy: ({topbar: barPage, display: displayPage, controlLayout: controlPage, elements: elementsPage, behavior: behaviorPage, appearance: appearancePage})
                     resolve: key => { const entry = SettingsRegistry.page(key).entry; return entry ? FeatureCatalog.component(entry) : legacy[key] || appearancePage; }
-                    // Keep every visited page built (RAM cap lifted 2026-11-24).
-                    // Build pages on demand (no eager 18-page prewarm); visited pages stay
-                    // retained and 0-cost while parked.
-                    maxPages: 0
                     asyncPages: true
                 }
             }

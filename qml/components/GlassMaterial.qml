@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Glass material/shader binding for shell surfaces; selects blur/optics paths from settings/capabilities.
 // REL: qml/components/GlassOptics.qml, qml/components/shaders/liquid-glass.frag(.qsb) – uniforms/effects.
-// GOTCHA: Shader/material changes affect many surfaces; keep fallbacks for unsupported/backdrop cases.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
@@ -17,8 +15,6 @@ Item {
     property real bottomRightRadius: radius
     property real shadow: 0
     readonly property real pad: shadow > 0 ? Theme.glassShadowPad : 0
-    property bool hovered: false
-    property bool pressed: false
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var hostWindow: Window.window
     property var hostPage: null
@@ -26,9 +22,6 @@ Item {
     readonly property bool parked: (!!hostPage && hostPage.pageParked === true)
         || (!!hostSlide && hostSlide.dormant === true && !hostSlide.warmupActive)
     readonly property bool active: allowed && Theme.liquidGlass && visible && !parked && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
-    // Glass-on-glass nesting (Liquid Glass 2.0, gap G1): every ancestor stratum
-    // carrying a glass surface below this one attenuates its rim and grain
-    // instead of compounding them.
     readonly property bool isGlassFill: true
     property bool allowed: true
     property bool visualHidden: false
@@ -37,7 +30,6 @@ Item {
     property int nestLevel: 0
     readonly property bool shaderActive: root.active && (!root.skipWhenNested || root.nestLevel === 0)
     readonly property real nest: Math.min(1, nestLevel * 0.5)
-    property int nestWalks: 0
     property bool nestQueued: false
     property bool ready: false
     readonly property real baseRim: .45 * (Theme.glass.rim ?? 1)
@@ -56,7 +48,6 @@ Item {
     function updateNest() {
         nestQueued = false;
         if (!root.active) return;
-        nestWalks++;
         const stop = root.hostWindow ? root.hostWindow.contentItem : null;
         const level = GlassNesting.nestLevel(root, stop);
         if (level !== nestLevel) nestLevel = level;
@@ -71,12 +62,11 @@ Item {
         nestQueued = true;
         Qt.callLater(updateNest);
     }
-    // Defer nest/host walks until completion so mid-construction parent assignment
-    // does not force LiquidButton.targetFill before its palette/selected bindings finalize.
+    // Defer tree walks until Component.onCompleted so mid-construction parent assignment does not force sibling bindings early.
     onActiveChanged: if (ready) scheduleNestUpdate()
-    onParentChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
-    onHostWindowChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
-    Component.onCompleted: { ready = true; syncHostContainers(); if (root.active) updateNest(); }
+    onParentChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }
+    onHostWindowChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }
+    Component.onCompleted: { ready = true; syncHostContainers(); if (root.active && !root.skipWhenNested) updateNest(); }
 
     Loader {
         anchors.centerIn: parent

@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WallpaperModel.js (wallpaper layer, fan-in 1) — pure contracts for the Q5 native wallpaper.
-// REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); deadline semantics stay synced.
-// INVARIANT: the plan() machine is a pure port of Wallpapers.due() — same bookkeeping order
-// (connected/applied, signature reset, paused/remaining, then restore before advance).
-// GOTCHA: file-existence prefilters become apply-failure-driven in the native port (quickshell
-// 0.3.2 cannot stat); a missing single playlist image surfaces as 'No wallpaper could be applied'
-// instead of the Python prefilter's 'The playlist has no available images'.
+// REL: scripts/wallpaper.py, qml/services/WallpaperState.qml
 .pragma library
 
-var TRANSITIONS = ['fade', 'wipe', 'wave', 'grow', 'outer', 'left', 'right', 'top', 'bottom', 'simple', 'none', 'random'];
+var TRANSITIONS = ['fade', 'simple', 'left', 'right', 'top', 'bottom', 'wipe', 'wave', 'grow', 'center', 'any', 'outer', 'none', 'random'];
 var OUTPUT_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
 function outputName(value, shared) {
@@ -16,7 +10,7 @@ function outputName(value, shared) {
     throw new Error(shared ? "Choose a valid display name" : "Choose a valid display name");
 }
 
-// swww-style query parsing: both "OUTPUT: WxH" and "NAMESPACE: OUTPUT: WxH" rows.
+// awww/swww query prints either "OUTPUT: WxH" or "NAMESPACE: OUTPUT: WxH".
 function queryOutputs(text) {
     var found = new Set(), match;
     const lines = String(text || "").split("\n");
@@ -77,10 +71,6 @@ function sameSortedNames(a, b) {
     return true;
 }
 
-// The due() port. state = {connected: [...]|null, applied: {name: path}, signature: string|null,
-// cursor: [output, path, current]|null, deadline: number|null, remaining: number|null,
-// wasPaused: bool, retryAt: number}. Returns {state, job} where job is
-// {kind: "restore", outputs: [names]} | {kind: "advance", output: string} | null.
 function plan(state, preferences, outputs, now, powerSaving) {
     var next = {
         connected: state.connected ? state.connected.slice() : null,
@@ -95,7 +85,7 @@ function plan(state, preferences, outputs, now, powerSaving) {
     var names = Array.from(outputs || []);
     if (!sameSortedNames(names, next.connected || [])) next.retryAt = 0;
     if (next.connected === null && names.length) {
-        // start.sh owns the initial shared image, including its --wallpaper override.
+        // scripts/start.sh applies the initial shared wallpaper; mark it applied to avoid a redundant reload.
         var applied = Object.assign({}, next.applied);
         for (var i = 0; i < names.length; i++)
             if (!(names[i] in (preferences.wallpaperOutputs || {})) && preferences.wallpaper)
@@ -120,7 +110,6 @@ function plan(state, preferences, outputs, now, powerSaving) {
     }
     next.wasPaused = paused;
     if (!names.length) return {state: next, job: null};
-    // Restore only changed or newly connected displays, preserving fixed overrides.
     var desired = {};
     for (var d = 0; d < names.length; d++) {
         const name = names[d];
@@ -142,8 +131,6 @@ function plan(state, preferences, outputs, now, powerSaving) {
     return {state: next, job: null};
 }
 
-// The _advance choice rotation. current = the output's resolved path; returns up to 10 paths
-// to try in order (shuffle picks randomly excluding current, sequential follows the cursor).
 function advanceChoices(preferences, output, cursor, current, random) {
     const paths = preferences.wallpaperPlaylist || [];
     if (!paths.length) throw new Error("The playlist has no available images");

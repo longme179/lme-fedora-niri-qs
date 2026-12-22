@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: WeatherModel.js (weather layer, fan-in 1) — pure contracts for the Q5 native weather.
-// REL: qml/services/WeatherState.qml – Open-Meteo conditions, location, forecast, search, and detect helpers;
-// the response shapes and every error string are frozen by tests/test_native_weather_lyrics.py.
-// INVARIANT: validation mirrors the Python module exactly — same bounds, same messages.
-// GOTCHA: query encoding uses encodeURIComponent (%20) rather than urlencode's '+'; both are
-// accepted by the endpoints and the difference is pinned by tests.
+// REL: qml/services/WeatherState.qml
 .pragma library
 
 var CONDITIONS = {
@@ -40,7 +35,6 @@ function location(value) {
             latitude: Math.round(value.latitude * 1e6) / 1e6, longitude: Math.round(value.longitude * 1e6) / 1e6};
 }
 
-// The invalid-location message the callers surface.
 var INVALID_LOCATION = 'A location needs a name, latitude and longitude.';
 
 function query(params) {

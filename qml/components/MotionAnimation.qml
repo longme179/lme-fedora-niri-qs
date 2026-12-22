@@ -1,5 +1,3 @@
-// Role: MotionAnimation.qml (shared layer, fan-in 14).
-// Shared component/helper; keep API stable for wide QML reuse.
 // The number-animation factory: role picks the curve family (spatial,
 // spatialFast, effects, exit); ms overrides the token duration (still scaled
 // and gated). Empty role plus large keeps the legacy slide/spatial pairing.

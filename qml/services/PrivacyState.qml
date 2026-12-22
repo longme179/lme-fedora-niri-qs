@@ -1,5 +1,3 @@
-// Role: PrivacyState.qml (privacy layer, fan-in 4).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -8,7 +6,6 @@ Singleton {
     id: root
     property bool liveNative: false
     property bool watching: false
-    property var systemPrivacy: ({})
     property var mirror: ({})
     property var systemRecording: ({})
     readonly property var casts: liveNative && watching ? (NiriState.casts || []) : []
@@ -45,8 +42,7 @@ Singleton {
     }
 
     readonly property var captures: {
-        if (!watching) return [];
-        if (!liveNative || !Pipewire.ready) return (systemPrivacy || {}).captures || [];
+        if (!watching || !liveNative || !Pipewire.ready) return [];
         const nodes = activeCaptureNodes;
         const active = [];
         for (let i = 0; i < nodes.length; i++) {

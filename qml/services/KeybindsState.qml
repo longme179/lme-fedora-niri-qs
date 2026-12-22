@@ -1,15 +1,4 @@
-// Role: KeybindsState.qml (shared layer) — native niri keybinding viewer (Q4 session
-// families).
-// REL: qml/services/KeybindsModel.js – the action
-// this ports: the preference path (niriConfigPath), then NIRI_CONFIG, then
-// XDG_CONFIG_HOME/niri/config.kdl; the traversal itself runs in KeybindsModel.js over a
-// FileView that reads one file at a time (reload() for a repeated path), bounded by the
-// model's own include/size caps. The installed section keeps the backend shape
-// {path, bindings, errors} exactly (tests/test_native_session.py freezes parity against
-// the Python parser); keybindRefresh keeps its message. Fixture modes never reach here
-// (the router gates them out, the demo registry reads the bundled config itself).
-// INVARIANT: one traversal at a time — a dispatch while another is mid-walk re-uses the
-// settled section only after the walk finishes; every dispatch settles exactly once.
+// REL: qml/services/KeybindsModel.js
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -26,9 +15,6 @@ QtObject {
 
     readonly property var handledActions: ["keybindRefresh"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (the model formats the
-    // parser's exact strings), so real sessions always route here.
-    function canRoute(action, payload, context) { return true; }
 
     property FileView reader: FileView {
         watchChanges: false

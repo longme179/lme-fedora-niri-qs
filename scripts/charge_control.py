@@ -1,10 +1,6 @@
 #!/usr/bin/python3 -I
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Read and change kernel charge controls. The privileged CLI accepts modes only.
-
-Consumed by backend/action providers and/or QML surfaces; keep contracts stable. (charging layer, fan-in 3)
-REL: docs/WORKSPACE_MAP.md – charging owner/callers (Phase 3 graph; see config/architecture.json).
-"""
+"""Read and change kernel charge controls. The privileged CLI accepts modes only."""
 import argparse
 import json
 import os
@@ -126,9 +122,7 @@ class ChargeControl:
             changes.append((target, old))
         try:
             if kind == 'threshold':
-                # Explicit percentages must not be overridden by firmware's
-                # separate Long Life mode. Preserve the start threshold unless
-                # it would be invalid with the requested stop threshold.
+                # Firmware's Long Life mode overrides explicit thresholds; switch to Standard first.
                 types = path.parent / 'charge_types'
                 if '[Long Life]' in self.read(types):
                     write(types, 'Standard')
@@ -155,8 +149,7 @@ class ChargeControl:
         except (OSError, ValueError):
             for target, old in reversed(changes):
                 try:
-                    # Enum sysfs files return the choice list; restore the
-                    # selected enum, not the entire list.
+                    # Enum sysfs files read as the full choice list; write back only the bracketed value.
                     selected = re.search(r'\[(Standard|Long Life)\]', old)
                     target.write_text((selected.group(1) if selected else old) + '\n')
                 except OSError:

@@ -11,10 +11,132 @@ from pathlib import Path
 import time
 
 from display_layout import apply_layout, current_layout, validate_layout  # REL: scripts/display_layout.py
-from storage import locked, write_json  # REL: scripts/storage.py::locked,write_json – saver state journal
+from storage import CommandError, locked, write_json  # REL: scripts/storage.py::locked,write_json
 
 # Allow nominal 60 Hz EDID timings below 60.5 Hz; send the exact timing to niri.
 MAX_REFRESH_MILLIHZ = 60_500
+POWER_PROFILE_SERVICES = (
+    ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles"),
+    ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles"),
+)
+POWER_PROFILES = {"power-saver", "balanced", "performance"}
+
+
+def _try_run(runner, name: str, *args: str) -> str | None:
+    if not runner.available(name):
+        return None
+    try:
+        return runner.run(name, *args)
+    except CommandError:
+        return None
+
+
+def _read_sysfs(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+
+
+class HardwareAdapters:
+    """Brightness and power-profile adapters shared by BatterySaver and platform_ops."""
+
+    def __init__(self, runner, sysfs: Path = Path("/sys")) -> None:
+        self.runner = runner
+        self.sysfs = sysfs
+        self.power_profile_provider: tuple[str, ...] | None = None
+
+    def read_brightness(self) -> dict | None:
+        devices = list((self.sysfs / "class/backlight").glob("*"))
+        if len(devices) == 1:
+            device = devices[0]
+            try:
+                current = int(_read_sysfs(device / "brightness") or "")
+                maximum = int(_read_sysfs(device / "max_brightness") or "")
+                if maximum > 0 and 0 <= current <= maximum:
+                    return {"device": device.name, "current": current, "maximum": maximum}
+            except ValueError:
+                pass
+        elif len(devices) == 0:
+            return None
+        output = _try_run(self.runner, "brightnessctl", "--class=backlight", "-m")
+        for line in (output or "").splitlines():
+            fields = line.split(",")
+            try:
+                if len(fields) == 5 and fields[1] == "backlight":
+                    return brightness_state(
+                        {"device": fields[0], "current": int(fields[2]), "maximum": int(fields[4])}
+                    )
+            except ValueError:
+                continue
+        return None
+
+    def restore_brightness(self, value: dict) -> None:
+        value = brightness_state(value)
+        device = value["device"]
+        if device in (".", "..") or "/" in device or not (self.sysfs / "class/backlight" / device).is_dir():
+            raise ValueError("The saved backlight is no longer available")
+        maximum = _read_sysfs(self.sysfs / "class/backlight" / device / "max_brightness")
+        if maximum != str(value["maximum"]):
+            raise ValueError("The backlight range changed; restoration was not applied")
+        self.runner.run("brightnessctl", "--class=backlight", "--device", device, "set", str(value["current"]))
+
+    def _read_profile_from(self, provider: tuple[str, ...]) -> str | None:
+        if provider[0] == "dbus":
+            output = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "ActiveProfile")
+            if output is None:
+                return None
+            import shlex
+            try:
+                fields = shlex.split(output)
+            except ValueError:
+                return None
+            if len(fields) != 2 or fields[0] != "s":
+                return None
+            value = fields[1]
+        else:
+            value = _try_run(self.runner, "powerprofilesctl", "get")
+        return value if value in POWER_PROFILES else None
+
+    def read_profile(self) -> str | None:
+        candidates = [("dbus", *service) for service in POWER_PROFILE_SERVICES] + [("cli",)]
+        if self.power_profile_provider in candidates:
+            candidates.remove(self.power_profile_provider)
+            candidates.insert(0, self.power_profile_provider)
+        for provider in candidates:
+            value = self._read_profile_from(provider)
+            if value is not None:
+                self.power_profile_provider = provider
+                return value
+        self.power_profile_provider = None
+        return None
+
+    def profiles(self) -> list[str]:
+        provider = self.power_profile_provider
+        if provider is None:
+            return []
+        import re
+        if provider[0] == "dbus":
+            raw = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "Profiles") or ""
+            advertised = re.findall(r'"Profile"\s+s\s+"([^"]+)"', raw)
+        else:
+            raw = _try_run(self.runner, "powerprofilesctl", "list") or ""
+            advertised = re.findall(r"^\s*\*?\s*(power-saver|balanced|performance):", raw, re.MULTILINE)
+        order = ["power-saver", "balanced", "performance"]
+        return [profile for profile in order if profile in advertised] if advertised else order
+
+    def set_profile(self, value: str) -> str:
+        if value not in POWER_PROFILES:
+            raise ValueError("Invalid power profile")
+        current = self.read_profile()
+        provider = self.power_profile_provider
+        if current is None or provider is None:
+            raise CommandError("No compatible power-profile service is available")
+        if provider[0] == "dbus":
+            self.runner.run("busctl", "--system", "set-property", *provider[1:], "ActiveProfile", "s", value, timeout=30)
+        else:
+            self.runner.run("powerprofilesctl", "set", value, timeout=30)
+        return f"Power profile: {value}"
 
 
 def brightness_state(value):
@@ -150,7 +272,6 @@ class BatterySaver:
             return {"active": state.get("active", False), "busy": busy,
                     "error": state.get("error", ""), "warnings": warnings}
         except ValueError as exc:
-            # Do not enable an overlay that the damaged restore data cannot reverse.
             return {"active": False, "busy": busy, "error": str(exc), "warnings": []}
 
     @contextlib.contextmanager
@@ -159,7 +280,6 @@ class BatterySaver:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(self.path.with_suffix(".lock"), "a", encoding="utf-8") as stream:
             os.chmod(stream.name, 0o600)
-            # Let concurrent status probes finish without waiting on a long hardware transition.
             deadline = time.monotonic() + .25
             while True:
                 try:
@@ -247,7 +367,6 @@ class BatterySaver:
         state = {"version": 1, "active": True, "socket": os.environ.get("NIRI_SOCKET", ""),
                  "original": original, "pending": pending,
                  "warnings": warnings, "error": ""}
-        # Every original value reaches disk before the first hardware operation.
         write_json(self.path, state)
         errors = []
         for item in desired:
@@ -330,3 +449,17 @@ class BatterySaver:
         if not state["active"]:
             state["original"] = {}
         write_json(self.path, state)
+
+
+def make_battery_saver(runner, config_dir: Path, ctrl, *, hw: HardwareAdapters | None = None) -> BatterySaver:
+    hw = hw if hw is not None else HardwareAdapters(runner)
+    return BatterySaver(
+        runner,
+        Path(config_dir) / "battery-saver.json",
+        outputs=ctrl.outputs,
+        read_brightness=hw.read_brightness,
+        set_brightness=hw.restore_brightness,
+        read_profile=hw.read_profile,
+        profiles=hw.profiles,
+        set_profile=hw.set_profile,
+    )

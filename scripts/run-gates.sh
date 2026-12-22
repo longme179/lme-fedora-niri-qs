@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Run migration checks only inside a disposable compositor/session.
-# REL: scripts/check.sh, ci/unit/ (clean clones); optional local migration_checks.py – gate flags/cases; uses isolated XDG/Sway/D-Bus (AGENTS.md).
+# REL: scripts/check.sh, ci/unit/
 set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if [[ "${1:-}" != --inside ]]; then

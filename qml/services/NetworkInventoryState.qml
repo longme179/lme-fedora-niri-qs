@@ -1,18 +1,4 @@
-// Role: NetworkInventoryState.qml (wifi layer, fan-in 1) — native saved connections, device
-// inventory and the connect/disconnect/hotspot flows (QML-first plan Q3 final leg).
-// REL: qml/services/NetworkModel.js – the
-// worker contracts this ports (read/inspect/change/cancel cadence, deadlines, message
-// strings, the operation projection and lastRequest hint); qml/services/NetworkModel.js +
-// NetworkPlans.js – the pure helpers; qml/services/CommandRunner.qml – the queued nmcli/
-// busctl one-shots (argv allowlist by construction).
-// INVARIANT: the section mirrors the backend projection's networkConnections shape; every
-// dispatch settles exactly once with the backend's exact strings, command failures mapped
-// through safe_error, errors installing the observed model (or the unavailable fallback).
-// Known native edge: networkEdit spawns nm-connection-editor detached — quickshell reports
-// no spawn failure, so a missing editor is silent where the backend toasted the generic
-// NetworkManager failure. GOTCHA: cancel only stops the mutation command; reads never
-// observe the cancellation (the backend's observe hook is mutation-only), and a cancel that
-// lands during the confirmation read lets the flow finish normally.
+// REL: qml/services/NetworkModel.js, qml/services/NetworkPlans.js, qml/services/CommandRunner.qml
 pragma Singleton
 import QtQuick
 import "NetworkModel.js" as NetworkModel
@@ -35,14 +21,11 @@ QtObject {
 
     readonly property var handledActions: ["networkRefresh", "networkConnect", "networkDisconnect", "networkHotspotPlan", "networkHotspotStart", "networkEdit", "networkCancel"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (missing tools keep the
-    // install message), so real sessions always route here; fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         if (action === "networkCancel") return cancel(done);
         try { NetworkPlans.validate(action, request); }
-        catch (error) { return done(false, String(error)); }  // prepare-time rejection: no install
+        catch (error) { return done(false, String(error)); }
         const deadline = Date.now() + 40000;
         const mutation = NetworkPlans.MUTATIONS.indexOf(action) >= 0;
         if (mutation) activation = {action: action, uuid: request.uuid, deviceId: String(request.deviceId || ""),
@@ -54,7 +37,6 @@ QtObject {
         }, error => failed(error, null, done));
     }
 
-    // ---- Read: identity, radio, devices, listing, details ----
 
     function command(deadline, argv, mutation, ok, fail) {
         const remaining = deadline - Date.now();
@@ -85,7 +67,6 @@ QtObject {
     }
 
     function read(deadline, ok, fail) {
-        // Stage 1 batches 7 probes (busctl epoch before + radio + devices + connections + busctl epoch after) into 1 call.
         const script = [
             "if ! command -v busctl >/dev/null 2>&1 || ! command -v nmcli >/dev/null 2>&1; then echo __LME_MISSING_TOOLS__ >&2; exit 127; fi",
             "sep=$(printf '\\036LME_NET_PART\\036')",
@@ -125,7 +106,6 @@ QtObject {
                 }
                 return finalizeModel(server, second, deviceRaw, rows, "", radio, ok, fail);
             }
-            // Stage 2 batches profile details + trailing epoch check into 1 call (2 calls total).
             const stage2 = [
                 "sep=$(printf '\\036LME_NET_PART\\036')",
                 "fields=\"$1\"; shift",
@@ -160,10 +140,6 @@ QtObject {
         ok(model);
     }
 
-    // Inspect: refresh, the hotspot warning plan, and the
-    // detached system editor. Non-mutations (refresh/hotspotPlan) carry no activation record,
-    // so their dispatch settles through done() directly — settleDone(record) alone would
-    // drop it and leave pendingActions stuck (the busy gate then deadlocks the family).
     function inspect(action, request, model, done) {
         if (action === "networkHotspotPlan") {
             try { model.hotspotPlan = NetworkPlans.hotspotPlan(model, request); }
@@ -180,7 +156,6 @@ QtObject {
         if (record) settleDone(record, true, message); else done(true, message);
     }
 
-    // Change: select, mutate, confirm on a fresh read.
     function change(action, request, deadline, model, done) {
         let plan;
         try { plan = NetworkPlans.planChange(action, request, model); }
@@ -232,8 +207,6 @@ QtObject {
         settleDone(activation, true, message);
     }
 
-    // Stop attempt: bring down only the activations this flow
-    // created (not siblings, not pre-existing ones).
     function stopAttempt(model, profile, device, before, deadline, ok, fail) {
         const targets = NetworkPlans.activeFor(model, profile, device)
             .filter(active => before.indexOf(active.path) < 0
@@ -246,8 +219,6 @@ QtObject {
         step(0);
     }
 
-    // Cancel: only a live activation of the
-    // two cancellable actions; the finished guard mirrors the backend's worker-done window.
     function cancel(done) {
         if (!activation || ["networkConnect", "networkHotspotStart"].indexOf(activation.action) < 0)
             return done(false, "No network activation is running");
@@ -258,7 +229,6 @@ QtObject {
         done(true, "Cancellation requested; waiting for the observed outcome");
     }
 
-    // The Cancelled arm: observe, stop what this flow created, confirm it is gone.
     function cancelled(attempted) {
         const record = activation;
         if (!record) return;
@@ -284,8 +254,6 @@ QtObject {
         settleDone(record, true, message);
     }
 
-    // The backend's except arm: after a mutation was attempted, refresh the observed state
-    // best-effort (same deadline) before surfacing; the cancel cleanup surfaces directly.
     function failed(error, model, done, direct) {
         if (!direct && activation && activation.attempted) {
             read(Math.min(activation.deadline, Date.now() + 10000),
@@ -299,8 +267,6 @@ QtObject {
         if (activation) settleDone(activation, false, message); else done(false, message);
     }
 
-    // Install the observed model (or the
-    // unavailable fallback) with the error attached; mutations leave the selection hint.
     function install(model, error, hint) {
         const previous = section && section.lastRequest ? section.lastRequest : null;
         const base = model ? Object.assign({}, model) : {available: false, devices: [], profiles: [], active: [], hotspotPlan: null};
@@ -314,8 +280,6 @@ QtObject {
         return {serverId: request.serverId, action: action, uuid: request.uuid, deviceId: String(request.deviceId || "")};
     }
 
-    // Terminal publication: finished flips first (a synchronous dispatch inside done() still
-    // sees the finished record, like the backend's worker-done window), then the record clears.
     function settleDone(record, ok, message) {
         if (record) { record.finished = true; record.done(ok, message); }
         if (activation === record) activation = null;

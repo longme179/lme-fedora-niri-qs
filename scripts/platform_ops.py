@@ -4,19 +4,10 @@
 from __future__ import annotations
 
 from itertools import islice
-import json
 import math
 import os
 from pathlib import Path
-import pwd
-import re
-import shlex
-import shutil
-import subprocess
-import sys
 import time
-
-from command_runner import CommandError, CommandRunner
 
 
 def _lazy(name: str):
@@ -24,10 +15,22 @@ def _lazy(name: str):
         return globals()[name]
     if name == "BatterySaver":
         from battery_saver import BatterySaver as sym
+    elif name in ("HardwareAdapters", "_HardwareAdapters"):
+        from battery_saver import HardwareAdapters as sym
+    elif name in ("make_battery_saver", "_make_saver"):
+        from battery_saver import make_battery_saver as sym
+    elif name == "POWER_PROFILES":
+        from battery_saver import POWER_PROFILES as sym
+    elif name == "POWER_PROFILE_SERVICES":
+        from battery_saver import POWER_PROFILE_SERVICES as sym
     elif name == "brightness_state":
         from battery_saver import brightness_state as sym
     elif name == "ChargeControl":
         from charge_control import ChargeControl as sym
+    elif name == "CommandError":
+        from storage import CommandError as sym
+    elif name == "CommandRunner":
+        from command_runner import CommandRunner as sym
     elif name == "DisplayControl":
         from display_control import DisplayControl as sym
     elif name == "idle_control":
@@ -36,6 +39,16 @@ def _lazy(name: str):
         import liquid_glass as sym
     elif name == "Preferences":
         from prefs_store import Preferences as sym
+    elif name == "pwd":
+        import pwd as sym
+    elif name == "re":
+        import re as sym
+    elif name == "shlex":
+        import shlex as sym
+    elif name == "shutil":
+        import shutil as sym
+    elif name == "subprocess":
+        import subprocess as sym
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     globals()[name] = sym
@@ -49,19 +62,13 @@ def __getattr__(name: str):
 def _config_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "lme-shell"
 
-POWER_PROFILE_SERVICES = (
-    ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles"),
-    ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles"),
-)
-POWER_PROFILES = {"power-saver", "balanced", "performance"}
 
-
-def _try_run(runner: CommandRunner, name: str, *args: str) -> str | None:
+def _try_run(runner, name: str, *args: str) -> str | None:
     if not runner.available(name):
         return None
     try:
         return runner.run(name, *args)
-    except CommandError:
+    except _lazy("CommandError"):
         return None
 
 
@@ -72,152 +79,57 @@ def _read_sysfs(path: Path) -> str | None:
         return None
 
 
-class _HardwareAdapters:
-    """Brightness and power-profile adapters matching desktop_backend without importing it."""
-
-    def __init__(self, runner: CommandRunner, sysfs: Path = Path("/sys")) -> None:
-        self.runner = runner
-        self.sysfs = sysfs
-        self.power_profile_provider: tuple[str, ...] | None = None
-
-    def read_brightness(self) -> dict | None:
-        devices = list((self.sysfs / "class/backlight").glob("*"))
-        if len(devices) == 1:
-            device = devices[0]
-            try:
-                current = int(_read_sysfs(device / "brightness") or "")
-                maximum = int(_read_sysfs(device / "max_brightness") or "")
-                if maximum > 0 and 0 <= current <= maximum:
-                    return {"device": device.name, "current": current, "maximum": maximum}
-            except ValueError:
-                pass
-        elif len(devices) == 0:
-            return None
-        output = _try_run(self.runner, "brightnessctl", "--class=backlight", "-m")
-        for line in (output or "").splitlines():
-            fields = line.split(",")
-            try:
-                if len(fields) == 5 and fields[1] == "backlight":
-                    return _lazy("brightness_state")(
-                        {"device": fields[0], "current": int(fields[2]), "maximum": int(fields[4])}
-                    )
-            except ValueError:
-                continue
+def _read_temp_sensor(sensor: Path) -> float | None:
+    raw = _read_sysfs(sensor)
+    if raw is None:
         return None
+    try:
+        value = float(raw) / 1000
+        if math.isfinite(value) and -20 <= value <= 150:
+            return round(value, 1)
+    except ValueError:
+        pass
+    return None
 
-    def restore_brightness(self, value: dict) -> None:
-        value = _lazy("brightness_state")(value)
-        device = value["device"]
-        if device in (".", "..") or "/" in device or not (self.sysfs / "class/backlight" / device).is_dir():
-            raise ValueError("The saved backlight is no longer available")
-        maximum = _read_sysfs(self.sysfs / "class/backlight" / device / "max_brightness")
-        if maximum != str(value["maximum"]):
-            raise ValueError("The backlight range changed; restoration was not applied")
-        self.runner.run("brightnessctl", "--class=backlight", "--device", device, "set", str(value["current"]))
 
-    def _read_profile_from(self, provider: tuple[str, ...]) -> str | None:
-        if provider[0] == "dbus":
-            output = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "ActiveProfile")
-            if output is None:
-                return None
-            try:
-                fields = shlex.split(output)
-            except ValueError:
-                return None
-            if len(fields) != 2 or fields[0] != "s":
-                return None
-            value = fields[1]
-        else:
-            value = _try_run(self.runner, "powerprofilesctl", "get")
-        return value if value in POWER_PROFILES else None
+def _read_temperature(sysfs: Path) -> float | None:
+    """Read CPU temperature in Celsius from hwmon or thermal_zone sysfs."""
+    candidates: list[Path] = []
+    for directory in sorted((sysfs / "class/hwmon").glob("hwmon*")):
+        name = _read_sysfs(directory / "name")
+        if name not in {"k10temp", "zenpower", "coretemp"}:
+            continue
+        for sensor in sorted(directory.glob("temp*_input")):
+            label = _read_sysfs(sensor.with_name(sensor.name.replace("_input", "_label")))
+            if not label or label in {"Tctl", "Tdie", "Package id 0"}:
+                candidates.append(sensor)
+    for directory in sorted((sysfs / "class/thermal").glob("thermal_zone*")):
+        if _read_sysfs(directory / "type") in {"x86_pkg_temp", "cpu-thermal", "acpitz"}:
+            candidates.append(directory / "temp")
+    for sensor in candidates:
+        value = _read_temp_sensor(sensor)
+        if value is not None:
+            return value
+    return None
 
-    def read_profile(self) -> str | None:
-        candidates = [("dbus", *service) for service in POWER_PROFILE_SERVICES] + [("cli",)]
-        if self.power_profile_provider in candidates:
-            candidates.remove(self.power_profile_provider)
-            candidates.insert(0, self.power_profile_provider)
-        for provider in candidates:
-            value = self._read_profile_from(provider)
-            if value is not None:
-                self.power_profile_provider = provider
-                return value
-        self.power_profile_provider = None
-        return None
 
-    def profiles(self) -> list[str]:
-        provider = self.power_profile_provider
-        if provider is None:
-            return []
-        if provider[0] == "dbus":
-            raw = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "Profiles") or ""
-            advertised = re.findall(r'"Profile"\s+s\s+"([^"]+)"', raw)
-        else:
-            raw = _try_run(self.runner, "powerprofilesctl", "list") or ""
-            advertised = re.findall(r"^\s*\*?\s*(power-saver|balanced|performance):", raw, re.MULTILINE)
-        order = ["power-saver", "balanced", "performance"]
-        return [profile for profile in order if profile in advertised] if advertised else order
+def _read_brightness_percent(hw) -> dict:
+    """Read current backlight brightness percentage."""
+    raw = hw.read_brightness()
+    if raw is not None and raw.get("maximum", 0) > 0:
+        return {"available": True, "percent": round(raw["current"] * 100 / raw["maximum"])}
+    return {"available": False, "percent": None}
 
-    def set_profile(self, value: str) -> str:
-        if value not in POWER_PROFILES:
-            raise ValueError("Invalid power profile")
-        current = self.read_profile()
-        provider = self.power_profile_provider
-        if current is None or provider is None:
-            raise CommandError("No compatible power-profile service is available")
-        if provider[0] == "dbus":
-            self.runner.run("busctl", "--system", "set-property", *provider[1:], "ActiveProfile", "s", value, timeout=30)
-        else:
-            self.runner.run("powerprofilesctl", "set", value, timeout=30)
-        return f"Power profile: {value}"
 
-    def _read_temp_sensor(self, sensor: Path) -> float | None:
-        raw = _read_sysfs(sensor)
-        if raw is None:
-            return None
-        try:
-            value = float(raw) / 1000
-            if math.isfinite(value) and -20 <= value <= 150:
-                return round(value, 1)
-        except ValueError:
-            pass
-        return None
-
-    def read_temperature(self) -> float | None:
-        """Read CPU temperature in Celsius from hwmon or thermal_zone sysfs."""
-        candidates: list[Path] = []
-        for directory in sorted((self.sysfs / "class/hwmon").glob("hwmon*")):
-            name = _read_sysfs(directory / "name")
-            if name not in {"k10temp", "zenpower", "coretemp"}:
-                continue
-            for sensor in sorted(directory.glob("temp*_input")):
-                label = _read_sysfs(sensor.with_name(sensor.name.replace("_input", "_label")))
-                if not label or label in {"Tctl", "Tdie", "Package id 0"}:
-                    candidates.append(sensor)
-        for directory in sorted((self.sysfs / "class/thermal").glob("thermal_zone*")):
-            if _read_sysfs(directory / "type") in {"x86_pkg_temp", "cpu-thermal", "acpitz"}:
-                candidates.append(directory / "temp")
-        for sensor in candidates:
-            value = self._read_temp_sensor(sensor)
-            if value is not None:
-                return value
-        return None
-
-    def read_brightness_percent(self) -> dict:
-        """Read current backlight brightness percentage."""
-        raw = self.read_brightness()
-        if raw is not None and raw.get("maximum", 0) > 0:
-            return {"available": True, "percent": round(raw["current"] * 100 / raw["maximum"])}
-        return {"available": False, "percent": None}
-
-    def read_rfkill(self) -> dict:
-        """Read Bluetooth rfkill soft/hard block state from sysfs."""
-        soft = False
-        hard = False
-        for path in sorted((self.sysfs / "class/rfkill").glob("rfkill*")):
-            if _read_sysfs(path / "type") == "bluetooth":
-                soft = soft or (_read_sysfs(path / "soft") == "1")
-                hard = hard or (_read_sysfs(path / "hard") == "1")
-        return {"softBlocked": soft, "hardBlocked": hard}
+def _read_rfkill(sysfs: Path) -> dict:
+    """Read Bluetooth rfkill soft/hard block state from sysfs."""
+    soft = False
+    hard = False
+    for path in sorted((sysfs / "class/rfkill").glob("rfkill*")):
+        if _read_sysfs(path / "type") == "bluetooth":
+            soft = soft or (_read_sysfs(path / "soft") == "1")
+            hard = hard or (_read_sysfs(path / "hard") == "1")
+    return {"softBlocked": soft, "hardBlocked": hard}
 
 
 def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
@@ -240,7 +152,7 @@ def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
             uid = directory.stat().st_uid
             if uid not in users:
                 try:
-                    users[uid] = pwd.getpwuid(uid).pw_name
+                    users[uid] = _lazy("pwd").getpwuid(uid).pw_name
                 except KeyError:
                     users[uid] = str(uid)
             if rss:
@@ -260,27 +172,13 @@ def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
     return processes, total
 
 
-def _system_probe(hw: _HardwareAdapters) -> dict:
+def _system_probe(hw) -> dict:
     return {
-        "tempC": hw.read_temperature(),
-        "brightness": hw.read_brightness_percent(),
+        "tempC": _read_temperature(hw.sysfs),
+        "brightness": _read_brightness_percent(hw),
         "charging": _lazy("ChargeControl")(hw.sysfs).state(),
-        "rfkill": hw.read_rfkill(),
+        "rfkill": _read_rfkill(hw.sysfs),
     }
-
-
-def _make_saver(runner: CommandRunner, config_dir: Path, ctrl) -> object:
-    hw = _HardwareAdapters(runner)
-    return _lazy("BatterySaver")(
-        runner,
-        config_dir / "battery-saver.json",
-        outputs=ctrl.outputs,
-        read_brightness=hw.read_brightness,
-        set_brightness=hw.restore_brightness,
-        read_profile=hw.read_profile,
-        profiles=hw.profiles,
-        set_profile=hw.set_profile,
-    )
 
 
 def dispatch(op: str, payload: dict) -> dict:
@@ -293,23 +191,24 @@ def dispatch(op: str, payload: dict) -> dict:
         commands = {"network": "nm-connection-editor", "bluetooth": "blueman-manager", "audio": "pavucontrol"}
         if not isinstance(target, str) or target not in commands:
             raise ValueError("Unknown settings panel")
-        exe = shutil.which(commands[target])
+        exe = _lazy("shutil").which(commands[target])
         if not exe:
             raise ValueError(f"Required command is unavailable: {commands[target]}")
-        subprocess.Popen(
+        subprocess_mod = _lazy("subprocess")
+        subprocess_mod.Popen(
             [exe],
             start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=subprocess_mod.DEVNULL,
+            stdout=subprocess_mod.DEVNULL,
+            stderr=subprocess_mod.DEVNULL,
             close_fds=True,
         )
         return {"ok": True, "message": f"Opened {target} settings"}
 
-    runner = CommandRunner()
+    runner = _lazy("CommandRunner")()
 
     if op == "systemProbe":
-        hw = _HardwareAdapters(runner)
+        hw = _lazy("_HardwareAdapters")(runner)
         return {"ok": True, **_system_probe(hw)}
 
     if op == "poweroff":
@@ -336,14 +235,14 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "platformRefresh":
         version = _try_run(runner, "niri", "--version") or "Unavailable"
-        release = re.search(r"\b(\d{2})\.(\d{2})\b", version)
+        release = _lazy("re").search(r"\b(\d{2})\.(\d{2})\b", version)
         platform = {
             "niriVersion": version,
             "popupBlurSupported": bool(release and tuple(map(int, release.groups())) >= (26, 4)),
         }
-        hw = _HardwareAdapters(runner)
+        hw = _lazy("_HardwareAdapters")(runner)
         ctrl = _lazy("DisplayControl")(runner)
-        saver = _make_saver(runner, _config_dir(), ctrl)
+        saver = _lazy("make_battery_saver")(runner, _config_dir(), ctrl, hw=hw)
         return {
             "ok": True,
             "message": "Compositor version checked",
@@ -354,20 +253,20 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "powerProfile":
         value = payload.get("value")
-        if value not in POWER_PROFILES:
+        if value not in _lazy("POWER_PROFILES"):
             raise ValueError("Invalid power profile")
         ctrl = _lazy("DisplayControl")(runner)
-        saver = _make_saver(runner, _config_dir(), ctrl)
+        hw = _lazy("_HardwareAdapters")(runner)
+        saver = _lazy("make_battery_saver")(runner, _config_dir(), ctrl, hw=hw)
         if saver.snapshot().get("busy"):
             raise ValueError("Wait for Battery saver to finish")
-        hw = _HardwareAdapters(runner)
         with saver.guard():
             msg = hw.set_profile(value)
         return {"ok": True, "message": msg}
 
     if op == "displayApply":
         ctrl = _lazy("DisplayControl")(runner)
-        saver = _make_saver(runner, _config_dir(), ctrl)
+        saver = _lazy("make_battery_saver")(runner, _config_dir(), ctrl)
         if saver.snapshot().get("busy"):
             raise ValueError("Wait for Battery saver to finish")
         with saver.guard():
@@ -383,7 +282,7 @@ def dispatch(op: str, payload: dict) -> dict:
         keep = op == "displayConfirm"
         layout = ctrl.decide(payload.get("token"), keep)
         if keep:
-            _lazy("Preferences")().set("displayLayout", layout)
+            _lazy("Preferences")(preload=False).set("displayLayout", layout)
         return {
             "ok": True,
             "message": "Display layout saved" if keep else "Restoring displays",
@@ -396,7 +295,7 @@ def dispatch(op: str, payload: dict) -> dict:
             raise ValueError("Battery saver must be enabled or disabled")
         prefs = _lazy("Preferences")()
         ctrl = _lazy("DisplayControl")(runner)
-        saver = _make_saver(runner, prefs.path.parent, ctrl)
+        saver = _lazy("make_battery_saver")(runner, prefs.path.parent, ctrl)
 
         def preflight(target_enabled: bool, state: dict | None) -> None:
             if target_enabled and not (state or {}).get("active"):
@@ -436,7 +335,7 @@ def dispatch(op: str, payload: dict) -> dict:
                     try:
                         ic.prepare_sleep()
                     except RuntimeError as exc:
-                        raise CommandError(str(exc)) from exc
+                        raise _lazy("CommandError")(str(exc)) from exc
                 else:
                     ic.wait_post_lock_settle(duration=ic.POST_SECURE_INPUT_SETTLE)
                 runner.run("systemctl", "suspend", timeout=30)
@@ -444,7 +343,7 @@ def dispatch(op: str, payload: dict) -> dict:
             try:
                 ic.secure_lock()
             except RuntimeError as exc:
-                raise CommandError(str(exc)) from exc
+                raise _lazy("CommandError")(str(exc)) from exc
             ic.wait_post_lock_settle(duration=0.35)
             runner.run("systemctl", "suspend", timeout=30)
             return {"ok": True, "message": "Suspend requested after locking"}
@@ -455,46 +354,9 @@ def dispatch(op: str, payload: dict) -> dict:
     raise ValueError(f"Unsupported operation: {op}")
 
 
-def _parse_op_args(argv: list[str]) -> tuple[str, str]:
-    if any(tok in ("-h", "--help") for tok in argv):
-        import argparse
-        parser = argparse.ArgumentParser(description="Platform one-shot operations")
-        parser.add_argument("--op", required=True)
-        parser.add_argument("--payload", default="{}")
-        parsed = parser.parse_args(argv)
-        return parsed.op, parsed.payload
-    op = None
-    payload = "{}"
-    i = 0
-    while i < len(argv):
-        tok = argv[i]
-        if tok == "--op" and i + 1 < len(argv):
-            op = argv[i + 1]; i += 2
-        elif tok.startswith("--op="):
-            op = tok.split("=", 1)[1]; i += 1
-        elif tok == "--payload" and i + 1 < len(argv):
-            payload = argv[i + 1]; i += 2
-        elif tok.startswith("--payload="):
-            payload = tok.split("=", 1)[1]; i += 1
-        else:
-            raise ValueError(f"Unknown argument: {tok}")
-    if not op:
-        raise ValueError("Missing required --op argument")
-    return op, payload
-
-
 def main(argv: list[str] | None = None) -> int:
-    try:
-        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv))
-        payload = json.loads(raw_payload)
-        if not isinstance(payload, dict):
-            raise ValueError("Payload must be a JSON object")
-        result = dispatch(op, payload)
-        print(json.dumps(result, ensure_ascii=False), flush=True)
-        return 0
-    except Exception as exc:
-        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
-        return 1
+    from storage import run_op_cli
+    return run_op_cli(dispatch, "Platform one-shot operations", argv)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,3 @@
-// Role: AuthenticationWindow.qml (authentication layer, fan-in 3).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -26,7 +24,6 @@ PanelWindow {
         if (pending) Qt.callLater(() => { if (dialog.contentDialog) dialog.contentDialog.focusInput(); });
     }
     PopupBackdrop { anchors.fill: parent; shown: root.pending; strength: .48 }
-    // Outside clicks stay on this modal surface; only Cancel/Escape cancels.
     MouseArea { anchors.fill: parent }
     readonly property var activeScreen: root.screen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     Item {

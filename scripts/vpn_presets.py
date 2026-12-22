@@ -204,7 +204,6 @@ _COUNTRY_KEYWORDS = {
     'italy': 'IT', 'milan': 'IT', 'brazil': 'BR', 'india': 'IN',
 }
 
-# Avoid matching common English short words as ISO2 country tokens in arbitrary filenames.
 _AMBIGUOUS_ISO2 = frozenset({'IN', 'IT', 'IS', 'AT', 'BE', 'ID', 'MY', 'NO', 'US'})
 
 
@@ -232,11 +231,9 @@ def infer_country_from_name(filename):
     tokens = [tok for tok in re.split(r'[^A-Za-z0-9]+', stem) if tok]
     if not tokens:
         return ''
-    # First token is the strongest signal in Mullvad/Proton/IVPN naming (`jp-tyo`, `US-FREE#12`, `de_fra`).
     first = tokens[0].upper()
     if len(first) == 2 and first in COUNTRY_NAMES:
         return _normalize_cc(first)
-    # Check remaining tokens (skipping ambiguous short English words unless explicitly uppercase).
     for tok in tokens[1:]:
         up = tok.upper()
         if len(up) == 2 and up in COUNTRY_NAMES:
@@ -472,7 +469,6 @@ def parse_riseup_eip(data):
             ports = [int(p) for p in (tr.get('ports') or []) if str(p).isdigit()]
             if not ports:
                 continue
-            # Prefer UDP 1194/53, else TCP 80/443, else first available.
             if 'udp' in protos:
                 chosen_proto = 'udp'
                 for pref in (1194, 53, 80):

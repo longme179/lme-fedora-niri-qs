@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Role: setup.sh (unclassified) — orchestration/helper script; see docs/WORKSPACE_MAP.md.
 set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
@@ -57,7 +56,6 @@ if "$copr"; then package_args+=(--copr); fi
 if "$replace"; then file_args+=(--replace); fi
 
 if "$install"; then
-    # Catch destination conflicts before asking DNF to change the system.
     "$repo_dir/scripts/install.sh" --dry-run "${file_args[@]}"
     "$repo_dir/scripts/install-settings.sh" --dry-run "${file_args[@]}"
 fi

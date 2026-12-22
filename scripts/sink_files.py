@@ -1,6 +1,6 @@
 """Safe file primitives for the kitty palette sink: one owned file and one managed block."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/palette_sinks.py (caller) + scripts/palette_render.py (content); docs/WORKSPACE_MAP.md
+# REL: scripts/palette_sinks.py, scripts/palette_render.py, docs/WORKSPACE_MAP.md
 import hashlib
 import json
 import os
@@ -129,7 +129,6 @@ class ManagedEdit:
         state = self._load()
         entry = self._entry(state, target)
         mode = stat.S_IMODE(target.stat().st_mode)
-        # Keep created_by_lme only while the file still holds no user content.
         created = bool(entry.get('created_by_lme')) and not ''.join(lines).strip()
         backup = entry.get('backup')
         if not created and not backup:

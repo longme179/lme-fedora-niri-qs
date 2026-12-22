@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: NotificationsPage.qml (notifications layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -16,10 +14,12 @@ ColumnLayout {
     signal fontSettingsRequested()
     signal navigateRequested(string pageId)
     property string colorToken: "notificationFill"
-    ColorPicker {
-        id: picker
-        parent: Overlay.overlay; anchors.centerIn: parent
-        onChosen: color => ShellState.run("setting", {key: "themeOverrides", token: root.colorToken, value: color.toString()})
+    QtObject {
+        property ColorPicker picker: ColorPicker {
+            id: picker
+            parent: root.Overlay.overlay; anchors.centerIn: parent
+            onChosen: color => ShellState.run("setting", {key: "themeOverrides", token: root.colorToken, value: color.toString()})
+        }
     }
     SettingsCard {
         title: "Live preview"

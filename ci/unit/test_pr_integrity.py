@@ -302,6 +302,44 @@ class TestPrIntegrity(unittest.TestCase):
         self.assertTrue(info["T.test_regex_grep"]["source_grep"])
         self.assertFalse(info["T.test_real_start_method"]["source_grep"])
 
+    def test_allows_deleting_class_whose_mod_attribute_points_to_deleted_js(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            _init_base_repo(repo)
+            (repo / "qml").mkdir()
+            (repo / "qml" / "Retired.js").write_text("function f() { return 1; }\n", encoding="utf-8")
+            (repo / "ci" / "unit" / "test_alpha.py").write_text(
+                "import unittest\n"
+                "class TestAlpha(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(len([1]), 1)\n"
+                "    def test_two(self):\n"
+                "        self.assertIn(1, [1, 2])\n"
+                "class TestRetiredJs(unittest.TestCase):\n"
+                "    MOD = 'qml/Retired.js'\n"
+                "    def test_retired(self):\n"
+                "        self.assertEqual(_run_node(self.MOD, 'f()'), 1)\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "add retired js and test class")
+            _git(repo, "branch", "-f", "main", "HEAD")
+
+            (repo / "qml" / "Retired.js").unlink()
+            (repo / "ci" / "unit" / "test_alpha.py").write_text(
+                "import unittest\n"
+                "class TestAlpha(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(len([1]), 1)\n"
+                "    def test_two(self):\n"
+                "        self.assertIn(1, [1, 2])\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-m", "retire Retired.js and TestRetiredJs")
+            code, msgs = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code, 0, msgs)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,3 @@
-// Role: PreferenceSwitch.qml (shared layer, fan-in 13).
-// Shared component/helper; keep API stable for wide QML reuse.
 import QtQuick
 import QtQuick.Layouts
 import "../components"

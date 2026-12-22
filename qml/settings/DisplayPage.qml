@@ -1,5 +1,3 @@
-// Role: DisplayPage.qml (display layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -17,12 +15,6 @@ ColumnLayout {
     property bool dirty: false
     property string selectedName: ""
     property real now: Date.now()
-    // Presentation gate (CPU plan P2b): this page is RETAINED after its first visit and
-    // `visible` stays true while it is parked (parking is an x offset) and while the
-    // settings window is closed — so `visible` cannot gate the refresh timer. The host
-    // flips `presented` (true only for the shown page of an active window); the timer
-    // and the now-clock stop on a parked or closed page, and one refresh fires when it
-    // is presented again so the layout view is never stale.
     property bool presented: false
     onPresentedChanged: if (presented) refreshView()
     function refreshView() {

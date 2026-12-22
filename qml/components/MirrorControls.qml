@@ -1,5 +1,3 @@
-// Role: MirrorControls.qml (shared layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -28,11 +26,6 @@ ColumnLayout {
     }
     onOutputsChanged: selectAvailable()
     onSourceNameChanged: selectAvailable()
-    // Presentation gate (CPU plan P2b): this component lives inside DisplayPage and is
-    // built once and retained with it. `visible` stays true while the page is parked or
-    // the settings window is closed, so it cannot gate the refresh timer. The hosting
-    // DisplayPage passes its own host-driven `presented` down; one refresh fires when it
-    // becomes presented again (the old onVisibleChanged refresh, on the new flag).
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
     Component.onCompleted: { selectAvailable(); if (presented) refresh(); }

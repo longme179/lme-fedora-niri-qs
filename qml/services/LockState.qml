@@ -1,18 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: LockState.qml (lock family, Phase 1 mechanism; owner: the lock IPC surface).
-// Ported from snowarch/iNiR v3.1.0 modules/shared/lock/Lock.qml @ edca6cc (GPL-3.0,
-// THIRD_PARTY.md): the gated state machine with a 150ms activate debounce, the v2
-// recovery file (a lock survives shell restarts inside one compositor session),
-// the idle_control fallback hand-off, the 2s focus heartbeat (niri drops focus
-// after resume), keyring unlock (engine fixtures set LME_SHELL_LOCK_KEYRING=0 so
-// a driven unlock never touches the real session keyring), the 250ms unlock
-// recede, the `lock` IPC target and the native-router
-// hooks for the PowerMenu "lock" action. The WlSessionLock object itself lives in
-// qml/features/lock/LockMechanism.qml (shell.qml host) so this shared service
-// never imports a feature folder.
-// INVARIANT: LME_SHELL_DEMO=1 or LME_SHELL_LOCK_ENABLED=0 keeps every entry point
-// inert — IPC answers "unlocked" so swayidle/idle_control keep their swaylock path.
+// Ported from snowarch/iNiR v3.1.0 modules/shared/lock/Lock.qml @ edca6cc (GPL-3.0, THIRD_PARTY.md).
+// REL: qml/features/lock/LockMechanism.qml, scripts/idle_control.py
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
@@ -21,16 +11,13 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    // Demo/preview sessions, engine fixtures and the hard env override stay inert.
-    readonly property bool enabled:
-        Quickshell.env("LME_SHELL_DEMO") !== "1"
-        && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
-    // ext-session-lock exists only under a compositor; fixtures blank WAYLAND_DISPLAY.
-    readonly property bool wayland: (Quickshell.env("WAYLAND_DISPLAY") || "").length > 0
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool enabled: SessionEnv.liveSession && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
+    readonly property bool wayland: SessionEnv.wayland
 
     property bool screenLocked: false
     readonly property bool locked: screenLocked
-    property bool secure: false // mirrored from the mechanism's WlSessionLock
+    property bool secure: false
     property bool surfaceReady: false
     signal systemResumed()
     readonly property string status: {
@@ -54,11 +41,9 @@ QtObject {
         recedeRelease.stop();
         surfaceReady = false;
         screenLocked = false;
-        writeRecoveryState(false); // an explicit cancel is a deliberate release
+        writeRecoveryState(false);
     }
 
-    // Suspend handshake: lock immediately (skip the debounce) and report whether
-    // the compositor has confirmed the lock ("secure") or is still engaging.
     function prepareSleep(): string {
         if (!enabled)
             return "unlocked";
@@ -75,8 +60,6 @@ QtObject {
         }
     }
 
-    // Fallback chain: release the QS lock, then hand over to the already-tested
-    // secure_lock() in idle_control.py (swaylock + ready-fd + its own state file).
     function useFallbackLock(): void {
         if (!screenLocked && !activateDelay.running)
             return;
@@ -84,19 +67,15 @@ QtObject {
         recedeRelease.stop();
         surfaceReady = false;
         screenLocked = false;
-        writeRecoveryState(false); // the fallback keeps its own state file (the v2 split)
+        writeRecoveryState(false);
         Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/idle_control.py"), "lock"]);
     }
 
-    // ---- shared context + unlock flow ---------------------------------------
     property LockContext lockContext: LockContext {
         locked: root.screenLocked
         onUnlocked: targetAction => root.handleUnlocked(targetAction)
     }
 
-    // Power actions and idle-inhibit run through the mechanism (features/lock),
-    // which may talk to ShellState; a shared service must not (acyclic layering).
-    // The lock stays engaged while the machine powers down — no keyring, no release (iNiR).
     signal powerActionRequested(string action)
     signal idleInhibitRequested()
     function handleUnlocked(targetAction): void {
@@ -112,74 +91,47 @@ QtObject {
             lockContext.alsoInhibitIdle = false;
             root.idleInhibitRequested();
         }
-        // Unlock the keyring with the accepted password before the text clears,
-        // then let the surfaces recede (250ms) before the lock releases (iNiR).
         unlockKeyring();
         recedeRelease.restart();
     }
 
     function finishUnlock(): void {
-        // Release before anything else, or the compositor keeps its own fallback
-        // lock surface that cannot be interacted with (iNiR lesson).
+        // Release ext-session-lock before resetting state, or Niri keeps an uninteractable fallback lock surface.
         surfaceReady = false;
         screenLocked = false;
-        writeRecoveryState(false); // authenticated: the only unlock that persists
+        writeRecoveryState(false);
         lockContext.reset();
     }
 
-    // The recede window: the unlock overlay fades while the session stays locked
-    // (iNiR recede; +60ms = 310ms clears LockSurface's 300ms unlockFadeAnim).
     readonly property int recedeDuration: 250
     property Timer recedeRelease: Timer {
         interval: root.recedeDuration + 60
         onTriggered: root.finishUnlock()
     }
 
-    property Process keyringProc: Process {
-        onExited: (exitCode, exitStatus) => {
-            root.keyringWatchdog.stop();
-            if (exitCode !== 0)
-                console.warn("[LockState] keyring unlock exited with", exitCode);
-        }
-    }
-    property Timer keyringWatchdog: Timer {
-        interval: 8000
-        onTriggered: {
-            if (root.keyringProc.running) {
-                console.warn("[LockState] keyring unlock timed out after 8s; stopping");
-                root.keyringProc.running = false;
-            }
-        }
-    }
-    // The keyring opt-out (D3, Phase 3 PR2): LockMechanism — the feature side,
-    // which may talk to ShellState — binds the preference in; a shared service
-    // must not read ShellState directly (acyclic layering).
+    property CommandRunner keyringTool: CommandRunner {}
     property bool keyringEnabled: true
 
     function unlockKeyring(): void {
-        // Engine fixtures drive handleUnlocked end-to-end; they must not run the
-        // real keyring script (it unlocks the real session's gnome-keyring-daemon).
         if (!keyringEnabled || Quickshell.env("LME_SHELL_LOCK_KEYRING") === "0")
             return;
         const secret = lockContext.currentText;
         if (!secret)
             return;
-        keyringWatchdog.restart();
-        keyringProc.stdinEnabled = true;
-        keyringProc.command = ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")];
-        keyringProc.running = true;
-        keyringProc.write(secret + "\n");
-        keyringProc.stdinEnabled = false;
+        keyringTool.dispatchStdin("keyring_unlock",
+            ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")],
+            secret + "\n", 8000, 0, (ok, _text, error) => {
+                if (!ok)
+                    console.warn("[LockState] keyring unlock failed:", error);
+            });
     }
 
-    // ---- the 150ms activate debounce ------------------------------------------
     property Timer activateDelay: Timer {
         interval: 150
         onTriggered: root.screenLocked = true
     }
 
-    // ---- focus settle burst (niri can drop lock-surface focus right after lock/resume) ---
-    // Bounded 5-tick burst avoids waking the CPU while locked overnight.
+    // Niri drops lock-surface keyboard focus after resume and output changes; bound retries to avoid overnight wakeups.
     property int focusBurstRemaining: 0
     function startFocusBurst(): void {
         focusBurstRemaining = 5;
@@ -204,7 +156,6 @@ QtObject {
         }
     }
 
-    // ---- logind PrepareForSleep(false) resume recovery (independent of swayidle) ---
     property bool sleepMonitorAvailable: true
     function handleSystemResume(): void {
         if (!enabled || !screenLocked)
@@ -216,7 +167,7 @@ QtObject {
     }
     property Process sleepMonitor: Process {
         running: root.screenLocked && root.enabled && root.wayland && root.sleepMonitorAvailable
-                 && Quickshell.env("LME_SHELL_SETTINGS") !== "1"
+                 && !root.settingsApp
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1",
                   "--object-path", "/org/freedesktop/login1"]
         stdinEnabled: false
@@ -232,8 +183,7 @@ QtObject {
         }
     }
 
-    // ---- recovery across shell restarts --------------------------------------
-    readonly property string sessionSocket: Quickshell.env("NIRI_SOCKET")
+    readonly property string sessionSocket: SessionEnv.niriSocket
     readonly property string recoveryPath: {
         const runtime = Quickshell.env("XDG_RUNTIME_DIR");
         return runtime.length > 0 ? runtime + "/lme-shell/session-lock-v2.state" : "";
@@ -264,23 +214,20 @@ QtObject {
     }
 
     property FileView recoveryFile: FileView {
-        path: root.recoveryPath
+        path: root.enabled ? root.recoveryPath : ""
         blockLoading: true
         atomicWrites: true
         printErrors: false
-        onLoaded: root.loadRecoveryState()
+        onLoaded: if (root.enabled) root.loadRecoveryState()
         onLoadFailed: {
+            if (!root.enabled) return;
             root.recoveryLoaded = true;
-            // stock Quickshell forgets a write started inside its own load signal
+            // Quickshell FileView drops writes initiated inside onLoadFailed.
             Qt.callLater(() => root.writeRecoveryState(root.screenLocked));
         }
     }
 
-    // A lock persists the moment it engages; an unlock persists only through the
-    // deliberate release paths (finishUnlock, deactivate, useFallbackLock). A hot
-    // reload tears the engine down mid-lock and must never downgrade the file to
-    // "unlocked" on the way out, or the reloaded shell abandons a still-locked
-    // compositor session to niri's dead-locker screen (2026-11-16 deploy incident).
+    // Do not write "unlocked" here: hot-reload teardown must not clear the recovery file while Niri's lock stays active.
     onScreenLockedChanged: {
         if (screenLocked) {
             writeRecoveryState(true);
@@ -291,11 +238,9 @@ QtObject {
         }
     }
 
-    // ---- native router (PowerMenu "lock"; the backend stays the A/B fallback) --
     property CommandRunner fallbackLockTool: CommandRunner { }
     readonly property var handledActions: ["lock"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return handles(action); }
     function perform(action, payload, done, context) {
         if (root.enabled) {
             activate();
@@ -307,38 +252,40 @@ QtObject {
         });
     }
 
-    // ---- IPC surface (swayidle, keybinds, idle_control) ----------------------
-    property IpcHandler lockIpc: IpcHandler {
-        target: "lock"
+    property LazyLoader lockIpc: LazyLoader {
+        active: !root.settingsApp
+        component: IpcHandler {
+            target: "lock"
 
-        /// Lock the screen (debounced 150ms).
-        function activate(): void {
-            root.activate();
-        }
+            /// Lock the screen (debounced 150ms).
+            function activate(): void {
+                root.activate();
+            }
 
-        /// Suspend handshake: lock immediately; "secure" once the compositor confirms.
-        function prepareSleep(): string {
-            return root.prepareSleep();
-        }
+            /// Suspend handshake: lock immediately; "secure" once the compositor confirms.
+            function prepareSleep(): string {
+                return root.prepareSleep();
+            }
 
-        /// Cancel the lock and mark the session unlocked.
-        function deactivate(): void {
-            root.deactivate();
-        }
+            /// Cancel the lock and mark the session unlocked.
+            function deactivate(): void {
+                root.deactivate();
+            }
 
-        /// Return the lock state ("secure", "locked", "activating" or "unlocked").
-        function status(): string {
-            return root.status;
-        }
+            /// Return the lock state ("secure", "locked", "activating" or "unlocked").
+            function status(): string {
+                return root.status;
+            }
 
-        /// Return "ready" once the compositor confirms the lock AND the surface loaded.
-        function ready(): string {
-            return root.secure && root.surfaceReady ? "ready" : root.status;
-        }
+            /// Return "ready" once the compositor confirms the lock AND the surface loaded.
+            function ready(): string {
+                return root.secure && root.surfaceReady ? "ready" : root.status;
+            }
 
-        /// Refocus the lock surface input (called after logind resume).
-        function focus(): void {
-            root.focus();
+            /// Refocus the lock surface input (called after logind resume).
+            function focus(): void {
+                root.focus();
+            }
         }
     }
 }

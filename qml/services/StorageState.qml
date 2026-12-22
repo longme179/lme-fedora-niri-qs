@@ -1,14 +1,4 @@
-// Role: StorageState.qml (Q6 leg 1) — the shell's single-writer preferences surface.
-// REL: scripts/prefs_store.py::Preferences (the standalone locked, validated one-shot store);
-//      qml/services/WeatherState.qml (native consumer: weatherSelect);
-//      qml/services/ShellState.qml (native "setting" routing + preferences projection);
-//      qml/services/EqualizerState.qml + ClipboardState.qml (the FileView + queued-tool
-//      pattern this mirrors).
-// Both shell.qml and standalone settings.qml read settings.json through a FileView with
-// watchChanges (merged over defaults from the initial --read) and write via one-shot
-// prefs_store.py runs, so settings.lock flock, reload-under-lock merge, and atomic fsync
-// are shared across both processes.
-// INVARIANT: demo/preview and Settings-in-demo never persist (inert gates --read and routing).
+// REL: scripts/prefs_store.py, qml/services/ShellState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -17,17 +7,14 @@ import Quickshell.Io
 
 QtObject {
     id: root
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
-        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
+    readonly property bool inert: SessionEnv.demo
     property var defaults: null
     property string lastValuesJson: ""
     property bool documentSeen: false
     property int selfWriteInFlight: 0
     property double lastSelfWriteMs: 0
-    property var values: null  // the watched document; null until the first successful load
-    signal applied(var values)  // the applied payload (not the whole document)
+    property var values: null
+    signal applied(var values)
     readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME")
         || (Quickshell.env("HOME") + "/.config")) + "/lme-shell/settings.json"
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/prefs_store.py"),
@@ -83,24 +70,10 @@ QtObject {
         }
     }
 
-    // ---- the writer tool (delegated to CommandRunner) ----------------------------------
     property CommandRunner toolRunner: CommandRunner {}
-    function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
-        const name = (argv && argv.length) ? String(argv[0]) : "prefs_store";
-        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
-            if (done) done(ok, text);
-        });
-    }
-    function parseReply(text) {
-        const lines = String(text || "").split("\n").filter(line => line.length > 0);
-        if (!lines.length) return null;
-        try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
-    }
 
     function refresh(done) {
-        runTool(baseArgs.concat(["--read"]), 8, (ok, text) => {
-            const parsed = parseReply(text);
+        toolRunner.dispatchJson("prefs_store", baseArgs.concat(["--read"]), 8000, 0, (ok, parsed) => {
             if (!ok || !parsed || parsed.ok !== true) {
                 if (done) done(false, parsed && parsed.message
                     ? parsed.message : "Settings could not be read. Check the session and local storage.");
@@ -116,12 +89,11 @@ QtObject {
         });
     }
 
-    function apply(values, done) {
+    function writeSettings(argv, fallbackMessage, delta, done) {
         selfWriteInFlight++;
         lastSelfWriteMs = Date.now();
-        runTool(baseArgs.concat(["--set", JSON.stringify(values || {})]), 8, (ok, text) => {
+        toolRunner.dispatchJson("prefs_store", argv, 8000, 0, (ok, parsed) => {
             selfWriteInFlight = Math.max(0, selfWriteInFlight - 1);
-            const parsed = parseReply(text);
             if (!ok || !parsed || parsed.ok !== true) {
                 if (selfWriteInFlight === 0) lastSelfWriteMs = 0;
                 if (done) done(false, parsed && parsed.message
@@ -133,9 +105,13 @@ QtObject {
                 publishValues(parsed.preferences);
             }
             ensureWatched();
-            if (done) done(true, parsed.message || "Settings updated");
-            applied(values);
+            if (done) done(true, parsed.message || fallbackMessage);
+            applied(delta);
         });
+    }
+
+    function apply(values, done) {
+        writeSettings(baseArgs.concat(["--set", JSON.stringify(values || {})]), "Settings updated", values, done);
     }
 
     function set(key, value, token, done) {
@@ -143,35 +119,13 @@ QtObject {
         if (token !== undefined) {
             argv = argv.concat(["--token", String(token)]);
         }
-        selfWriteInFlight++;
-        lastSelfWriteMs = Date.now();
-        runTool(argv, 8, (ok, text) => {
-            selfWriteInFlight = Math.max(0, selfWriteInFlight - 1);
-            const parsed = parseReply(text);
-            if (!ok || !parsed || parsed.ok !== true) {
-                if (selfWriteInFlight === 0) lastSelfWriteMs = 0;
-                if (done) done(false, parsed && parsed.message
-                    ? parsed.message : "Settings could not be written. Check the session and local storage.");
-                return;
-            }
-            lastSelfWriteMs = Date.now();
-            if (parsed.preferences && typeof parsed.preferences === "object") {
-                publishValues(parsed.preferences);
-            }
-            ensureWatched();
-            if (done) done(true, parsed.message || "Preferences saved");
-            const delta = {};
-            delta[String(key)] = value;
-            applied(delta);
-        });
+        const delta = {};
+        delta[String(key)] = value;
+        writeSettings(argv, "Preferences saved", delta, done);
     }
 
     function handles(action) {
         return action === "setting";
-    }
-
-    function canRoute(action, payload, context) {
-        return !inert && action === "setting";
     }
 
     function perform(action, request, done, context) {

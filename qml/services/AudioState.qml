@@ -1,16 +1,5 @@
-// Role: AudioState.qml (audio layer, fan-in 2) — native default sink/source state and the
-// audio/backlight control writes (QML-first plan Q1/Q3).
-// REL: Quickshell.Services.Pipewire::Pipewire – defaultAudioSink/defaultAudioSource;
-// PwNode.audio.muted/.volume (setAverageVolume writes the same scale wpctl prints).
-// Quickshell.Io::Process – brightnessctl: quickshell 0.3.2 has no backlight service, so
-// writes use brightnessctl while reads come from PlatformState.probeSystem().
-// INVARIANT: section shapes and control writes (volume/mute bounds and wpctl --limit 1.0
-// clamp) are frozen by tests/test_native_state.py and tests/test_native_controls.py.
-// Demo fixtures live in DemoSnapshot.js; this singleton is pure native state + writes.
-// Known native edge: an unbound default node cannot be served here.
 pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 QtObject {
@@ -24,8 +13,6 @@ QtObject {
     readonly property var state: section(Pipewire.defaultAudioSink)
     readonly property var microphone: section(Pipewire.defaultAudioSource)
 
-    // Fired on real volume/mute changes (native, event-driven) so the shell OSD no
-    // longer waits for the backend poll; ShellState connects to this signal.
     signal osd(int volume, bool muted)
     signal brightnessWritten(int percent)
     property var previous: null
@@ -41,13 +28,10 @@ QtObject {
         return {available: true, volume: Math.round(node.audio.volume * 100), muted: node.audio.muted};
     }
 
-    // ---- Q3 write path: the router's audio leg. ----
 
     readonly property var handledActions: ["volume", "mute", "micVolume", "micMute", "brightness"]
     function handles(action) { return handledActions.includes(action); }
 
-    // Percentage bounds + round, or the canonical error.
-    // round() is Python's ties-to-even (50.5 -> 50), not Math.round's half-up.
     function percent(value, minimum) {
         if (typeof value !== "number" || !isFinite(value) || value < minimum || value > 100)
             return "Value must be between " + minimum + " and 100";
@@ -62,17 +46,17 @@ QtObject {
         return floor % 2 === 0 ? floor : floor + 1;
     }
 
-    // Route natively when the target node is bound (the harness/private-bus case falls back
-    // to the backend registry for its canonical errors); brightness always routes.
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
-
     function perform(action, request, done, context) {
         if (action === "brightness") {
             const value = percent(request.value, 1);
             if (typeof value !== "number") return done(false, value);
-            brightnessTool.dispatch(["brightnessctl", "--class=backlight", "set", value + "%"], value, done);
+            brightnessTool.dispatch("brightnessctl", ["brightnessctl", "--class=backlight", "set", value + "%"],
+                3000, 0, (ok, _text, error, coalesced) => {
+                    if (coalesced) return done(true, "");
+                    if (!ok) return done(false, error);
+                    root.brightnessWritten(value);
+                    done(true, "Brightness " + value + "%");
+                });
             return;
         }
         const microphone = action.indexOf("mic") === 0;
@@ -82,7 +66,7 @@ QtObject {
             node.audio.muted = !node.audio.muted;
             return done(true, microphone ? "Microphone mute toggled" : "Mute toggled");
         }
-        if ("delta" in request) {  // volume only — no microphone delta
+        if ("delta" in request) {
             const delta = percent(request.delta, -100);
             if (typeof delta !== "number") return done(false, delta);
             node.audio.volume = clampVolume(node.audio.volume + delta / 100);
@@ -94,59 +78,7 @@ QtObject {
         done(true, (microphone ? "Microphone " : "Volume ") + value + "%");
     }
 
-    // wpctl's --limit 1.0: writes clamp at 100%.
     function clampVolume(volume) { return Math.min(1, Math.max(0, volume)); }
 
-    // brightnessctl one-shot with the backend's argv and timeout. Requests queue (a rapid
-    // second change waits for the first) so every pending slot settles; a missing binary
-    // (FailedToStart never emits exited) surfaces the runner's unavailable-tool message.
-    property Process brightnessTool: Process {
-        id: tool
-        property var current: null           // [argv, value, done]
-        property var queue: []
-        property bool settled: false
-        property bool timedOut: false
-        property Timer watchdog: Timer {
-            interval: 3000
-            onTriggered: { tool.timedOut = true; tool.running = false; }
-        }
-        stdinEnabled: false
-        stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: code => {
-            tool.settled = true; tool.watchdog.stop();
-            if (timedOut) finish(false, "brightnessctl timed out");
-            else if (code === 0) { root.brightnessWritten(current[1]); finish(true, "Brightness " + current[1] + "%"); }
-            else {
-                const detail = String(stderr.text || stdout.text || "").trim().slice(0, 350);
-                finish(false, "brightnessctl failed (" + code + ")" + (detail ? ": " + detail : ""));
-            }
-        }
-        onRunningChanged: if (!running && !settled && current) {  // FailedToStart
-            tool.settled = true; tool.watchdog.stop();
-            finish(false, "Required command is unavailable: brightnessctl");
-        }
-        function dispatch(argv, value, done) {
-            if (current) {
-                // Coalesce rapid brightness drags/scrolls to latest-wins so backlog forks never pile up.
-                while (queue.length) {
-                    const dropped = queue.shift();
-                    dropped[2](true, "");
-                }
-                queue.push([argv, value, done]);
-                return;
-            }
-            start(argv, value, done);
-        }
-        function start(argv, value, done) {
-            current = [argv, value, done]; settled = false; timedOut = false;
-            command = argv; running = true; watchdog.restart();
-        }
-        function finish(ok, message) {
-            const request = current; current = null; timedOut = false;
-            watchdog.stop();  // a queued next restarts it in start()
-            if (request) request[2](ok, message);
-            if (queue.length) { const next = queue.shift(); start(next[0], next[1], next[2]); }
-        }
-    }
+    property CommandRunner brightnessTool: CommandRunner { coalesce: true }
 }

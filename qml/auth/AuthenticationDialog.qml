@@ -1,5 +1,3 @@
-// Role: AuthenticationDialog.qml (authentication layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -20,7 +18,6 @@ GlassPanel {
     }
     function submit() {
         if (!waitingForInput) return;
-        // Submit directly to the Polkit conversation, never to the JSON backend.
         flow.submit(response.text);
         response.clear();
     }

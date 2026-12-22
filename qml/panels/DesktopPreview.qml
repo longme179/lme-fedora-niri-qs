@@ -1,5 +1,3 @@
-// Role: DesktopPreview.qml (host layer, fan-in 3).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -49,8 +47,9 @@ Item {
         localTravel: trayPanel ? 18 : 0
         direction: centered ? "center" : trayPanel ? (Theme.barBottom ? "up" : "down") : "right"
         shown: ShellState.panelOpen && !ShellState.activityOpen
-        content: FeatureCatalog.panel(ShellState.panelKind) ? FeatureCatalog.component(FeatureCatalog.panel(ShellState.panelKind).entry) : ShellState.panelKind === "launchpad" ? launchpad : ShellState.panelKind === "launcher" ? launcher : ShellState.panelKind === "control" ? control
-                         : ShellState.panelKind === "wifi" ? wifi : ShellState.panelKind === "settings" ? settings : ShellState.panelKind === "tray" ? tray : ShellState.panelKind === "overview" ? overview : power
+        content: FeatureCatalog.panel(ShellState.panelKind)
+            ? FeatureCatalog.component(FeatureCatalog.panel(ShellState.panelKind).entry)
+            : root.legacyPanelMap[ShellState.panelKind] || power
         width: panel ? Math.min(panel.implicitWidth, root.width - 32) : 400
         height: panel ? Math.min(panel.implicitHeight, root.height - Theme.panelTopMargin - 16) : 600
         x: centered ? (root.width - width) / 2 : root.width - width - 14
@@ -65,6 +64,10 @@ Item {
             }
         }
     }
+    readonly property var legacyPanelMap: ({
+        launchpad: launchpad, launcher: launcher, control: control, wifi: wifi,
+        settings: settings, tray: tray, overview: overview, power: power
+    })
     Component { id: launchpad; LaunchpadPanel {} }
     Component { id: launcher; Launcher {} }
     Component { id: control; ControlCenter {} }

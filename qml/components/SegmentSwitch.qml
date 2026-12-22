@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import "../theme"
 
-// Animated pill segment control (Serpantinum Switch port); drives tabs and modes.
+// Adapted from Serpantinum Switch (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 Rectangle {
     id: root
     property var options: []

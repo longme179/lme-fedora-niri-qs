@@ -1,5 +1,3 @@
-// Role: AudioMixer.qml (audio layer, fan-in 3).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -149,7 +147,6 @@ Flickable {
         property color accentColor: Theme.accent
         property bool isInput: false
         property bool isDefault: false
-        // Compact inline bar (no nested card or duplicate device label) when only 1 hardware device exists.
         property bool compactSingle: false
         readonly property bool nodeReady: !!(node && node.ready && node.audio)
         readonly property bool muted: nodeReady && node.audio.muted === true
@@ -170,7 +167,6 @@ Flickable {
             anchors.margins: row.compactSingle ? 2 : 9
             spacing: 4
 
-            // Compact 1-line layout for single Output/Input (avoids repeating the dropdown's device name).
             RowLayout {
                 visible: row.compactSingle
                 Layout.fillWidth: true
@@ -207,7 +203,6 @@ Flickable {
                 }
             }
 
-            // Full labeled card for App streams and multi-device lists.
             ColumnLayout {
                 visible: !row.compactSingle
                 Layout.fillWidth: true
@@ -321,7 +316,6 @@ Flickable {
             columnSpacing: 12
             rowSpacing: 12
 
-            // Column 1: Output & Input devices
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -384,7 +378,6 @@ Flickable {
                 }
             }
 
-            // Column 2: Per-app volume mixer & stream output routing
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -466,7 +459,6 @@ Flickable {
             }
         }
 
-        // Full-width collapsible Hardware card below the 2-column grid (2 columns inside when expanded).
         Loader {
             Layout.fillWidth: true
             active: root.deviceTools

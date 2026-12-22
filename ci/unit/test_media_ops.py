@@ -27,7 +27,13 @@ class MediaOpsTests(unittest.TestCase):
 
     def test_no_desktop_backend_import_in_subprocess(self):
         proc = subprocess.run(
-            [sys.executable, "-c", "import sys, media_ops; assert 'desktop_backend' not in sys.modules"],
+            [
+                sys.executable,
+                "-c",
+                "import sys, media_ops; "
+                "leaked = [m for m in ('prefs_store', 'settings_schema', 'command_runner', 'subprocess', 'palette_sinks') if m in sys.modules]; "
+                "assert not leaked, f'eager imports leaked: {leaked}'",
+            ],
             cwd=str(SCRIPTS_DIR),
             capture_output=True,
             text=True,
@@ -233,6 +239,19 @@ class MediaOpsTests(unittest.TestCase):
                 self.assertTrue(undo_res["ok"])
                 self.assertFalse(undo_res["paletteSinks"]["kitty"]["enabled"])
                 self.assertFalse((cfg / "kitty" / "lme-palette.conf").exists())
+
+    def test_wallpaper_transitions_cover_all_awww_modes(self):
+        import wallpaper
+
+        expected = {
+            "none", "simple", "fade", "left", "right", "top", "bottom",
+            "wipe", "wave", "grow", "center", "any", "outer", "random",
+        }
+        self.assertEqual(set(wallpaper.TRANSITIONS), expected)
+        for mode in sorted(expected):
+            self.assertEqual(wallpaper.validate("wallpaperTransition", mode), mode)
+        with self.assertRaises(ValueError):
+            wallpaper.validate("wallpaperTransition", "bogus-transition")
 
 
 if __name__ == "__main__":

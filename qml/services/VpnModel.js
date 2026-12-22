@@ -1,5 +1,3 @@
-// Role: VpnModel.js (vpn layer) — pure, ES6/V4-safe, secret-free parsers and validators for VPN profiles,
-// split tunneling, DNS/leak detection, config file inspection, Tailscale status, and optional VPN CLIs.
 .pragma library
 
 var UUID_RE = /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
@@ -404,7 +402,6 @@ function inspectConfigText(filename, text) {
             if (eq <= 0) continue;
             const k = line.slice(0, eq).trim().toLowerCase();
             const v = line.slice(eq + 1).trim();
-            // Never extract PrivateKey or PresharedKey.
             if (k === "privatekey" || k === "presharedkey") continue;
             if (section === "interface") {
                 if (k === "dns") {
@@ -460,7 +457,6 @@ function inspectConfigText(filename, text) {
                 skipBlock = "";
                 continue;
             }
-            // Never inspect inline key/secret/cert blocks.
             if (skipBlock) continue;
             const parts = line.split(/\s+/);
             const directive = parts[0].toLowerCase();
@@ -700,9 +696,8 @@ function isIpv4Address(addr) {
     return true;
 }
 
-// NetworkManager reports the parent uplink (e.g. wlo1) as DEVICE for active OpenVPN (`type=vpn`)
-// connections while creating a separate `tun0` device with the VPN's IP4.ADDRESS. Match by IP4
-// address first so multi-country OpenVPN tunnels always map to their exact `tun*` interface.
+// NetworkManager reports the parent uplink (e.g. wlo1) as DEVICE for OpenVPN connections while assigning IP4.ADDRESS to a separate tun* device.
+// Match by IP4 address first so multi-country tunnels map to their exact tun* interface.
 function resolveTunnelInterface(profile, deviceIps, usedIfaces) {
     const p = profile || {};
     const devs = deviceIps && typeof deviceIps === "object" ? deviceIps : {};
@@ -728,7 +723,6 @@ function resolveTunnelInterface(profile, deviceIps, usedIfaces) {
             }
         }
     }
-    // Fallback: pick first unclaimed tun/tap/ppp device if activeIp4 was not reported.
     for (let i = 0; i < devNames.length; i++) {
         const dev = devNames[i];
         if (!used[dev] && /^(tun|tap|ppp|vpn)[0-9A-Za-z_-]*$/.test(dev)) return dev;

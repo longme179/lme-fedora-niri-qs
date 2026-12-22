@@ -37,7 +37,6 @@ void main() {
     float mid = ubuf.heightPx * 0.5;
     float halfW = ubuf.lineWidthPx * 0.5;
     float k = TAU / max(ubuf.wavelengthPx, 1e-3);
-    // Keep the full playhead visible at both 0% and 100%.
     float startX = 4.0;
     float endX = max(startX, ubuf.widthPx - 4.0);
     float playX = mix(startX, endX, clamp(ubuf.value, 0.0, 1.0));

@@ -1,5 +1,3 @@
-// Role: DesktopState.qml (desktop layer, fan-in 7).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -22,10 +20,6 @@ QtObject {
         patch(id, {type: type, output: output || (screen ? screen.name : "primary"), x: spot[0], y: spot[1],
             width: size[0], height: size[1], enabled: true, interactive: true});
     }
-    // P2: new widgets land in the first empty region of the target screen — a coarse
-    // grid scan that skips candidates overlapping any widget already shown there
-    // (matches() defines "shown on this screen"). The old cascade stays as the
-    // fallback for crowded screens or callers without screen information.
     function place(width, height, screen) {
         const count = Object.keys(widgets).length;
         if (!screen || !screen.width) return [.08 + (count % 4) * .18, .12 + (count % 3) * .15];
@@ -48,7 +42,7 @@ QtObject {
         return [.08 + (count % 4) * .18, .12 + (count % 3) * .15];
     }
     function toggleEdit() {
-        if (ShellState.settingsApp && !ShellState.demo) ShellState.run("desktopEdit");
+        if (SessionEnv.settingsApp && !SessionEnv.demo) ShellState.run("desktopEdit");
         else if (enabled) editing = !editing;
         else ShellState.openSettingsPage("desktop");
     }

@@ -1,10 +1,7 @@
 #version 440
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// 2D SDF liquid blending with circular smooth-min fillets and LME Liquid Glass optics.
-// Circular smin fillet math adapted from caelestia-dots/shell
-// (plugin/src/Caelestia/Blobs/shaders/blob.frag, GPL-3.0; third_party/Caelestia-LICENSE).
-// Liquid Glass rim/bezel/tint/grain shading matches qml/components/shaders/liquid-glass.frag
-// (third_party/Serpantinum-NOTICE).
+// Circular smin fillet math adapted from caelestia-dots/shell (blob.frag, GPL-3.0; third_party/Caelestia-LICENSE).
+// Rim/bezel/tint/grain optics match qml/components/shaders/liquid-glass.frag (third_party/Serpantinum-NOTICE).
 // REL: qml/components/LiquidBlobSurface.qml – std140 UBO uniforms must match ShaderEffect properties.
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -53,7 +50,6 @@ float sdRoundBox(vec2 p, vec2 b, vec4 r) {
 }
 
 float smin(float a, float b, float k) {
-    // Circular smooth min: true circular-arc tangent fillet of radius k where both a < k and b < k.
     if (k <= 0.001) return min(a, b);
     return max(k, min(a, b)) - length(max(vec2(k) - vec2(a, b), vec2(0.0)));
 }
@@ -101,7 +97,6 @@ void main() {
         return;
     }
 
-    // Smoked/Material mode: clean SDF fill + Porter-Duff over perimeter stroke.
     if (solidMode >= 0.5) {
         float fillCov = clamp(panelOpacity * tintColor.a, 0.0, 1.0) * coverage;
         vec3 fillPremul = tintColor.rgb * fillCov;
@@ -116,7 +111,6 @@ void main() {
         return;
     }
 
-    // Liquid Glass mode: compute rim highlight, meniscus, tint, and grain from mergedSdf.
     float t = max(-dist, 0.0);
     float bz = max(bezel, 1.0) * 1.45;
     float lightScalar = 0.0;

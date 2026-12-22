@@ -1,5 +1,3 @@
-// Role: AudioChoice.qml (audio layer, fan-in 3).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 pragma ComponentBehavior: Bound
 import QtQuick
 import "../components"
@@ -20,7 +18,6 @@ LiquidComboBox {
     onActivated: index => {
         const item = choices[index];
         if (item && item.available) chosen(item.name);
-        // Selection is a request; the displayed value always follows observed state.
         currentIndex = actualIndex;
     }
 }

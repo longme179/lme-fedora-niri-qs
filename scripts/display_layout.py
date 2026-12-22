@@ -1,7 +1,4 @@
-"""Shared niri layout validation and runner-injected application; no lifecycle state.
-Used by display_control.py and battery_saver.py for one-shot display layout changes.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
-"""
+"""Shared niri layout validation and runner-injected application; no lifecycle state."""
 import math
 
 

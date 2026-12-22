@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: StatusWindow.qml (shared layer, fan-in 1).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -13,8 +11,6 @@ PanelWindow {
     property bool preview: false
     property string message: ""
     property bool error: false
-    // Status popups follow statusToastPosition; "bar" tracks the bar side and
-    // the default keeps the historical bottom-center placement.
     readonly property string position: {
         const value = ShellState.preferences.statusToastPosition
         return !value || value === "bar" ? (Theme.barBottom ? "bottom-center" : "top-center") : value

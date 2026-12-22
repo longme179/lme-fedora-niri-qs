@@ -1,9 +1,4 @@
-"""User-authored commands; explicit execution only, with per-entry local job logs.
-
-Callers: scripts/desktop_backend.py/launchpad_actions.py; QML Launchpad panels via ShellState.run("launchpadRun").
-Touches: detached_log.py for job logs, XDG state launchpad dir, user command/bash entries.
-INVARIANT: execution is explicit (no shell for argv commands; bash only when kind=bash); literal argv/cwd validated.
-"""
+"""User-authored commands; explicit execution only, with per-entry local job logs."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import os
 from pathlib import Path
@@ -74,7 +69,6 @@ class Launchpad:
             os.fchmod(output.fileno(),0o600)
             process=start_detached(argv,cwd=cwd,stdin=subprocess.DEVNULL,stdout=output,stderr=output,start_new_session=True)
         self.jobs[key]=dict(process=process,running=True,exitCode=None,started=time.time(),log=str(log),terminal=in_terminal)
-        # Bound history without interrupting user-owned commands.
         for stale in list(self.jobs):
             if len(self.jobs)<=100: break
             if not self.jobs[stale]['running']: del self.jobs[stale]

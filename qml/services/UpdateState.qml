@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Role: UpdateState.qml (update layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -43,6 +41,5 @@ Singleton {
         onFileChanged: reload()
         onLoaded: root.accept(text())
     }
-    // No idle polling; recover interrupted workers while an operation is active.
     Timer { interval:1000; running:root.busy && !ShellState.demo; repeat:true; onTriggered:root.run("inspect") }
 }

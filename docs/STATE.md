@@ -73,12 +73,18 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   behavioral-testing rules), retired `scripts/perf/` (`probe_patch.py` + 52 QML anchors),
   lowered `ci/qml_lint_baseline.json` (`26 -> 24`), and made `ci/check_pr_integrity.py`
   behavioral-aware.
-- **Current branch (`chore/prune-qml-source-grep-tests`, Phase 2)**: Deleted 6 pure QML
-  source-grep test files (migrating 3 real Node.js behavioral tests into `test_qml_js_logic.py`),
-  pruned legacy QML `read_text()` greps from 8 mixed unit test files while preserving 100% of
-  executable Python/JS tests (`272` unit tests), added `.qsb` binary validation to
-  `ci/check_qml_assets.sh`, and replaced the last 2 QML-grep mutants with `Calculator.js` and
-  `JellyGeometry.js` behavioral mutants (`48/48` killed).
+- **PR #259 (`cc7a09c`, Phase 2)**: Deleted 6 pure QML source-grep test files (migrated 3
+  real Node.js tests into `test_qml_js_logic.py`), pruned legacy QML `read_text()` greps from
+  8 mixed suites, added `.qsb` binary validation to `ci/check_qml_assets.sh`, and moved
+  `ci/check_mutations.py` to 100% behavioral mutants (`48/48` killed).
+- **Current branch (`refactor/poteto-audit-and-no-comments`, Phases A–F)**: Fixed 5 runtime
+  bugs (`ActivityIsland.slideProgress`, `ShellState` preview `deadline`, `LockState` Settings
+  isolation, `MirrorState` Settings IPC forwarding, 14 `awww` wallpaper transitions),
+  subtracted dead Q6/prewarm/1-caller code (`SystemMerge.js`, `catalog_metadata.py`,
+  `command_output.py`, `peripheral_values.py`, `legacyEdges` `7 -> 2`), consolidated
+  `SessionEnv.qml` / `CommandRunner.qml` / `storage.run_op_cli` / `liquid_glass.py` KDL
+  source, lowered `ci/qml_lint_baseline.json` (`24 -> 10`), uncompressed 14 Python scripts + 5
+  QML files, purged comments (`2,365 -> 298`, `-87.4%`), and encoded parity/fossil CI checks.
 
 ## Completed Q6 architecture
 

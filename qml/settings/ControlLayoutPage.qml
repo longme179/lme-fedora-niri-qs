@@ -1,5 +1,3 @@
-// Role: ControlLayoutPage.qml (controlLayout layer, fan-in 2).
-// Shared component/helper; keep API stable for wide QML reuse.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -115,11 +113,12 @@ ColumnLayout {
         }
         LiquidButton { text: "Restore default layout"; enabled: root.ready; onClicked: root.save(ControlRegistry.defaults) }
     }
-    Rectangle {
-        id: proxy; parent: root.parent; property string moduleId: ""
-        visible: false; z: 100; width: 190; height: 44; radius: 16; color: Theme.primaryContainer
-        Drag.keys: ["control-module"]; Drag.source: proxy; Drag.hotSpot.x: 14; Drag.hotSpot.y: 20
-        LabelText { anchors.centerIn: parent; text: root.titles[proxy.moduleId] || ""; font.weight: Font.Bold }
-        Layout.preferredHeight: 0
+    QtObject {
+        property Rectangle proxy: Rectangle {
+            id: proxy; parent: root.parent; property string moduleId: ""
+            visible: false; z: 100; width: 190; height: 44; radius: 16; color: Theme.primaryContainer
+            Drag.keys: ["control-module"]; Drag.source: proxy; Drag.hotSpot.x: 14; Drag.hotSpot.y: 20
+            LabelText { anchors.centerIn: parent; text: root.titles[proxy.moduleId] || ""; font.weight: Font.Bold }
+        }
     }
 }

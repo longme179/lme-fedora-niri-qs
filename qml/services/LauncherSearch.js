@@ -1,7 +1,4 @@
-// Role: LauncherSearch.js (launcher layer, fan-in 4).
-// Shared component/helper; keep API stable for wide QML reuse.
 .pragma library
-// Rank exact names, prefixes and keywords before subsequences and small typos.
 function distance(a, b) {
     if (Math.abs(a.length - b.length) > 2) return 3;
     let previous = [];

@@ -1,5 +1,3 @@
-// Role: Bar.qml (host layer, fan-in 3).
-// Panel/feature UI; dispatches backend actions via ShellState.run(action,payload) where applicable.
 import QtQuick
 import Quickshell
 import "../bar"
@@ -30,7 +28,6 @@ Item {
         if (hasLeft && !hasCenter && hasRight) gap = Math.min(gap, rightGroup.x - (leftGroup.x + leftGroup.width));
         return gap;
     }
-    // Hysteresis prevents rapid shader oscillation when dynamic bar titles jitter near the bridge threshold.
     property bool _bridgeLatched: false
     function updateBridgeLatch() {
         const eligible = islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software;
@@ -43,7 +40,6 @@ Item {
     Component.onCompleted: updateBridgeLatch()
     Connections { target: Theme; function onLiquidBlendChanged() { root.updateBridgeLatch(); } }
     readonly property bool liquidBridgeActive: _bridgeLatched && islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software
-    // Ramp smoothFactor from 0 at the engage boundary so handoff is optically continuous (smin(k=0) === min).
     readonly property real activeSmoothFactor: Math.max(0, Math.min(1, (liquidSmoothFactor * 2.2 - minIslandGap) / Math.max(1, liquidSmoothFactor))) * liquidSmoothFactor
     implicitHeight: Theme.barHeight
     BarSurface { id: surface; anchors.fill: parent; visible: !root.islands; allowed: !root.islands }
@@ -62,12 +58,12 @@ Item {
         borderColor: Theme.barBorder
         borderWidth: Theme.barBorderWidth
         rectCount: 3
-        rect0: root.hasLeft ? Qt.vector4d(pad + leftGroup.x + leftGroup.width / 2, pad + leftGroup.y + leftGroup.height / 2, leftGroup.width / 2, leftGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii0: Qt.vector4d(Theme.barCornerRadius("topLeft", leftGroup.height, "left"), Theme.barCornerRadius("topRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomLeft", leftGroup.height, "left"))
-        rect1: root.hasCenter ? Qt.vector4d(pad + centerGroup.x + centerGroup.width / 2, pad + centerGroup.y + centerGroup.height / 2, centerGroup.width / 2, centerGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii1: Qt.vector4d(Theme.barCornerRadius("topLeft", centerGroup.height, "center"), Theme.barCornerRadius("topRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomLeft", centerGroup.height, "center"))
-        rect2: root.hasRight ? Qt.vector4d(pad + rightGroup.x + rightGroup.width / 2, pad + rightGroup.y + rightGroup.height / 2, rightGroup.width / 2, rightGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii2: Qt.vector4d(Theme.barCornerRadius("topLeft", rightGroup.height, "right"), Theme.barCornerRadius("topRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomLeft", rightGroup.height, "right"))
+        rect0: root.liquidBridgeActive && root.hasLeft ? Qt.vector4d(pad + leftGroup.x + leftGroup.width / 2, pad + leftGroup.y + leftGroup.height / 2, leftGroup.width / 2, leftGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii0: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", leftGroup.height, "left"), Theme.barCornerRadius("topRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomLeft", leftGroup.height, "left")) : Qt.vector4d(0, 0, 0, 0)
+        rect1: root.liquidBridgeActive && root.hasCenter ? Qt.vector4d(pad + centerGroup.x + centerGroup.width / 2, pad + centerGroup.y + centerGroup.height / 2, centerGroup.width / 2, centerGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii1: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", centerGroup.height, "center"), Theme.barCornerRadius("topRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomLeft", centerGroup.height, "center")) : Qt.vector4d(0, 0, 0, 0)
+        rect2: root.liquidBridgeActive && root.hasRight ? Qt.vector4d(pad + rightGroup.x + rightGroup.width / 2, pad + rightGroup.y + rightGroup.height / 2, rightGroup.width / 2, rightGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii2: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", rightGroup.height, "right"), Theme.barCornerRadius("topRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomLeft", rightGroup.height, "right")) : Qt.vector4d(0, 0, 0, 0)
     }
     BarGroup {
         id: leftGroup; zone: "left"

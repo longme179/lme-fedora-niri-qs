@@ -1,4 +1,3 @@
-// Role: VpnBarButton.qml (vpn layer) — compact bar pill for VPN status and quick toggle.
 import QtQuick
 import QtQuick.Layouts
 import "../../components"

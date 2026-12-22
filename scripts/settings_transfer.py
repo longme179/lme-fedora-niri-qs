@@ -1,15 +1,13 @@
-"""Validated JSON settings transfer; no archive extraction or private preset data.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
-"""
+"""Validated JSON settings transfer; no archive extraction or private preset data."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import errno
 import json
 import os
 from pathlib import Path
 import tempfile
-from desktop_features import APPEARANCE_KEYS
 
 from settings_schema import portable_keys
+from storage import RETIRED_PERSISTENCE  # noqa: F401
 PORTABLE = set(portable_keys())
 
 
@@ -24,9 +22,6 @@ def document(values, kind):
     return {'schema':1,'kind':kind,'settings':{k:v for k,v in values.items() if kind=='backup' or k in PORTABLE}}
 
 
-RETIRED_PERSISTENCE = frozenset({'connectedPopups', 'favoriteApps', 'wallpaperFavorites'})
-
-
 def validate_document(data, validator, defaults):
     if not isinstance(data,dict) or set(data) != {'schema','kind','settings'} or type(data['schema']) is not int or data['schema']!=1 or data['kind'] not in ('preset','backup'):
         raise ValueError('Expected an LME schema 1 settings preset or backup')
@@ -36,7 +31,6 @@ def validate_document(data, validator, defaults):
         values = {k:v for k,v in values.items() if k not in retired}
     if not isinstance(values,dict) or not values or not set(values)<=allowed:
         raise ValueError('Unknown or private settings in this document')
-    # Validate everything before the caller mutates preferences.
     return {k:validator(k,v) for k,v in values.items()}
 
 

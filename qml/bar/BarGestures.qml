@@ -1,12 +1,10 @@
-// Role: BarGestures.qml (shared layer, fan-in 5).
-// Bar surface item; opens/toggles panels or islands via ShellState/registries.
 pragma Singleton
 import QtQuick
 import "../services"
 
 QtObject {
     id: root
-    // Gesture defaults follow Noctalia; execution uses LME's existing actions.
+    // Gesture defaults adapted from Noctalia (MIT, THIRD_PARTY.md).
     readonly property var gestures: ["left", "right", "middle", "scrollUp", "scrollDown"]
     readonly property var labels: ["Left click", "Right click", "Middle click", "Scroll up", "Scroll down"]
     readonly property var actions: FeatureCatalog.project("gesture", legacyActions, "id")
@@ -53,8 +51,6 @@ QtObject {
             const next = current + (name === "workspaceNext" ? 1 : -1);
             if (current >= 0 && next >= 0 && next < workspaces.length) ShellState.run("workspace", {id: workspaces[next].id});
         } else if (["audio", "devices", "agenda", "system"].includes(name)) {
-            // Focus the requested tab; opening the panel only when it is closed,
-            // so the gesture never swaps a tab just to close the panel on it.
             ShellState.selectControlTab(name);
             if (!ShellState.controlOpen) ShellState.togglePanel("control", screen);
         } else ShellState.togglePanel(name === "workspaceBoard" ? "overview" : name, screen);

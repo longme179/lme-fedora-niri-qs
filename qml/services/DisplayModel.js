@@ -1,15 +1,4 @@
-// Role: DisplayModel.js (shared layer) — the niri outputs normalizer (Q4 display/mirror
-// families; plan §5 Q4: display_control/display_actions/display_mirror/display_layout).
-// REL: scripts/display_control.py::normalized_outputs – the exact shape this ports: the
-// mode table (width/height/refresh + the "W × H · R Hz" label), the current-mode gating
-// that marks an output enabled, the logical geometry with the backend's defaults, the
-// make/model description join and the name sort. display_layout.py's validation and
-// application stay with the Settings preview flow (their owning phase).
-// INVARIANT: a non-object payload returns null (the caller degrades to the empty list —
-// the backend's outputs() catch); numeric fields use the backend's strict-int semantics
-// (booleans rejected like Python's `type(x) is int`). GOTCHA: the label's refresh uses
-// Python's f'{x:g}' — 6 significant digits with trailing zeros stripped — reproduced
-// with toPrecision(6) + Number() (59.9997 -> "60", 144.002 -> "144").
+// REL: scripts/display_control.py, qml/services/DisplayState.qml
 .pragma library
 
 function gFormat(value) {

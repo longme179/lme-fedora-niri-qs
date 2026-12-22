@@ -7,17 +7,17 @@ import argparse
 from pathlib import Path
 import sys
 
+from battery_saver import make_battery_saver
 from command_runner import CommandError, CommandRunner
 from display_control import DisplayControl
 from display_layout import apply_layout, current_layout, validate_layout
-from platform_ops import _make_saver
 from prefs_store import Preferences
 from wallpaper import Wallpapers
 
 
 def restore_displays(runner: CommandRunner, prefs: Preferences) -> int:
     ctrl = DisplayControl(runner)
-    saver = _make_saver(runner, prefs.path.parent, ctrl)
+    saver = make_battery_saver(runner, prefs.path.parent, ctrl)
     if saver.snapshot().get("active"):
         print("Displays: Battery saver is active; keeping current modes", file=sys.stderr)
         return 0

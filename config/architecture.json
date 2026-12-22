@@ -8,7 +8,6 @@
    "qml/services/ActivityState.qml"
   ],
   "agenda": [
-   "qml/panels/Agenda.qml",
    "qml/panels/CalendarWidget.qml"
   ],
   "notes": [
@@ -27,7 +26,6 @@
    "qml/services/VisualizerState.qml"
   ],
   "bluetooth": [
-   "qml/panels/DeviceControls.qml",
    "qml/services/BluetoothState.qml",
    "scripts/bluetooth_agent.py"
   ],
@@ -108,13 +106,10 @@
   "scripts/sink_files.py",
   "scripts/palette_render.py",
   "scripts/palette_sinks.py",
-  "scripts/catalog_metadata.py",
   "scripts/settings_schema.py",
   "scripts/command_runner.py",
-  "scripts/command_output.py",
   "scripts/content_types.py",
   "scripts/display_layout.py",
-  "scripts/peripheral_values.py",
   "scripts/prefs_store.py",
   "scripts/storage.py",
   "scripts/desktop_features.py",
@@ -141,10 +136,12 @@
   "scripts/memory_report.py",
   "qml/bar/BarModule.qml",
   "qml/bar/BarGroup.qml",
+  "qml/panels/Agenda.qml",
   "qml/panels/Bar.qml",
   "qml/panels/ControlCenter.qml",
   "qml/panels/ControlDashboard.qml",
   "qml/panels/DesktopPreview.qml",
+  "qml/panels/DeviceControls.qml",
   "qml/panels/FeatureBootstrap.qml",
   "qml/panels/SettingsPanel.qml",
   "qml/panels/PanelStage.qml",
@@ -164,7 +161,6 @@
   "scripts/regen_equalizer_test_tone.py"
  ],
  "toolingFiles": [
-  "scripts/catalog_metadata.py",
   "scripts/check_architecture.py",
   "scripts/deploy.py",
   "scripts/deploy_files.py",
@@ -174,39 +170,15 @@
   "scripts/deploy_state.py",
   "scripts/feature_catalog.py",
   "scripts/memory_report.py",
+  "scripts/memory_workload.py",
   "scripts/regen_equalizer_test_tone.py",
   "scripts/settings_schema.py"
  ],
  "legacyEdges": [
   [
-   "qml/panels/Agenda.qml",
-   "qml/panels/QuickNotes.qml",
-   "Agenda embeds the legacy QuickNotes card; replace with catalog composition when that family converts."
-  ],
-  [
-   "qml/panels/Agenda.qml",
-   "qml/panels/TasksWidget.qml",
-   "Agenda embeds the legacy tasks card; withdraw this edge with the Agenda family."
-  ],
-  [
-   "qml/panels/Agenda.qml",
-   "qml/panels/TimerWidget.qml",
-   "Agenda embeds the legacy timer card; withdraw this edge with the Agenda family."
-  ],
-  [
    "qml/panels/DesktopCard.qml",
    "qml/panels/QuickNotes.qml",
    "Legacy desktop UI embeds notes directly; remove this exact edge when its family migrates."
-  ],
-  [
-   "qml/panels/DeviceControls.qml",
-   "qml/panels/PeripheralBatteryList.qml",
-   "Device controls embed the legacy peripheral battery list; separate the shared service from its UI when converted."
-  ],
-  [
-   "qml/panels/DeviceControls.qml",
-   "qml/panels/WifiWidget.qml",
-   "Legacy bluetooth UI embeds wifi directly; remove this exact edge when its family migrates."
   ],
   [
    "qml/settings/UtilitiesPage.qml",

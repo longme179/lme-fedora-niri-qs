@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded local clipboard history, one-shot native actions and the capture worker.
-
-The Q5 native port retired the JSON-lines serve daemon: ClipboardState.qml owns the
-flows, spawns scripts/clipboard_watch.py for capture and calls these one-shot
-subcommands through a Process (one JSON line on stdout; exit 0 = ok, 1 = failure).
-The capture worker prints one JSON event line ({"revision": N}) after every committed
-store: wl-paste --watch forwards the worker's stdout, so the shell's watcher pipe
-delivers the event and the open list refreshes immediately."""
+"""Bounded local clipboard history, one-shot actions, and capture worker."""
 from __future__ import annotations
 
 import argparse
@@ -27,17 +20,11 @@ from content_types import MAX_TEXT, image_type
 MAX_IMAGE = 8 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
 MAX_PINS = 20
-# Undo-first (the iNiR pattern, rewritten): delete/clear park rows in the trash table
-# under a fresh batch id; --restore takes a batch back, --settle finishes the removal.
 MAX_KEEP_BATCHES = 12
 TRASH_TTL_SECONDS = 300.0
-# Browser markup (the iNiR Cliphist pattern, rewritten): Firefox and Chromium wrap
-# copied rich text in HTML. The two wrappers below are the only reliable sign the
-# payload is markup rather than text that happens to contain tags — anything else
-# passes byte for byte, so plain text with angle brackets and images stay intact.
+# Firefox/Chromium wrap rich text copies in CF_HTML (<!--StartFragment-->); leave plain text with angle brackets intact.
 MARKUP_META = b'<meta http-equiv="content-type" content="text/html'
 MARKUP_FRAGMENT = b"<!--StartFragment-->"
-# How long a --copy marker suppresses the watcher's echo of our own write.
 SELF_COPY_SECONDS = 5.0
 
 
@@ -49,8 +36,8 @@ def strip_markup(data: bytes) -> bytes:
     """Decode a browser HTML copy into plain text; non-markup passes through unchanged."""
     if not is_browser_markup(data): return data
     text = data.decode("utf-8", errors="replace")
-    text = re.sub(r"<!--[\s\S]*?-->", "", text)   # the CF_HTML fragment markers
-    text = re.sub(r"<[^>]*>", "", text)            # tags
+    text = re.sub(r"<!--[\s\S]*?-->", "", text)
+    text = re.sub(r"<[^>]*>", "", text)
     text = (text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&quot;", '"').replace("&#39;", "'"))
     return text.strip().encode("utf-8")
@@ -104,7 +91,6 @@ class History:
         return removed
 
     def _reclaim_if_needed(self):
-        # Self-heal the file size after write/delete churn: reclaim once when waste passes 2048 pages (~8 MB).
         try:
             if self.db.execute("PRAGMA freelist_count").fetchone()[0] > 2048:
                 self.db.execute("VACUUM")
@@ -160,7 +146,6 @@ class History:
         if kind not in {"text", "image"}: raise ValueError("Unknown clipboard type")
         if len(data) > (MAX_TEXT if kind == "text" else MAX_IMAGE): raise ValueError("Clipboard item exceeds the size limit")
         if kind == "text":
-            # Rich copies arrive as browser HTML; store the plain text they carry.
             data = strip_markup(data)
             if not data: return None
             text = data.decode("utf-8", errors="replace")
@@ -173,12 +158,7 @@ class History:
         ident = hashlib.sha256(mime.encode() + b"\0" + data).hexdigest()
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            # Re-check inside the write lock, after an in-flight pause action.
             if self.paused: return None
-            # Self-copy suppression (the iNiR Cliphist pattern, adapted to this
-            # store): --copy marked the exact content it was about to write; the
-            # watcher's echo of our own write stores nothing. Any other capture
-            # clears the marker, so a failed copy cannot suppress a later one.
             marked = self.db.execute("SELECT value FROM meta WHERE key='self_copy_id'").fetchone()
             if marked is not None:
                 stamped = self.db.execute("SELECT value FROM meta WHERE key='self_copy_at'").fetchone()
@@ -254,7 +234,6 @@ class History:
             self.changed()
         return batch
 
-    # ---- the undo-first seam: park rows in trash under one batch, take them back or finish --
     def _new_batch(self) -> int:
         batch = self.db.execute("SELECT value FROM meta WHERE key='trash_batch'").fetchone()[0] + 1
         self.db.execute("UPDATE meta SET value=? WHERE key='trash_batch'", (batch,))
@@ -268,7 +247,6 @@ class History:
             self.db.execute("INSERT OR REPLACE INTO trash VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (batch, row['id'], row['kind'], row['mime'], row['data'], row['preview'],
                  row['search'], row['suffix'], row['created'], row['pinned'], time.time()))
-        # Bound total trash storage to 2x MAX_TOTAL (128 MiB) while keeping the newest batch.
         max_trash_bytes = MAX_TOTAL * 2
         while True:
             total_bytes = self.db.execute("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM trash").fetchone()[0]
@@ -310,7 +288,7 @@ class History:
         return removed
 
 
-def capture(kind: str, directory: Path):  # REL: qml/services/ClipboardState.qml – spawned worker JSON-lines protocol
+def capture(kind: str, directory: Path):  # REL: qml/services/ClipboardState.qml
     if os.environ.get("CLIPBOARD_STATE", "data") != "data": return
     data = sys.stdin.buffer.read((MAX_TEXT if kind == "text" else MAX_IMAGE) + 1)
     config = preferences()
@@ -321,15 +299,13 @@ def capture(kind: str, directory: Path):  # REL: qml/services/ClipboardState.qml
         if ident:
             if kind == "image":
                 history._reclaim_if_needed()
-            # The event line rides the watcher pipe back to the shell (wl-paste --watch
-            # forwards the worker's stdout — probed live 2026-11-13); silent on refusals.
+            # wl-paste --watch forwards worker stdout to the shell watcher pipe.
             print(json.dumps({"revision": history.revision}), flush=True)
-    except ValueError: pass  # Oversized/unsupported selections never print clipboard contents.
+    except ValueError: pass
     finally: history.db.close()
 
 
 def preferences() -> dict:
-    # Matches config/clipboard.json without importing settings_schema (avoids parsing 24 JSON files per spawn).
     defaults = {"clipboardEnabled": True, "clipboardImages": True, "clipboardLimit": 100}
     config = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "lme-shell/settings.json"
     try:
@@ -367,7 +343,7 @@ def run_action(args) -> int:
             item = history.item(args.copy)
             command = shutil.which('wl-copy')
             if not command: raise ValueError('Install wl-clipboard to copy items')
-            history.mark_self_copy(args.copy)  # before the clipboard changes
+            history.mark_self_copy(args.copy)
             subprocess.run([command, '--type', item['mime']], input=item['data'], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
             return reply(True, message='Copied to clipboard', total=history.total, revision=history.revision)

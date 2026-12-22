@@ -1,6 +1,4 @@
-"""Gowall CLI adapter: isolated outputs, explicit preview/export/apply.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: imageUtilities; Phase 3 graph).
-"""
+"""Gowall CLI adapter: isolated outputs, explicit preview/export/apply."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from pathlib import Path
 import fcntl
@@ -79,7 +77,6 @@ class ImageUtilities:
                             try: fcntl.flock(owner,fcntl.LOCK_EX|fcntl.LOCK_NB)
                             except BlockingIOError: continue
                             shutil.rmtree(path)
-                    # Old versions have no ownership lease; allow a day for their jobs to finish.
                     elif path.name.startswith('job-') and time.time()-path.stat().st_mtime>=86400:
                         shutil.rmtree(path)
                 except OSError: pass
@@ -122,7 +119,6 @@ class ImageUtilities:
         paths=self.sources(request.get('paths'))
         operation=request.get('operation');options=request.get('options',{})
         if not isinstance(options,dict): raise ValueError('Invalid gowall options')
-        # Validate every option before creating output or invoking gowall.
         for path in paths: command(operation,path,'/preview.png',options)
         self.runner.executable('gowall')
         directory=Path(tempfile.mkdtemp(prefix='job-',dir=self.cache()));images=[];colors=[];logs=[]
@@ -151,7 +147,6 @@ class ImageUtilities:
     def save(self,path,destination):
         source=self.image(path);target=Path(image_path(destination))
         if target.suffix.lower()!='.png': raise ValueError('Save the processed image with a .png extension')
-        # Create exclusively: never overwrite an original or a previous export.
         created=False
         try:
             with source.open('rb') as content,target.open('xb') as output:

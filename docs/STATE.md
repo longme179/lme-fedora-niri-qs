@@ -21,10 +21,8 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
 - **Branch `fix/restore-actions-settings-and-dispatch-gate`**: Added
   `ci/unit/test_action_dispatch_contract.py` (live-shell & `settingsApp === true` QML action
   dispatch + `scripts/*_ops.py` parity + zero `ShellState.backend` gate) and expanded
-  `ci/check_mutations.py` to 22 mutants (`22/22` kill gate), building on
-  `.agents/skills/honest-testing/SKILL.md`, AST `ci_lib.scan_test_tampering`,
-  `ci/check_pr_integrity.py`, `ci/qml_lint_baseline.json` (`211` findings), and Node.js QML JS
-  unit tests.
+  `ci/check_mutations.py`, AST `ci_lib.scan_test_tampering`, `ci/check_pr_integrity.py`,
+  `ci/qml_lint_baseline.json`, and Node.js QML JS unit tests.
 - **PRs #235–#239**: Hardened CI honesty, VPN/file security, QML reactivity/watchdogs/lock,
   safe perf optimizations, dead-code cleanup, and 14-invariant stdlib property tests.
 - **Fluid motion & Audio tab redesign (`ea2c918`, v6.5.1)**: Opt-in `"fluid"` preset with
@@ -66,11 +64,15 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   `shell_update.py`), added real-boundary tests + 6 new mutants (`43/43` killed), consolidated
   dual `clipboard_watch.py` processes into one `--kind both` supervisor, archived superseded
   `AUDIT.md`/`OPTIMIZATION_PLAN.md`, and synced `WORKSPACE_MAP.md` + obsolete Q6 comments.
-- **Current branch (`chore/remaining-script-tests-and-6.6.0`, v6.6.0 prep)**: Fixed
-  `memory_report.py` `'clipboard worker'` role mapping for `clipboard_watch.py` (restoring
-  `memory_workload.py` worker tracking, removed dead `MARKER`) and Python 3.13+/3.14 `ELOOP`
+- **Release `6.6.0` (`6536cae`, PR #257)**: Fixed `memory_report.py` `'clipboard worker'` role
+  mapping for `clipboard_watch.py` (removed dead `MARKER`) and Python 3.13+/3.14 `ELOOP`
   symlink-loop detection in `content_types.py`; added `ci/unit/test_remaining_scripts.py`
-  (`377` unit tests, `48/48` mutations killed) and refreshed `CHANGELOG.md` for `6.6.0`.
+  (`377` unit tests, `48/48` mutations killed) and refreshed `CHANGELOG.md`.
+- **Current branch (`chore/pstack-and-guardrail-modernization`, Phase 1)**: Replaced legacy repo
+  skills with `.agents/skills/pstack/SKILL.md`, rewrote `AGENTS.md` (with `no-comments` and
+  behavioral-testing rules), retired `scripts/perf/` (`probe_patch.py` + 52 QML anchors),
+  lowered `ci/qml_lint_baseline.json` (`26 -> 24`), and made `ci/check_pr_integrity.py`
+  behavioral-aware (Phase 2 PR follows to sweep legacy QML source-grep tests).
 
 ## Completed Q6 architecture
 
@@ -82,7 +84,8 @@ Owner-approved decisions (2026-12-08; see [Q6_RETIREMENT_PROPOSAL.md](Q6_RETIREM
   wallpaper scan, gowall, Material palette, Kitty palette sink (`scripts/palette_sinks.py`), and
   hardware probes (`scripts/platform_ops.py`); **recording-scoped supervisor** for
   `scripts/screen_recording.py` (spawned via QML `Process` only while recording, exits after remux).
-- **Probe anchors:** 20 QML files keep exact substring anchors in `scripts/perf/probe_patch.py`.
+- **Standalone stall watchdog:** `qml/services/Heartbeat.qml` stays opt-in (`LME_SHELL_WATCHDOG=1`);
+  the `scripts/perf/` `perf/responsive-v2` harness and `probe_patch.py` anchors are retired.
 
 ## Active compatibility & exceptions
 

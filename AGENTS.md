@@ -1,114 +1,47 @@
-# Working in LME Shell
+# Working in LME Desktop Shell
 
-Read `docs/STATE.md` first. Use `docs/INDEX.md` for the doc map and `docs/ARCHITECTURE.md` for design questions.
-Do not read `docs/archive/` unless a specific historical question requires it.
-Read `docs/WORKSPACE_MAP.md` for module relationships before changing code.
-Find coupling tags with `grep -rn "REL:"`. When code changes, update the map
-and nearby REL/INVARIANT/GOTCHA tags; check recent changes with
-`git log -n 10 --stat`.
-Use `.agents/skills/ponytail/SKILL.md` at full level together with
-`.agents/skills/modularity/SKILL.md` for shell development, as requested by the owner.
-Keep source, UI text and documentation in English. Prefer existing controls,
-service APIs and stdlib helpers. Preserve attribution for third-party code.
+Read `docs/STATE.md` first. Use `docs/INDEX.md` for docs, `docs/ARCHITECTURE.md` for design contracts, and `docs/WORKSPACE_MAP.md` for module relationships. Do not read `docs/archive/` unless answering a historical question.
 
-## Pragmatic architecture and memory
+Use `.agents/skills/pstack/SKILL.md` (and the installed `pstack` plugin when available) as the sole engineering workflow for this repository. Keep source, UI text, and documentation in English, reuse existing controls/services/stdlib helpers, and preserve third-party attributions in `THIRD_PARTY.md`.
 
-Use Balanced Coupling to choose boundaries and Ponytail to keep changes small.
-Read the local Modularity adapter first; upstream templates add no approval gates,
-full audits or HTML reports unless the task calls for them. Keep stable legacy seams.
-Memory policy (hard caps lifted by owner order 2026-11-24): retained pages and
-panels are preferred over rebuilds; monitor with memory_report.py and report
-aggregate PSS with PID ownership instead of enforcing numeric targets. Reuse shared
-services/pools/textures; no backend, daemon or timer per widget. Owner-authorized
-fixes/QoLs may improve behavior; characterize and report the changes.
+## Layout & Architecture Rules
 
-## Layout and dependency rule
+- `shell.qml`: live desktop shell entry; `settings.qml`: standalone Settings entry (`settings-demo.qml`: preview).
+- `qml/features/<id>/`: preferred home for new or refactored self-contained features (auto-owned by `scripts/check_architecture.py` without editing `config/architecture.json`).
+- `qml/bar`, `qml/panels`, `qml/settings`: hosts and existing feature UI; `qml/components`, `qml/theme`, `qml/services`: shared controls, theme tokens, and native QML/JS services (`ShellState.qml`, `DemoSnapshot.js`).
+- `scripts/`: standalone stdlib one-shot CLI helpers (`prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`, `screen_recording.py`, `palette_sinks.py`) and deliberate runtime helpers (`idle_control.py`, `charge_control.py`, `clipboard.py`, `clipboard_watch.py`, `file_search.py`, `vpn_control.py`, `vpn_presets.py`, `vpn_app_sync.py`).
+- `config/features.json`: canonical feature index; `config/architecture.json`: cycle/dependency boundary policy (`scripts/check-architecture.sh`). Feature implementations import only their own files and shared/service APIs, never another feature. Remove exceptions when their edge vanishes; never widen `cycleEdges` or `legacyEdges`.
 
-- `shell.qml`: live entry; `settings.qml`: standalone Settings entry.
-- `qml/bar`, `qml/panels`, `qml/settings`: current feature UI and legacy hosts.
-- `qml/components`, `qml/theme`, `qml/services`: shared controls/theme/service APIs.
-- `qml/services/`: native QML/JS state singletons, `ShellState.qml` router, and `DemoSnapshot.js` for demo/preview modes.
-- `scripts/`: standalone one-shot CLI helpers (`prefs_store.py`, `media_ops.py`, `platform_ops.py`, `local_ops.py`, `screen_recording.py`, `palette_sinks.py`) and deliberate Python runtime helpers (`idle_control.py`, `charge_control.py`, `clipboard.py`, `file_search.py`).
-- `config/features.json`: versioned index; descriptors own feature registrations.
-- `ci/` + `ci/unit/`: automated CI checks (bash, python, repo hygiene, qml-assets, deploy dry-run, qmllint) and unit tests; `tests/` is the local-only untracked working set.
-- `docs/STATE.md`: current status; `docs/INDEX.md`: doc map; `docs/MIGRATION_LOG.md`: concise new milestones.
+## Runtime & Safety Non-Negotiables
 
-A feature implementation imports only its own files and shared/service APIs,
-never another feature implementation. Composition hosts may load feature entries.
-`scripts/check-architecture.sh` resolves local Python AST imports, literal QML/JS
-imports and entry URLs. `config/architecture.json` records legacy ownership,
-exact exceptions with reasons and existing cyclic edges.
-Computed imports/URLs need manual review; the guard resolves static literals.
-Remove exceptions when their edge disappears; never widen them to pass a check.
-Source-size ceilings were removed by owner order (2026-11-24): files may grow as
-needed; keep new code in its own files where practical. No tree reorganization.
+- **Retained pages, zero idle cost:** Keep `maxPages: 0` retained pages/panels for instant switching while ensuring parked pages unload GPU shaders and timers. Monitor aggregate PSS with `python3 scripts/memory_report.py --label steady`.
+- **Preferences & user config safety:** Preserve `scripts/prefs_store.py` file-lock/merge/fsync/atomic-write semantics. `deploy.sh` no-arg must stay a read-only dry-run, and patching `~/.config/niri/config.kdl` must keep backups, staged `niri validate`, diff, and rollback.
+- **Disposable test environment:** Never mutate live `~/.config/niri` or `~/.config/lme-shell` during tests. Keep `settings-demo.qml` working.
+- **PR & merge discipline:** Work on review branches and open PRs; the owner reviews and merges into `main`.
 
-## Add a feature
+## Comments (`no-comments` / Comment Sicko)
 
-1. Reuse shared APIs; put implementation in its own files (future feature folders
-   use `qml/features/<id>/`; defer tree reorganization until after Q6 Leg 3).
-2. Add a descriptor with its sources, entry URLs and static metadata.
-3. Add one canonical index entry; use an explicit `after` anchor for order.
-   Remove corresponding legacy registrations in the SAME commit; no duplicates.
-4. Add characterization/contracts, withdrawal and relevant native coverage.
-5. Update user docs and STATE; keep public IPC/CLI/env/import facades compatible.
-   Schema definitions live in descriptor preferences plus the legacy fragment.
-   Declare portable/profile membership explicitly; defaults deny both. Bind named
-   validators/resolvers to Python functions; JSON contains no code.
-   Declare bootstrap contexts (default live-main) and tab legacyIndex when preserving integer routes.
-   Guard cross-surface page links with ShellState.settingsPageAvailable; preserve saved IDs on withdrawal.
-   Pages emit navigateRequested(pageId); PageNavigation connects locally to the Settings host, not a global bus.
+Do not add narration, section banners, commented-out code, or workaround/excuse comments. Future agents read excuse comments as architectural law and propagate bad patterns.
 
-## Commands and checks
+Keep comments **only** for:
+- Legal / SPDX license headers.
+- Proven external-system `WHY` constraints we cannot reshape (Qt/Quickshell, Niri/Wayland, PipeWire, BlueZ, kernel/nftables), naming the removal condition if temporary.
+- Public API contracts and CI-verified `REL:` path links (`ci/check_repo.sh` Check #9).
 
-- `./scripts/check.sh`: architecture/catalog checks, local unit discovery (when `tests/` is present), Bash syntax,
-  demo JSON validation.
-- `./ci/check_repo.sh`: JSON/YAML parse, secret scan, no hardcoded home-directory leaks, `requirements-fedora.txt` drift, `STATE.md` budget, `REL:`/`INVARIANT:`/`GOTCHA:` & doc link integrity.
-- `./ci/check_qml_assets.sh`: literal `assets/`/`config/` path resolution and relative QML imports.
-- `./ci/test_deploy_dryrun.sh`: read-only `deploy.sh` dry-run and `install-fedora.sh` preview contracts.
-- `./ci/fedora_qmllint.sh`: Qt 6 `qmllint --max-warnings 0` + `ci/qml_ratchet.py` check (Fedora with Quickshell + Qt6).
-- `./scripts/run-gates.sh --gates G0`: local-only isolated G0 (qmllint, disposable XDG, private Sway/Wayland and D-Bus); see `tests/migration_checks.py` for G1–G6 flags when local `tests/` is present.
-- `./scripts/start.sh --preview`; `./scripts/settings.sh --page appearance`.
-- `python3 scripts/memory_report.py --label steady`: read-only one-shot PSS inventory; review PID ownership/partial reports per `docs/RELEASE_CHECKLIST.md`.
+Before keeping a `do not remove` or workaround comment on our own code, reshape the code or encode the constraint in a behavioral test or lint instead.
 
-## Owner process reset (2026-10-21)
+## Testing, Verification & CI
 
-- Priorities: modularity, scalability, functionality, stability, memory footprint.
-- D1/startup optimization is CLOSED. No profiling, bootstrap CIs, A/A arms,
-  seeds, raw CSV, aggregate c or backend-validation scheduling. A6 rule: no
-  unmeasured polling additions; event-driven wake reductions require measured
-  before/after wake rates.
-- Characterize before refactoring; separate tests, implementation and docs commits.
-  Never edit an existing assertion without asking. If a gate fails, revert the
-  responsible commit rather than fixing forward. Never call skips/failures passed.
-- Never touch real niri/Quickshell config or the running session. Use disposable
-  XDG/Sway/D-Bus. Hardware-only checks must say "needs real-session check".
-- During work: Python changes use G0 + relevant units; QML changes use G0 + G1
-  + relevant native cases. Run G0-G4 and G6 polling ONCE before requesting merge.
-  An explicit milestone gate scope takes precedence. Docs/skills-only: G0 only; no GUI gates or launch/RSS sanity.
-- Before runtime merges, once per branch: 10 cold launches each of preview and Settings,
-  main vs head, medians only; monitor aggregate PSS via `scripts/memory_report.py`
-  with PID ownership. Ask only if Settings exceeds +100 ms or aggregate PSS regresses
-  unexpectedly.
-- Batch future conversions by families, 3-6 per branch; one review stop per branch.
-  No unauthorized milestone, merge or push to main. Owner merges review branches.
-- Ask only for unapproved behavior or public API/data-format changes, unclassifiable baseline
-  failures, or the launch/RSS flags. Otherwise continue within authorized scope.
-- Replies <=40 lines; one migration entry <=30 lines per milestone, checklist <=6
-  lines. Commit a final gate summary only, no raw logs/evidence directories.
-- Keep Preferences file-lock/merge/fsync/atomic-write semantics; stdlib backend;
-  legacy installers must never overwrite `~/.config/niri/config.kdl`. Owner-invoked
-  `deploy.sh` may patch niri with backups, staged validation, a diff and rollback (2026-10-30).
+- **Test behavior, not implementation:** Assert observable return values, errors, persisted files, CLI/IPC outputs, and JS logic (`Node.js` + `tempfile.TemporaryDirectory`) at real boundaries. Never add new `read_text()` source-grep tests pinning internal QML variable names or formatting.
+- **Red before Green:** For bug fixes and new checks, observe failure on the bug or an injected mutant before declaring pass.
+- **Prove against the real artifact:** Mark Wayland/GPU/hardware paths that headless CI cannot prove as `NOT VERIFIED IN CI` (or verify them live when on the Fedora + Niri host).
+- **Locked quality gates (never weaken):** `ci/check_mutations.py` (`100%` kill rate), `ci_lib.scan_test_tampering`, `.qmllint.ini`, `ci/qml_lint_baseline.json`, and `config/architecture.json`.
 
-## Repo hygiene rules (CI-enforced)
+### Pre-PR Commands
 
-- Keep `docs/STATE.md` within its CI budget (`<=150` lines, `<=12 KB`, `<=400` chars/line).
-- Archive completed plans and superseded reviews under `docs/archive/plans/` and `docs/archive/reviews/`.
-- Keep `REL:`/`INVARIANT:`/`GOTCHA:` paths and `LIVING_DOCS` links valid; never leak personal home-directory paths or scratch summaries (`CHANGES_SUMMARY.md`).
-- Do not break `scripts/perf/probe_patch.py` QML substring anchors or bulk-unwrap semicolon-packed QML lines.
-- Preserve `settings-demo.qml` and `./deploy.sh` read-only dry-run behavior.
-
-## Honest tests and CI (zero fake-green)
-
-- Follow `.agents/skills/honest-testing/SKILL.md` for all new and bugfix tests: prove Red-before-Green, test real module boundaries, and mark headless-untestable hardware/compositor paths `NOT VERIFIED IN CI`.
-- Anti-tampering and mutation gates are CI-enforced: `ci_lib.scan_test_tampering` (Check #10 in `./ci/check_repo.sh`) rejects skip/only/tautological markers in `ci/unit/` and `ci/check_mutations.py`, and `./ci/check_python.sh` runs `python3 ci/check_mutations.py` (100% mutant kill rate required).
+- `./scripts/check.sh` — architecture, feature catalog, Python lint (`ruff`) + unit tests + mutation gate, Bash (`shellcheck`), demo JSON.
+- `./ci/check_repo.sh` — JSON/YAML, secrets, home-path leaks, `requirements-fedora.txt` drift, `docs/STATE.md` budget (`<=150` lines, `<=12 KB`, `<=400` chars/line), living-doc links, `REL:` paths, test-tampering scan.
+- `./ci/check_qml_assets.sh` — literal `assets/`/`config/` paths and relative QML imports.
+- `./ci/test_deploy_dryrun.sh` — byte-level read-only `deploy.sh` contract.
+- `./ci/fedora_qmllint.sh` — Qt 6 `qmllint --max-warnings 0` + baseline ratchet (on Fedora).
+- `./scripts/start.sh --preview` / `./scripts/settings.sh --page appearance` — quick UI smoke check.

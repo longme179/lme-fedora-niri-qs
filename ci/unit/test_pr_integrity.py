@@ -174,6 +174,114 @@ class TestPrIntegrity(unittest.TestCase):
             code, _ = check_pr_integrity.check_integrity(repo, "nonexistent-ref", "HEAD")
             self.assertEqual(code, 3)
 
+    def test_allows_deleting_pure_source_grep_test_while_protecting_behavioral_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            _init_base_repo(repo)
+            (repo / "ci" / "unit" / "test_grep.py").write_text(
+                "import pathlib, unittest\n"
+                "REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]\n"
+                "def _read(rel): return (REPO_ROOT / rel).read_text(encoding='utf-8')\n"
+                "class TestGrep(unittest.TestCase):\n"
+                "    def test_qml_grep_only(self):\n"
+                "        src = _read('qml/Foo.qml')\n"
+                "        self.assertIn('bar', src)\n",
+                encoding="utf-8",
+            )
+            _git(repo, "checkout", "main")
+            _git(repo, "add", "ci/unit/test_grep.py")
+            _git(repo, "commit", "-m", "add grep test on main")
+            _git(repo, "checkout", "-B", "pr")
+            (repo / "ci" / "unit" / "test_grep.py").unlink()
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-m", "remove pure source-grep test")
+            code, msgs = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code, 0, msgs)
+
+    def test_allows_deleting_tests_for_deleted_module_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            _init_base_repo(repo)
+            _git(repo, "checkout", "main")
+            (repo / "scripts" / "retired").mkdir(parents=True)
+            (repo / "scripts" / "retired" / "old_mod.py").write_text("def calc(): return 42\n", encoding="utf-8")
+            (repo / "ci" / "unit" / "test_old_mod.py").write_text(
+                "import sys, pathlib, unittest\n"
+                "sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / 'scripts/retired'))\n"
+                "import old_mod\n"
+                "class TestOld(unittest.TestCase):\n"
+                "    def test_calc(self):\n"
+                "        self.assertEqual(old_mod.calc(), 42)\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "add old_mod and test")
+            _git(repo, "checkout", "-B", "pr")
+            # Deleting the test while scripts/retired/old_mod.py still exists must FAIL.
+            (repo / "ci" / "unit" / "test_old_mod.py").unlink()
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-m", "delete test only")
+            code, msgs = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code, 1)
+            self.assertIn("test-file-deleted", "\n".join(msgs))
+            # Deleting the retired module alongside its test must PASS.
+            (repo / "scripts" / "retired" / "old_mod.py").unlink()
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-m", "retire old_mod too")
+            code2, msgs2 = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code2, 0, msgs2)
+
+            # Removing a method referencing a deleted filename via Path segments must also PASS.
+            _git(repo, "checkout", "main")
+            (repo / "scripts" / "retired" / "seg_tool.py").write_text("print('ok')\n", encoding="utf-8")
+            (repo / "ci" / "unit" / "test_alpha.py").write_text(
+                (repo / "ci" / "unit" / "test_alpha.py").read_text(encoding="utf-8")
+                + "    def test_seg(self):\n"
+                + "        p = pathlib.Path('scripts') / 'retired' / 'seg_tool.py'\n"
+                + "        self.assertTrue(p.name.endswith('.py'))\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "add seg_tool test")
+            _git(repo, "checkout", "-B", "pr2")
+            (repo / "scripts" / "retired" / "seg_tool.py").unlink()
+            (repo / "ci" / "unit" / "test_alpha.py").write_text(
+                "import unittest\n"
+                "class TestAlpha(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(len([1]), 1)\n"
+                "    def test_two(self):\n"
+                "        self.assertIn(1, [1, 2])\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-m", "retire seg_tool and its test method")
+            code3, msgs3 = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code3, 0, msgs3)
+
+    def test_allows_migrating_behavioral_test_across_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            _init_base_repo(repo)
+            (repo / "ci" / "unit" / "test_alpha.py").write_text(
+                "import unittest\n"
+                "class TestAlpha(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        self.assertEqual(len([1]), 1)\n",
+                encoding="utf-8",
+            )
+            (repo / "ci" / "unit" / "test_beta.py").write_text(
+                "import unittest\n"
+                "class TestBeta(unittest.TestCase):\n"
+                "    def test_two(self):\n"
+                "        self.assertIn(1, [1, 2])\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "migrate test_two to test_beta")
+            code, msgs = check_pr_integrity.check_integrity(repo, "main", "HEAD")
+            self.assertEqual(code, 0, msgs)
+
 
 if __name__ == "__main__":
     unittest.main()

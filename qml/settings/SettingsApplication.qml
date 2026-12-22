@@ -35,7 +35,7 @@ ShellRoot {
             if (page) root.requestedPage = FeatureCatalog.settled ? SettingsRegistry.page(page).key : page;
             if (view.item) (view.item as SettingsView).navigate(root.requestedPage);
             window.minimized = false;
-            shown = true;
+            root.shown = true;
             linger.stop();
             return window.visible && !window.minimized;
         }

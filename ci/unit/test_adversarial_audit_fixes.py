@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci", REPO_ROOT / "scripts/perf"):
+for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -100,40 +100,6 @@ class TestP0AndPythonFixes(unittest.TestCase):
                 rec_res = vpn_control._reconcile(1000, settings_path=str(settings_path), dry_run=False)
                 self.assertEqual(rec_res["action"], "applied", f"Expected reapply after fail-closed drop, got {rec_res}")
                 self.assertEqual(len(applied_calls), 1)
-
-    def test_p1_11_probe_patch_skips_files_without_services_import_and_fixes_variants(self):
-        probe_patch = _load("probe_patch_audit", "scripts/perf/probe_patch.py")
-        # 1. shell.qml edit_any puts PR #203 warmup variant before shorter prefix variant
-        shell_edits = [e for e in probe_patch.EDITS if e.path == "shell.qml" and isinstance(e, probe_patch.EditAny)]
-        focus_edit = [e for e in shell_edits if "onPanelOpenChanged" in e.variants[0][0]][0]
-        idx_prefix = next(i for i, v in enumerate(focus_edit.variants) if "branch (post-fix)" in v[2])
-        idx_warmup = next(i for i, v in enumerate(focus_edit.variants) if "warmup" in v[2])
-        self.assertLess(idx_warmup, idx_prefix, "More specific warmup variant must precede shorter prefix variant")
-
-        # 2. wrap_deferred injects a relative services import before wrapping QML files lacking Probe in scope
-        with tempfile.TemporaryDirectory() as tmp:
-            tree = pathlib.Path(tmp)
-            (tree / "qml/components").mkdir(parents=True)
-            (tree / "qml/services").mkdir(parents=True)
-            (tree / "qml/panels").mkdir(parents=True)
-            (tree / "shell.qml").write_text('import "qml/services"\nQtObject { function f() { Qt.callLater(() => {}); } }\n')
-            (tree / "qml/components/SlideLoader.qml").write_text('pragma ComponentBehavior: Bound\nimport QtQuick\nItem { function f() { Qt.callLater(() => {}); } }\n')
-            (tree / "qml/panels/WithServices.qml").write_text('import QtQuick\nimport "../services"\nItem { function f() { Qt.callLater(() => {}); } }\n')
-            (tree / "qml/services/SiblingSvc.qml").write_text('import QtQuick\nQtObject { function f() { Qt.callLater(() => {}); } }\n')
-            (tree / probe_patch.MARKER).write_text("{}\n")
-
-            probe_patch.wrap_deferred(tree, check=False)
-            sl_text = (tree / "qml/components/SlideLoader.qml").read_text()
-            self.assertIn('import "../services"', sl_text)
-            self.assertLess(sl_text.index("pragma ComponentBehavior: Bound"), sl_text.index('import "../services"'))
-            self.assertIn("Probe.defer(", sl_text)
-            self.assertIn("Probe.defer(", (tree / "qml/panels/WithServices.qml").read_text())
-            self.assertIn("Probe.defer(", (tree / "qml/services/SiblingSvc.qml").read_text())
-            self.assertIn("Probe.defer(", (tree / "shell.qml").read_text())
-
-        # 3. SettingsView frameSwapped patch also enables the Connections target regardless of LME_PERF_PROBE_LOG
-        sv_edits = [e for e in probe_patch.EDITS if e.path == "qml/settings/SettingsView.qml"]
-        self.assertTrue(any("frameCounterActive" in (e.old or "") and "target: hostWindow" in (e.new or "") for e in sv_edits))
 
     def test_p1_12_ci_lib_flags_syntax_error_and_audit_test_is_py311_safe(self):
         ci_lib = _load("ci_lib_audit", "ci/ci_lib.py")

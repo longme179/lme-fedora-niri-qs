@@ -118,8 +118,7 @@ The desktop upgrade workflows were reviewed against iNiR notification grouping
 and persistence, and DankMaterialShell launcher, network and niri display APIs.
 Their implementation source was not vendored. The bundled emoji/symbol names
 are generated with Python standard-library `unicodedata`; search aliases are
-written for this project. The repository also includes the owner-supplied MIT
-Ponytail skill, with its original license declaration preserved.
+written for this project.
 
 Shared motion now adapts these upstream implementations:
 
@@ -408,11 +407,11 @@ The awww adapter was checked against LGFae/awww revision
 `client/src/cli.rs`, `daemon/src/animations.rs` and `common/src/ipc/types.rs`,
 and exercised with awww 0.12.1. No awww renderer or daemon code is copied.
 
-## Development-only Modularity skills
+## Development-only pstack skill
 
-[Modularity](https://github.com/vladikk/modularity) by Vlad Khononov (`bcdca9a595764b9aa88d5d8d6020f52e7f5f1f52`)
-is adapted under the [CC BY-NC-SA 4.0 license](.agents/skills/modularity/LICENSE).
-Only the LME [adapter](.agents/skills/modularity/SKILL.md), [UPSTREAM.md](.agents/skills/modularity/UPSTREAM.md),
-and [LICENSE](.agents/skills/modularity/LICENSE) are kept; upstream Claude-specific templates
-were pruned. These are developer documentation only; the shell does not load them or
-install the upstream Claude plugin. The runtime source licenses remain unchanged.
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (`poteto`,
+`559923e0c8236ab1ca43d0ccf56a634248053548`, v0.15.51) is adapted under the
+[MIT license](.agents/skills/pstack/LICENSE). The repository ships a concise
+repo-local [adapter](.agents/skills/pstack/SKILL.md), [UPSTREAM.md](.agents/skills/pstack/UPSTREAM.md),
+and [LICENSE](.agents/skills/pstack/LICENSE) as developer guidance only; the
+shell does not load them at runtime. The runtime source licenses remain unchanged.

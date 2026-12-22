@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: Heartbeat.qml (shared layer) — GUI-thread stall watchdog, off unless LME_SHELL_WATCHDOG=1.
-// REL: qml/components/PageHost.qml – build marks; scripts/perf/README.md – the harness that reads the lines.
+// REL: qml/components/PageHost.qml – build marks.
 pragma Singleton
 
 import QtQuick

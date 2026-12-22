@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-22 — Guardrail modernization, `pstack` adoption & `scripts/perf/` retirement (Phase 1)
+
+- **Sole repo skill (`pstack`):** Replaced `.agents/skills/{ponytail,modularity,honest-testing}/` with `.agents/skills/pstack/{SKILL.md,UPSTREAM.md,LICENSE}` (MIT, pinned to `cursor/plugins@559923e0c8236ab1ca43d0ccf56a634248053548`) and updated `THIRD_PARTY.md`.
+- **Lean `AGENTS.md`:** Removed obsolete Oct/Nov migration ceremony, added `pstack`'s `no-comments` ("no excuse comments") and behavioral-testing policies, and lifted the post-Q6 tree-reorganization freeze (`qml/features/<id>/` auto-ownership).
+- **Retired `scripts/perf/` (`probe_patch.py`):** Deleted all 22 files of the completed `perf/responsive-v2` harness and its 37 `config/architecture.json` entries while keeping `memory_report.py`, `memory_workload.py`, and standalone `qml/services/Heartbeat.qml`; removed dead `SettingsView` perf-probe scaffolding and lowered `ci/qml_lint_baseline.json` from `26` to `24` (`0` warnings).
+- **Behavioral-aware `ci/check_pr_integrity.py`:** Kept all 4 structural ratchets and behavioral tests strictly locked while allowing pure `read_text()` source-grep test cleanup, migrated tests, and retired-subsystem test removal (enabling Phase 2's legacy QML grep sweep).
+
 ## 2026-12-22 — Remaining script tests, memory_report/content_types fixes & 6.6.0 changelog
 
 - **Fixed 2 verified script bugs:** Mapped persistent `clipboard_watch.py` (instead of one-shot `clipboard.py`) to `'clipboard worker'` in `scripts/memory_report.py` (and removed dead `MARKER` constant), restoring `scripts/memory_workload.py` history-worker ownership/restart tracking; added `os.stat` `errno.ELOOP` check in `scripts/content_types.py::image_path()` so symlink loops still raise `ValueError` on Python 3.13+/3.14 where `Path.resolve(strict=False)` no longer raises `RuntimeError`.

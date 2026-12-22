@@ -68,11 +68,17 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   mapping for `clipboard_watch.py` (removed dead `MARKER`) and Python 3.13+/3.14 `ELOOP`
   symlink-loop detection in `content_types.py`; added `ci/unit/test_remaining_scripts.py`
   (`377` unit tests, `48/48` mutations killed) and refreshed `CHANGELOG.md`.
-- **Current branch (`chore/pstack-and-guardrail-modernization`, Phase 1)**: Replaced legacy repo
-  skills with `.agents/skills/pstack/SKILL.md`, rewrote `AGENTS.md` (with `no-comments` and
+- **PR #258 (`515bae9`, Phase 1)**: Replaced legacy repo skills with
+  `.agents/skills/pstack/SKILL.md`, rewrote `AGENTS.md` (with `no-comments` and
   behavioral-testing rules), retired `scripts/perf/` (`probe_patch.py` + 52 QML anchors),
   lowered `ci/qml_lint_baseline.json` (`26 -> 24`), and made `ci/check_pr_integrity.py`
-  behavioral-aware (Phase 2 PR follows to sweep legacy QML source-grep tests).
+  behavioral-aware.
+- **Current branch (`chore/prune-qml-source-grep-tests`, Phase 2)**: Deleted 6 pure QML
+  source-grep test files (migrating 3 real Node.js behavioral tests into `test_qml_js_logic.py`),
+  pruned legacy QML `read_text()` greps from 8 mixed unit test files while preserving 100% of
+  executable Python/JS tests (`272` unit tests), added `.qsb` binary validation to
+  `ci/check_qml_assets.sh`, and replaced the last 2 QML-grep mutants with `Calculator.js` and
+  `JellyGeometry.js` behavioral mutants (`48/48` killed).
 
 ## Completed Q6 architecture
 

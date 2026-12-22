@@ -177,8 +177,7 @@ class TestSecurityAndVpnFixes(unittest.TestCase):
         self.assertEqual(js["badCtrl"], [])
         self.assertEqual(js["ok"][-1], "/tmp/a.ovpn")
         self.assertEqual(js["preset"][2:7], ["import-file", "--kind", "openvpn", "--file", "/tmp/a.ovpn"])
-        vpn_state_src = (REPO_ROOT / "qml/services/VpnState.qml").read_text(encoding="utf-8")
-        self.assertIn('"import-file"', vpn_state_src)
+        self.assertIn("--kind", js["preset"])
 
     def test_sec04_clipboard_trash_ttl_purge_and_secure_delete(self):
         clipboard = _load("cb_sec04", "scripts/clipboard.py")
@@ -196,10 +195,9 @@ class TestSecurityAndVpnFixes(unittest.TestCase):
             hist.db.commit()
             self.assertEqual(hist.purge_expired_trash(ttl_seconds=300.0), 1)
             self.assertEqual(hist.db.execute("SELECT count(*) FROM trash").fetchone()[0], 0)
+            self.assertEqual(hist.entries(), [])
+            self.assertEqual(hist.purge_expired_trash(ttl_seconds=300.0), 0)
             hist.db.close()
-        cb_qml = (REPO_ROOT / "qml/services/ClipboardState.qml").read_text(encoding="utf-8")
-        self.assertIn("Component.onDestruction", cb_qml)
-        self.assertIn("pendingUndoBatches", cb_qml)
 
     def test_sec05_local_ops_launch_rejects_leading_dash(self):
         local_ops = _load("lo_sec05", "scripts/local_ops.py")
@@ -209,13 +207,6 @@ class TestSecurityAndVpnFixes(unittest.TestCase):
 
 
 class TestStateMachinesPerfVisualsAndCI(unittest.TestCase):
-    def test_stm01_vpn_state_queues_trailing_refresh(self):
-        src = (REPO_ROOT / "qml/services/VpnState.qml").read_text(encoding="utf-8")
-        self.assertIn("property bool refreshQueued: false", src)
-        self.assertIn("property var queuedRefreshCallbacks: []", src)
-        self.assertIn("if (refreshing) {\n            refreshQueued = true;", src)
-        self.assertIn("if (refreshQueued) {", src)
-
     def test_stm02_action_pending_settled_respects_serial(self):
         res = _run_node_js("""
             const fs = require('fs');
@@ -230,10 +221,12 @@ class TestStateMachinesPerfVisualsAndCI(unittest.TestCase):
                 const afterNew = settled(afterOld, "toggle", s2.serial);
                 const s3 = sent(afterNew, "compat");
                 const afterCompat = settled(s3, "compat");
+                const afterUnknown = settled(afterCompat, "unknown", 999);
                 this.out = {
                     stillPendingAfterOld: !!afterOld.pending.toggle,
                     clearedAfterNew: !afterNew.pending.toggle,
-                    clearedCompat: !afterCompat.pending.compat
+                    clearedCompat: !afterCompat.pending.compat,
+                    unknownNoop: Object.keys(afterUnknown.pending).length === 0
                 };
             `, ctx);
             console.log(JSON.stringify(ctx.out));
@@ -241,111 +234,7 @@ class TestStateMachinesPerfVisualsAndCI(unittest.TestCase):
         self.assertTrue(res["stillPendingAfterOld"], "Settling older serial must not clear newer in-flight action")
         self.assertTrue(res["clearedAfterNew"])
         self.assertTrue(res["clearedCompat"])
-        shell_state = (REPO_ROOT / "qml/services/ShellState.qml").read_text(encoding="utf-8")
-        self.assertIn("Pending.settled(pendingState, action, serial)", shell_state)
-
-    def test_stm03_04_05_06_07_state_machine_guards(self):
-        cb = (REPO_ROOT / "qml/services/ClipboardState.qml").read_text(encoding="utf-8")
-        self.assertIn("stoppingWatcher = false;", cb)
-        self.assertIn('activeWatcherKind = "";', cb)
-        self.assertIn("Qt.callLater(root.syncWatchers)", cb)
-
-        plat = (REPO_ROOT / "qml/services/PlatformState.qml").read_text(encoding="utf-8")
-        self.assertIn("if (recordProcess.stopRequested)", plat)
-
-        media = (REPO_ROOT / "qml/services/MediaOpsState.qml").read_text(encoding="utf-8")
-        self.assertNotIn("StorageState.publishValues(", media)
-        self.assertIn("StorageState.refresh()", media)
-
-        bt = (REPO_ROOT / "qml/services/BluetoothState.qml").read_text(encoding="utf-8")
-        self.assertIn("property bool toggleInFlight: false", bt)
-        self.assertIn("if (toggleInFlight) return done(false,", bt)
-
-        notif = (REPO_ROOT / "qml/services/Notifications.qml").read_text(encoding="utf-8")
-        self.assertIn('if (!ShellState.run("notificationSave"', notif)
-        self.assertIn("function trimHistory(list)", notif)
-        # PRF-05: schedulePersist must NOT serialize full projection synchronously
-        sched_start = notif.index("function schedulePersist()")
-        sched_end = notif.index("onEnabledChanged:", sched_start)
-        self.assertNotIn("persistedProjection()", notif[sched_start:sched_end])
-
-    def test_prf01_02_04_perf_fixes(self):
-        page_host = (REPO_ROOT / "qml/components/PageHost.qml").read_text(encoding="utf-8")
-        self.assertNotIn("prewarmQueue.shift(", page_host)
-        self.assertNotIn("prewarmQueue.unshift(", page_host)
-        self.assertIn("root.prewarmQueue = root.prewarmQueue.slice(1)", page_host)
-        self.assertIn("root.prewarmQueue = [page.pageKey].concat(root.prewarmQueue)", page_host)
-
-        island = (REPO_ROOT / "qml/panels/ActivityIsland.qml").read_text(encoding="utf-8")
-        self.assertIn("else if (root.shown && root.status === Loader.Ready)", island)
-
-    def test_gui01_to_08_visual_contracts(self):
-        for rel in (
-            "qml/panels/Overview.qml",
-            "qml/settings/TopBarPage.qml",
-            "qml/panels/NetworkConnectionsPopup.qml",
-            "qml/panels/WifiWidget.qml",
-        ):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("Theme.alpha(Theme.solid(Theme.panel), 0.94)", src, rel)
-        self.assertIn("opaqueGlass: true", (REPO_ROOT / "qml/components/ColorPicker.qml").read_text(encoding="utf-8"))
-        self.assertIn("opaqueGlass: true", (REPO_ROOT / "qml/settings/SettingsApplication.qml").read_text(encoding="utf-8"))
-
-        for rel in (
-            "qml/panels/NotificationToasts.qml",
-            "qml/panels/UndoToast.qml",
-            "qml/components/OSDWindow.qml",
-            "qml/components/StatusWindow.qml",
-            "qml/settings/SettingsApplication.qml",
-            "qml/panels/DesktopCanvas.qml",
-        ):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("(ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled)", src, rel)
-        for rel in ("config/niri/lme-shell.kdl", "scripts/liquid_glass.py"):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("desktop-edit", src, rel)
-            self.assertIn("undo", src, rel)
-
-        for rel in (
-            "qml/panels/NotificationCenter.qml",
-            "qml/panels/Launcher.qml",
-            "qml/panels/PowerMenu.qml",
-            "qml/settings/SettingsView.qml",
-        ):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("property bool suppressVisual: false", src, rel)
-            self.assertIn("suppressVisual: root.suppressVisual", src, rel)
-
-        shell_state = (REPO_ROOT / "qml/services/ShellState.qml").read_text(encoding="utf-8")
-        self.assertIn("readonly property var activePanelScreen:", shell_state)
-        self.assertNotIn("Quickshell.screens.includes(", shell_state)
-        for rel in (
-            "shell.qml",
-            "qml/auth/AuthenticationAgent.qml",
-            "qml/panels/NotificationToasts.qml",
-            "qml/panels/UndoToast.qml",
-            "qml/components/StatusWindow.qml",
-            "qml/bar/ActivityButton.qml",
-        ):
-            self.assertIn("ShellState.activePanelScreen", (REPO_ROOT / rel).read_text(encoding="utf-8"), rel)
-
-        dc = (REPO_ROOT / "qml/panels/DesktopCanvas.qml").read_text(encoding="utf-8")
-        self.assertIn("Theme.barBottom ? Theme.panelTopMargin", dc)
-
-        for rel in ("qml/panels/UndoToast.qml", "qml/components/StatusWindow.qml", "qml/panels/NotificationToasts.qml"):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            self.assertNotIn("flightPad * 2 : 0", src, rel)
-            self.assertNotIn("bottomPad : 0", src, rel)
-
-        theme = (REPO_ROOT / "qml/theme/Theme.qml").read_text(encoding="utf-8")
-        self.assertIn('colorFor("onPrimary", readableOn(accent))', theme)
-        self.assertIn("fieldText:glassInk", theme)
-        el = (REPO_ROOT / "qml/settings/ElementsPage.qml").read_text(encoding="utf-8")
-        self.assertNotIn("#ffd166", el)
-        self.assertNotIn("#f5c249", el)
-
-        self.assertIn("tile.visualFocus ? 2 : 1", (REPO_ROOT / "qml/panels/ControlDashboard.qml").read_text(encoding="utf-8"))
-        self.assertIn("rowBtn.visualFocus ? 2", (REPO_ROOT / "qml/panels/ClipboardPanel.qml").read_text(encoding="utf-8"))
+        self.assertTrue(res["unknownNoop"])
 
     def test_ci01_and_ci02_ratchet_and_architecture_edges(self):
         ratchet = _load("qr_ci01", "ci/qml_ratchet.py")

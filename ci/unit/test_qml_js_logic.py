@@ -774,6 +774,42 @@ class TestNiriModelJs(unittest.TestCase):
         self.assertFalse(res["unknownValid"])
         self.assertFalse(res["closedStreaming"])
 
+    def test_niri_model_resolve_screen_behavior(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const s0 = { name: 'eDP-1' };"
+            "  const s1 = { name: 'DP-2' };"
+            "  const dead = { name: 'HDMI-A-1' };"
+            "  const screens = [s0, s1];"
+            "  const wsDp2 = [{ id: 1, output: 'eDP-1', is_active: true, is_focused: false }, { id: 2, output: 'DP-2', is_active: true, is_focused: true }];"
+            "  const wsNone = [{ id: 1, output: 'eDP-1', is_active: true, is_focused: false }];"
+            "  const wsUnknown = [{ id: 3, output: 'DP-9', is_active: true, is_focused: true }];"
+            "  return {"
+            "    focusedDp2: focusedOutput(wsDp2),"
+            "    focusedNone: focusedOutput(wsNone),"
+            "    focusedInvalid: focusedOutput(null),"
+            "    preferLive: resolveScreen(screens, s0, wsDp2) === s0,"
+            "    preferNullFollowsFocused: resolveScreen(screens, null, wsDp2) === s1,"
+            "    preferDeadFollowsFocused: resolveScreen(screens, dead, wsDp2) === s1,"
+            "    noFocusedFallsBackZero: resolveScreen(screens, null, wsNone) === s0,"
+            "    unknownOutputFallsBackZero: resolveScreen(screens, null, wsUnknown) === s0,"
+            "    emptyScreensNull: resolveScreen([], s0, wsDp2) === null,"
+            "    nullScreensNull: resolveScreen(null, s0, wsDp2) === null"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(res["focusedDp2"], "DP-2")
+        self.assertEqual(res["focusedNone"], "")
+        self.assertEqual(res["focusedInvalid"], "")
+        self.assertTrue(res["preferLive"])
+        self.assertTrue(res["preferNullFollowsFocused"])
+        self.assertTrue(res["preferDeadFollowsFocused"])
+        self.assertTrue(res["noFocusedFallsBackZero"])
+        self.assertTrue(res["unknownOutputFallsBackZero"])
+        self.assertTrue(res["emptyScreensNull"])
+        self.assertTrue(res["nullScreensNull"])
+
 
 class TestKeybindsModelJs(unittest.TestCase):
     MOD = "qml/services/KeybindsModel.js"
@@ -1065,6 +1101,31 @@ class TestGlassNestingJs(unittest.TestCase):
         self.assertEqual(res["toRoot"], 1)
         self.assertEqual(res["toMid"], 0)
 
+    def test_glass_nesting_find_parking_hosts_js_behavior(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const win = { children: [] };"
+            "  const slide = { parent: win, isSlideLoader: true, dormant: false };"
+            "  const pageSlot = { parent: slide, isPageHostSlot: true, pageParked: true };"
+            "  const innerSlide = { parent: pageSlot, isSlideLoader: true, dormant: false };"
+            "  const leaf = { parent: innerSlide };"
+            "  const res1 = findParkingHosts(leaf, win);"
+            "  const plainLeaf = { parent: win };"
+            "  const res2 = findParkingHosts(plainLeaf, win);"
+            "  return {"
+            "    foundPage: res1.page === pageSlot,"
+            "    foundSlide: res1.slide === innerSlide,"
+            "    plainPageNull: res2.page === null,"
+            "    plainSlideNull: res2.slide === null"
+            "  };"
+            "})()",
+        )
+        self.assertEqual(
+            res,
+            {"foundPage": True, "foundSlide": True, "plainPageNull": True, "plainSlideNull": True},
+        )
+
 
 class TestJellyGeometryJs(unittest.TestCase):
     MOD = "qml/components/JellyGeometry.js"
@@ -1096,6 +1157,45 @@ class TestJellyGeometryJs(unittest.TestCase):
         self.assertTrue(res["bandsInBounds"])
         self.assertEqual(res["empty"], [])
         self.assertTrue(res["boundedSmaller"])
+
+    def test_flat_warp_and_strips_match_legacy_exact_output(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  function mapped(pt, m) { return { x: m[0] + pt.x * m[2] + pt.y * m[4], y: m[1] + pt.x * m[3] + pt.y * m[5] }; }"
+            "  const cases = ["
+            "    { w: 420, h: 560, radii: [24, 24, 24, 24], strain: 0.35, horiz: true, bounded: false, m0: [0, 0, 1, 0, 0, 1], fm: [40, 28, 0.98, 0, 0, 0.98] },"
+            "    { w: 380, h: 640, radii: [20, 12, 24, 16], strain: -0.42, horiz: false, bounded: true, m0: [12, -8, 1, 0, 0, 1], fm: [120, 60, 1, 0, 0, 1] },"
+            "    { w: 300, h: 200, radii: [28, 28, 28, 28], strain: 0.0, horiz: true, bounded: false, m0: [0, 0, 1, 0, 0, 1], fm: [-20, 15, 1, 0, 0, 1] },"
+            "    { w: 500, h: 400, radii: [0, 24, 0, 24], strain: 0.25, horiz: false, bounded: false, m0: [5, 5, 1, 0, 0, 1], fm: [1600, 700, 1, 0, 0, 1] }"
+            "  ];"
+            "  let allMatch = true, maxCoordDiff = 0; const details = [];"
+            "  const scratch = new Float64Array(512);"
+            "  for (const c of cases) {"
+            "    const legacyOutline = outline(c.w, c.h, c.radii);"
+            "    const flatOutline = outlineFlat(c.w, c.h, c.radii);"
+            "    if (flatOutline.length !== legacyOutline.length * 2) { allMatch = false; details.push('len'); }"
+            "    for (let i = 0; i < legacyOutline.length; ++i) {"
+            "      maxCoordDiff = Math.max(maxCoordDiff, Math.abs(flatOutline[i * 2] - legacyOutline[i].x), Math.abs(flatOutline[i * 2 + 1] - legacyOutline[i].y));"
+            "    }"
+            "    const legacyWarped = legacyOutline.map(pt => mapped(warp(mapped(pt, c.m0), c.w, c.h, c.strain, c.horiz, c.bounded), c.fm));"
+            "    const legacyBands = strips(legacyWarped, 1920, 1080);"
+            "    const count = warpContourFlat(flatOutline, [c.m0], [[c.strain, c.horiz, c.bounded, c.w, c.h]], c.fm, scratch);"
+            "    const flatBands = stripsFlat(scratch, count, 1920, 1080);"
+            "    if (JSON.stringify(legacyBands) !== JSON.stringify(flatBands)) { allMatch = false; details.push({ l: legacyBands.length, f: flatBands.length }); }"
+            "  }"
+            "  const k1 = maskKey([[0, 0, 1, 0, 0, 1]], [[0.2000, true, false, 400, 500]], [100.1, 50.1, 1.0, 0, 0, 1.0], 1920, 1080);"
+            "  const k2 = maskKey([[0, 0, 1, 0, 0, 1]], [[0.2004, true, false, 400, 500]], [100.2, 50.2, 1.0001, 0, 0, 1.0], 1920, 1080);"
+            "  const k3 = maskKey([[0, 0, 1, 0, 0, 1]], [[0.2150, true, false, 400, 500]], [100.1, 50.1, 1.0, 0, 0, 1.0], 1920, 1080);"
+            "  const k4 = maskKey([[0, 0, 1, 0, 0, 1]], [[0.2000, true, false, 400, 500]], [102.0, 50.1, 1.0, 0, 0, 1.0], 1920, 1080);"
+            "  return { allMatch, maxCoordDiff, details, subpixelSameKey: k1 === k2, strainChangesKey: k1 !== k3, translateChangesKey: k1 !== k4 };"
+            "})()",
+        )
+        self.assertTrue(res["allMatch"], f"Strip mismatch: {res['details']}")
+        self.assertLess(res["maxCoordDiff"], 1e-12)
+        self.assertTrue(res["subpixelSameKey"])
+        self.assertTrue(res["strainChangesKey"])
+        self.assertTrue(res["translateChangesKey"])
 
 
 class TestShellIconPathsJs(unittest.TestCase):

@@ -76,6 +76,19 @@ def _is_source_grep_test(func_node: ast.AST) -> bool:
     """Return True if func_node only greps static file text without executing code under test."""
     reads_source = False
     executes_code = False
+    match_vars: set[str] = set()
+    for node in ast.walk(func_node):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            f = node.value.func
+            if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "re":
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        match_vars.add(target.id)
+        elif isinstance(node, ast.For) and isinstance(node.iter, ast.Call):
+            f = node.iter.func
+            if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "re":
+                if isinstance(node.target, ast.Name):
+                    match_vars.add(node.target.id)
     for node in ast.walk(func_node):
         if not isinstance(node, ast.Call):
             continue
@@ -97,6 +110,7 @@ def _is_source_grep_test(func_node: ast.AST) -> bool:
             elif (
                 isinstance(func.value, ast.Name)
                 and func.value.id not in _NON_CODE_RECEIVERS
+                and func.value.id not in match_vars
                 and not attr.startswith(_STRING_AND_PATH_METHODS)
             ):
                 executes_code = True

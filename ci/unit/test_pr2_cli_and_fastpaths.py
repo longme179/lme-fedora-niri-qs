@@ -65,33 +65,29 @@ class TestPr2CliLatencyAndLazyImports(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
     def test_hot_cli_ops_skip_heavy_imports(self):
-        checks = [
-            ("local_ops", "calculate", '{"query":"2+2"}', ("prefs_store", "settings_schema", "argparse")),
-            ("platform_ops", "processTable", "{}", ("prefs_store", "settings_schema", "argparse")),
-            ("media_ops", "wallpaperScan", '{"folder":"assets/wallpapers"}', ("prefs_store", "settings_schema", "argparse")),
-        ]
-        for mod, op, payload, forbidden in checks:
-            code = (
-                "import sys\n"
-                "sys.path.insert(0, 'scripts')\n"
-                f"import {mod}\n"
-                f"rc = {mod}.main(['--op', {op!r}, '--payload', {payload!r}])\n"
-                "assert rc == 0, f'rc={rc}'\n"
-                f"leaked = [m for m in {forbidden!r} if m in sys.modules]\n"
-                "assert not leaked, f'leaked heavy modules: {leaked}'\n"
-            )
-            proc = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
-            self.assertEqual(proc.returncode, 0, f"{mod} --op {op}: {proc.stderr or proc.stdout}")
+        with tempfile.TemporaryDirectory() as tmp:
+            wallpaper_dir = pathlib.Path(tmp) / "wallpapers"
+            wallpaper_dir.mkdir()
+            checks = [
+                ("local_ops", "calculate", '{"query":"2+2"}', ("prefs_store", "settings_schema", "argparse")),
+                ("platform_ops", "processTable", "{}", ("prefs_store", "settings_schema", "argparse")),
+                ("media_ops", "wallpaperScan", json.dumps({"folder": str(wallpaper_dir)}), ("prefs_store", "settings_schema", "argparse")),
+            ]
+            for mod, op, payload, forbidden in checks:
+                code = (
+                    "import sys\n"
+                    "sys.path.insert(0, 'scripts')\n"
+                    f"import {mod}\n"
+                    f"rc = {mod}.main(['--op', {op!r}, '--payload', {payload!r}])\n"
+                    "assert rc == 0, f'rc={rc}'\n"
+                    f"leaked = [m for m in {forbidden!r} if m in sys.modules]\n"
+                    "assert not leaked, f'leaked heavy modules: {leaked}'\n"
+                )
+                proc = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+                self.assertEqual(proc.returncode, 0, f"{mod} --op {op}: {proc.stderr or proc.stdout}")
 
 
 class TestPr2IpcAndJsFastpaths(unittest.TestCase):
-    def test_window_state_uses_niri_ipc_for_focus_and_overview(self):
-        src = _read("qml/services/WindowState.qml")
-        self.assertIn("NiriIpc.act({FocusWindow:", src)
-        self.assertIn("NiriIpc.act({ToggleOverview:", src)
-        self.assertNotIn('"focus-window"', src)
-        self.assertNotIn('"toggle-overview"', src)
-
     def test_calculator_js_parity_with_python_calculate(self):
         import desktop_features
 
@@ -138,10 +134,8 @@ console.log(JSON.stringify({{valid, invalid}}));
             self.assertEqual(res.get("value"), expected, f"Parity mismatch for {expr!r}")
         for expr, res in zip(invalid_cases, out["invalid"]):
             self.assertFalse(res.get("ok"), f"Expected invalid for {expr!r}, got {res}")
-
-        local_ops_qml = _read("qml/services/LocalOpsState.qml")
-        self.assertIn("Calculator.js", local_ops_qml)
-        self.assertIn("Calculator.evaluate", local_ops_qml)
+        self.assertEqual(len(out["valid"]), len(valid_cases))
+        self.assertEqual(len(out["invalid"]), len(invalid_cases))
 
 
 class TestPr2ClipboardWatcherPersistentSqlite(unittest.TestCase):
@@ -220,6 +214,11 @@ class TestPr2ClipboardWatcherPersistentSqlite(unittest.TestCase):
                     proc.kill()
                     proc.wait(timeout=2)
                     raise
+                finally:
+                    if proc.stdout:
+                        proc.stdout.close()
+                    if proc.stderr:
+                        proc.stderr.close()
 
             self.assertEqual(len(lines), 2, f"Expected 2 revision events, got {lines}")
             revs = [json.loads(ln)["revision"] for ln in lines]
@@ -274,19 +273,9 @@ class TestPr2VpnNetworkAndGlassBatching(unittest.TestCase):
 
             snap_fast = vpn_control._snapshot(include_static=False, providers=())
             self.assertNotIn("plugins", snap_fast)
-
-        vpn_qml = _read("qml/services/VpnState.qml")
-        self.assertIn('"snapshot"', vpn_qml)
-        self.assertIn("_staticProbed", vpn_qml)
-        self.assertIn("isRelevantNmMonitorLine", vpn_qml)
-
-    def test_network_inventory_batches_reads_and_liquid_glass_batches_preset(self):
-        net_qml = _read("qml/services/NetworkInventoryState.qml")
-        self.assertIn("readBatch", net_qml)
-
-        glass_qml = _read("qml/settings/LiquidGlassSettings.qml")
-        self.assertNotIn("for (const key in values) root.save(key, values[key])", glass_qml)
-        self.assertIn('ShellState.run("setting", {key: "liquidGlass", value:', glass_qml)
+            self.assertTrue(snap_fast["helperStatus"]["helperInstalled"])
+            self.assertFalse(snap_static["hasTailscale"])
+            self.assertIn("wg0", snap_fast["rawList"])
 
 
 if __name__ == "__main__":

@@ -649,69 +649,6 @@ class TestP1AndP2CiInfraFixes(unittest.TestCase):
 
 
 class TestP0P1P2QmlAndJsFixes(unittest.TestCase):
-    def test_p0_2_equalizer_state_rearms_stdin_and_has_watchdog_and_failed_to_start(self):
-        src = _strip_js_comments(_read("qml/services/EqualizerState.qml"))
-        self.assertIn("storeSettled", src)
-        self.assertIn("storeWatchdog", src)
-
-        pump_body = _extract_block(src, r"function\s+pumpStore\s*\(\s*\)\s*\{")
-        self.assertIn("stdinEnabled = true", pump_body)
-        self.assertIn("storeSettled = false", pump_body)
-
-        storer_body = _extract_block(src, r"property\s+Process\s+storeTool\s*:\s*Process\s*\{")
-        started_body = _extract_block(storer_body, r"onStarted\s*:\s*\{")
-        self.assertIn("stdinEnabled = false", started_body)
-        self.assertIn("storeWatchdog.restart()", started_body)
-
-        exited_body = _extract_block(storer_body, r"onExited\s*:\s*\([^)]*\)\s*=>\s*\{")
-        self.assertIn("storeSettled", exited_body)
-        self.assertIn("storeWatchdog.stop()", exited_body)
-        self.assertRegex(storer_body, r"\bonRunningChanged\s*:")
-
-    def test_p0_3_shellstate_and_wallpaper_state_bypass_wallpaper_next_in_settings_app(self):
-        shell_src = _strip_js_comments(_read("qml/services/ShellState.qml"))
-        native_owner = _extract_block(shell_src, r"function\s+nativeOwner\s*\([^)]*\)\s*\{")
-        before_guard = native_owner.split("if (settingsApp) return null;")[0]
-        self.assertRegex(
-            before_guard,
-            r'WallpaperState\.handles\(action\)\s*&&\s*!\(\s*settingsApp\s*&&\s*action\s*===\s*"wallpaperNext"\s*\)',
-        )
-
-        wp_src = _strip_js_comments(_read("qml/services/WallpaperState.qml"))
-        self.assertIn('Quickshell.env("LME_SHELL_SETTINGS") === "1"', wp_src)
-        sync_body = _extract_block(wp_src, r"function\s+sync\s*\([^)]*\)\s*\{")
-        self.assertRegex(sync_body, r"if\s*\(\s*(?:inert\s*\|\|\s*settingsApp|settingsApp\s*\|\|\s*inert)\s*\)\s*return\s*;")
-        can_route = _extract_block(wp_src, r"function\s+canRoute\s*\([^)]*\)\s*\{")
-        self.assertIn("settingsApp", can_route)
-        self.assertIn('"wallpaperNext"', can_route)
-
-    def test_p0_4_idle_state_guards_null_profile_and_routes_settings_app_via_ipc(self):
-        src = _strip_js_comments(_read("qml/services/IdleState.qml"))
-        self.assertIn('Quickshell.env("LME_SHELL_SETTINGS") === "1"', src)
-        self.assertIn('Quickshell.env("LME_SHELL_DEMO") === "1"', src)
-
-        sync_paused = _extract_block(src, r"function\s+syncPaused\s*\([^)]*\)\s*\{")
-        self.assertRegex(sync_paused, r"if\s*\(\s*(?:settingsApp\s*\|\|\s*inert|inert\s*\|\|\s*settingsApp)\s*\)\s*return\s*;")
-
-        req_names = _extract_block(src, r"function\s+requiredNames\s*\([^)]*\)\s*\{")
-        self.assertRegex(req_names, r"if\s*\(\s*!profile\b")
-
-        perform_body = _extract_block(src, r"function\s+perform\s*\([^)]*\)\s*\{")
-        self.assertIn("settingsApp", perform_body)
-        self.assertIn('"idleStatus"', perform_body)
-        self.assertRegex(perform_body, r'typeof\s+\w+\s*===\s*"string"')
-
-    def test_p1_5_morph_shape_defers_initial_shape_binding_until_completed(self):
-        src = _strip_js_comments(_read("qml/components/MorphShape.qml"))
-        self.assertNotIn("property real fromShape: shapeIdFor(shape)", src)
-        self.assertNotIn("property real toShape: shapeIdFor(shape)", src)
-        self.assertIn("property real fromShape: 0", src)
-        self.assertIn("property real toShape: 0", src)
-        self.assertIn("_ready", src)
-        self.assertIn("Component.onCompleted", src)
-        on_changed = _extract_block(src, r"onShapeChanged\s*:\s*\{")
-        self.assertIn("_ready", on_changed)
-
     def test_p1_6_glass_nesting_ignores_hidden_siblings_and_bar_panelstage_gate_allowed(self):
         res = _run_node_eval(
             f"""
@@ -724,155 +661,30 @@ class TestP0P1P2QmlAndJsFixes(unittest.TestCase):
             vm.runInContext(src, ctx);
             const root = {{parent: null, children: []}};
             const hiddenGlass = {{isGlassFill: true, allowed: true, visible: false}};
+            const disallowedGlass = {{isGlassFill: true, allowed: false, visible: true}};
             const visibleGlass = {{isGlassFill: true, allowed: true, visible: true}};
             const implicitVisibleGlass = {{isGlassFill: true, allowed: true}};
             const carrier1 = {{parent: root, children: []}};
             root.children = [hiddenGlass, carrier1];
             const onlyHidden = ctx.nestLevel(carrier1, null);
+            root.children = [disallowedGlass, carrier1];
+            const onlyDisallowed = ctx.nestLevel(carrier1, null);
             root.children = [hiddenGlass, visibleGlass, carrier1];
             const withVisible = ctx.nestLevel(carrier1, null);
+            const stoppedAtRoot = ctx.nestLevel(carrier1, root);
             root.children = [implicitVisibleGlass, carrier1];
             const withImplicit = ctx.nestLevel(carrier1, null);
-            console.log(JSON.stringify({{onlyHidden, withVisible, withImplicit}}));
+            console.log(JSON.stringify({{onlyHidden, onlyDisallowed, withVisible, stoppedAtRoot, withImplicit}}));
             """
         )
         self.assertEqual(res["onlyHidden"], 0)
+        self.assertEqual(res["onlyDisallowed"], 0)
         self.assertEqual(res["withVisible"], 1)
+        self.assertEqual(res["stoppedAtRoot"], 0)
         self.assertEqual(res["withImplicit"], 1)
-
-        bar_src = _strip_js_comments(_read("qml/panels/Bar.qml"))
-        self.assertRegex(bar_src, r"BarSurface\s*\{[^}]*\ballowed\s*:\s*!root\.islands")
-
-        stage_src = _strip_js_comments(_read("qml/panels/PanelStage.qml"))
-        morph_shell = _extract_block(stage_src, r"GlassPanel\s*\{\s*id:\s*morphShell")
-        self.assertRegex(morph_shell, r"\ballowed\s*:\s*root\.morphShellActive")
-
-    def test_p1_7_glass_material_preserves_nest_level_when_inactive_and_updates_sync_when_skip_nested(self):
-        src = _strip_js_comments(_read("qml/components/GlassMaterial.qml"))
-        update_nest = _extract_block(src, r"function\s+updateNest\s*\(\s*\)\s*\{")
-        sched_nest = _extract_block(src, r"function\s+scheduleNestUpdate\s*\(\s*\)\s*\{")
-        self.assertNotIn("nestLevel = 0", update_nest)
-        self.assertNotIn("nestLevel = 0", sched_nest)
-        self.assertIn("skipWhenNested", sched_nest)
-        self.assertIn("updateNest()", sched_nest)
-
-    def test_p1_8_night_light_state_guards_settings_app_and_routes_via_ipc(self):
-        src = _strip_js_comments(_read("qml/services/NightLightState.qml"))
-        self.assertIn('Quickshell.env("LME_SHELL_SETTINGS") === "1"', src)
-        self.assertIn('Quickshell.env("LME_SHELL_DEMO") === "1"', src)
-        self.assertRegex(src, r"Component\.onCompleted\s*:[^\n]*(?:settingsApp|inert)")
-        self.assertRegex(src, r"running\s*:[^\n]*!(?:root\.)?(?:inert|settingsApp)")
-
-        sync_body = _extract_block(src, r"function\s+sync\s*\([^)]*\)\s*\{")
-        self.assertRegex(sync_body, r"if\s*\(\s*(?:inert\s*\|\|\s*settingsApp|settingsApp\s*\|\|\s*inert)\s*\)\s*return\s*;")
-
-        perform_body = _extract_block(src, r"function\s+perform\s*\([^)]*\)\s*\{")
-        self.assertIn("settingsApp", perform_body)
-        self.assertIn('"retryNightLight"', perform_body)
-        self.assertIn('"nightLightStatus"', perform_body)
-
-    def test_p1_9_wallpaper_state_sets_busy_and_clears_retry_callback_before_invoke(self):
-        src = _strip_js_comments(_read("qml/services/WallpaperState.qml"))
-        exec_restore = _extract_block(src, r"function\s+executeRestore\s*\([^)]*\)\s*\{")
-        self.assertIn("busy = true", exec_restore)
-
-        exec_advance = _extract_block(src, r"function\s+executeAdvance\s*\([^)]*\)\s*\{")
-        early_ret_pos = exec_advance.find("if (automatic")
-        self.assertGreaterEqual(early_ret_pos, 0)
-        busy_pos = exec_advance.find("busy = true")
-        self.assertGreater(busy_pos, early_ret_pos, "busy = true must come after automatic early return")
-
-        perform_body = _extract_block(src, r"function\s+perform\s*\([^)]*\)\s*\{")
-        self.assertGreaterEqual(perform_body.count("busy = true"), 2)
-
-        retry_timer = _extract_block(src, r"property\s+Timer\s+retryTimer\s*:\s*Timer\s*\{")
-        self.assertIn("callback = null", retry_timer)
-        self.assertRegex(
-            retry_timer,
-            r"(?:const|let|var)\s+(\w+)\s*=\s*(?:retryTimer\.)?callback\b[\s\S]*callback\s*=\s*null[\s\S]*\1\s*\(",
-        )
-
-    def test_p1_13_vpn_settings_app_combobox_uses_country_index_for_and_on_reused(self):
-        src = _strip_js_comments(_read("qml/features/vpn/VpnSettingsPage.qml"))
-        self.assertRegex(src, r"function\s+countryIndexFor\s*\(")
-        list_view_block = _extract_block(src, r"ListView\s*\{\s*id:\s*appListView")
-        self.assertIn("ListView.onReused", list_view_block)
-        combo_block = _extract_block(list_view_block, r"LiquidComboBox\s*\{")
-        self.assertIn("countryIndexFor(", combo_block)
-        self.assertIn("Qt.binding(", combo_block)
-
-    def test_p1_14_all_expressive_switches_restore_checked_binding_and_use_on_toggled(self):
-        target_files = [
-            "qml/panels/NotificationCenter.qml",
-            "qml/features/vpn/VpnSettingsPage.qml",
-            "qml/settings/TopBarPage.qml",
-            "qml/settings/ControlLayoutPage.qml",
-            "qml/settings/AppearancePage.qml",
-            "qml/features/vpn/VpnPanel.qml",
-            "qml/settings/WallpaperPage.qml",
-            "qml/settings/WeatherPage.qml",
-            "qml/settings/DesktopPage.qml",
-            "qml/components/MirrorControls.qml",
-        ]
-        for rel in target_files:
-            with self.subTest(file=rel):
-                src = _strip_js_comments(_read(rel))
-                switches = _extract_all_blocks(src, r"\bExpressiveSwitch\s*\{")
-                self.assertGreater(len(switches), 0, f"Expected ExpressiveSwitch blocks in {rel}")
-                for idx, sw in enumerate(switches):
-                    if not re.search(r"\bchecked\s*:", sw):
-                        continue
-                    self.assertNotRegex(sw, r"\bonClicked\s*:", f"{rel} switch #{idx} must use onToggled, not onClicked")
-                    self.assertRegex(sw, r"\bonToggled\s*:", f"{rel} switch #{idx} missing onToggled")
-                    self.assertIn(
-                        "Qt.binding(",
-                        sw,
-                        f"{rel} switch #{idx} must restore checked = Qt.binding(...) on toggle",
-                    )
-
-    def test_p1_15_lyrics_state_guards_decode_serial_dynamic_reader_and_store_watchdog(self):
-        src = _strip_js_comments(_read("qml/services/LyricsState.qml"))
-        lookup_body = _extract_block(src, r"function\s+lookup\s*\([^)]*\)\s*\{")
-        self.assertRegex(lookup_body, r"try\s*\{[^}]*decodeURIComponent")
-
-        cont_body = _extract_block(src, r"function\s+continueLookup\s*\([^)]*\)\s*\{")
-        self.assertIn("mine !== serial", cont_body)
-
-        online_body = _extract_block(src, r"function\s+onlineLookup\s*\([^)]*\)\s*\{")
-        self.assertIn("mine !== serial", online_body)
-
-        self.assertNotIn("property Timer readerFallback", src)
-        self.assertIn("createObject(", src)
-        self.assertIn("settled", src)
-
-        store_body = _extract_block(src, r"function\s+store\s*\([^)]*\)\s*\{")
-        self.assertIn("stdinEnabled = true", store_body)
-        worker_body = _extract_block(src, r"property\s+Process\s+storeWorker\s*:\s*Process\s*\{")
-        self.assertIn("stdinEnabled = false", worker_body)
-        self.assertRegex(worker_body, r"\bonRunningChanged\s*:")
-        self.assertIn("storeSettled", src)
-        self.assertIn("storeWatchdog", src)
-
-    def test_p1_16_file_search_state_queues_restart_via_restart_pending(self):
-        src = _strip_js_comments(_read("qml/services/FileSearchState.qml"))
-        self.assertIn("restartPending", src)
-        self.assertIn("pendingQuery", src)
-        self.assertIn("pendingFolders", src)
-
-        search_body = _extract_block(src, r"function\s+search\s*\([^)]*\)\s*\{")
-        self.assertIn("restartPending = true", search_body)
-        self.assertNotRegex(search_body, r"worker\.running\s*=\s*false\s*;[\s\S]*worker\.running\s*=\s*true")
-
-        worker_body = _extract_block(src, r"property\s+Process\s+worker\s*:\s*Process\s*\{")
-        self.assertIn("restartPending", worker_body)
-        self.assertIn("Qt.callLater(", worker_body)
 
     def test_p1_17_monitor_state_gates_detail_poll_on_lock_and_clears_cores_when_disabled(self):
         src = _strip_js_comments(_read("qml/services/MonitorState.qml"))
-        detail_poll = _extract_block(src, r"property\s+Timer\s+detailPoll\s*:\s*Timer\s*\{")
-        self.assertIn("!LockState.screenLocked", detail_poll)
-        self.assertRegex(src, r"onEnabledChanged\s*:[^\n]*statTotals\.cores")
-
         parse_stat = "function parseStat(text, previous, includeCores) {" + _extract_block(src, r"function\s+parseStat\s*\([^)]*\)\s*\{") + "}"
         pct_between = "function percentBetween(total, idle, old) {" + _extract_block(src, r"function\s+percentBetween\s*\([^)]*\)\s*\{") + "}"
         round1 = "function round1(value) {" + _extract_block(src, r"function\s+round1\s*\([^)]*\)\s*\{") + "}"
@@ -885,97 +697,14 @@ class TestP0P1P2QmlAndJsFixes(unittest.TestCase):
             vm.runInContext({js_payload}, ctx);
             const statText = "cpu  100 0 50 500 0 0 0 0\\ncpu0 50 0 25 250 0 0 0 0\\n";
             const prev = {{total: [100, 50], cores: {{CPU0: [50, 25]}}}};
-            console.log(JSON.stringify(ctx.parseStat(statText, prev, false)));
+            const noCores = ctx.parseStat(statText, prev, false);
+            const withCores = ctx.parseStat(statText, prev, true);
+            console.log(JSON.stringify({{noCores, withCores}}));
             """
         )
-        self.assertEqual(res["totals"]["cores"], {})
-
-    def test_p1_18_lock_context_aborts_active_pam_on_timeout(self):
-        src = _strip_js_comments(_read("qml/services/LockContext.qml"))
-        timeout_timer = _extract_block(src, r"property\s+Timer\s+pamTimeoutTimer\s*:\s*Timer\s*\{")
-        self.assertIn("pam.active", timeout_timer)
-        self.assertIn("pam.abort()", timeout_timer)
-        self.assertIn("clearText()", timeout_timer)
-
-    def test_p2_1_storage_and_notes_state_gate_inert_and_defer_suppressed_reloads(self):
-        storage_src = _strip_js_comments(_read("qml/services/StorageState.qml"))
-        reader = _extract_block(storage_src, r"property\s+FileView\s+documentReader\s*:\s*FileView\s*\{")
-        self.assertRegex(reader, r"\bpath\s*:\s*root\.inert\s*\?\s*\"\"\s*:\s*root\.settingsPath")
-        self.assertRegex(reader, r"\bwatchChanges\s*:\s*!root\.inert")
-        self.assertIn("deferredReload", storage_src)
-
-        notes_src = _strip_js_comments(_read("qml/services/NotesState.qml"))
-        self.assertIn("deferredReload", notes_src)
-
-    def test_p2_2_liquid_button_and_glass_material_expose_tint_color(self):
-        glass_src = _strip_js_comments(_read("qml/components/GlassMaterial.qml"))
-        self.assertRegex(glass_src, r"property\s+color\s+tintColor\s*:\s*Theme\.panel")
-        optical = _extract_block(glass_src, r"id:\s*optical")
-        self.assertIn("tintColor: root.tintColor", optical)
-
-        btn_src = _strip_js_comments(_read("qml/components/LiquidButton.qml"))
-        btn_glass = _extract_block(btn_src, r"GlassMaterial\s*\{\s*id:\s*buttonGlass")
-        self.assertIn("tintColor:", btn_glass)
-        self.assertIn("Theme.mix(Theme.panel", btn_src)
-        content_block = _extract_block(btn_src, r"contentItem\s*:\s*ShellText\s*\{")
-        self.assertIn("Theme.readableOn(", content_block)
-        self.assertRegex(content_block, r"shaderActive|glassCoverActive")
-
-    def test_p2_3_expressive_switch_binds_thumb_x_to_target_width(self):
-        src = _strip_js_comments(_read("qml/components/ExpressiveSwitch.qml"))
-        thumb = _extract_block(src, r"Rectangle\s*\{\s*id:\s*thumb")
-        x_line = next((ln for ln in thumb.splitlines() if re.match(r"\s*x\s*:", ln)), "")
-        self.assertIn("targetWidth", x_line)
-        self.assertNotIn("parent.width - width", x_line)
-
-    def test_p2_4_stretch_indicator_uses_transform_scale_and_scale_animator(self):
-        src = _strip_js_comments(_read("qml/components/StretchIndicator.qml"))
-        self.assertIn("ScaleAnimator", src)
-        self.assertRegex(src, r"transform\s*:\s*Scale\s*\{")
-        self.assertNotIn("* liftMagnify", src)
-
-    def test_p2_5_vpn_settings_page_tracks_presented_and_ks_dirty(self):
-        src = _strip_js_comments(_read("qml/features/vpn/VpnSettingsPage.qml"))
-        self.assertRegex(src, r"property\s+bool\s+presented\s*:\s*false")
-        self.assertIn("onPresentedChanged", src)
-        self.assertIn("ksDirty", src)
-        self.assertIn("onVpnChanged", src)
-
-    def test_p2_6_vpn_state_and_settings_page_align_helper_version_5(self):
-        import vpn_control
-
-        self.assertEqual(vpn_control.HELPER_VERSION, 5)
-        vpn_state = _strip_js_comments(_read("qml/services/VpnState.qml"))
-        self.assertIn("expectedHelperVersion: 5", vpn_state)
-        self.assertIn("VPN helper v5 installed", vpn_state)
-        self.assertNotIn("expectedHelperVersion || 4", vpn_state)
-
-        vpn_page = _strip_js_comments(_read("qml/features/vpn/VpnSettingsPage.qml"))
-        self.assertNotIn("expectedHelperVersion || 4", vpn_page)
-        self.assertNotIn("helperVersion || 4", vpn_page)
-
-    def test_p2_7_command_runner_wraps_callback_dispatch_in_try_finally(self):
-        src = _strip_js_comments(_read("qml/services/CommandRunner.qml"))
-        settle_body = _extract_block(src, r"function\s+settle\s*\([^)]*\)\s*\{")
-        finish_body = _extract_block(src, r"function\s+finishWith\s*\([^)]*\)\s*\{")
-        self.assertIn("try", settle_body)
-        self.assertIn("finally", settle_body)
-        self.assertIn("try", finish_body)
-        self.assertIn("finally", finish_body)
-
-    def test_p2_8_settings_panel_syncs_shellstate_settings_page_without_breaking_anchor(self):
-        panel_src = _strip_js_comments(_read("qml/panels/SettingsPanel.qml"))
-        self.assertIn("onPresentedChanged", panel_src)
-        self.assertIn("onSettingsPageChanged", panel_src)
-        self.assertIn("navigate(", panel_src)
-
-        view_src = _read("qml/settings/SettingsView.qml")
-        self.assertIn("history = history.concat(page); page = SettingsRegistry.page(key).key;", view_src)
-
-    def test_p2_9_system_monitor_guards_null_memory_fields(self):
-        src = _strip_js_comments(_read("qml/panels/SystemMonitor.qml"))
-        self.assertIn("memoryUsedGiB !== null", src)
-        self.assertIn("memoryTotalGiB !== null", src)
+        self.assertEqual(res["noCores"]["totals"]["cores"], {})
+        self.assertIn("CPU0", res["withCores"]["totals"]["cores"])
+        self.assertIsNotNone(res["withCores"]["cpu"])
 
 
 if __name__ == "__main__":

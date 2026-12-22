@@ -36,6 +36,13 @@ for f in qml_files + py_files:
             if not target.is_dir() and not (target.suffix == '.js' and target.is_file()):
                 bad.append((str(f), imp))
 
+shader_dir = pathlib.Path('qml/components/shaders')
+shader_sources = sorted(p for p in shader_dir.iterdir() if p.suffix in ('.frag', '.vert')) if shader_dir.is_dir() else []
+for src in shader_sources:
+    qsb = src.with_suffix(src.suffix + '.qsb')
+    if not qsb.is_file() or qsb.stat().st_size == 0:
+        bad.append((str(src), f'missing or empty compiled shader {qsb.name}'))
+
 assert not bad, f'dangling path references: {bad}'
-print(f'OK: {n_refs} file references and {n_imports} directory/JS imports resolve')
+print(f'OK: {n_refs} file references, {n_imports} directory/JS imports, and {len(shader_sources)} compiled shaders resolve')
 EOF

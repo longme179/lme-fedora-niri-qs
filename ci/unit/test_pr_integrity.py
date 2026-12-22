@@ -282,6 +282,26 @@ class TestPrIntegrity(unittest.TestCase):
             code, msgs = check_pr_integrity.check_integrity(repo, "main", "HEAD")
             self.assertEqual(code, 0, msgs)
 
+    def test_regex_match_start_end_stays_source_grep_while_service_start_stays_behavioral(self):
+        src = (
+            "import re, unittest\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_regex_grep(self):\n"
+            "        txt = _read('qml/Foo.qml')\n"
+            "        m = re.search(r'Bar', txt)\n"
+            "        for it in re.finditer(r'Baz', txt):\n"
+            "            _ = txt[it.start():it.end()]\n"
+            "        self.assertIsNotNone(m)\n"
+            "        self.assertGreaterEqual(m.start(), 0)\n"
+            "    def test_real_start_method(self):\n"
+            "        txt = _read('scripts/foo.py')\n"
+            "        recorder.start(txt)\n"
+            "        self.assertTrue(True)\n"
+        )
+        info = check_pr_integrity.collect_test_info(src, "test_regex.py")
+        self.assertTrue(info["T.test_regex_grep"]["source_grep"])
+        self.assertFalse(info["T.test_real_start_method"]["source_grep"])
+
 
 if __name__ == "__main__":
     unittest.main()

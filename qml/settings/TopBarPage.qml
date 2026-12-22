@@ -33,42 +33,53 @@ ColumnLayout {
         }
         zoneMenu.open();
     }
-    MotionPopup {
-        id: zoneMenu
-        parent: Overlay.overlay
-        width: 148; padding: 6; popupType: Popup.Item
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel; radius: Theme.smallRadius
-            border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
-            GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: zoneMenu.visible }
-        }
-        contentItem: Loader {
-            active: zoneMenu.visible
-            sourceComponent: ColumnLayout {
-                spacing: 2
-                Repeater {
-                    model: BarRegistry.zones
-                    delegate: LiquidButton {
-                        required property string modelData
-                        Layout.fillWidth: true; implicitHeight: 34; flat: true
-                        palette.button: "transparent"
-                        selected: modelData === root.zoneMenuCurrent
-                        text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
-                        onClicked: {
-                            root.move(root.zoneMenuModuleId, modelData, root.layout[modelData].length);
-                            zoneMenu.close();
+    QtObject {
+        property MotionPopup zoneMenu: MotionPopup {
+            id: zoneMenu
+            parent: root.Overlay.overlay
+            width: 148; padding: 6; popupType: Popup.Item
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            background: Rectangle {
+                color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel; radius: Theme.smallRadius
+                border.width: Theme.liquidGlass ? 0 : 1; border.color: Theme.border
+                GlassMaterial { anchors.fill: parent; radius: parent.radius; visible: zoneMenu.visible }
+            }
+            contentItem: Loader {
+                active: zoneMenu.visible
+                sourceComponent: ColumnLayout {
+                    spacing: 2
+                    Repeater {
+                        model: BarRegistry.zones
+                        delegate: LiquidButton {
+                            required property string modelData
+                            Layout.fillWidth: true; implicitHeight: 34; flat: true
+                            palette.button: "transparent"
+                            selected: modelData === root.zoneMenuCurrent
+                            text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                            onClicked: {
+                                root.move(root.zoneMenuModuleId, modelData, root.layout[modelData].length);
+                                zoneMenu.close();
+                            }
                         }
                     }
                 }
             }
         }
+        property ColorPicker borderPicker: ColorPicker {
+            id: borderPicker; parent: root.Overlay.overlay; anchors.centerIn: parent
+            onChosen: color => root.patchStyle(root.pickerField, color.toString())
+        }
+        property Rectangle proxy: Rectangle {
+            id: proxy
+            parent: root.parent
+            property string moduleId: ""
+            visible: false; z: 100
+            width: 170; height: 44; radius: 16; color: Theme.primaryContainer
+            Drag.keys: ["bar-module"]; Drag.source: proxy; Drag.hotSpot.x: 15; Drag.hotSpot.y: 20
+            LabelText { anchors.centerIn: parent; text: BarRegistry.info(proxy.moduleId).title; font.weight: Font.Bold }
+        }
     }
     onIslandsChanged: styleTarget.currentIndex = islands ? 1 : 0
-    ColorPicker {
-        id: borderPicker; parent: Overlay.overlay; anchors.centerIn: parent
-        onChosen: color => root.patchStyle(root.pickerField, color.toString())
-    }
     function patchStyle(field, value) {
         if (styleZone) ShellState.run("setting", {key: "barIslandStyles", token: styleZone, value: Object.assign({}, selectedStyle, {[field]: value})}); // REL: config/control-grid.json, qml/bar/BarRegistry.qml::defaults
         else if (field === "corners" || field === "borderWidth") ShellState.run("setting", {key: field === "corners" ? "barCorners" : "barBorderWidth", value: value});
@@ -389,16 +400,5 @@ ColumnLayout {
             }
         }
         LiquidButton { text: "Restore default gestures"; enabled: root.ready; onClicked: ShellState.run("setting", {key: "barGestures", value: {}}) }
-    }
-    Rectangle {
-        id: proxy
-        parent: root.parent
-        property string moduleId: ""
-        visible: false; z: 100
-        width: 170; height: 44; radius: 16; color: Theme.primaryContainer
-        Drag.keys: ["bar-module"]; Drag.source: proxy; Drag.hotSpot.x: 15; Drag.hotSpot.y: 20
-        LabelText { anchors.centerIn: parent; text: BarRegistry.info(proxy.moduleId).title; font.weight: Font.Bold }
-        // Keep the drag proxy outside layout management.
-        Layout.preferredHeight: 0
     }
 }

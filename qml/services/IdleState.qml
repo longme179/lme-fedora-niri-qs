@@ -26,9 +26,8 @@ QtObject {
     id: root
 
     readonly property string helper: Quickshell.shellPath("scripts/idle_control.py")
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
-        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool inert: SessionEnv.demo
 
     property var section: ({enabled: false, running: false, paused: false, source: "ac",
                             profile: {}, available: true, error: ""})
@@ -36,6 +35,7 @@ QtObject {
     property string error: ""
     property string tail: ""           // the last 400 characters of the child's stderr
     property bool paused: false
+    property bool processActive: false
     property bool stopping: false
     property bool restartPending: false
     property bool probeSettled: false
@@ -52,7 +52,7 @@ QtObject {
         stdinEnabled: false
         stderr: SplitParser { onRead: line => root.childStderr(line) }
         onExited: code => root.childExited()
-        onRunningChanged: if (!running && !root.stopping && swayidle.command.length)
+        onRunningChanged: if (!running && !root.stopping && root.processActive)
             root.childExited()
     }
 
@@ -64,17 +64,7 @@ QtObject {
             if (settingsApp) {
                 if (action === "idleInhibit")
                     return done(false, "Idle inhibit is unavailable in Settings");
-                const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
-                const entry = Quickshell.env("LME_SHELL_ENTRY");
-                const argv = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell", "idleStatus"]);
-                runner.dispatch(bin, argv, 3000, 1048576, (ok, text, err) => {
-                    let parsed = null;
-                    if (ok && text) {
-                        try {
-                            parsed = JSON.parse(String(text).trim());
-                            if (typeof parsed === "string") parsed = JSON.parse(parsed);
-                        } catch (_) { parsed = null; }
-                    }
+                runner.callShellIpc("idleStatus", [], (_ok, parsed, _text, err) => {
                     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
                         root.section = parsed;
                         return done(true, "Idle profile refreshed");
@@ -128,7 +118,7 @@ QtObject {
                 restartPending = false;
                 close();
                 error = "Install " + probeMissing.join(", ") + " to enable this idle profile.";
-            } else if (swayidle.running || swayidle.command.length || restartPending) {
+            } else if (swayidle.running || processActive || restartPending) {
                 // Serialize the restart behind the old child's exit: a childExited from the
                 // previous command must never clear the command we just installed.
                 restartPending = true;
@@ -143,6 +133,7 @@ QtObject {
     function startChild(profile, lockBeforeSleep) {
         swayidle.command = ["python3", helper, "--parent", String(Quickshell.processId), "client"]
             .concat(idleCommand(profile, lockBeforeSleep));
+        processActive = true;
         stopping = false;
         restartPending = false;
         error = "";
@@ -236,8 +227,8 @@ QtObject {
 
     function childExited() {
         const restart = restartPending;
-        if (swayidle.command.length) {
-            swayidle.command = [];
+        if (processActive) {
+            processActive = false;
             if (!restart && !stopping)
                 error = "swayidle stopped: " + tail.trim();
         }
@@ -250,13 +241,12 @@ QtObject {
     // IdleControl.close — stopping the child restores the displays (best-effort, like the
     // backend's swallowed RuntimeError/OSError).
     function close() {
+        processActive = false;
         if (swayidle.running) {
             stopping = true;
-            swayidle.command = [];
             swayidle.running = false;
             runner.dispatch("niri", ["niri", "msg", "action", "power-on-monitors"], 3000, 16777216, () => {});
         }
-        swayidle.command = [];
         tail = "";
     }
 
@@ -265,9 +255,7 @@ QtObject {
     function publish(profile) {
         const source = lastAcOnline ? "ac" : "battery";
         const prof = profile || {};
-        // running tracks the spawned command — close() clears it synchronously like the
-        // backend's child = None (the QProcess property only flips on the actual exit).
-        const next = {enabled: lastPreferences.idleEnabled === true, running: swayidle.command.length > 0,
+        const next = {enabled: lastPreferences.idleEnabled === true, running: processActive,
                    paused: paused, source: source, profile: prof,
                    available: probeSettled ? probeMissing.length === 0 : true,
                    error: error};

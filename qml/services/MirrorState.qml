@@ -16,19 +16,19 @@
 // the stopping flag marks an owned teardown.
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "DisplayModel.js" as DisplayModel
 
 QtObject {
     id: root
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool settingsApp: SessionEnv.settingsApp
 
     property var section: ({active: false, source: "", target: "", error: "", available: true})
     property string source: ""
     property string target: ""
     property string error: ""
     property bool available: true
+    property bool processActive: false
     property bool stopping: false
     property bool starting: false
     property var tail: ""           // the last 2000 characters of the child's stderr
@@ -42,7 +42,7 @@ QtObject {
         stdinEnabled: false
         stderr: SplitParser { onRead: line => root.childStderr(line) }
         onExited: code => root.childExited(code)
-        onRunningChanged: if (!running && !root.stopping && mirror.command.length)
+        onRunningChanged: if (!running && !root.stopping && root.processActive)
             root.childFailedToStart()
     }
 
@@ -62,18 +62,8 @@ QtObject {
     }
 
     function forwardSettingsIpc(action, request, done) {
-        const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
-        const entry = Quickshell.env("LME_SHELL_ENTRY");
-        const base = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell"]);
         const fetchStatus = (message, failOnError) => {
-            runner.dispatch(bin, base.concat(["mirrorStatus"]), 3000, 1048576, (ok, text, err) => {
-                let parsed = null;
-                if (ok && text) {
-                    try {
-                        parsed = JSON.parse(String(text).trim());
-                        if (typeof parsed === "string") parsed = JSON.parse(parsed);
-                    } catch (_) { parsed = null; }
-                }
+            runner.callShellIpc("mirrorStatus", [], (_ok, parsed, _text, err) => {
                 if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
                     root.section = parsed;
                     return done(true, message);
@@ -89,7 +79,7 @@ QtObject {
         };
         if (action === "mirrorRefresh") return fetchStatus("Mirror refreshed", false);
         if (action === "mirrorStop") {
-            runner.dispatch(bin, base.concat(["mirrorStop"]), 3000, 65536, (ok, _text, err) => {
+            runner.callShellIpc("mirrorStop", [], (ok, _parsed, _text, err) => {
                 if (!ok) return done(false, err || "Failed to stop mirror in running shell");
                 fetchStatus("Mirror stopped", true);
             });
@@ -99,14 +89,14 @@ QtObject {
         const target = request && request.target;
         if (typeof source !== "string" || typeof target !== "string" || !source || !target || source === target)
             return done(false, "Choose two different, active niri displays.");
-        runner.dispatch(bin, base.concat(["mirrorStart", source, target]), 3000, 65536, (ok, _text, err) => {
+        runner.callShellIpc("mirrorStart", [source, target], (ok, _parsed, _text, err) => {
             if (!ok) return done(false, err || "Failed to start mirror in running shell");
             fetchStatus("Mirror started on " + target, true);
         });
     }
 
     function start(request, done) {
-        if (mirror.command.length || starting) return done(false, "Stop the current mirror before starting another.");
+        if (processActive || starting) return done(false, "Stop the current mirror before starting another.");
         if (!preferences || preferences.mirroringEnabled === false)
             return done(false, "Display mirroring is disabled");
         starting = true;  // a start in flight counts as busy, like the backend's serialized request loop
@@ -130,6 +120,7 @@ QtObject {
             root.source = source; root.target = target; root.tail = ""; root.error = "";
             mirror.command = ["wl-mirror", "--fullscreen-output", target, "--scaling", "fit",
                               "--title", "LME Display Mirror", source];
+            processActive = true;
             stopping = false;
             mirror.running = true;
             publish(true);  // active from the spawn, like the backend's Popen
@@ -149,8 +140,8 @@ QtObject {
     }
     function stopMirror(done) {
         grace.stop();
+        processActive = false;
         if (mirror.running) { stopping = true; mirror.running = false; }
-        mirror.command = [];  // the backend's child = None — synchronous, so a restart is never "busy"
         root.source = ""; root.target = ""; root.error = "";  // display_mirror.py::stop clears the info
         publish(false);
         if (done) done(true, "Mirror stopped");
@@ -197,7 +188,7 @@ QtObject {
 
     function childExited(code) {
         grace.stop();
-        mirror.command = [];
+        processActive = false;
         root.stopping = false;
         const died = root.source !== "" || root.target !== "";
         root.source = ""; root.target = "";
@@ -206,7 +197,7 @@ QtObject {
     }
     function childFailedToStart() {
         grace.stop();
-        mirror.command = [];
+        processActive = false;
         available = false;
         error = "Install wl-mirror to mirror onto a connected display.";
         publish(false);

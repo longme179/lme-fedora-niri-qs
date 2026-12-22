@@ -16,10 +16,12 @@ ColumnLayout {
     signal fontSettingsRequested()
     signal navigateRequested(string pageId)
     property string colorToken: "notificationFill"
-    ColorPicker {
-        id: picker
-        parent: Overlay.overlay; anchors.centerIn: parent
-        onChosen: color => ShellState.run("setting", {key: "themeOverrides", token: root.colorToken, value: color.toString()})
+    QtObject {
+        property ColorPicker picker: ColorPicker {
+            id: picker
+            parent: root.Overlay.overlay; anchors.centerIn: parent
+            onChosen: color => ShellState.run("setting", {key: "themeOverrides", token: root.colorToken, value: color.toString()})
+        }
     }
     SettingsCard {
         title: "Live preview"

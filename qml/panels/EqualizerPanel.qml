@@ -22,6 +22,8 @@ GlassPanel {
     property real introHeader: 1
     property real introSliders: 1
     property real introPresets: 1
+    property Translate headerShift: Translate { y: 12 * (1 - root.introHeader) }
+    property Translate presetsShift: Translate { y: 18 * (1 - root.introPresets) }
     property real introBalance: 1
     property real introFlags: 1
     property real introDynamics: 1
@@ -124,7 +126,7 @@ GlassPanel {
             Layout.fillWidth: true
             spacing: 10
             opacity: root.introHeader
-            transform: Translate { y: 12 * (1 - root.introHeader) }
+            transform: root.headerShift
 
             SegmentSwitch {
                 options: [qsTr("Equalizer"), qsTr("Audio")]
@@ -244,7 +246,7 @@ GlassPanel {
                             Layout.fillWidth: true
                             eqData: root.eqData
                             opacity: root.introPresets
-                            transform: Translate { y: 18 * (1 - root.introPresets) }
+                            transform: root.presetsShift
                             onPresetSelected: name => EqualizerState.applyPreset(name)
                         }
                     }

@@ -9,9 +9,9 @@ import "NiriModel.js" as NiriModel
 
 QtObject {
     id: root
-    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool nativeSession: !demo && !settingsApp
+    readonly property bool demo: SessionEnv.demo
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool nativeSession: SessionEnv.liveSession
     property var snapshot: demo ? DemoSnapshot.initial() : ({})
     readonly property var apps: NativeState.apps(snapshot.apps) // Q2: native app list in real sessions (qml/services/LauncherState.qml)
     readonly property var launcherUsage: NativeState.usage(snapshot.launcherUsage, preferences.launcherRanking !== false) // Q2: native history store

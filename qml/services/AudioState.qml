@@ -10,7 +10,6 @@
 // Known native edge: an unbound default node cannot be served here.
 pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 QtObject {
@@ -66,7 +65,13 @@ QtObject {
         if (action === "brightness") {
             const value = percent(request.value, 1);
             if (typeof value !== "number") return done(false, value);
-            brightnessTool.dispatch(["brightnessctl", "--class=backlight", "set", value + "%"], value, done);
+            brightnessTool.dispatch("brightnessctl", ["brightnessctl", "--class=backlight", "set", value + "%"],
+                3000, 0, (ok, _text, error, coalesced) => {
+                    if (coalesced) return done(true, "");
+                    if (!ok) return done(false, error);
+                    root.brightnessWritten(value);
+                    done(true, "Brightness " + value + "%");
+                });
             return;
         }
         const microphone = action.indexOf("mic") === 0;
@@ -91,56 +96,5 @@ QtObject {
     // wpctl's --limit 1.0: writes clamp at 100%.
     function clampVolume(volume) { return Math.min(1, Math.max(0, volume)); }
 
-    // brightnessctl one-shot with the backend's argv and timeout. Requests queue (a rapid
-    // second change waits for the first) so every pending slot settles; a missing binary
-    // (FailedToStart never emits exited) surfaces the runner's unavailable-tool message.
-    property Process brightnessTool: Process {
-        id: tool
-        property var current: null           // [argv, value, done]
-        property var queue: []
-        property bool settled: false
-        property bool timedOut: false
-        property Timer watchdog: Timer {
-            interval: 3000
-            onTriggered: { tool.timedOut = true; tool.running = false; }
-        }
-        stdinEnabled: false
-        stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: code => {
-            tool.settled = true; tool.watchdog.stop();
-            if (timedOut) finish(false, "brightnessctl timed out");
-            else if (code === 0) { root.brightnessWritten(current[1]); finish(true, "Brightness " + current[1] + "%"); }
-            else {
-                const detail = String(stderr.text || stdout.text || "").trim().slice(0, 350);
-                finish(false, "brightnessctl failed (" + code + ")" + (detail ? ": " + detail : ""));
-            }
-        }
-        onRunningChanged: if (!running && !settled && current) {  // FailedToStart
-            tool.settled = true; tool.watchdog.stop();
-            finish(false, "Required command is unavailable: brightnessctl");
-        }
-        function dispatch(argv, value, done) {
-            if (current) {
-                // Coalesce rapid brightness drags/scrolls to latest-wins so backlog forks never pile up.
-                while (queue.length) {
-                    const dropped = queue.shift();
-                    dropped[2](true, "");
-                }
-                queue.push([argv, value, done]);
-                return;
-            }
-            start(argv, value, done);
-        }
-        function start(argv, value, done) {
-            current = [argv, value, done]; settled = false; timedOut = false;
-            command = argv; running = true; watchdog.restart();
-        }
-        function finish(ok, message) {
-            const request = current; current = null; timedOut = false;
-            watchdog.stop();  // a queued next restarts it in start()
-            if (request) request[2](ok, message);
-            if (queue.length) { const next = queue.shift(); start(next[0], next[1], next[2]); }
-        }
-    }
+    property CommandRunner brightnessTool: CommandRunner { coalesce: true }
 }

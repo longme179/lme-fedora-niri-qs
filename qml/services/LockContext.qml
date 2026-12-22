@@ -30,7 +30,7 @@ QtObject {
     property bool unlockInProgress: false
     property bool showFailure: false
     property bool fingerprintsConfigured: false
-    property int targetAction: 0 // ActionEnum.Unlock — int avoids the self-referential enum binding
+    property int targetAction: LockContext.ActionEnum.Unlock
     property bool alsoInhibitIdle: false
     property bool locked: false // kept in sync by LockState; drives the finger retry
 
@@ -39,7 +39,7 @@ QtObject {
     property string pamConfigDirectory: ""
 
     function resetTargetAction(): void {
-        root.targetAction = 0; // ActionEnum.Unlock — qualified self-references are a checker self-edge
+        root.targetAction = LockContext.ActionEnum.Unlock;
     }
 
     function clearText(): void {
@@ -58,14 +58,6 @@ QtObject {
         stopFingerPam();
         if (root.locked)
             Qt.callLater(root.tryFingerUnlock);
-    }
-
-    // The engine cases assign pamConfigDirectory after construction (child objects
-    // complete before this root), so the password conversation re-applies it.
-    onPamConfigDirectoryChanged: applyPamDirectory()
-    function applyPamDirectory(): void {
-        pam.configDirectory = root.pamConfigDirectory.length > 0
-            ? root.pamConfigDirectory : "/etc/pam.d";
     }
 
     // Clear the entry after 10s of inactivity so a half-typed password never lingers.
@@ -137,8 +129,7 @@ QtObject {
 
     // Fingerprint enrollment probe: fprintd-list's enrolled-print rows are stable
     // machine-readable identifiers, independent of localized headings (iNiR lesson).
-    readonly property bool probeFingerprint: Quickshell.env("LME_SHELL_DEMO") !== "1"
-        && Quickshell.env("LME_SHELL_SETTINGS") !== "1"
+    readonly property bool probeFingerprint: SessionEnv.liveSession
         && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     property Process fingerprintCheckProc: Process {
         running: root.probeFingerprint
@@ -162,7 +153,7 @@ QtObject {
         id: pam
 
         config: root.pamConfig
-        Component.onCompleted: root.applyPamDirectory()
+        configDirectory: root.pamConfigDirectory.length > 0 ? root.pamConfigDirectory : "/etc/pam.d"
 
         // pam_unix asks for the password through the conversation.
         onPamMessage: if (pam.responseRequired) pam.respond(root.currentText)

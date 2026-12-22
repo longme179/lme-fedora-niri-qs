@@ -19,14 +19,13 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "NiriModel.js" as NiriModel
 
 QtObject {
     id: root
 
-    readonly property string socketPath: Quickshell.env("NIRI_SOCKET") || ""
+    readonly property string socketPath: SessionEnv.niriSocket
     property var queue: []              // [{line, done}]
     property var current: null          // the in-flight request
     property var client: null           // the in-flight Socket

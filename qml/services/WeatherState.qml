@@ -9,13 +9,12 @@
 // Python reader truncated at the socket; open-meteo replies are ~10-50 KB).
 pragma Singleton
 import QtQuick
-import Quickshell
 import "WeatherModel.js" as Weather
 
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool inert: SessionEnv.demo
 
     property var data: ({})
     property string error: ""

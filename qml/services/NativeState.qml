@@ -5,17 +5,14 @@
 // native sections engage only in the real session.
 pragma Singleton
 import QtQuick
-import Quickshell
 import "PeripheralIdentity.js" as Peripheral
 import "NativeCache.js" as NativeCache
 
 QtObject {
     id: root
 
-    // Env-derived context, mirroring ShellState's flags (env is the per-process source of truth;
-    // reading it here avoids a ShellState -> NativeState -> ShellState singleton creation cycle).
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool demo: SessionEnv.demo
 
     // The backend-independent section set; null in every fixture mode so the native services
     // are never even referenced there (no service connections in demo/Settings).

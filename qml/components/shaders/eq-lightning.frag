@@ -12,7 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float time;
     float progress;
     float fade;
-    float scale;
+    float effectScale;
     vec4 accentColor;
     vec4 bands0;
     vec4 bands1;
@@ -59,7 +59,7 @@ void main() {
     float topMargin = bands2.z > 0.0 ? bands2.z : 10.0;
     float botMargin = bands2.w > 0.0 ? bands2.w : 30.0;
     float availH = max(itemSize.y - topMargin - botMargin, 1.0);
-    float sc = scale > 0.0 ? scale : 1.0;
+    float sc = effectScale > 0.0 ? effectScale : 1.0;
     float invFade = 1.0 - fade;
     float colStep = max(itemSize.x * 0.1, 1.0);
 

@@ -19,8 +19,7 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool inert: !SessionEnv.liveSession
 
     property var section: ({query: "", entries: [], truncated: false})
     property bool opening: false

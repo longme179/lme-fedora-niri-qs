@@ -17,8 +17,7 @@ import "LyricsModel.js" as Lyrics
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+    readonly property bool inert: !SessionEnv.liveSession
     property int serial: 0
 
     readonly property var xhrLoader: (url, onDone, onFail) => {
@@ -113,54 +112,15 @@ QtObject {
         }, message => fail(message));
     }
 
-    property bool storing: false
-    property bool storeSettled: false
-    property Timer storeWatchdog: Timer {
-        interval: 5000
-        repeat: false
-        onTriggered: {
-            if (root.storeSettled) return;
-            root.storeSettled = true;
-            if (root.storeWorker.running) root.storeWorker.running = false;
-            root.storing = false;
-        }
-    }
+    property CommandRunner storeRunner: CommandRunner {}
     function store(directory, filename, raw, status) {
-        // One in-flight store; a second write while one runs is dropped (best-effort, like
-        // the Python path's except OSError: pass).
-        if (inert || !directory || storing) return;
-        storing = true;
-        storeSettled = false;
-        storeWorker.payload = JSON.stringify({directory: directory, filename: filename, raw: raw, status: status});
-        storeWorker.stdinEnabled = true;
-        storeWorker.running = true;
-    }
-
-    property Process storeWorker: Process {
-        id: worker
-        command: ["python3", "-u", Quickshell.shellPath("scripts/lyrics.py"), "--store"]
-        stdinEnabled: true
-        property string payload: ""
-        onStarted: {
-            write(payload + "\n");
-            stdinEnabled = false;
-            root.storeWatchdog.restart();
-        }
-        stdout: SplitParser { onRead: value => {} }
-        stderr: SplitParser { onRead: line => console.warn("[lyrics-store]", line) }
-        onExited: {
-            if (root.storeSettled) return;
-            root.storeSettled = true;
-            root.storeWatchdog.stop();
-            root.storing = false;
-        }
-        onRunningChanged: {
-            if (!running && !root.storeSettled && root.storing) {
-                root.storeSettled = true;
-                root.storeWatchdog.stop();
-                root.storing = false;
-            }
-        }
+        if (inert || !directory || storeRunner.busy) return;
+        const payload = JSON.stringify({directory: directory, filename: filename, raw: raw, status: status}) + "\n";
+        storeRunner.dispatchStdin("lyrics",
+            ["python3", "-u", Quickshell.shellPath("scripts/lyrics.py"), "--store"],
+            payload, 5000, 0, (ok, _text, error) => {
+                if (!ok && error) console.warn("[lyrics-store]", error);
+            });
     }
 
     function cacheDirectory() {

@@ -48,7 +48,7 @@ QtObject {
         return [.08 + (count % 4) * .18, .12 + (count % 3) * .15];
     }
     function toggleEdit() {
-        if (ShellState.settingsApp && !ShellState.demo) ShellState.run("desktopEdit");
+        if (SessionEnv.settingsApp && !SessionEnv.demo) ShellState.run("desktopEdit");
         else if (enabled) editing = !editing;
         else ShellState.openSettingsPage("desktop");
     }

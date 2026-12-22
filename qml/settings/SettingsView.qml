@@ -24,17 +24,11 @@ Item {
     property real now: Date.now()
     onDisplayPreviewChanged: now = Date.now()
     Timer { interval: 1000; repeat: true; running: ["applying", "pending", "reverting"].includes(root.displayPreview.status); onTriggered: { root.now = Date.now(); if (ShellState.backendReady) ShellState.run("displayRefresh"); } }
-    // One filter pass per keystroke, shared by the list, the indicator and the empty label.
-    // The navigation Repeater keeps a constant model and hides the non-matches (layouts skip
-    // invisible items): replacing the model tore every delegate down and up again, which cost
-    // up to ~200 ms on a single keystroke.
-    // FeatureCatalog.ready is read DIRECTLY so the binding re-runs when the catalog settles:
-    // SettingsRegistry.pages is a plain function call whose result a binding latches at
-    // creation, and the model and this list could latch on different sides of the settle
-    // (deployed regression: catalog entries in results, legacy entries in the model, every
-    // comparison by reference failed and the sidebar went blank). Before the catalog settles
-    // both fall back to the SAME legacy list, and delegates match by key, never by reference.
-    readonly property var results: FeatureCatalog.ready ? SettingsRegistry.search(search.text) : SettingsRegistry.legacyPages
+    // Read FeatureCatalog.ready directly so model, indicator, and search filter swap atomically on settle.
+    readonly property var availablePages: FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages
+    readonly property var results: availablePages.length && search.text.trim().length > 0
+        ? SettingsRegistry.search(search.text)
+        : availablePages
     function navigate(key) {
         if (key === page) return;
         history = history.concat(page); page = SettingsRegistry.page(key).key;
@@ -83,8 +77,7 @@ Item {
                         // place in the filtered results, which is what the Repeater shows.
                         targetItem: {
                             navRepeater.population;
-                            const pages = FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages;
-                            const idx = pages.findIndex(p => p.key === root.page);
+                            const idx = root.availablePages.findIndex(p => p.key === root.page);
                             const target = idx >= 0 ? navRepeater.itemAt(idx) : null;
                             return target && target.visible ? target : null;
                         }
@@ -93,10 +86,7 @@ Item {
                         id: navigationColumn; z: 1; x: 4; y: 4
                         width: navigationScroll.width - 16; spacing: 6
                         Repeater {
-                            // Gated like `results` (see there): both sides of the catalog
-                            // settle must swap in the same re-evaluation, or the delegates
-                            // and the filter compare different objects for the same page.
-                            id: navRepeater; model: FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages
+                            id: navRepeater; model: root.availablePages
                             // Notifiable revision: itemAt() bindings latch null when count
                             // settles before async delegates are instantiated.
                             property int population: 0

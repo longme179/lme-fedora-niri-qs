@@ -14,7 +14,6 @@
 // are on; the shared rotation is covered inside the backend wallpaper apply itself (P1-1).
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "WallpaperModel.js" as Wallpaper
 
@@ -23,8 +22,8 @@ QtObject {
 
     property var writeSetting  // (key, value, token) => void — injected by ShellState.accept
     property var runAction     // (action, payload) => void — injected by ShellState.accept
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool inert: SessionEnv.demo
 
     property var machine: ({connected: null, applied: {}, signature: null, cursor: null,
                            deadline: null, remaining: null, wasPaused: false, retryAt: 0})

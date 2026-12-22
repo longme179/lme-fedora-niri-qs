@@ -7,7 +7,6 @@
 // use the UPower native path where the backend used the sysfs node name.
 pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.UPower
 import "PeripheralIdentity.js" as Peripheral
 
@@ -107,61 +106,27 @@ QtObject {
         if (problem) return done(false, problem);
         if (context && context.status)
             context.status("Changing charge mode; administrator authentication may be required");
-        chargeTool.dispatch(["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-charge", String(request.value)], request.value, done);
+        const limit = request.value;
+        chargeBusy = true;
+        chargeTool.dispatch("pkexec",
+            ["pkexec", "--disable-internal-agent", "/usr/bin/python3", "-I", "/usr/local/libexec/lme-shell-charge", String(limit)],
+            90000, 0, (ok, text, error) => {
+                root.chargeBusy = false;
+                if (!ok) return done(false, error);
+                const outcome = evaluateCharge(limit, text);
+                done(outcome[0], outcome[1]);
+            });
     }
 
-    // The helper prints its post-write state as JSON; the port verifies it exactly like
-    // set_charge does (mode + threshold for threshold-kind interfaces). Failure shapes
-    // mirror scripts/command_runner.py's CommandError strings.
-    property Process chargeTool: Process {
-        id: tool
-        property var current: null           // [limit, done]
-        property bool settled: false
-        property bool timedOut: false
-        property Timer watchdog: Timer {
-            interval: 90000
-            onTriggered: { tool.timedOut = true; tool.running = false; }
-        }
-        stdinEnabled: false
-        stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: code => {
-            tool.settled = true; tool.watchdog.stop();
-            if (timedOut) finish(false, "pkexec timed out");
-            else if (code !== 0) {
-                const detail = String(stderr.text || stdout.text || "").trim().slice(0, 350);
-                finish(false, "pkexec failed (" + code + ")" + (detail ? ": " + detail : ""));
-            } else {
-                const outcome = evaluate();
-                finish(outcome[0], outcome[1]);
-            }
-        }
-        onRunningChanged: if (!running && !settled && current) {  // FailedToStart
-            tool.settled = true; tool.watchdog.stop();
-            finish(false, "Required command is unavailable: pkexec");
-        }
-        function evaluate() {
-            const limit = current[0];
-            let state = null;
-            try { state = JSON.parse(String(stdout.text)); } catch (error) { state = null; }
-            const desired = limit === 85 ? "conservation" : "max";
-            if (!state || state.available !== true || state.mode !== desired
-                    || (state.supports85 === true && state.limitPercent !== limit))
-                return [false, "The kernel did not confirm the requested charge mode."];
-            return [true, "Charge mode updated" + (state.supports85 === true ? " · " + limit + "%" : " · firmware limit")];
-        }
-        function dispatch(argv, limit, done) {
-            if (current) return done(false, "A charge-mode change is already running.");
-            current = [limit, done]; settled = false; timedOut = false;
-            root.chargeBusy = true;
-            command = argv; running = true; watchdog.restart();
-        }
-        function finish(ok, message) {
-            const done = current ? current[1] : null;
-            current = null; timedOut = false;
-            watchdog.stop();
-            root.chargeBusy = false;
-            if (done) done(ok, message);
-        }
+    function evaluateCharge(limit, text) {
+        let state = null;
+        try { state = JSON.parse(String(text)); } catch (error) { state = null; }
+        const desired = limit === 85 ? "conservation" : "max";
+        if (!state || state.available !== true || state.mode !== desired
+                || (state.supports85 === true && state.limitPercent !== limit))
+            return [false, "The kernel did not confirm the requested charge mode."];
+        return [true, "Charge mode updated" + (state.supports85 === true ? " · " + limit + "%" : " · firmware limit")];
     }
+
+    property CommandRunner chargeTool: CommandRunner {}
 }

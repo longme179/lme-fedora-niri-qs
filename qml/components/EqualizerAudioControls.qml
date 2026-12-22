@@ -15,6 +15,10 @@ ColumnLayout {
     property real introFlags: 1
     property real introDynamics: 1
     spacing: 8
+    QtObject {
+        id: transforms
+        property Translate flagsShift: Translate { y: 14 * (1 - root.introFlags) }
+    }
 
     EqualizerBalance {
         Layout.fillWidth: true
@@ -29,7 +33,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         opacity: root.introFlags
-        transform: Translate { y: 14 * (1 - root.introFlags) }
+        transform: transforms.flagsShift
 
         Repeater {
             model: [{key: "mono", label: qsTr("Mono audio")}, {key: "swap", label: qsTr("Swap L/R")}]

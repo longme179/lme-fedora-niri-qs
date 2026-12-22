@@ -14,11 +14,9 @@ import "NativeCache.js" as NativeCache
 QtObject {
     id: root
 
-    // Env-derived context, mirroring NativeState's flags (reading env here avoids a
-    // ShellState -> LauncherState -> ShellState singleton creation cycle).
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-    readonly property bool nativeMode: !settingsApp && !demo  // 'native' is a reserved QML keyword
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool demo: SessionEnv.demo
+    readonly property bool nativeMode: SessionEnv.liveSession
 
     // scripts/launcher_history.py constants (launch-score decay adapted from Serpantinum; THIRD_PARTY.md).
     readonly property real halfLifeDays: 7

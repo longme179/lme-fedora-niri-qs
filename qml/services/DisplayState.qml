@@ -19,9 +19,9 @@ import "DisplayModel.js" as DisplayModel
 QtObject {
     id: root
 
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-    readonly property bool live: !demo
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool demo: SessionEnv.demo
+    readonly property bool live: !SessionEnv.demo
 
     // display_control.py's directory: runtime, else state, else the home fallback.
     readonly property string journalDirectory: {
@@ -67,7 +67,7 @@ QtObject {
     function previewFrom(text) {
         let state = null;
         try { state = JSON.parse(text); } catch (error) { state = null; }
-        if (!state || typeof state !== "object" || state.socket !== (Quickshell.env("NIRI_SOCKET") || "")) return {};
+        if (!state || typeof state !== "object" || state.socket !== SessionEnv.niriSocket) return {};
         const preview = {};
         for (const key of ["token", "status", "deadline", "error"])
             if (key in state) preview[key] = state[key];

@@ -10,7 +10,7 @@ import fcntl
 import json
 import math
 import os
-import tempfile
+import sys
 import time
 
 LOCK_TIMEOUT = 2.0
@@ -46,6 +46,7 @@ def fsync_directory(path):
 
 
 def write_json(path, value):
+    import tempfile
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = None
     try:
@@ -82,3 +83,45 @@ def finite_number(value):
     if type(value) is int and abs(value) > 2 ** 53: return False
     try: return math.isfinite(value)
     except (OverflowError, TypeError): return False
+
+
+def _parse_op_args(argv, description):
+    if any(tok in ("-h", "--help") for tok in argv):
+        import argparse
+        parser = argparse.ArgumentParser(description=description)
+        parser.add_argument("--op", required=True)
+        parser.add_argument("--payload", default="{}")
+        parsed = parser.parse_args(argv)
+        return parsed.op, parsed.payload
+    op = None
+    payload = "{}"
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--op" and i + 1 < len(argv):
+            op = argv[i + 1]; i += 2
+        elif tok.startswith("--op="):
+            op = tok.split("=", 1)[1]; i += 1
+        elif tok == "--payload" and i + 1 < len(argv):
+            payload = argv[i + 1]; i += 2
+        elif tok.startswith("--payload="):
+            payload = tok.split("=", 1)[1]; i += 1
+        else:
+            raise ValueError(f"Unknown argument: {tok}")
+    if not op:
+        raise ValueError("Missing required --op argument")
+    return op, payload
+
+
+def run_op_cli(dispatch, description, argv=None):
+    try:
+        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv), description)
+        payload = json.loads(raw_payload)
+        if not isinstance(payload, dict):
+            raise ValueError("Payload must be a JSON object")
+        result = dispatch(op, payload)
+        print(json.dumps(result, ensure_ascii=False), flush=True)
+        return 0
+    except Exception as exc:
+        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
+        return 1

@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sys
 from types import SimpleNamespace
 
 
@@ -451,46 +450,9 @@ def open_image(runner, value: object) -> str:
     return "Opened image · copy saved at " + str(target)
 
 
-def _parse_op_args(argv: list[str]) -> tuple[str, str]:
-    if any(tok in ("-h", "--help") for tok in argv):
-        import argparse
-        parser = argparse.ArgumentParser(description="Media one-shot operations")
-        parser.add_argument("--op", required=True)
-        parser.add_argument("--payload", default="{}")
-        parsed = parser.parse_args(argv)
-        return parsed.op, parsed.payload
-    op = None
-    payload = "{}"
-    i = 0
-    while i < len(argv):
-        tok = argv[i]
-        if tok == "--op" and i + 1 < len(argv):
-            op = argv[i + 1]; i += 2
-        elif tok.startswith("--op="):
-            op = tok.split("=", 1)[1]; i += 1
-        elif tok == "--payload" and i + 1 < len(argv):
-            payload = argv[i + 1]; i += 2
-        elif tok.startswith("--payload="):
-            payload = tok.split("=", 1)[1]; i += 1
-        else:
-            raise ValueError(f"Unknown argument: {tok}")
-    if not op:
-        raise ValueError("Missing required --op argument")
-    return op, payload
-
-
 def main(argv: list[str] | None = None) -> int:
-    try:
-        op, raw_payload = _parse_op_args(sys.argv[1:] if argv is None else list(argv))
-        payload = json.loads(raw_payload)
-        if not isinstance(payload, dict):
-            raise ValueError("Payload must be a JSON object")
-        result = dispatch(op, payload)
-        print(json.dumps(result, ensure_ascii=False), flush=True)
-        return 0
-    except Exception as exc:
-        print(json.dumps({"ok": False, "message": str(exc)[:200]}, ensure_ascii=False), flush=True)
-        return 1
+    from storage import run_op_cli
+    return run_op_cli(dispatch, "Media one-shot operations", argv)
 
 
 if __name__ == "__main__":

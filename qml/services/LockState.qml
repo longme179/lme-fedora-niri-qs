@@ -22,14 +22,10 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool enabled:
-        !settingsApp
-        && Quickshell.env("LME_SHELL_DEMO") !== "1"
-        && Quickshell.env("LME_SHELL_PREVIEW") !== "1"
-        && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool enabled: SessionEnv.liveSession && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     // ext-session-lock exists only under a compositor; fixtures blank WAYLAND_DISPLAY.
-    readonly property bool wayland: (Quickshell.env("WAYLAND_DISPLAY") || "").length > 0
+    readonly property bool wayland: SessionEnv.wayland
 
     property bool screenLocked: false
     readonly property bool locked: screenLocked
@@ -138,22 +134,7 @@ QtObject {
         onTriggered: root.finishUnlock()
     }
 
-    property Process keyringProc: Process {
-        onExited: (exitCode, exitStatus) => {
-            root.keyringWatchdog.stop();
-            if (exitCode !== 0)
-                console.warn("[LockState] keyring unlock exited with", exitCode);
-        }
-    }
-    property Timer keyringWatchdog: Timer {
-        interval: 8000
-        onTriggered: {
-            if (root.keyringProc.running) {
-                console.warn("[LockState] keyring unlock timed out after 8s; stopping");
-                root.keyringProc.running = false;
-            }
-        }
-    }
+    property CommandRunner keyringTool: CommandRunner {}
     // The keyring opt-out (D3, Phase 3 PR2): LockMechanism — the feature side,
     // which may talk to ShellState — binds the preference in; a shared service
     // must not read ShellState directly (acyclic layering).
@@ -167,12 +148,12 @@ QtObject {
         const secret = lockContext.currentText;
         if (!secret)
             return;
-        keyringWatchdog.restart();
-        keyringProc.stdinEnabled = true;
-        keyringProc.command = ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")];
-        keyringProc.running = true;
-        keyringProc.write(secret + "\n");
-        keyringProc.stdinEnabled = false;
+        keyringTool.dispatchStdin("keyring_unlock",
+            ["bash", Quickshell.shellPath("scripts/keyring_unlock.sh")],
+            secret + "\n", 8000, 0, (ok, _text, error) => {
+                if (!ok)
+                    console.warn("[LockState] keyring unlock failed:", error);
+            });
     }
 
     // ---- the 150ms activate debounce ------------------------------------------
@@ -219,7 +200,7 @@ QtObject {
     }
     property Process sleepMonitor: Process {
         running: root.screenLocked && root.enabled && root.wayland && root.sleepMonitorAvailable
-                 && Quickshell.env("LME_SHELL_SETTINGS") !== "1"
+                 && !root.settingsApp
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1",
                   "--object-path", "/org/freedesktop/login1"]
         stdinEnabled: false
@@ -236,7 +217,7 @@ QtObject {
     }
 
     // ---- recovery across shell restarts --------------------------------------
-    readonly property string sessionSocket: Quickshell.env("NIRI_SOCKET")
+    readonly property string sessionSocket: SessionEnv.niriSocket
     readonly property string recoveryPath: {
         const runtime = Quickshell.env("XDG_RUNTIME_DIR");
         return runtime.length > 0 ? runtime + "/lme-shell/session-lock-v2.state" : "";

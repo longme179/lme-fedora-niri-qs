@@ -13,8 +13,7 @@ import "WallpaperModel.js" as WallpaperModel
 QtObject {
     id: root
 
-    readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
-        || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool inert: SessionEnv.demo
 
     property var wallpaperLibrary: ({entries: []})
     property var palettePreview: ({colors: {}, path: ""})
@@ -33,19 +32,6 @@ QtObject {
     ]
 
     property CommandRunner toolRunner: CommandRunner {}
-
-    function runTool(argv, seconds, done) {
-        const name = (argv && argv.length) ? String(argv[0]) : "media_ops";
-        toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
-            if (done) done(ok, text);
-        });
-    }
-
-    function parseReply(text) {
-        const lines = String(text || "").split("\n").filter(line => line.length > 0);
-        if (!lines.length) return null;
-        try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
-    }
 
     function applyParsed(parsed) {
         if (!parsed || typeof parsed !== "object") return;
@@ -66,8 +52,7 @@ QtObject {
 
     function refreshSinks() {
         if (inert) return;
-        runTool(["python3", "-u", scriptPath, "--op", "paletteSinkStatus", "--payload", "{}"], 10, (ok, text) => {
-            const parsed = parseReply(text);
+        toolRunner.dispatchJson("media_ops", ["python3", "-u", scriptPath, "--op", "paletteSinkStatus", "--payload", "{}"], 10000, 0, (ok, parsed) => {
             if (ok && parsed && parsed.ok === true) applyParsed(parsed);
         });
     }
@@ -81,9 +66,8 @@ QtObject {
         if (action === "paletteApply" && payload.preview === undefined) {
             payload.preview = root.palettePreview;
         }
-        const timeout = action === "gowallGenerate" ? 600 : (action.startsWith("gowall") || action === "wallpaperScan") ? 30 : 15;
-        runTool(["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], timeout, (ok, text) => {
-            const parsed = parseReply(text);
+        const timeoutMs = (action === "gowallGenerate" ? 600 : (action.startsWith("gowall") || action === "wallpaperScan") ? 30 : 15) * 1000;
+        toolRunner.dispatchJson("media_ops", ["python3", "-u", scriptPath, "--op", action, "--payload", JSON.stringify(payload)], timeoutMs, 0, (ok, parsed) => {
             applyParsed(parsed);
             if (!ok || !parsed || parsed.ok !== true) {
                 if (done) done(false, (parsed && parsed.message) ? parsed.message : "Media operation failed.");

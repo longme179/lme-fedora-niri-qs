@@ -263,59 +263,7 @@ Singleton {
         });
     }
 
-    // ---- the document store (json_store.py helper, serialized) ------------------------
-    property var storeQueue: []
-    property bool storeBusy: false
-    property bool storeSettled: false
-    property Timer storeWatchdog: Timer {
-        interval: 5000
-        repeat: false
-        onTriggered: {
-            if (root.storeSettled) return;
-            root.storeSettled = true;
-            if (root.storeTool.running) root.storeTool.running = false;
-            root.storeBusy = false;
-            const done = root.storeTool.reply;
-            root.storeTool.reply = null;
-            if (done) done(false);
-            root.pumpStore();
-        }
-    }
-    property Process storeTool: Process {
-        id: storer
-        stdinEnabled: true
-        property var document: null
-        property var reply: null
-        command: ["python3", "-u", Quickshell.shellPath("scripts/json_store.py"), "--path", root.documentPath]
-        stdout: SplitParser { onRead: line => { } }
-        stderr: SplitParser { onRead: line => console.warn("[eq-store]", line) }
-        onStarted: {
-            write(JSON.stringify(document) + "\n");
-            stdinEnabled = false;
-            root.storeWatchdog.restart();
-        }
-        onExited: (code, status) => {
-            if (root.storeSettled) return;
-            root.storeSettled = true;
-            root.storeWatchdog.stop();
-            root.storeBusy = false;
-            const done = storer.reply;
-            storer.reply = null;
-            if (done) done(code === 0);
-            root.pumpStore();
-        }
-        onRunningChanged: {
-            if (!running && !root.storeSettled && storer.reply) {
-                root.storeSettled = true;
-                root.storeWatchdog.stop();
-                root.storeBusy = false;
-                const done = storer.reply;
-                storer.reply = null;
-                done(false);
-                root.pumpStore();
-            }
-        }
-    }
+    property CommandRunner storeRunner: CommandRunner {}
     property var pendingPersistState: null
     property var pendingPersistCallbacks: []
     property Timer persistDebounce: Timer {
@@ -328,8 +276,12 @@ Singleton {
         const callbacks = pendingPersistCallbacks;
         pendingPersistState = null;
         pendingPersistCallbacks = [];
-        storeQueue.push([state, ok => { for (let i = 0; i < callbacks.length; i++) callbacks[i](ok); }]);
-        pumpStore();
+        storeRunner.dispatchStdin("json_store",
+            ["python3", "-u", Quickshell.shellPath("scripts/json_store.py"), "--path", root.documentPath],
+            JSON.stringify(state) + "\n", 5000, 0, (ok, _text, error) => {
+                if (!ok && error) console.warn("[eq-store]", error);
+                for (let i = 0; i < callbacks.length; i++) callbacks[i](ok);
+            });
     }
     function persist(state, done, immediate) {
         stateDocument = state;
@@ -344,16 +296,6 @@ Singleton {
         pendingPersistState = state;
         if (done) pendingPersistCallbacks.push(done);
         persistDebounce.restart();
-    }
-    function pumpStore() {
-        if (storeBusy || !storeQueue.length) return;
-        const next = storeQueue.shift();
-        storeBusy = true;
-        storeSettled = false;
-        storeTool.document = next[0];
-        storeTool.reply = next[1] || null;
-        storeTool.stdinEnabled = true;
-        storeTool.running = true;
     }
 
     function ensureDocument(done) {

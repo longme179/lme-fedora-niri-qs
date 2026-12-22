@@ -18,19 +18,16 @@
 // backend's `snapshot() or niri_state()` poll path. Fixture modes never start sockets.
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "NiriModel.js" as NiriModel
 
 QtObject {
     id: root
 
-    // Env-derived context mirroring NativeState's flags (the per-process source of truth;
-    // reading it here avoids a creation-order dependency on ShellState).
-    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-    readonly property string socketPath: Quickshell.env("NIRI_SOCKET") || ""
-    readonly property bool live: !demo && !settingsApp && socketPath !== ""
+    readonly property bool settingsApp: SessionEnv.settingsApp
+    readonly property bool demo: SessionEnv.demo
+    readonly property string socketPath: SessionEnv.niriSocket
+    readonly property bool live: SessionEnv.liveSession && socketPath !== ""
 
     property var cache: NiriModel.initial()
     property var section: ({available: false, workspaces: [], windows: []})

@@ -284,7 +284,7 @@ Item {
         property real time: animTime
         property real progress: EqualizerState.eqLightningProgress
         property real fade: EqualizerState.eqLightningFade
-        property real scale: 1.0
+        property real effectScale: 1.0
         property color accentColor: root.accentColor
 
         property vector4d bands0: Qt.vector4d(

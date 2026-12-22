@@ -10,13 +10,16 @@
 // cancellation resolves through the settled flag before the failure path composes; the
 // StdioCollector replaces its text per run (waitForEnd), so no manual clearing is needed.
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 Process {
     id: tool
 
-    property var queue: []            // [{name, argv, timeout, cap, done}]
+    property bool coalesce: false
+    property var queue: []            // [{name, argv, stdinText, timeout, cap, done}]
     property var current: null
+    readonly property bool busy: current !== null
     property bool settled: false
     property bool timedOut: false
     property var cancelled: null      // handler(request) set by the owning service before stopping
@@ -34,6 +37,14 @@ Process {
         onTriggered: if (tool.current && !tool.settled) tool.signal(9)
     }
 
+    onStarted: {
+        if (tool.current && tool.current.stdinText !== null) {
+            const payload = tool.current.stdinText;
+            tool.current.stdinText = null;
+            tool.write(payload);
+            tool.stdinEnabled = false;
+        }
+    }
     onExited: code => {
         tool.settled = true; tool.watchdog.stop(); tool.killer.stop();
         const request = tool.current;
@@ -57,15 +68,68 @@ Process {
         else settle(request, false, "", "Required command is unavailable: " + request.name);
     }
 
-    // done(ok, stdout, error); timeout in milliseconds, cap in characters (the backend's byte
-    // caps govern ASCII CLI output; document the approximation in the owning service).
+    function enqueue(request) {
+        if (current) {
+            if (coalesce && queue.length) {
+                const dropped = queue.splice(0, queue.length);
+                queue.push(request);
+                for (let i = 0; i < dropped.length; i++) {
+                    if (dropped[i]) {
+                        dropped[i].stdinText = null;
+                        if (dropped[i].done) dropped[i].done(true, "", "", true);
+                    }
+                }
+                return;
+            }
+            queue.push(request);
+            return;
+        }
+        start(request);
+    }
+
+    // done(ok, stdout, error[, coalesced]); timeout in milliseconds, cap in characters.
     function dispatch(name, argv, timeout, cap, done) {
-        if (current) { queue.push({name: name, argv: argv, timeout: timeout, cap: cap, done: done}); return; }
-        start({name: name, argv: argv, timeout: timeout, cap: cap, done: done});
+        enqueue({name: name, argv: argv, stdinText: null, timeout: timeout, cap: cap, done: done});
+    }
+
+    function dispatchStdin(name, argv, stdinText, timeoutMs, maxBytes, done) {
+        const text = stdinText === null || stdinText === undefined ? "" : String(stdinText);
+        enqueue({name: name, argv: argv, stdinText: text, timeout: timeoutMs, cap: maxBytes, done: done});
+    }
+
+    function parseLastJsonLine(text) {
+        const lines = String(text || "").split("\n").filter(line => line.trim().length > 0);
+        if (!lines.length) return null;
+        try { return JSON.parse(lines[lines.length - 1]); } catch (_) { return null; }
+    }
+
+    function dispatchJson(name, argv, timeoutMs, maxBytes, done) {
+        dispatch(name, argv, timeoutMs, maxBytes, (ok, text, error) => {
+            if (done) done(ok, parseLastJsonLine(text), text, error);
+        });
+    }
+
+    function callShellIpc(method, args, done) {
+        if (typeof args === "function") { done = args; args = []; }
+        const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
+        const entry = Quickshell.env("LME_SHELL_ENTRY");
+        const extra = Array.isArray(args) ? args.map(String) : [];
+        const argv = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell", String(method)], extra);
+        dispatch(bin, argv, 3000, 1048576, (ok, text, error) => {
+            let parsed = null;
+            if (ok && text) {
+                try {
+                    parsed = JSON.parse(String(text).trim());
+                    if (typeof parsed === "string") parsed = JSON.parse(parsed);
+                } catch (_) { parsed = null; }
+            }
+            if (done) done(ok, parsed, text, error);
+        });
     }
 
     function start(request) {
         current = request; settled = false; timedOut = false; cancelled = null;
+        stdinEnabled = request.stdinText !== null;
         command = request.argv; watchdog.interval = request.timeout; watchdog.restart();
         running = true;
     }
@@ -90,16 +154,18 @@ Process {
     }
 
     function settle(request, ok, text, error) {
-        current = null; timedOut = false; cancelled = null;
+        if (request) request.stdinText = null;
+        current = null; timedOut = false; cancelled = null; stdinEnabled = false;
         watchdog.stop(); killer.stop();
         try {
-            if (request) request.done(ok, text, error);
+            if (request && request.done) request.done(ok, text, error);
         } finally {
             if (!current && queue.length) start(queue.shift());
         }
     }
     function finishWith(handler, request) {
-        current = null; timedOut = false; cancelled = null;
+        if (request) request.stdinText = null;
+        current = null; timedOut = false; cancelled = null; stdinEnabled = false;
         watchdog.stop(); killer.stop();
         try {
             handler(request);

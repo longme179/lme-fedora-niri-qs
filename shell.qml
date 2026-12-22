@@ -16,7 +16,11 @@ import "qml/auth"
 ShellRoot {
     id: root
     readonly property string screenshotPath: Quickshell.env("LME_SHELL_SCREENSHOT") || ""
-    readonly property bool preview: Quickshell.env("LME_SHELL_PREVIEW") === "1" // scripts/start.sh --preview
+    readonly property bool preview: SessionEnv.preview // scripts/start.sh --preview
+    readonly property var centeredLegacyPanels: ["launchpad", "launcher", "power", "overview"]
+    function isCenteredPanel(kind) {
+        return FeatureCatalog.panel(kind)?.centered === true || centeredLegacyPanels.includes(kind);
+    }
     FeatureBootstrap {} // Feature catalog/bootstrap init before live UI surfaces.
     // Arm the lock from the first frame (recovery re-lock + `lock` IPC); inert when gated.
     LockMechanism {}
@@ -192,7 +196,7 @@ ShellRoot {
         // Closing visuals must not block another bar click or the application beneath.
         mask: Region { item: ShellState.panelOpen ? overlay.contentItem : null }
         WlrLayershell.keyboardFocus: ShellState.panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        PopupBackdrop { z: -2; parent: ShellState.liquidBlurEnabled ? liquidScrim.contentItem : overlay.contentItem; anchors.fill: parent; shown: ShellState.panelOpen || ShellState.activityOpen; strength: ShellState.activityOpen ? .13 : (FeatureCatalog.panel(ShellState.panelKind)?.scrim ?? (["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind) ? .40 : ShellState.panelKind === "tray" ? 0 : .13)) }
+        PopupBackdrop { z: -2; parent: ShellState.liquidBlurEnabled ? liquidScrim.contentItem : overlay.contentItem; anchors.fill: parent; shown: ShellState.panelOpen || ShellState.activityOpen; strength: ShellState.activityOpen ? .13 : (FeatureCatalog.panel(ShellState.panelKind)?.scrim ?? (root.isCenteredPanel(ShellState.panelKind) ? .40 : ShellState.panelKind === "tray" ? 0 : .13)) }
         MouseArea { z: -1; anchors.fill: parent; onClicked: ShellState.closePanels() }
         Item {
             x: -overlay.viewport.x
@@ -213,12 +217,12 @@ ShellRoot {
             }
             SlideLoader {
                 id: panelLoader
-                readonly property bool centered: FeatureCatalog.panel(ShellState.panelKind)?.centered === true || ["launchpad", "launcher", "power", "overview"].includes(ShellState.panelKind)
+                readonly property bool centered: root.isCenteredPanel(ShellState.panelKind)
                 readonly property bool trayPanel: ShellState.panelKind === "tray"
                 function anchorClassFor(kind) {
                     if (kind === "activity") return "activity";
                     if (kind === "tray") return "tray";
-                    if (FeatureCatalog.panel(kind)?.centered === true || ["launchpad", "launcher", "power", "overview"].includes(kind)) return "center";
+                    if (root.isCenteredPanel(kind)) return "center";
                     return "side";
                 }
                 readonly property real targetWidth: item ? Math.min(item.implicitWidth, parent.width - 32) : rememberedWidth || 400

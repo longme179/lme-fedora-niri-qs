@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-22 — Remaining script tests, memory_report/content_types fixes & 6.6.0 changelog
+
+- **Fixed 2 verified script bugs:** Mapped persistent `clipboard_watch.py` (instead of one-shot `clipboard.py`) to `'clipboard worker'` in `scripts/memory_report.py` (and removed dead `MARKER` constant), restoring `scripts/memory_workload.py` history-worker ownership/restart tracking; added `os.stat` `errno.ELOOP` check in `scripts/content_types.py::image_path()` so symlink loops still raise `ValueError` on Python 3.13+/3.14 where `Path.resolve(strict=False)` no longer raises `RuntimeError`.
+- **Closed remaining `scripts/*.py` test gap (`377` unit tests, `48/48` mutations killed):** Added `ci/unit/test_remaining_scripts.py` (14 real-boundary tests covering `memory_report`, `memory_workload`, `bluetooth_agent`, `peripheral_values`, `content_types`, `desktop_widgets`, `palette_render`, `image_utilities`, `command_output`, `detached_log`, `deploy_runtime`, and `regen_equalizer_test_tone`) and 5 new mutants in `ci/check_mutations.py`.
+- **Release `6.6.0` prep:** Refreshed `CHANGELOG.md` with dated `6.6.0`, `6.5.1`, and `6.5.0` sections covering PRs `#243–#256` and this release polish.
+
 ## 2026-12-22 — Core script hardening, 43-mutant gate, single-process clipboard & doc sync
 
 - **Fixed 5 edge-case/data-safety bugs in core Python scripts:** Preserved raw `current_mode` indices across filtered modes and guarded missing/non-numeric `deadline` in `scripts/display_control.py`; guarded non-numeric sysfs reads in `scripts/charge_control.py::state()`; added pre-flight backup verification in `scripts/deploy_state.py::Transaction.rollback()` to prevent partial rollbacks; added `fsync` + parent-dir `fsync`, per-target backup filenames, and symlink backup refusal in `scripts/sink_files.py`; caught `OSError` on `self.lock()` in `scripts/shell_update.py::inspect()`.

@@ -61,12 +61,16 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   `activePanelScreen` targeting (`NiriModel.resolveScreen`), moved `SurfaceBlurRegion`/
   `JellyGeometry.js` onto a flat zero-allocation quantized blur mask pipeline, and tightened
   `ci/qml_lint_baseline.json` from `211` down to `26` findings.
-- **Current branch (`feat/core-hardening-single-clipboard-and-docs`)**: Fixed 5 verified edge-case
-  bugs in untested core Python scripts (`display_control.py`, `charge_control.py`,
-  `deploy_state.py`, `sink_files.py`, `shell_update.py`), added real-boundary tests + 6 new
-  mutants (`43/43` killed), consolidated dual `clipboard_watch.py` processes into one
-  `--kind both` supervisor, archived superseded `AUDIT.md`/`OPTIMIZATION_PLAN.md`, and synced
-  `WORKSPACE_MAP.md` + obsolete Q6 comments.
+- **PR #256 (`6c88e57`)**: Fixed 5 verified edge-case bugs in core Python scripts
+  (`display_control.py`, `charge_control.py`, `deploy_state.py`, `sink_files.py`,
+  `shell_update.py`), added real-boundary tests + 6 new mutants (`43/43` killed), consolidated
+  dual `clipboard_watch.py` processes into one `--kind both` supervisor, archived superseded
+  `AUDIT.md`/`OPTIMIZATION_PLAN.md`, and synced `WORKSPACE_MAP.md` + obsolete Q6 comments.
+- **Current branch (`chore/remaining-script-tests-and-6.6.0`, v6.6.0 prep)**: Fixed
+  `memory_report.py` `'clipboard worker'` role mapping for `clipboard_watch.py` (restoring
+  `memory_workload.py` worker tracking, removed dead `MARKER`) and Python 3.13+/3.14 `ELOOP`
+  symlink-loop detection in `content_types.py`; added `ci/unit/test_remaining_scripts.py`
+  (`377` unit tests, `48/48` mutations killed) and refreshed `CHANGELOG.md` for `6.6.0`.
 
 ## Completed Q6 architecture
 

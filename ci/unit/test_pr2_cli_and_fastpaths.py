@@ -162,9 +162,9 @@ class TestPr2ClipboardWatcherPersistentSqlite(unittest.TestCase):
                 "  if [ \"$1\" = \"--watch\" ]; then shift; break; fi\n"
                 "  shift\n"
                 "done\n"
-                "CLIPBOARD_STATE=data printf 'alpha one' | \"$@\"\n"
-                "CLIPBOARD_STATE=data printf 'beta two' | \"$@\"\n"
-                "CLIPBOARD_STATE=clear printf 'ignored' | \"$@\"\n"
+                "printf 'alpha one' | CLIPBOARD_STATE=data \"$@\"\n"
+                "printf 'ignored' | CLIPBOARD_STATE=clear \"$@\"\n"
+                "printf 'beta two' | CLIPBOARD_STATE=data \"$@\"\n"
                 "sleep 30\n",
                 encoding="utf-8",
             )

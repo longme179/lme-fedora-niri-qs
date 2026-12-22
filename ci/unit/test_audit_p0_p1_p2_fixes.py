@@ -293,11 +293,11 @@ class TestP1AndP2PythonFixes(unittest.TestCase):
                 '  shift\n'
                 'done\n'
                 'sleep 0.15\n'
-                'CLIPBOARD_STATE=data printf "item-1" | "$@"\n'
+                'printf "item-1" | CLIPBOARD_STATE=data "$@"\n'
                 'sleep 0.08\n'
-                'CLIPBOARD_STATE=data printf "item-2" | "$@"\n'
+                'printf "item-2" | CLIPBOARD_STATE=data "$@"\n'
                 'sleep 0.08\n'
-                'CLIPBOARD_STATE=data printf "item-3" | "$@"\n'
+                'printf "item-3" | CLIPBOARD_STATE=data "$@"\n'
                 'sleep 30\n',
             )
             harness = (

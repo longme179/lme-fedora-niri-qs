@@ -487,13 +487,6 @@ class TestSingleProcessClipboardWatch(unittest.TestCase):
             finally:
                 hist.db.close()
 
-    def test_clipboard_state_uses_single_process_both_mode(self):
-        src = (REPO_ROOT / "qml/services/ClipboardState.qml").read_text(encoding="utf-8")
-        self.assertIn('? "both"', src)
-        self.assertIn("property Process watcher: Process {", src)
-        self.assertNotIn("property Process textWatcher:", src)
-        self.assertNotIn("property Process imageWatcher:", src)
-
 
 if __name__ == "__main__":
     unittest.main()

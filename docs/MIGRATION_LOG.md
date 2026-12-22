@@ -1,5 +1,10 @@
 # Migration summaries
 
+## 2026-12-22 — Legacy QML source-grep test sweep & 100% behavioral mutations (Phase 2)
+
+- **Removed brittle QML source-grep test files (`-1,282` net LOC):** Deleted 4 pure QML `read_text()` grep files (`test_audio_mixer_ui.py`, `test_equalizer_and_fluid_fixes.py`, `test_gui_visual_audit_fixes.py`, `test_pr3_shaders_motion_and_ci.py`), migrated the 3 real Node.js behavioral tests (`NiriModel.resolveScreen`, `GlassNesting.findParkingHosts`, `JellyGeometry` flat-warp/strips parity) out of `test_pr1_reactivity_and_parked.py` and `test_milestone_glass_screen_blur.py` into `ci/unit/test_qml_js_logic.py` (deleting both wrapper files), and pruned pure QML `read_text()` grep methods from 8 mixed suites (`test_pr2_cli_and_fastpaths.py`, `test_adversarial_audit_bf9206b.py`, `test_adversarial_audit_fixes.py`, `test_singularity_audit_fixes.py`, `test_pr250_singularity_closure.py`, `test_audit_p0_p1_p2_fixes.py`, `test_core_scripts_hardening.py`, `test_motion_presets.py`) while keeping 100% of executable Python and Node.js behavioral tests (`272` tests).
+- **Structural shader check & behavioral mutation parity (`48/48` killed):** Added compiled `.qsb` binary validation to `ci/check_qml_assets.sh`, made `test_pr2_cli_and_fastpaths.py`'s `wallpaperScan` test self-contained in a temp dir for mutation-overlay portability, and replaced the 2 QML-grep mutants (`PageHost.qml_mutate_prewarm_in_place`, `VpnState.qml_drop_refresh_queue`) in `ci/check_mutations.py` with `Calculator.js_drop_python_modulo_sign` and `JellyGeometry.js_skip_flat_warp_loop`.
+
 ## 2026-12-22 — Guardrail modernization, `pstack` adoption & `scripts/perf/` retirement (Phase 1)
 
 - **Sole repo skill (`pstack`):** Replaced `.agents/skills/{ponytail,modularity,honest-testing}/` with `.agents/skills/pstack/{SKILL.md,UPSTREAM.md,LICENSE}` (MIT, pinned to `cursor/plugins@559923e0c8236ab1ca43d0ccf56a634248053548`) and updated `THIRD_PARTY.md`.

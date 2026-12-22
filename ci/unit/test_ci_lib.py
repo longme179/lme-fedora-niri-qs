@@ -237,6 +237,30 @@ class TestScanTestTampering(unittest.TestCase):
             self.assertEqual([(rel, marker) for rel, marker, _ in hits],
                              [('ci/unit/test_sub.py', 'tautological-assert-equal')])
 
+    def test_code_tag_path_refs_scans_tests_and_continuations(self):
+        sample = (
+            '// REL: scripts/prefs_store.py;\n'
+            '//      tests/test_native_state.py\n'
+            '// Plain comment mentioning tests/not_a_tag.py\n'
+        )
+        refs = ci_lib.code_tag_path_refs(sample)
+        self.assertIn('scripts/prefs_store.py', refs)
+        self.assertIn('tests/test_native_state.py', refs)
+        self.assertNotIn('tests/not_a_tag.py', refs)
+
+    def test_scan_comment_fossils_flags_banned_patterns_and_ignores_code(self):
+        qml = (
+            '//@ pragma UseQApplication\n'
+            '// SPDX-License-Identifier: AGPL-3.0-or-later\n'
+            '// Role: Foo.qml (shared)\n'
+            '// ---- section ----\n'
+            '// desktop_backend stays the A/B window\n'
+            'property string s: "desktop_backend"\n'
+        )
+        hits = ci_lib.scan_comment_fossils(qml, '.qml')
+        kinds = [kind for kind, _ in hits]
+        self.assertEqual(kinds, ['role-header', 'dashed-banner', 'retired-backend-fossil'])
+
 
 if __name__ == '__main__':
     unittest.main()

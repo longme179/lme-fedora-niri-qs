@@ -130,5 +130,19 @@ print(f'OK: {len(tag_refs)} code tag path references all exist')
 tamper_hits = ci_lib.scan_test_tampering('.')
 assert not tamper_hits, f'test-tampering markers found: {tamper_hits}'
 print('OK: no test-tampering markers in ci/unit/ or ci/check_mutations.py')
+
+# 11. Comment-fossil guard in production source surfaces.
+fossil_hits = []
+for f in tracked:
+    if not (f in ('shell.qml', 'settings.qml', 'settings-demo.qml', 'deploy.sh') or f.startswith(('qml/', 'scripts/'))):
+        continue
+    p = pathlib.Path(f)
+    if p.suffix not in ('.qml', '.js', '.py', '.sh', '.frag', '.vert'):
+        continue
+    found = ci_lib.scan_comment_fossils(p.read_text(encoding='utf-8', errors='replace'), p.suffix)
+    if found:
+        fossil_hits.append((f, found))
+assert not fossil_hits, f'banned comment fossils found: {fossil_hits}'
+print('OK: no banned comment fossils in production sources')
 EOF
 echo "repo-hygiene: PASS"

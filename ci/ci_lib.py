@@ -136,16 +136,27 @@ def markdown_relative_links(text):
 
 
 _CODE_TAG_PREFIX_RE = re.compile(
-    r"(?<![A-Za-z0-9_./-])((?:qml|scripts|config|ci|docs|assets)/[^\s,;()\[\]'\"]+)"
+    r"(?<![A-Za-z0-9_./-])((?:qml|scripts|config|ci|docs|assets|tests)/[^\s,;()\[\]'\"]+)"
 )
 
 
 def code_tag_path_refs(text):
     """Extract concrete repo file paths from lines carrying REL:, INVARIANT:,
-    or GOTCHA: tags, stripping ::symbol / :line suffixes and trailing punctuation."""
+    or GOTCHA: tags (and their indented comment continuation lines), stripping
+    ::symbol / :line suffixes and trailing punctuation."""
     refs = set()
+    in_tag = False
     for line in text.splitlines():
-        if not ("REL:" in line or "INVARIANT:" in line or "GOTCHA:" in line):
+        stripped = line.lstrip()
+        if "REL:" in line or "INVARIANT:" in line or "GOTCHA:" in line:
+            in_tag = True
+        elif in_tag and (stripped.startswith("//") or stripped.startswith("#")):
+            body = stripped[2:] if stripped.startswith("//") else stripped[1:]
+            if not body.startswith(("  ", "\t")):
+                in_tag = False
+        else:
+            in_tag = False
+        if not in_tag:
             continue
         for match in _CODE_TAG_PREFIX_RE.finditer(line):
             token = match.group(1)
@@ -160,6 +171,32 @@ def code_tag_path_refs(text):
             if re.search(r"\.[A-Za-z0-9]+$", basename):
                 refs.add(token)
     return refs
+
+
+COMMENT_FOSSIL_PATTERNS = [
+    ("role-header", re.compile(r"^\s*(?://|#)\s*Role:\s")),
+    ("dashed-banner", re.compile(r"^\s*(?://|#)\s*[-=]{4,}")),
+    ("retired-backend-fossil", re.compile(r"\b(?:desktop_backend|A/B window|compareSections)\b")),
+]
+
+
+def scan_comment_fossils(text, ext):
+    """Return [(kind, line_number)] for banned boilerplate or retired-architecture
+    comment fossils in production source files."""
+    hits = []
+    c_like = ext in (".qml", ".js", ".frag", ".vert")
+    for i, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if c_like:
+            is_comment = s.startswith("//") and not s.startswith("//@")
+        else:
+            is_comment = s.startswith("#") and not s.startswith("#!")
+        if not is_comment or "SPDX-License-Identifier" in s:
+            continue
+        for name, pat in COMMENT_FOSSIL_PATTERNS:
+            if pat.search(line):
+                hits.append((name, i))
+    return hits
 
 
 TEST_TAMPERING_LINE_PATTERNS = [

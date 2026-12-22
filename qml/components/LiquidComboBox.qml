@@ -7,8 +7,7 @@ import "../theme"
 ComboBox {
     id: root
     property var disabledIndices: []
-    // Declarative index binding immune to ComboBox's imperative currentIndex
-    // overwrite on user selection (set >= -1 to opt in; -2 keeps native mode).
+    // Opt-in declarative index (>= -1; -2 disables): Qt ComboBox breaks currentIndex bindings on user selection.
     property int boundIndex: -2
     Binding {
         target: root
@@ -143,7 +142,6 @@ ComboBox {
         }
 
         background: Rectangle {
-            // High-opacity glass-tinted backing prevents same-window sibling controls from bleeding through.
             color: Theme.liquidGlass ? Theme.alpha(Theme.solid(Theme.panel), 0.94) : Theme.panel
             radius: Theme.smallRadius
             border.width: Theme.liquidGlass ? 0 : 1

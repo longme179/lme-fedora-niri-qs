@@ -41,9 +41,7 @@ Item {
                     opacity: root.shapeOpacity
             }
             Repeater { id: shapes; model: root.shapeCount; delegate: DriftingShape {} }
-            // Drive ambient drift with a 30 Hz Timer instead of FrameAnimation: an active
-            // FrameAnimation forces Qt's threaded render loop to wake at full display VSync
-            // (120 Hz) even when skipping ticks, preventing VRR downclocking and C-states.
+            // 30 Hz Timer instead of FrameAnimation: active FrameAnimation wakes Qt's render loop at full VSync, blocking VRR/C-states.
             Timer {
                 interval: 33
                 repeat: true

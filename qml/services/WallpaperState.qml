@@ -1,15 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); due()/advance()/restore() semantics stay synced.
-// INVARIANT: fixture modes (demo/preview, standalone Settings) never
-// spawn awww or touch preferences — sync() is inert and the backend keeps serving them.
-// The in-QML busy guard replaces the Python flock's in-process half (one awww operation at a
-// time); user-initiated shared saves delegate to the backend 'wallpaper' action, which stays
-// atomic under its flock (the setting action refuses the 'wallpaper' key by design).
-// GOTCHA: ShellState injects writeSetting/runAction at each sync (services stay ShellState-free;
-// composition stays acyclic). The shared playlist rotation (output '') rides the backend action
-// end to end; per-output rotations apply natively and persist through the setting token write.
-// Per-output advances also fire the paletteSync action when wallpaper-following Material palettes
-// are on; the shared rotation is covered inside the backend wallpaper apply itself (P1-1).
+// REL: scripts/wallpaper.py, qml/services/WallpaperModel.js
 pragma Singleton
 import QtQuick
 import Quickshell.Io
@@ -18,8 +8,8 @@ import "WallpaperModel.js" as Wallpaper
 QtObject {
     id: root
 
-    property var writeSetting  // (key, value, token) => void — injected by ShellState.accept
-    property var runAction     // (action, payload) => void — injected by ShellState.accept
+    property var writeSetting
+    property var runAction
     readonly property bool settingsApp: SessionEnv.settingsApp
     readonly property bool inert: SessionEnv.demo
 
@@ -43,7 +33,6 @@ QtObject {
         });
     }
 
-    // ready(): query; on failure spawn the daemon once and poll for 4 s (the Python deadline).
     function ready(done, deadline, spawned) {
         const limit = deadline !== undefined ? deadline : now() + 4;
         runTool(["query"], 1.2, (ok, text) => {
@@ -120,7 +109,6 @@ QtObject {
         busy = true;
         ready((ok, text) => {
             if (!ok) { busy = false; return; }
-            // Another agent may have just started a transition; don't cancel it.
             const displayed = Wallpaper.queryImages(text);
             const pending = names.slice();
             const step = () => {
@@ -167,9 +155,6 @@ QtObject {
                 const path = choices.shift();
                 machine.cursor = [spot, path, current(spot)];
                 if (!spot) {
-                    // Shared rotation: the backend 'wallpaper' action validates, applies and
-                    // saves atomically under its flock — the setting action refuses the
-                    // 'wallpaper' key, so the native side never applies it itself.
                     if (runAction) runAction("wallpaper", {path: path, output: ""});
                     busy = false;
                     if (done) done(true, "Wallpaper updated");

@@ -69,7 +69,6 @@ def extract_exec_binary(exec_line):
             idx += 1
             continue
         if base == 'lme-vpn-run':
-            # Skip `lme-vpn-run <country_slot>` wrapper prefix.
             idx += 2
             continue
         if '=' in tok and not tok.startswith('/'):
@@ -138,7 +137,6 @@ def sync_desktop_wrappers(
     skipped = []
     removed = []
 
-    # 1. Remove any managed wrappers for apps no longer enabled.
     for existing in sorted(user_dir.glob('*.desktop')):
         if not existing.is_file() or existing.is_symlink():
             continue
@@ -153,7 +151,6 @@ def sync_desktop_wrappers(
             except OSError:
                 pass
 
-    # 2. Create or update managed wrappers for active apps (never overwrite unmanaged user overrides).
     for fname, slot in sorted(active_targets.items()):
         dest = user_dir / fname
         if dest.is_symlink():
@@ -336,7 +333,6 @@ def adopt_running_apps(
                 adopted[fname] = {'slot': slot, 'pids': moved, 'recycledNetworkService': recycled}
                 active_pids.update(pids)
 
-    # Release any stale PIDs left inside `app-lme_vpn_c_*.slice/adopted.scope` that are no longer active.
     released = 0
     direct_scope = app_slice / 'app-lme_vpn_direct.scope'
     for slice_dir in app_slice.glob('app-lme_vpn_c_*.slice'):

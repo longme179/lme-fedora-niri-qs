@@ -1,9 +1,4 @@
-"""Private deployment journal and conservative, atomic rollback (desktop user only).
-
-Callers: scripts/deploy.py apply/rollback flows.
-INVARIANT: journal/rollback preserve user files and enable recovery after failed publication (niri patch safety chain).
-REL: scripts/deploy_files.py, deploy_niri.py – staged artifacts and publication state.
-"""
+"""Private deployment journal and conservative, atomic rollback (desktop user only)."""
 import difflib
 import hashlib
 import json
@@ -99,7 +94,6 @@ class Transaction:
         folder = Path(folder)
         manifest = json.loads((folder/'manifest.json').read_text())
         if manifest.get('version') != 1: raise ValueError('Unsupported deployment journal')
-        # Check all targets and backups before restoring any: preserve later user edits as a unit.
         for item in manifest['entries']:
             path, before = Path(item['path']), item['before']
             current = fingerprint(path)

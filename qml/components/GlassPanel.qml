@@ -1,4 +1,3 @@
-// Glass-styled panel surface with Theme role mapping; base for cards/popups/settings surfaces.
 // REL: qml/theme/Theme.qml, qml/components/GlassMaterial.qml – role/color/blur semantics.
 import QtQuick
 import "../theme"
@@ -6,8 +5,6 @@ import "../theme"
 Rectangle {
     id: root
     property string role: "panelFill"
-    // Glass-on-glass marker: hosts that layer content above this panel
-    // count it as the glass stratum below.
     readonly property bool isGlassFill: true
     property bool allowed: true
     property bool suppressVisual: false

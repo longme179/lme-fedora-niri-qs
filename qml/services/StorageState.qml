@@ -1,13 +1,4 @@
-// REL: scripts/prefs_store.py::Preferences (the standalone locked, validated one-shot store);
-//      qml/services/WeatherState.qml (native consumer: weatherSelect);
-//      qml/services/ShellState.qml (native "setting" routing + preferences projection);
-//      qml/services/EqualizerState.qml + ClipboardState.qml (the FileView + queued-tool
-//      pattern this mirrors).
-// Both shell.qml and standalone settings.qml read settings.json through a FileView with
-// watchChanges (merged over defaults from the initial --read) and write via one-shot
-// prefs_store.py runs, so settings.lock flock, reload-under-lock merge, and atomic fsync
-// are shared across both processes.
-// INVARIANT: demo/preview and Settings-in-demo never persist (inert gates --read and routing).
+// REL: scripts/prefs_store.py, qml/services/ShellState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -22,8 +13,8 @@ QtObject {
     property bool documentSeen: false
     property int selfWriteInFlight: 0
     property double lastSelfWriteMs: 0
-    property var values: null  // the watched document; null until the first successful load
-    signal applied(var values)  // the applied payload (not the whole document)
+    property var values: null
+    signal applied(var values)
     readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME")
         || (Quickshell.env("HOME") + "/.config")) + "/lme-shell/settings.json"
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/prefs_store.py"),

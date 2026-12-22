@@ -1,10 +1,4 @@
-// REL: niri IPC event cache – the IGNORED set, the
-// bounded 8 MiB buffer, one-key event objects, and every handler's validation rules (an
-// unknown/malformed/out-of-order event invalidates the cache instead of corrupting it).
-// INVARIANT: seed() is the only path to valid=true (events are deltas over an authoritative
-// read — WorkspacesChanged never marks the cache valid), exactly like the backend's poll
-// loop that reseeds from `niri msg` whenever the stream is not serving. Pure functions over
-// a state object; the owning singleton reassigns the returned reference.
+// REL: qml/services/NiriState.qml, qml/services/NiriIpc.qml
 .pragma library
 
 var IGNORED = {"KeyboardLayoutsChanged": true, "KeyboardLayoutSwitched": true, "OverviewOpenedOrClosed": true,
@@ -13,9 +7,6 @@ var IGNORED = {"KeyboardLayoutsChanged": true, "KeyboardLayoutSwitched": true, "
 function isObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function isInt(value) { return typeof value === "number" && Number.isInteger(value); }
 
-// Workspaces/Windows normalization: both reads must be arrays of
-// objects or the state is unavailable; workspaces sort by (output, idx, id) with codepoint
-// ordering like Python's tuple key (localeCompare would reorder DP-1/eDP-1 differently).
 function fromReads(workspaces, windows) {
     if (!Array.isArray(workspaces) || !Array.isArray(windows)
             || !workspaces.every(isObject) || !windows.every(isObject))
@@ -38,8 +29,7 @@ function initial() {
     return {revision: 0, workspacesRevision: 0, castsRevision: 0, valid: false, streaming: false, workspaces: [], windows: [], casts: [], buffer: ""};
 }
 
-// The mutators return a fresh object reference (sharing the mutated arrays) so QML var
-// property reassignment always notifies — bindings on cache.valid/streaming stay live.
+// Return a shallow copy so QML var property reassignment emits changed signals.
 function connect(state) { state.streaming = true; return invalidate(state); }
 function close(state) { state.streaming = false; state.casts = []; state.castsRevision += 1; return invalidate(state); }
 function invalidate(state) { state.valid = false; state.buffer = ""; return Object.assign({}, state); }
@@ -58,7 +48,6 @@ function snapshot(state) {
     return {available: true, workspaces: state.workspaces, windows: state.windows};
 }
 
-// GOTCHA: bounded buffer; oversized/malformed stream invalidates instead of unbounded growth.
 function feed(state, data) {
     state.buffer += data;
     if (state.buffer.length > 8 * 1024 * 1024) return invalidate(state);
@@ -76,7 +65,6 @@ function feed(state, data) {
     return mutated ? Object.assign({}, state) : state;
 }
 
-// Fast path for SplitParser line-by-line delivery (avoids concat + indexOf + slice).
 function applyLine(state, line) {
     if (!line || !line.trim()) return state;
     return apply(state, line) ? Object.assign({}, state) : state;

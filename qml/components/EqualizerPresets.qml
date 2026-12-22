@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../theme"
 
-// Serpantinum MusicPresetButton grid port; the active preset stays highlighted.
+// Adapted from Serpantinum MusicPresetButton (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 ColumnLayout {
     id: root
     property var eqData: ({})

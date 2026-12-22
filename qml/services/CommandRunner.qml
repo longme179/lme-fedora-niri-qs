@@ -1,12 +1,4 @@
-// REL: scripts/command_runner.py – the argv/error contract this ports (no shell evaluation,
-// LC_ALL=C, timeouts, bounded output, TERM→KILL stop, FailedToStart detection). Instantiated
-// per service (AudioDeviceState/NetworkInventoryState) so one family never queues behind the
-// other; argv arrays are caller-built constants, which is the allowlist by construction.
-// INVARIANT: every dispatched request settles exactly once through done(ok, text, error) with
-// command_runner.py's exact error strings; requests queue (a second dispatch waits) so no
-// pending slot can leak. GOTCHA: onExited also fires after running=false (terminate), so a
-// cancellation resolves through the settled flag before the failure path composes; the
-// StdioCollector replaces its text per run (waitForEnd), so no manual clearing is needed.
+// REL: scripts/command_runner.py
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -15,12 +7,12 @@ Process {
     id: tool
 
     property bool coalesce: false
-    property var queue: []            // [{name, argv, stdinText, timeout, cap, done}]
+    property var queue: []
     property var current: null
     readonly property bool busy: current !== null
     property bool settled: false
     property bool timedOut: false
-    property var cancelled: null      // handler(request) set by the owning service before stopping
+    property var cancelled: null
     environment: ({LC_ALL: "C"})
     stdinEnabled: false
     stdout: StdioCollector { id: collector }
@@ -29,7 +21,6 @@ Process {
     property Timer watchdog: Timer {
         onTriggered: { tool.timedOut = true; tool.running = false; tool.killer.restart(); }
     }
-    // The backend's stop ladder: SIGTERM, 100 ms, SIGKILL.
     property Timer killer: Timer {
         interval: 100
         onTriggered: if (tool.current && !tool.settled) tool.signal(9)
@@ -59,7 +50,8 @@ Process {
             .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").trim().slice(0, 350);
         settle(request, false, "", request.name + " failed (" + code + ")" + (detail ? ": " + detail : ""));
     }
-    onRunningChanged: if (!running && !settled && current) {  // FailedToStart
+    // Quickshell Process FailedToStart clears running without emitting onExited.
+    onRunningChanged: if (!running && !settled && current) {
         tool.settled = true; tool.watchdog.stop(); tool.killer.stop();
         const request = tool.current;
         if (tool.cancelled) finishWith(tool.cancelled, request);
@@ -132,8 +124,6 @@ Process {
         running = true;
     }
 
-    // Stop the in-flight command and hand it to handler(request) instead of its done callback
-    // (the network activation cancel path).
     function stopCurrent(handler) {
         if (!current || settled) return false;
         cancelled = handler;

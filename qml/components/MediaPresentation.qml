@@ -21,7 +21,6 @@ QtObject {
         }
         const incomplete = !incoming || ["title", "artist", "artUrl"].some(key => current[key] && !incoming[key]);
         if (!incomplete) { settle.stop(); current = incoming; return; }
-        // Keep one coherent card; never extend the grace period with repeated partial updates.
         if (!settle.running) { settle.interval = incoming ? 500 : 250; settle.start(); }
     }
     property Timer settle: Timer { onTriggered: root.current = root.incoming }

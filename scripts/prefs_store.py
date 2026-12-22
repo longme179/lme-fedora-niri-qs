@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""Standalone validated preferences store and CLI for the native StorageState.
-
-Owns PREFERENCE_SCHEMA, DEFAULT_PREFERENCES, preference validation and the
-locked, atomic Preferences persistence path without importing desktop_backend.
-Preserves settings.lock flock, reload-under-lock, per-key/token merge,
-unknown-key preservation, retired-key stripping, and 0o600 temp + fsync +
-atomic os.replace semantics.
-"""
+"""Standalone validated preferences store and CLI with locked atomic persistence."""
 
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/storage.py; scripts/settings_schema.py; qml/services/StorageState.qml.
+# REL: scripts/storage.py, scripts/settings_schema.py, qml/services/StorageState.qml
 from __future__ import annotations
 
 import copy
@@ -695,7 +688,6 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
         and type(value) is bool
     ):
         return value
-    # The quiet-hours window shares night light's clock format (HH:MM, wraps midnight).
     if key in {"notificationQuietStart", "notificationQuietEnd"}:
         clock_minutes(value)
         return value

@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded lyric lookup: embedded text, local LRC, disk cache, optional LRCLIB.
-
-Callers: qml/components/LyricsSession.qml::command spawns this worker; MPRIS/player metadata drives requests.
-Touches: XDG cache `lme-shell/lyrics`, local LRC files, optional LRCLIB HTTP (bounded); storage.write_json.
-GOTCHA: network/cache/parsing are bounded; failures return no-lyrics results rather than crashing the UI worker.
-"""
+"""Bounded lyric lookup: embedded text, local LRC, disk cache, optional LRCLIB."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import hashlib
 import json
@@ -40,7 +35,6 @@ def parse(text):
             if len(cues) >= MAX_LINES: break
         if len(cues) >= MAX_LINES: break
     cues.sort(key=lambda cue: cue['time'])
-    # Group equal timestamps so translations/duets remain visible together.
     grouped = []
     for cue in cues:
         if grouped and grouped[-1]['time'] == cue['time']:
@@ -117,7 +111,6 @@ def lookup(request, cache=None, opener=fetch, now=time.time):
     found = result(raw, 'LRCLIB', data.get('instrumental') is True)
     try:
         write_json(path, {'raw': raw, 'status': found['status']})
-        # Cache maintenance is bounded and happens only after a lookup.
         entries = sorted(directory.glob('*.json'), key=lambda item: item.stat().st_mtime, reverse=True)
         for old in entries[128:]: old.unlink(missing_ok=True)
     except OSError: pass
@@ -153,7 +146,7 @@ def store():
         )
         for old in entries[128:]: old.unlink(missing_ok=True)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        pass  # Cache writes never fail the lookup.
+        pass
 
 
 def main():

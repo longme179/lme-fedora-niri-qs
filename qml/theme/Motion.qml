@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: Theme.qml (animations gate, motionSpeed, spatial/effects curves ported
-// from DMS Anims.qml, MIT); iNiR modules/common/pill/PillMotion.qml @ edca6cc
-// (GNU GPL version 3) for the pill token set — independent rewrite, see
-// THIRD_PARTY.md.
+// Pill tokens inspired by iNiR PillMotion.qml @ edca6cc (GPL-3.0); see THIRD_PARTY.md.
+// REL: qml/theme/Theme.qml
 pragma Singleton
 import QtQuick
 
@@ -11,7 +9,6 @@ QtObject {
 
     function scaled(ms) { return Math.round(ms * mult / Theme.motionSpeed) }
 
-    // Pill-family duration tokens (iNiR lineage).
     readonly property int fast: scaled(140)
     readonly property int standard: scaled(300)
     readonly property int morph: scaled(420)
@@ -20,7 +17,6 @@ QtObject {
     readonly property int heat: scaled(1100)
     readonly property int pulse: scaled(420)
 
-    // Factory duration tokens for fade-family animations.
     readonly property int fade: scaled(180)
     readonly property int fadeExit: scaled(150)
     readonly property int pop: scaled(220)
@@ -29,8 +25,6 @@ QtObject {
     readonly property int easeMorph: Easing.BezierSpline
     readonly property var morphCurve: [0.16, 1, 0.3, 1, 1, 1]
 
-    // Curve roles: spatial curves may overshoot; effects/exit curves stay
-    // monotonic so colors, opacity and progress never invert mid-flight.
     readonly property var curveSpatial: Theme.spatialCurve
     readonly property var curveSpatialFast: Theme.fastSpatialCurve
     readonly property var curveEffects: Theme.effectsCurve

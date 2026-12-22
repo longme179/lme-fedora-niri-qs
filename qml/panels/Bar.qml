@@ -28,7 +28,6 @@ Item {
         if (hasLeft && !hasCenter && hasRight) gap = Math.min(gap, rightGroup.x - (leftGroup.x + leftGroup.width));
         return gap;
     }
-    // Hysteresis prevents rapid shader oscillation when dynamic bar titles jitter near the bridge threshold.
     property bool _bridgeLatched: false
     function updateBridgeLatch() {
         const eligible = islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software;
@@ -41,7 +40,6 @@ Item {
     Component.onCompleted: updateBridgeLatch()
     Connections { target: Theme; function onLiquidBlendChanged() { root.updateBridgeLatch(); } }
     readonly property bool liquidBridgeActive: _bridgeLatched && islands && Theme.liquidBlend && GraphicsInfo.api !== GraphicsInfo.Software
-    // Ramp smoothFactor from 0 at the engage boundary so handoff is optically continuous (smin(k=0) === min).
     readonly property real activeSmoothFactor: Math.max(0, Math.min(1, (liquidSmoothFactor * 2.2 - minIslandGap) / Math.max(1, liquidSmoothFactor))) * liquidSmoothFactor
     implicitHeight: Theme.barHeight
     BarSurface { id: surface; anchors.fill: parent; visible: !root.islands; allowed: !root.islands }

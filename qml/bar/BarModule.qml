@@ -176,7 +176,6 @@ Loader {
                             font.pixelSize: Theme.barFontSize
                             font.weight: Theme.barFontWeight
                         }
-                        // This nested viewport has no vertical overdraw; retain width/radius motion.
                         scale: 1
                         leftPadding: 0
                         rightPadding: 0
@@ -289,8 +288,7 @@ Loader {
                 : root.player
                     ? root.player.trackTitle || root.player.identity
                 : "Media"
-            // Measure an unconstrained label with the exact rendered font. A
-            // separately configured TextMetrics can undercount hinted glyphs.
+            // Measure an unconstrained ShellText: Qt TextMetrics undercounts hinted glyphs.
             implicitWidth: Math.min(
                 Math.ceil(captionMeasure.implicitWidth) + 2 + (root.moduleId === "clock" ? 24 : 48),
                 root.moduleId === "media" ? 220 : 300

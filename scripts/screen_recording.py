@@ -1,6 +1,4 @@
-"""Owned recording; GPU encoding is probed only when a user starts capture.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: recording; Phase 3 graph).
-"""
+"""Owned recording; GPU encoding is probed only when a user starts capture."""
 
 # NVIDIA-first / VAAPI / software fallback adapted from iNiR record.sh (48cdcecb).
 # Copyright (C) 2025-2026 snowarch; modified for LME ownership and validated settings.
@@ -147,7 +145,6 @@ class Recorder:
         if device:
             args += ["-vaapi_device", device]
         # Desktop-sized frames avoid rejecting NVENC's minimum-dimension constraints.
-        # shortcut: probe geometry is fixed, match capture dimensions if small regions need preflight.
         args += [
             "-f",
             "lavfi",
@@ -389,7 +386,6 @@ class Recorder:
                     + ": "
                     + (state["error"] or "Recorder exited before capture began")
                 )
-                # Keep any partial video for recovery; only empty failed attempts are removed.
                 if path.exists() and not path.stat().st_size:
                     path.unlink()
             raise ValueError(
@@ -479,7 +475,6 @@ class Recorder:
         if str(target) != state["path"]:
             converted = None
             try:
-                # Only overwrite our private temporary file; publish without replacing user files.
                 with tempfile.NamedTemporaryFile(
                     prefix=".lme-remux-",
                     suffix=target.suffix,

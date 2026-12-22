@@ -97,15 +97,12 @@ ColumnLayout {
         || !!ShellState.pendingActions.vpnReconcile
         || !!ShellState.pendingActions.vpnInstallHelper
 
-    // Multi-country presets UI state
     property int presetTab: 0
     property string tagCountryInput: ""
 
-    // Import preview state
     property string importPath: ""
     property var importPreview: null
 
-    // Split tunneling editor state
     property string selectedProfileUuid: ""
     property string splitMode: "full"
     property var splitCidrs: []
@@ -114,7 +111,6 @@ ColumnLayout {
     property bool splitDirty: false
     property string splitValidationError: ""
 
-    // Kill switch & app split editor state
     property bool presented: false
     property string ksMode: vpn.killSwitchMode || "off"
     property bool ksAllowTailscale: vpn.allowTailscale !== false
@@ -322,7 +318,6 @@ ColumnLayout {
         command: []
     }
 
-    // Card 1: Profiles & Import
     SettingsCard {
         title: qsTr("VPN profiles & config import")
         description: qsTr("Import WireGuard (.conf) or OpenVPN (.ovpn) files into NetworkManager, manage autoconnect, and toggle bar behavior.")
@@ -351,7 +346,6 @@ ColumnLayout {
             }
         }
 
-        // Non-secret config preview
         Rectangle {
             visible: root.importPreview !== null
             Layout.fillWidth: true
@@ -534,7 +528,6 @@ ColumnLayout {
         }
     }
 
-    // Card 2: Multi-Country Presets (BYO Folder + RiseupVPN + VPNGate)
     SettingsCard {
         title: qsTr("Multi-country presets")
         description: qsTr("Connect to multiple countries concurrently without hijacking host traffic (ipv4.never-default=yes). Supports BYO config folders, RiseupVPN (LEAP), and VPNGate public relays.")
@@ -545,7 +538,6 @@ ColumnLayout {
             onActivated: idx => { root.presetTab = idx; }
         }
 
-        // Tab 0: Saved country presets + quick tag existing NM profile
         ColumnLayout {
             visible: root.presetTab === 0
             Layout.fillWidth: true
@@ -676,7 +668,6 @@ ColumnLayout {
                 }
             }
 
-            // Quick-tag existing NM profile with an ISO2 country code
             RowLayout {
                 visible: root.profiles.length > 0
                 Layout.fillWidth: true
@@ -707,7 +698,6 @@ ColumnLayout {
             }
         }
 
-        // Tab 1: BYO Country Pack (bulk folder import)
         ColumnLayout {
             visible: root.presetTab === 1
             Layout.fillWidth: true
@@ -763,7 +753,6 @@ ColumnLayout {
             }
         }
 
-        // Tab 2: RiseupVPN (LEAP — free, non-profit, zero-account)
         ColumnLayout {
             visible: root.presetTab === 2
             Layout.fillWidth: true
@@ -838,7 +827,6 @@ ColumnLayout {
             }
         }
 
-        // Tab 3: VPNGate (Public academic relays — free, zero-account, amber privacy warning)
         ColumnLayout {
             visible: root.presetTab === 3
             Layout.fillWidth: true
@@ -923,7 +911,6 @@ ColumnLayout {
         }
     }
 
-    // Card 2: Split Tunneling (NM Native)
     SettingsCard {
         title: qsTr("Split tunneling (NetworkManager)")
         description: qsTr("Configure Full Strict tunneling or Split Network/DNS routing per profile without root privileges.")
@@ -971,7 +958,6 @@ ColumnLayout {
                 }
             }
 
-            // Split CIDRs + LAN Presets
             ColumnLayout {
                 visible: root.splitMode === "split"
                 Layout.fillWidth: true
@@ -1113,7 +1099,6 @@ ColumnLayout {
         }
     }
 
-    // Card 3: Tailscale / Headscale + Optional CLIs
     SettingsCard {
         title: qsTr("Tailscale / Headscale & provider CLIs")
         description: qsTr("Control Tailscale exit nodes and LAN access, plus read-only status for optional Mullvad or OpenVPN3 CLIs.")
@@ -1216,7 +1201,6 @@ ColumnLayout {
             }
         }
 
-        // Optional Mullvad & OpenVPN3 status
         RowLayout {
             Layout.fillWidth: true
             spacing: 12
@@ -1241,12 +1225,10 @@ ColumnLayout {
         }
     }
 
-    // Card 4: Advanced Kernel Controls
     SettingsCard {
         title: qsTr("Advanced kernel controls (Polkit helper)")
         description: qsTr("Firewall kill switch, WireGuard peer handshake stats, and cgroup v2 per-app split tunneling.")
 
-        // Helper status + copyable install/update cmd
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: helperCol.implicitHeight + 16
@@ -1311,7 +1293,6 @@ ColumnLayout {
             }
         }
 
-        // Firewall Kill Switch
         LabelText { text: qsTr("Firewall kill switch (nftables)"); font.weight: Font.Medium }
         SegmentSwitch {
             options: [qsTr("Off"), qsTr("Allow LAN"), qsTr("Strict")]
@@ -1360,7 +1341,6 @@ ColumnLayout {
             text: JSON.stringify(root.vpn.wgStats || {}, null, 2)
         }
 
-        // Per-App VPN Inclusive Mode & Multi-Country Routing
         LabelText { text: qsTr("Per-app VPN Inclusive Mode & country routing (cgroup v2)"); font.weight: Font.Medium; Layout.topMargin: 6 }
         SegmentSwitch {
             options: [qsTr("Off"), qsTr("VPN Inclusive"), qsTr("Bypass selected")]
@@ -1399,7 +1379,6 @@ ColumnLayout {
             }
         }
 
-        // Active kernel country slots summary
         LabelText {
             visible: (root.vpn.activeSlots || []).length > 0
             Layout.fillWidth: true
@@ -1535,7 +1514,6 @@ ColumnLayout {
             }
         }
 
-        // Honest amber caveats box
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: caveatText.implicitHeight + 16

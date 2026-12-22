@@ -5,9 +5,6 @@
 
 function nestLevel(item, stopAt) {
     let count = 0;
-    // LME: the carrier is the child of this stratum that contains the walker.
-    // A marked glass container counts through its own embedded layer, never as
-    // itself, so content inside a glass panel is not counted twice.
     let carrier = item;
     let a = item.parent;
     let depth = 0;

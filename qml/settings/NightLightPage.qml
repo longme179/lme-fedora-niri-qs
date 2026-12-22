@@ -9,9 +9,6 @@ ColumnLayout {
     id: root
     spacing: 20
     readonly property var nightState: ShellState.nightLight || {}
-    // Presentation gate (CPU plan P2b): retained page, `visible` stays true while
-    // parked/closed (see IdlePage) — `presented` is set by the hosting PageHost and
-    // gates the timer; one refresh fires when the page is presented again.
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
     function refresh(retry) { if (ShellState.backendReady) ShellState.run("nightLightRefresh", {retry: !!retry}); }

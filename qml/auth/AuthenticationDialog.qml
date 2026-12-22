@@ -18,7 +18,6 @@ GlassPanel {
     }
     function submit() {
         if (!waitingForInput) return;
-        // Submit directly to the Polkit conversation, never to the JSON backend.
         flow.submit(response.text);
         response.clear();
     }

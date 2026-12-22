@@ -41,7 +41,6 @@ QtObject {
         if (!next) { boundary.stop(); return; }
         const remaining = (next.time - pos) * 1000 / playbackRate;
         const deadline = Date.now() + remaining;
-        // Visible media controls also emit position every frame; keep an accurate timer.
         if (boundary.running && Math.abs(boundaryAt - deadline) < 80) return;
         boundary.stop(); boundaryAt = deadline;
         boundary.interval = Math.max(10, Math.ceil(remaining));
@@ -57,7 +56,7 @@ QtObject {
         if (!wanted || !song) return;
         lyricData = {status: "loading", lines: []}; requestedKey = songKey;
         if (ShellState.demo) { lyricData = {status: "none", lines: []}; return; }
-        LyricsState.lookup(song, value => {  // Q5: the native lookup chain (LyricsState.qml); the lyrics.py worker protocol is retired
+        LyricsState.lookup(song, value => {
             if (!root.wanted || root.requestedKey !== root.songKey) return;
             root.lyricData = value && value.lines ? value : {status: "error", error: "Invalid lyrics response", lines: []};
         });

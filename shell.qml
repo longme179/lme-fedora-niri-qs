@@ -16,25 +16,24 @@ import "qml/auth"
 ShellRoot {
     id: root
     readonly property string screenshotPath: Quickshell.env("LME_SHELL_SCREENSHOT") || ""
-    readonly property bool preview: SessionEnv.preview // scripts/start.sh --preview
+    readonly property bool preview: SessionEnv.preview
     readonly property var centeredLegacyPanels: ["launchpad", "launcher", "power", "overview"]
 
     function isCenteredPanel(kind) {
         return FeatureCatalog.panel(kind)?.centered === true || centeredLegacyPanels.includes(kind);
     }
 
-    FeatureBootstrap {} // Feature catalog/bootstrap init before live UI surfaces.
-    // Arm the lock from the first frame (recovery re-lock + `lock` IPC); inert when gated.
+    FeatureBootstrap {}
     LockMechanism {}
 
     LazyLoader {
         id: authentication
-        active: !ShellState.demo // Auth agent runs only in live session, not demo/preview.
+        active: !ShellState.demo
         component: AuthenticationAgent {}
     }
 
     IpcHandler {
-        target: "shell" // IPC surface for external toggles/scripts; keep names stable.
+        target: "shell"
 
         function toggle(panel: string): void {
             ShellState.togglePanel(panel);
@@ -133,8 +132,6 @@ ShellRoot {
                     left: true
                     right: true
                 }
-                // Shadow flight envelope: reserve the pill shadow padding inside the layer
-                // surface on every side so the drop shadow is never clipped; collapses when off.
                 margins {
                     left: Theme.barWindowSideMargin
                     right: Theme.barWindowSideMargin
@@ -157,7 +154,6 @@ ShellRoot {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    // Offset the window growth so pills keep their screen position.
                     anchors.topMargin: Theme.barBottom
                         ? Theme.barShadowPad
                         : Theme.barTopMargin - Theme.barWindowTopMargin
@@ -205,9 +201,7 @@ ShellRoot {
     PanelWindow {
         id: overlay
         screen: ShellState.activePanelScreen
-        // Keep the layer surface mapped for the whole session: re-mapping re-attaches
-        // every retained item (~700ms of binding churn before each reopen). While idle it
-        // shrinks to a 1x1 transparent, input-transparent sliver.
+        // Keep the layer surface mapped: Quickshell re-mapping re-attaches retained items (~700ms); idle shrinks to 1x1.
         visible: !root.preview && !ShellState.authenticationActive
         readonly property bool surfaceLive: ShellState.panelOpen
             || (activityIsland.mounted && !activityIsland.dormant && !activityIsland.warmupActive)
@@ -328,11 +322,6 @@ ShellRoot {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "lme-overlay"
-        // REL: BOTH surface styles blur through the same per-surface union (the island,
-        // the panel and the nested popups on this window). The old Materials branch used a
-        // full-screen contentItem region — niri blurred the entire output behind the scrim
-        // (the murky reopen the owner reported); the scoped union blurs only behind the
-        // popup plates, which show it through their 0.90 opacity, and the rest stays sharp.
         BackgroundEffect.blurRegion: !visible || !surfaceLive
             ? null
             : (ShellState.liquidBlurEnabled || ShellState.popupBlurEnabled) ? glassPopupBlur : null
@@ -356,7 +345,6 @@ ShellRoot {
                 ? 0
                 : 0.35
         }
-        // Closing visuals must not block another bar click or the application beneath.
         mask: Region {
             item: ShellState.panelOpen ? overlay.contentItem : null
         }
@@ -388,8 +376,6 @@ ShellRoot {
             ActivityIsland {
                 id: activityIsland
                 z: 2
-                // Mirror the control-center warm-up wiring: the parked tree renders
-                // invisibly once after incubation so the first real open is warm.
                 Connections {
                     target: activityIsland
                     function onLoaded() {
@@ -426,8 +412,7 @@ ShellRoot {
                 readonly property real targetHeight: item
                     ? Math.min(item.implicitHeight, parent.height - Theme.panelTopMargin - 16)
                     : rememberedHeight || 500
-                // Monotonic open-session envelope during morph resizes: only resets on dormant so
-                // overlay.viewport never triggers a Wayland surface reallocation jump on morph settle.
+                // Monotonic during morph resizes so overlay.viewport avoids Wayland surface reallocation on settle.
                 property real morphEnvelopeWidth: 0
                 property real morphEnvelopeHeight: 0
                 onResizeRunningChanged: {
@@ -460,11 +445,7 @@ ShellRoot {
                     ? "center"
                     : trayPanel ? (Theme.barBottom ? "up" : "down") : "right"
                 shown: ShellState.panelOpen && !ShellState.activityOpen
-                // One retained stage; the stack inside keeps every built panel (see PageHost).
-                // Load it synchronously: Quickshell only grants asynchronous incubation time
-                // on rendered frames, and an idle scene swaps none, so an async prewarm never
-                // finishes until the first open pays it. The stage is built once, off the
-                // critical path (prewarm timer) or on first click at worst.
+                // Sync load: Quickshell only steps async incubation on rendered frames, stalling idle prewarm.
                 asynchronous: false
                 content: PanelStage {
                     windowInfo: overlay
@@ -521,10 +502,7 @@ ShellRoot {
                     }
                     function onPanelOpenChanged() {
                         if (ShellState.panelOpen) {
-                            // The panel stage is hidden while the activity island is the
-                            // open surface (shown: panelOpen && !activityOpen). Focusing a
-                            // hidden item clears the window's activeFocusItem, so no Keys
-                            // handler sees Escape any more and the island stops closing.
+                            // Qt clears activeFocusItem if a hidden item is focused, dropping Escape handling on the island.
                             if (panelLoader.item && !ShellState.activityOpen)
                                 (panelLoader.item as Item).forceActiveFocus();
                             if (panelLoader.warmupActive)
@@ -532,8 +510,6 @@ ShellRoot {
                             if (activityIsland.warmupActive)
                                 activityIsland.finishControlWarmup();
                         } else {
-                            // The stage went quiet: any warm-up deferred by an open
-                            // panel may run now (loaders mid-exit retry at their park).
                             panelLoader.startControlWarmup(false, false);
                             activityIsland.startControlWarmup(false, false);
                         }
@@ -557,10 +533,6 @@ ShellRoot {
                     }
                 }
             }
-            // Prewarm the heaviest retained panel shortly after startup: the
-            // first Control Center open otherwise pays the asynchronous
-            // incubation (~300-450 ms of scrim-dim dead time after every
-            // login); prewarmed, it opens on the retained path (~70 ms).
             Timer {
                 interval: 4000
                 repeat: false
@@ -578,10 +550,6 @@ ShellRoot {
                     }
                 }
             }
-            // Prewarm the retained activity island after the control center settles:
-            // its first open otherwise pays the async incubation dead window plus a
-            // cold first render mid-flight (the same costs #107/#109 removed for
-            // the control center). Staggered so the two startup bursts never overlap.
             Timer {
                 interval: 6500
                 repeat: false
@@ -614,7 +582,7 @@ ShellRoot {
         preview: root.preview
     }
 
-    UndoToast {} // the undo-first toast host (UndoState offers surface here)
+    UndoToast {}
 
     LazyLoader {
         active: root.preview

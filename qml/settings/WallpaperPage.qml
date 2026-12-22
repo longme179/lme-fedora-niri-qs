@@ -154,10 +154,6 @@ ColumnLayout {
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting && !ShellState.pendingActions.paletteSync
                 Accessible.name: "Follow wallpaper changes"
                 onToggled: {
-                    // Turning the follow on IS the choice of wallpaper-sourced theming:
-                    // switch the source and apply the current image immediately, so the
-                    // theme follows before the next wallpaper change (fix: previously the
-                    // follow stayed inert until a manual Preview/Apply set the source).
                     const requested = checked;
                     checked = Qt.binding(() => ShellState.preferences.wallpaperPaletteAuto === true);
                     ShellState.run("setting", {key: "wallpaperPaletteAuto", value: requested});

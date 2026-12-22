@@ -1,9 +1,4 @@
-// REL: qml/services/AudioDeviceModel.js + NetworkModel.js – server ids and the hotspot plan token
-// Hash the exact byte strings for audio server_id and
-// network hotspot_plan, so ids stay consistent across helpers.
-// during the A/B window. Pure functions, no Quickshell dependencies.
-// GOTCHA: V4 has no crypto and JSON.stringify's separators differ from json.dumps — the
-// formatting is reproduced by hand (", " / ": ", ensure_ascii escapes, sort_keys for dicts).
+// REL: qml/services/AudioDeviceModel.js, qml/services/NetworkModel.js
 .pragma library
 
 var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -31,7 +26,7 @@ function utf8Bytes(text) {
     return bytes;
 }
 
-// FIPS 180-4 SHA-256 over the UTF-8 encoding, lowercase hex (hashlib.sha256().hexdigest()).
+// Qt 6 V4 lacks WebCrypto; pure-JS FIPS 180-4 SHA-256.
 function sha256hex(text) {
     const bytes = utf8Bytes(String(text));
     const bitLength = bytes.length * 8;
@@ -71,10 +66,6 @@ function sha256hex(text) {
     return hex(h0) + hex(h1) + hex(h2) + hex(h3) + hex(h4) + hex(h5) + hex(h6) + hex(h7);
 }
 
-// Python json.dumps parity: ', '/': ' separators, ensure_ascii=True (control characters and
-// everything above 0x7f escaped \uXXXX with Python's lowercase hex), keys sorted, True/False/
-// None as true/false/null. Integers print identically; no float formatting is needed (the
-// hashed documents are strings, integers and booleans only).
 function pyJson(value) {
     if (value === null || value === undefined) return "null";
     if (value === true) return "true";

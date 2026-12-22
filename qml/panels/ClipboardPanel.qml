@@ -17,9 +17,6 @@ GlassPanel {
     readonly property bool previewOpen: !!previewImage
     readonly property bool searchFocused: search.activeFocus
     focus: true; property bool escapeFocusPending: false; Connections { target: root.Window.window; function onActiveFocusItemChanged() { if (root.escapeFocusPending && !root.previewOpen) { root.escapeFocusPending = false; root.focusSearch(); } } }
-    // The host (SlideLoader) parks closed panels off-screen without toggling visible,
-    // so this panel cannot gate refresh on its own visibility — ClipboardState.monitoring
-    // derives from ShellState's panel routing instead (Q6 live-fix round 2).
     function focusSearch() { search.forceActiveFocus(); }
     function activateSelected() {
         const item = ClipboardState.entries[history.currentIndex];

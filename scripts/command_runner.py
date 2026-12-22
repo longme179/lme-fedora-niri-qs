@@ -1,10 +1,4 @@
-"""Shared unprivileged command execution and its public error type.
-
-Callers: desktop_backend.py and domain helpers/action modules (see edges.txt fan-in).
-Touches: whitelisted external CLIs (TOOLS), env PATH/LME_QS_BINARY/LC_ALL=C; no shell evaluation.
-INVARIANT: command whitelist/argv execution boundaries prevent shell injection; timeouts/errors surface as CommandError.
-REL: scripts/managed_command.py – supervised process patterns; scripts/storage.py::CommandError.
-"""
+"""Shared unprivileged command execution and its public error type."""
 
 from __future__ import annotations
 
@@ -140,7 +134,6 @@ def _which_cached(name: str, search: str, qs_override: str = "") -> str | None:
 
 class CommandRunner:
     def __init__(self) -> None:
-        # Lazy per-tool resolution avoids 37+ PATH scans on every one-shot CLI startup.
         self.commands: dict[str, str | None] = {}
         self._missing_checked: dict[str, float] = {}
         self.closed = Event()
@@ -174,7 +167,6 @@ class CommandRunner:
             if name == "quickshell"
             else ""
         )
-        # Bypass lru_cache if a previously-cached path disappeared or was negative-expired.
         if path is not None or name in self._missing_checked:
             _which_cached.cache_clear()
         found = _which_cached(name, search, qs_override)

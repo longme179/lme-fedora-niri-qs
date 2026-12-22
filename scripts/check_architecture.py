@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Static dependency/size ratchet; no runtime imports or third-party dependencies.
-
-Callers: scripts/check.sh, scripts/check-architecture.sh, run-gates/G0 workflows (evidence: orchestration scripts).
-Reads: config/architecture.json, config/features.json, source files under qml/scripts/tests/config/root entries.
-INVARIANT: literals-only import/URL scan.
-INVARIANT: language_mix counts total lines with wc -l parity and never affects the exit code (informational Q0 metric).
-REL: config/architecture.json::legacyFeatures,sharedFiles,hosts,legacyEdges,cycleEdges,toolingFiles – policy source of truth.
-"""
+"""Static ownership, dependency, and cycle policy checker (stdlib only)."""
 
 import ast
 import json
@@ -196,7 +189,6 @@ def graph(root):
 
 
 def cyclic_edges(edges):
-    # An edge participates in a cycle iff its target can reach its source.
     result = set()
     for source, targets in edges.items():
         for target in targets:
@@ -261,7 +253,6 @@ def check(root):
                 errors.append(
                     "Stale " + label + " exception (remove it): " + " -> ".join(edge)
                 )
-    # Source-size ceilings were removed by owner order (2026-11-24); no size gates here.
     return errors
 
 

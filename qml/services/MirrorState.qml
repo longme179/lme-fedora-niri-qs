@@ -1,16 +1,3 @@
-// REL: wl-mirror child ownership: the wl-mirror argv
-// (fullscreen-output, fit scaling, the shell's title), the start validation over the
-// enabled output names, the stop/exit error tails from stderr, the mirroringEnabled
-// re-check and the disconnect re-check (a mirrored display disabled or gone stops the
-// mirror). Action messages and the Settings
-// forwarding path keeps the shell as the single owner through shell.qml's IPC.
-// INVARIANT: every dispatch settles exactly once through done(ok, message) with the
-// backend's strings; the section keeps {active, source, target, error, available}.
-// GOTCHA: quickshell 0.3.2 has no which() — the availability discovery is the spawn
-// itself (FailedToStart surfaces as the install message after a short grace), where the
-// backend pre-checked runner.available(); the section's available stays optimistic until
-// a start proves otherwise. GOTCHA: a stop must not run the exit handler's error path —
-// the stopping flag marks an owned teardown.
 pragma Singleton
 import QtQuick
 import Quickshell.Io
@@ -28,8 +15,8 @@ QtObject {
     property bool processActive: false
     property bool stopping: false
     property bool starting: false
-    property var tail: ""           // the last 2000 characters of the child's stderr
-    property var preferences: ({})  // the router context's copy, refreshed per dispatch
+    property var tail: ""
+    property var preferences: ({})
 
     property CommandRunner tools: CommandRunner { id: runner }
 
@@ -39,12 +26,11 @@ QtObject {
         stdinEnabled: false
         stderr: SplitParser { onRead: line => root.childStderr(line) }
         onExited: code => root.childExited(code)
+        // Quickshell Process FailedToStart clears running without emitting onExited.
         onRunningChanged: if (!running && !root.stopping && root.processActive)
             root.childFailedToStart()
     }
 
-    // Re-check the child on state changes;
-    // the shell's snapshot hook (ShellState.accept) drives this with the same cadence.
     readonly property var handledActions: ["mirrorRefresh", "mirrorStart", "mirrorStop"]
     function handles(action) { return handledActions.includes(action); }
 
@@ -96,7 +82,7 @@ QtObject {
         if (processActive || starting) return done(false, "Stop the current mirror before starting another.");
         if (!preferences || preferences.mirroringEnabled === false)
             return done(false, "Display mirroring is disabled");
-        starting = true;  // a start in flight counts as busy, like the backend's serialized request loop
+        starting = true;
         runner.dispatch("niri", ["niri", "msg", "--json", "outputs"], 3000, 16777216, (ok, text, error) => {
             starting = false;
             if (!ok) return done(false, error);
@@ -120,9 +106,7 @@ QtObject {
             processActive = true;
             stopping = false;
             mirror.running = true;
-            publish(true);  // active from the spawn, like the backend's Popen
-            // A missing binary surfaces as FailedToStart within milliseconds; a real start
-            // outlives the grace (the backend's Popen raised synchronously on a missing tool).
+            publish(true);
             grace.restart();
             done(true, "Mirror started on " + target);
         });
@@ -139,15 +123,11 @@ QtObject {
         grace.stop();
         processActive = false;
         if (mirror.running) { stopping = true; mirror.running = false; }
-        root.source = ""; root.target = ""; root.error = "";  // display_mirror.py::stop clears the info
+        root.source = ""; root.target = ""; root.error = "";
         publish(false);
         if (done) done(true, "Mirror stopped");
     }
 
-    // display_mirror.py::state — the disconnect and disable re-checks over a fresh read.
-    // The hook call passes the current preferences with no done callback (the backend's
-    // poll stopped the child silently); the mirrorRefresh action acknowledges with its
-    // own message.
     function recheck(preferencesValue, done) {
         if (preferencesValue) preferences = preferencesValue;
         if (!mirror.running) { publish(false); if (done) done(true, "Mirror refreshed"); return; }
@@ -168,7 +148,7 @@ QtObject {
                     if (output.enabled) names[output.name] = true;
                 if (!names[source] || !names[target]) {
                     stopMirror(null);
-                    root.error = "A mirrored display was disconnected or disabled.";  // set after the stop's clear
+                    root.error = "A mirrored display was disconnected or disabled.";
                     publish(false);
                     if (done) done(true, "Mirror refreshed");
                     return;

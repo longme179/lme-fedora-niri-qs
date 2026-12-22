@@ -62,7 +62,6 @@ PanelWindow {
             for (let i = 0; i < toastModel.count; i++) if (toastModel.get(i).identifier === id) { found = true; break; }
             if (!found) toastModel.insert(0, {identifier: id, present: true});
         }
-        // Bound retained exits during notification bursts to the three live cards plus three closing cards.
         while (toastModel.count > 6) { delete next[toastModel.get(6).identifier]; toastModel.remove(6); }
         entries = next;
     }
@@ -86,7 +85,6 @@ PanelWindow {
                 readonly property Region glassBlurRegion: SurfaceBlurRegion { surface: toast.panel; popup: true }
                 width: toastColumn.width
                 height: panel ? panel.implicitHeight : 0
-                // Shared height limits must take effect together when another card arrives.
                 animateResize: toastModel.count === 1
                 shown: present && root.accepting
                 direction: root.position.endsWith("left") ? "left" : root.position.endsWith("right") ? "right" : root.position.startsWith("top") ? "down" : "up"

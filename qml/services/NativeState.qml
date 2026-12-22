@@ -1,7 +1,3 @@
-// REL: AudioState/PowerState/BluetoothState/NetworkState – Q1 native sections; MonitorState – Q2 file-sourced
-// system fields; LauncherState – Q2 apps/usage; NativeCache.js – reference-stable caching.
-// INVARIANT: fixture modes (demo/preview, standalone Settings) pass the demo snapshot through unchanged;
-// native sections engage only in the real session.
 pragma Singleton
 import QtQuick
 import "PeripheralIdentity.js" as Peripheral
@@ -13,11 +9,6 @@ QtObject {
     readonly property bool settingsApp: SessionEnv.settingsApp
     readonly property bool demo: SessionEnv.demo
 
-    // The backend-independent section set; null in every fixture mode so the native services
-    // are never even referenced there (no service connections in demo/Settings).
-    // Identity-stable: every source section keeps its reference while its consumed fields are
-    // unchanged, and NativeCache.sameBase reuses the previous container when every value is
-    // reference-equal so ShellState.system-derived bindings stay quiet.
     property string bluetoothAdapter: ""
 
     readonly property var baseSections: {
@@ -27,8 +18,6 @@ QtObject {
         const btWithRfkill = Object.assign({}, bluetooth, {
             softBlocked: rfkill.softBlocked === true,
             hardBlocked: rfkill.hardBlocked === true});
-        // MonitorState.systemFields (2 s CPU/RAM ticks) is bound directly by its
-        // UI consumers so idle telemetry ticks do not churn ShellState.system.
         const next = {audio: stable("audio", AudioState.state), microphone: stable("microphone", AudioState.microphone),
                 battery: stable("battery", PowerState.battery), powerProfile: stable("powerProfile", PowerState.profile),
                 powerProfiles: stable("powerProfiles", PowerState.profiles),
@@ -41,17 +30,11 @@ QtObject {
         return NativeCache.sameBase(next);
     }
 
-    // Keeps the last value per key and returns it while the source value compares equal by
-    // content, so equal-but-fresh section objects (AudioState/PowerState/BluetoothState build
-    // new objects per re-evaluation) don't ripple identity into baseSections. Stored in
-    // NativeCache.js (non-reactive .pragma library) so reading/updating inside a binding never
-    // triggers QML binding loops.
+    // Cache lives in .pragma library NativeCache.js so mutating it inside QML bindings never triggers binding loops.
     function stable(key, value) {
         return NativeCache.stable(key, value);
     }
 
-    // Q2 top-level keys: the app list and usage scores come from LauncherState in real sessions;
-    // fixture modes pass the demo snapshot values through.
     function apps(backendApps) {
         if (demo || settingsApp) return backendApps || [];
         return LauncherState.apps || [];
@@ -62,7 +45,6 @@ QtObject {
         return LauncherState.usage(rankingEnabled);
     }
 
-    // Q2 monitor section: native cores/interfaces/history over PlatformState's process table.
     function monitor(backendMonitor) {
         if (demo || settingsApp) return backendMonitor || {};
         return Object.assign({}, MonitorState.section, {
@@ -129,7 +111,6 @@ QtObject {
         return VpnState.section || fallback || {ready: false, activeCount: 0, activeNames: [], profiles: [], activeTunnels: [], plugins: [], tailscale: {}, optionalProviders: {}, helperInstalled: false, killSwitchActive: false, appSplitActive: false, wgStats: {}, error: ""};
     }
 
-    // Port of scripts/peripheral_battery.py::merge_batteries over the native inputs.
     function mergePeripherals(bluetooth) {
         const result = {};
         const disconnected = {};
@@ -140,7 +121,8 @@ QtObject {
                 ? Object.assign({}, device) : Object.assign({}, device, {percentage: pct});
         }
         for (const device of PowerState.upowerPeripherals) {
-            if (disconnected[device.id] && !(device.id in result)) continue; // lingering HID node after disconnect
+            // UPower can retain a lingering HID battery node after Bluetooth disconnect.
+            if (disconnected[device.id] && !(device.id in result)) continue;
             if (!(device.id in result)) result[device.id] = Object.assign({}, device);
             else for (const key of ["percentage", "charging"])
                 if (result[device.id][key] === null && device[key] !== null) result[device.id][key] = device[key];

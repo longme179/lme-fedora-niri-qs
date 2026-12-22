@@ -1,4 +1,3 @@
-// Shared shell button style used by panels/settings/controls; applies Theme/LiquidGlass tokens.
 // REL: qml/theme/Theme.qml, config/liquid-glass.json – visual roles/tokens must remain coherent.
 import QtQuick
 import QtQuick.Controls
@@ -34,7 +33,6 @@ Button {
     font.pixelSize: Theme.bodySize - 1
     font.weight: Font.Medium
     Accessible.name: text
-    // Keep wide rows inside their scroll gutters; animate above neighbouring plates.
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations || flat ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1
     readonly property real radiusTarget: flat ? cornerRadius : down ? Math.min(cornerRadius, 12) : hovered && Theme.animations ? Math.min(cornerRadius, Math.max(14, height / 2 - 4)) : cornerRadius

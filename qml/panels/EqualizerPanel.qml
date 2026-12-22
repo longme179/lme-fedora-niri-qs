@@ -7,9 +7,7 @@ import "../components"
 import "../services"
 import "../theme"
 
-// Serpantinum equalizer panel port: staged band editing with the lightning
-// sweep, preset chips, a dimming Dynamic EQ overlay, and the audio view with
-// balance, channel flags, dynamic range and the channel test tone.
+// Adapted from Serpantinum equalizer panel (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 GlassPanel {
     id: root
     implicitWidth: 620
@@ -121,7 +119,6 @@ GlassPanel {
             IconButton { glyph: "×"; tooltip: qsTr("Close equalizer"); onClicked: ShellState.closePanels() }
         }
 
-        // Toolbar (MusicBottomHeader port): tabs, test, dynamic and apply.
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
@@ -134,7 +131,6 @@ GlassPanel {
                 onActivated: index => {
                     if (index === root.pageIndex)
                         return;
-                    // Switching views abandons staged band edits (upstream parity).
                     EqualizerState.revertPending();
                     root.pageIndex = index;
                 }
@@ -150,8 +146,6 @@ GlassPanel {
                 onClicked: EqualizerState.toggleTest()
             }
 
-            // The Dynamic EQ control stays outside the view it dims, so it can
-            // always be switched off (the old popup locked itself here).
             RowLayout {
                 spacing: 6
                 LabelText {
@@ -196,7 +190,6 @@ GlassPanel {
             wrapMode: Text.Wrap
         }
 
-        // Sliding pages (MusicEqView/MusicAudioView crossfade port).
         Item {
             id: pager
             Layout.fillWidth: true
@@ -252,7 +245,6 @@ GlassPanel {
                     }
                 }
 
-                // Dynamic EQ veil: input-blocked, with the upstream message.
                 Item {
                     anchors.fill: parent
                     z: 10

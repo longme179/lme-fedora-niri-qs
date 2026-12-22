@@ -1,5 +1,4 @@
 .pragma library
-// Rank exact names, prefixes and keywords before subsequences and small typos.
 function distance(a, b) {
     if (Math.abs(a.length - b.length) > 2) return 3;
     let previous = [];

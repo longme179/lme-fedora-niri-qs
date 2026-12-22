@@ -1,10 +1,4 @@
-"""Read-only preference metadata; persistence and legacy validation stay with their owners.
-
-Callers: desktop_backend.py Preferences/validation, settings transfer/catalog paths.
-Reads: config/features.json, descriptor preferences, config/preferences-legacy.json.
-INVARIANT: schema/validator/default bindings are Python-owned; JSON contains no executable code (AGENTS/architecture).
-REL: qml/services/ShellState.qml – preferences consumers; scripts/storage.py – persistence remains with owners.
-"""
+"""Read-only preference schema metadata assembled from config descriptors."""
 
 from collections.abc import Mapping
 import copy
@@ -71,8 +65,6 @@ def fragment_documents(root, fallback=False):
             raise ValueError("Duplicate feature")
         return [read(resource(root, r["descriptor"], ".json")) for r in records]
     except (OSError, ValueError, KeyError, TypeError):
-        # Keep schema/data when the UI catalog falls back to legacy-only with its diagnostic.
-        # shortcut: descriptors currently live in config/; extend discovery with authorized M8 moves.
         result = []
         for path in sorted((root / "config").glob("*.json")):
             try:
@@ -106,7 +98,6 @@ def metadata():
             d.get("preferences", {})
             for d in _cached_fragment_documents(ROOT, fallback=True)
         ]
-    # New declared keys append; the original inventory preserves existing write/default order.
     order = list(legacy["order"])
     for fragment in fragments:
         order.extend(key for key in fragment if key not in order)

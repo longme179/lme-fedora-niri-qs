@@ -1,6 +1,4 @@
-"""Bounded, unprivileged helpers for desktop preferences and local content.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
-"""
+"""Bounded, unprivileged helpers for desktop preferences and local content."""
 
 from __future__ import annotations
 
@@ -393,7 +391,6 @@ def control_grid(value):
     if seen not in (set(spans), set(spans) - {"batterySaver"}, legacy_grid_ids):
         raise ValueError("Include every quick control exactly once")
     rows = value["rows"]
-    # Add new controls in vacant cells, growing downward without shifting saved positions.
     for tile in tiles:
         if tile["id"] in seen:
             continue
@@ -423,7 +420,6 @@ def wallpaper_library(raw):
     if not directory.is_dir():
         raise ValueError("Wallpaper folder does not exist")
     entries, visited, truncated = [], 0, False
-    # Do not follow directory symlinks or traverse an unbounded home tree.
     from urllib.parse import quote
 
     for path in directory.rglob("*"):

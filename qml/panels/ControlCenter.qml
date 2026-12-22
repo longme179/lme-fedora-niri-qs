@@ -18,7 +18,6 @@ GlassPanel {
     property bool editing: false
     property bool initialized: false
     property bool presented: false
-    // Integer properties remain compatibility boundaries for existing fixtures/imports.
     property int currentTab: Quickshell.env("LME_SHELL_CONTROL_TAB") ? ControlRegistry.indexForId(Quickshell.env("LME_SHELL_CONTROL_TAB")) : ShellState.controlTab
     readonly property var selectedTab: ControlRegistry.tabForIndex(currentTab)
     readonly property int tabIndex: ControlRegistry.positionForIndex(currentTab)
@@ -112,7 +111,6 @@ GlassPanel {
             Layout.fillWidth: true; Layout.preferredHeight: tabGrid.implicitHeight
             StretchIndicator {
                 objectName: "controlTabIndicator"
-                // The `population` statement creates the re-evaluation dependency.
                 targetItem: {
                     tabRepeater.population;
                     return root.tabIndex >= 0 && tabRepeater.itemAt(root.tabIndex)
@@ -125,10 +123,7 @@ GlassPanel {
             columns: width >= 620 ? root.tabEntries.length : 3
             Repeater {
                 id: tabRepeater; model: root.tabEntries
-                // itemAt() is not notifiable: count reaches its final value during async
-                // incubation before the delegates exist, so bindings resolving itemAt()
-                // latch null and never re-run. Expose a revision that changes whenever
-                // the delegate population changes.
+                // Qt Repeater.itemAt() is non-notifiable during async incubation; bump population so bindings re-run.
                 property int population: 0
                 onItemAdded: population++
                 onItemRemoved: population--
@@ -153,8 +148,6 @@ GlassPanel {
             id: dashboard
             Layout.fillWidth: true; Layout.fillHeight: true
             hostPresented: root.presented
-            // Build tabs on demand and retain visited tabs with 0-cost
-            // parked glass/timers instead of eagerly building all 5 tabs on open.
             asyncPages: true
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }

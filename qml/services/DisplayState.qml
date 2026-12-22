@@ -1,12 +1,4 @@
-// REL: scripts/display_control.py::outputs (`niri msg --json outputs` through the argv
-// runner) and the preview merge is DisplayControl.snapshot() — the journal is read (and
-// watched) from the same runtime path, scoped to this compositor session's NIRI_SOCKET so
-// a stale session's preview never applies here.
-// INVARIANT: the section keeps the backend shape {outputs, preview} where preview carries
-// only {token, status, deadline, error} from the journal; a failed outputs read degrades
-// to the empty list with the same ok acknowledgement (the backend's catch). GOTCHA: the
-// deadline is seconds-since-epoch like the journal writes it (the Settings countdown
-// divides Date.now() by 1000); the backend byte cap for niri is 16 MiB (characters here).
+// REL: scripts/display_control.py, qml/services/DisplayModel.js
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -20,7 +12,6 @@ QtObject {
     readonly property bool demo: SessionEnv.demo
     readonly property bool live: !SessionEnv.demo
 
-    // display_control.py's directory: runtime, else state, else the home fallback.
     readonly property string journalDirectory: {
         const runtime = Quickshell.env("XDG_RUNTIME_DIR"), state = Quickshell.env("XDG_STATE_HOME");
         return (runtime || state || (Quickshell.env("HOME") || "") + "/.local/state") + "/lme-shell";
@@ -31,9 +22,6 @@ QtObject {
 
     property CommandRunner tools: CommandRunner { id: runner }
 
-    // The preview journal is written by the Settings backend's preview watchdog; watching
-    // keeps the shell's copy current without a dispatch (the backend re-read it per poll).
-    // blockLoading makes text() a synchronous read, like the backend's read_json.
     property FileView journal: FileView {
         path: root.live ? root.journalDirectory + "/display-preview.json" : ""
         watchChanges: true; blockLoading: true; blockWrites: true; printErrors: false
@@ -59,8 +47,6 @@ QtObject {
         });
     }
 
-    // DisplayControl.snapshot()'s preview projection: only the four keys, and only when
-    // the journal belongs to this compositor session.
     function previewFrom(text) {
         let state = null;
         try { state = JSON.parse(text); } catch (error) { state = null; }

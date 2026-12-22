@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: qml/components/shaders/morph-shape.frag(.qsb) – 2D SDF shader; falls back to plain
-//      Rectangle when resting as a circle or running under software rendering.
+// REL: qml/components/shaders/morph-shape.frag(.qsb)
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window

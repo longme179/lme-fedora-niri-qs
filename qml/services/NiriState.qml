@@ -1,19 +1,3 @@
-// REL: niri IPC event stream – the event
-// loop – the lifecycle this ports: subscribe once with the bare "EventStream" request, skip
-// the {"Ok":...} ack, then feed every line to NiriModel; a dropped or erroring stream backs
-// off 5 s (the backend's next_event_retry) and Workspaces/Windows reads reseed the cache at
-// the backend's 2 s cadence while the stream is not serving. NiriIpc serves the short-lived
-// request round-trips; the first fill after the ack does not wait for the poll tick.
-// GOTCHA (Q4 real-machine lesson, second engine run): the subscribe line must be written
-// from connectedChanged(true) — setting `connected = true` only opens the socket, and the
-// niri IPC protocol never speaks first, so without the write the stream sits silent and
-// the section degrades to the 2 s polled reads (the bug the event-stream engine case
-// caught; the backend subscribes via its `niri msg --json event-stream` child).
-// INVARIANT: the published section keeps the backend shape {available, workspaces, windows}
-// and only changes identity when the model revision or the serving path moves (reference
-// stability for delegate bindings). seed() alone marks the cache valid — events are deltas,
-// so an invalid cache re-reads through NiriIpc before it serves again, exactly like the
-// backend's `snapshot() or niri_state()` poll path. Fixture modes never start sockets.
 pragma Singleton
 import QtQuick
 import Quickshell.Io
@@ -31,7 +15,7 @@ QtObject {
     property var section: ({available: false, workspaces: [], windows: []})
     property var workspaces: []
     property var casts: []
-    property var lastRead: null       // the latest Workspaces/Windows read (serves while the stream is down)
+    property var lastRead: null
     property var published: null
     property int publishedRevision: -1
     property int publishedWorkspacesRevision: -1
@@ -48,8 +32,7 @@ QtObject {
         parser: SplitParser { onRead: line => root.streamLine(line) }
         onConnectedChanged: {
             if (connected && root.streamWanted) {
-                // The subscription request goes out the moment the connection is up —
-                // the bare JSON line, exactly like NiriIpc's request writes.
+                // Niri IPC stays silent until requested; send EventStream once connected.
                 streamSocket.write('"EventStream"\n');
                 streamSocket.flush();
             } else if (!connected) {
@@ -59,8 +42,6 @@ QtObject {
         onError: error => root.streamDown()
     }
 
-    // While the stream is not serving (starting up, invalidated by an unknown event, or
-    // down), re-read at the backend's 2 s poll cadence; a healthy stream needs no timer.
     property Timer reseed: Timer {
         interval: 2000; repeat: true
         running: root.live && !root.reseeding && !(root.acknowledged && root.cache.valid && root.cache.streaming)
@@ -99,7 +80,7 @@ QtObject {
             let reply = null;
             try { reply = JSON.parse(line); } catch (error) {}
             if (!reply || typeof reply !== "object" || Array.isArray(reply) || !("Ok" in reply)) return streamDown();
-            reseedNow();  // the first fill does not wait for the poll tick
+            reseedNow();
             return;
         }
         const next = NiriModel.applyLine(cache, line);
@@ -130,9 +111,6 @@ QtObject {
         });
     }
 
-    // snapshot() || lastRead || unavailable — the backend's `niri_cache.snapshot() or
-    // niri_state()` shape, with identity changing only when the revision or the serving
-    // path moves so niri bindings stay quiet while nothing changed.
     function publish() {
         if (cache.castsRevision !== publishedCastsRevision) {
             publishedCastsRevision = cache.castsRevision;

@@ -11,7 +11,7 @@ from pathlib import Path
 import time
 
 from display_layout import apply_layout, current_layout, validate_layout  # REL: scripts/display_layout.py
-from storage import CommandError, locked, write_json  # REL: scripts/storage.py::locked,write_json – saver state journal
+from storage import CommandError, locked, write_json  # REL: scripts/storage.py::locked,write_json
 
 # Allow nominal 60 Hz EDID timings below 60.5 Hz; send the exact timing to niri.
 MAX_REFRESH_MILLIHZ = 60_500
@@ -272,7 +272,6 @@ class BatterySaver:
             return {"active": state.get("active", False), "busy": busy,
                     "error": state.get("error", ""), "warnings": warnings}
         except ValueError as exc:
-            # Do not enable an overlay that the damaged restore data cannot reverse.
             return {"active": False, "busy": busy, "error": str(exc), "warnings": []}
 
     @contextlib.contextmanager
@@ -281,7 +280,6 @@ class BatterySaver:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(self.path.with_suffix(".lock"), "a", encoding="utf-8") as stream:
             os.chmod(stream.name, 0o600)
-            # Let concurrent status probes finish without waiting on a long hardware transition.
             deadline = time.monotonic() + .25
             while True:
                 try:
@@ -369,7 +367,6 @@ class BatterySaver:
         state = {"version": 1, "active": True, "socket": os.environ.get("NIRI_SOCKET", ""),
                  "original": original, "pending": pending,
                  "warnings": warnings, "error": ""}
-        # Every original value reaches disk before the first hardware operation.
         write_json(self.path, state)
         errors = []
         for item in desired:

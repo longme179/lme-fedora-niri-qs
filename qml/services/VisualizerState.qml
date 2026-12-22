@@ -20,8 +20,6 @@ Singleton {
     }
     onWantedChanged: sync()
     Component.onCompleted: sync()
-    // The frame() port of scripts/audio_visualizer.py: 16 semicolon-separated values,
-    // clamped to [0,1]; anything else is dropped like the bridge dropped it.
     function frame(line) {
         const parts = String(line).trim().replace(/^;+|;+$/g, "").split(";");
         if (parts.length !== 16) return null;
@@ -33,9 +31,6 @@ Singleton {
         }
         return values;
     }
-    // Q5: cava runs directly with the in-repo config (the python bridge is retired); the
-    // raw ascii frames parse in JS. A binary that never started is the 'install cava' case
-    // the bridge used to report.
     Process {
         id: bridge
         command: ["cava", "-p", Quickshell.shellPath("config/cava-visualizer.config")]

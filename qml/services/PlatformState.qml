@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: scripts/platform_ops.py (--op <op> --payload <json>);
-//      qml/services/ShellState.qml (routes platform/display/saver/glassBlur actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.
+// REL: scripts/platform_ops.py, scripts/screen_recording.py, qml/services/ShellState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick

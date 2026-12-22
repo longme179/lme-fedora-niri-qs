@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The canvas lessons from #158 live here: paint on request (Immediate), park
-// the canvas where nothing shows it but the paint pass still runs, and never
-// average a paint that arrived before the cover decoded.
-// REL: Theme (purple/primaryContainer mix) — the caller feeds artUrl and binds
-// dominant.
 pragma ComponentBehavior: Bound
 import QtQuick
 import "../../theme"
@@ -11,7 +6,6 @@ import "../../theme"
 Item {
     id: root
     required property url artUrl
-    // No art yet (or a failed decode): the theme fallback, like iNiR.
     readonly property color fallbackColor: Theme.mix(Theme.purple, Theme.primaryContainer, 0.7)
     property color sampledColor: fallbackColor
     property bool hasSample: false
@@ -19,8 +13,7 @@ Item {
 
     Canvas {
         id: quantizer
-        // Painted but never shown: an offscreen corner inside the caller's
-        // clipped card. A visible:false canvas never gets its paint pass.
+        // Park off-screen inside the clipped card: a Qt Canvas with visible: false never paints.
         x: -width; y: -height
         width: 8; height: 8
         renderStrategy: Canvas.Immediate
@@ -61,7 +54,6 @@ Item {
                 Qt.rgba(r / samples / 255, g / samples / 255, b / samples / 255, 1),
                 Theme.primaryContainer, 0.7)
             root.hasSample = true
-            // Do not pin lock-screen art in memory either (iNiR #163/#164 lesson).
             unloadImage(drawnUrl)
             loadingUrl = ""
             artReady = false

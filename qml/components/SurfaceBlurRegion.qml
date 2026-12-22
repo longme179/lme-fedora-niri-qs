@@ -36,10 +36,6 @@ Region {
     }
     onGeometryItemsChanged: trackTransforms()
     readonly property rect bounds: {
-        // REL: bounds feed both glass paths — the liquid surfaces AND the Materials popup
-        // blur (ShellState.popupBlurEnabled), which reuses these per-surface regions; the
-        // retired full-screen contentItem region blurred the whole output behind the scrim
-        // (the reopen-murk). Battery saver/reduced transparency keep both paths off.
         if ((!Theme.liquidGlass && !ShellState.popupBlurEnabled) || !surface || !hostWindow || !hostWindow.visible) return Qt.rect(0, 0, 0, 0);
         // Region.item does not watch ancestor transforms; follow the existing springs without a timer.
         let alpha = 1;
@@ -102,7 +98,6 @@ Region {
     onRenderWindowChanged: invalidate()
     readonly property Connections frames: Connections {
         target: root.active && root.warps.length > 0 ? root.renderWindow : null
-        // All springs have advanced here; publish one matching mask before this frame's sync.
         function onAfterAnimating() { root.rebuild(); }
     }
     property int bandCapacity: 0
@@ -111,7 +106,6 @@ Region {
     }
     readonly property Instantiator bands: Instantiator {
         active: root.bandCapacity > 0
-        // Retain a bounded Region pool across opens/closes instead of destroying/recreating every flight.
         model: root.bandCapacity
         delegate: Region {
             required property int index

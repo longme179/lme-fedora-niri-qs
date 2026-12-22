@@ -146,7 +146,6 @@ def dispatch(op: str, payload: dict) -> dict:
     if op == "gowallGenerate":
         runner = _lazy("CommandRunner")()
         utils = _lazy("ImageUtilities")(runner, None, None)
-        # Do not close() on exit so generated job-* previews remain on disk for gowallSave/gowallApply.
         result = utils.generate(payload)
         return {
             "ok": True,
@@ -438,7 +437,6 @@ def open_image(runner, value: object) -> str:
         source.seek(0)
         folder = _pictures_directory() / "Screenshots"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        # The viewer needs a stable path outside the clipboard cache; keep a private copy.
         with tempfile.NamedTemporaryFile(dir=folder, prefix="Annotation-", suffix="." + suffix, delete=False) as output:
             target = Path(output.name)
             try:

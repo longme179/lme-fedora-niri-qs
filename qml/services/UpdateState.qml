@@ -41,6 +41,5 @@ Singleton {
         onFileChanged: reload()
         onLoaded: root.accept(text())
     }
-    // No idle polling; recover interrupted workers while an operation is active.
     Timer { interval:1000; running:root.busy && !ShellState.demo; repeat:true; onTriggered:root.run("inspect") }
 }

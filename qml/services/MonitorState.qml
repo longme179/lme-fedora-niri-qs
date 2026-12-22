@@ -1,6 +1,3 @@
-// INVARIANT: the section shapes are frozen by tests/test_native_files.py. Cadence stays 2 s. Process table and temperature come from PlatformState.
-// Monitor cores use the always-on 2 s stat windows, so the first sample after reopening the
-// panel is fresh rather than interval-averaged.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -13,8 +10,6 @@ QtObject {
     readonly property bool demo: SessionEnv.demo
     readonly property bool nativeMode: SessionEnv.liveSession
 
-    // The System monitor panel is open: gates /proc/net/dev sampling and the history window,
-    // mirroring the backend's monitor_enabled action.
     property bool enabled: false
     property var summaryConsumers: []
     readonly property bool summaryWanted: summaryConsumers.length > 0 || enabled
@@ -36,20 +31,12 @@ QtObject {
     property var history: []
     property real sampledAt: 0
     property string monitorError: ""
-    property var statTotals: null  // {total: [total, idle], cores: {NAME: [total, idle]}}
-    property var netTotals: ({})   // {name: [received, sent]}
+    property var statTotals: null
+    property var netTotals: ({})
 
     readonly property var section: ({cores: coreRows, interfaces: interfaceRows, history: history,
                                     sampledAt: sampledAt, error: monitorError})
 
-    // Two polls (CPU plan P2a), both 2 s — the backend --interval default (no A6 change):
-    //  - the summary poll feeds the bar's resources caption and the control dashboard tile
-    //    (systemFields: aggregate cpu + memory). It keeps running in every native session:
-    //    the bar asks for CPU% all day, and stopping it would blank those.
-    //  - the detail poll builds the monitor panel's tables — per-core rows, net interfaces
-    //    and the rate history — plus the /proc/net/dev read. A consumer-gated poll
-    //    (CPU plan P2a): with `enabled` false (no System monitor surface open) those reads
-    //    and row builds stop instead of re-reading /proc forever while nobody looks.
     property Timer summaryPoll: Timer {
         interval: 2000; running: root.nativeMode && root.summaryWanted && !LockState.screenLocked; repeat: true
         onTriggered: root.reloadSummary()
@@ -58,8 +45,8 @@ QtObject {
         interval: 2000; running: root.nativeMode && root.enabled && !LockState.screenLocked; repeat: true
         onTriggered: root.tick()
     }
-    property ElapsedTimer netClock: ElapsedTimer {}  // the net window: restarted only on monitor ticks
-    property real netInterval: 0                      // the interval the in-flight net read should use
+    property ElapsedTimer netClock: ElapsedTimer {}
+    property real netInterval: 0
 
     property FileView statView: FileView {
         path: root.nativeMode && root.summaryWanted ? "/proc/stat" : ""
@@ -77,16 +64,9 @@ QtObject {
         onLoaded: root.ingestNet(text())
     }
 
-    // Re-enabling keeps the net window running since the previous monitor session (like the Python
-    // monitor's persisted previous_time): the path-change auto-load gets no window (null rates), the
-    // first tick's window spans the gap, so re-opened counters resume without a spike.
     onEnabledChanged: { if (nativeMode && enabled) netInterval = 0; if (!enabled && statTotals) statTotals.cores = {}; }
 
     function tick() {
-        // The completed net window: history pairs this interval's rates with the same window's
-        // cpu/memory (both were ingested during the previous tick — by the summary poll now;
-        // see its comment: the detail poll must not also reload statView/memView, or the
-        // two 2 s timers drift apart and each source is read twice per interval).
         const elapsed = netClock.restart();
         netInterval = elapsed;
         pushHistory(elapsed > 0 ? elapsed : 0);
@@ -157,7 +137,6 @@ QtObject {
         if (enabled) interfaceRows = parsed.interfaces;
     }
 
-    // Parse /proc/stat aggregate CPU and per-core rows.
     function parseStat(text, previous, includeCores) {
         const wantCores = includeCores !== false;
         let aggregate = null;
@@ -195,7 +174,6 @@ QtObject {
         return round1(Math.max(0, Math.min(100, 100 * (1 - (idle - old[1]) / (total - old[0])))));
     }
 
-    // Parse /proc/meminfo (early-exits once MemTotal + MemAvailable are found).
     function parseMeminfo(text) {
         let total = 0, available = undefined;
         const lines = text.split("\n");
@@ -218,7 +196,6 @@ QtObject {
         return {memoryPercent: null, memoryUsedGiB: null, memoryTotalGiB: null};
     }
 
-    // Port of system_monitor.py's /proc/net/dev half (lo excluded, clamped deltas over the interval).
     function parseNetDev(text, previous, elapsed) {
         const interfaces = [], totals = {};
         for (const line of text.split("\n")) {
@@ -237,7 +214,6 @@ QtObject {
         return {interfaces: interfaces, totals: totals};
     }
 
-    // Port of system_monitor.py's history sample (maxlen 60, nulls coalesced to 0 like the sum()).
     function pushHistory(elapsed) {
         const interfaces = interfaceRows;
         let download = 0, upload = 0;

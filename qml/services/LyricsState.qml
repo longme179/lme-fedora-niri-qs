@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: scripts/lyrics.py (cache-store helper); the chain (embedded → local LRC sidecar
-// → metadata check → disk cache → offline check → LRCLIB) and the result shapes stay stable.
-// INVARIANT: fixture modes never spawn the store helper or the network; the worker protocol
-// (LyricsSession's Process) is retired with this port.
-// GOTCHA: the cache key is the LyricsModel.cacheSlug filename with a storedAt timestamp inside
-// the JSON (FileView exposes no mtime); the old sha256 entries simply expire unread. Cache
-// writes go through `lyrics.py --store` (write_json + the 128-entry maintenance) — quickshell
-// 0.3.2 has no file-write API.
+// REL: scripts/lyrics.py, qml/services/LyricsModel.js
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -40,8 +33,6 @@ QtObject {
         request.send();
     }
 
-    // The lookup entry point; done(result) fires exactly once per call (a newer call retires
-    // the older one silently, matching the worker's requestKey guard in LyricsSession).
     function lookup(song, done) {
         const mine = ++serial;
         const settle = value => { if (mine === serial) done(value); };
@@ -51,7 +42,6 @@ QtObject {
         catch (failure) { return fail(failure.message || failure); }
         if (inert) return settle(Object.assign(Lyrics.result(), {status: "none"}));
         if (request.embedded) return settle(Lyrics.result(request.embedded, "Player metadata"));
-        // Local LRC sidecar next (file:// URLs only, like the Python urlsplit guard).
         const url = String(request.url || "");
         if (url.indexOf("file://") === 0) {
             let path = url.slice(7);
@@ -66,7 +56,7 @@ QtObject {
                 if (mine !== serial) return;
                 if (body) {
                     try { return settle(Lyrics.result(body, "Local LRC")); }
-                    catch (failure) { /* oversized/corrupt sidecar falls through */ }
+                    catch (failure) {}
                 }
                 continueLookup(mine, settle, fail, request);
             });
@@ -88,7 +78,7 @@ QtObject {
                             && Date.now() / 1000 - cached.storedAt < ttl
                             && ["ready", "instrumental", "none"].indexOf(cached.status) >= 0)
                         return settle(Lyrics.result(cached.raw || "", "LRCLIB · cached", cached.status === "instrumental"));
-                } catch (failure) { /* unreadable cache falls through */ }
+                } catch (failure) {}
             }
             if (!request.online) return settle(Object.assign(Lyrics.result(), {status: "offline"}));
             onlineLookup(mine, settle, fail, request, directory);
@@ -107,11 +97,12 @@ QtObject {
             const found = Lyrics.result(raw, "LRCLIB", value && value.instrumental === true);
             if (mine !== serial) return;
             settle(found);
-            store(directory, Lyrics.cacheSlug(request), raw, found.status);  // best-effort, like the Python path
+            store(directory, Lyrics.cacheSlug(request), raw, found.status);
         }, message => fail(message));
     }
 
     property CommandRunner storeRunner: CommandRunner {}
+    // scripts/lyrics.py --store handles parent mkdir, atomic writes, and 128-entry LRU pruning.
     function store(directory, filename, raw, status) {
         if (inert || !directory || storeRunner.busy) return;
         const payload = JSON.stringify({directory: directory, filename: filename, raw: raw, status: status}) + "\n";
@@ -127,8 +118,6 @@ QtObject {
         return base + "/lme-shell/lyrics";
     }
 
-    // Dynamic per-read FileView + 400 ms fallback timer: whichever of onLoaded / onLoadFailed /
-    // timer fires first wins; a stale lookup never touches another read's callback.
     property Component readerComponent: Component {
         QtObject {
             id: holder

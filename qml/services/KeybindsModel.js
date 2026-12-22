@@ -1,16 +1,4 @@
-// REL: qml/services/KeybindsState.qml – KDL config traversal as an explicit
-// state machine so a QML FileView can drive it one file at a time: start()/nextRead()/
-// ingest()/ingestError()/finish() walk the include chain depth-first in document order
-// (an include's bindings land between the parent's binds around it, exactly like the
-// recursive visit), with the documented bounds — 32 distinct files, 12 levels, 512 KiB per
-// file, 2 MiB total — and the exact backend error strings.
-// INVARIANT: a path handed out by nextRead() is consumed exactly once through ingest() or
-// ingestError(); the root load failure yields the "Niri config not found" section. Known
-// native edges: the per-file size gate counts characters where the backend stats bytes
-// (equal for ASCII configs), and a missing include reports "File could not be read" where
-// the backend echoes the OS errno text; paths are normalized lexically (~ expands, but
-// symlinked configs are not resolved through). Keys iterate in insertion order like
-// Python dicts for the property rendering.
+// REL: qml/services/KeybindsState.qml, qml/services/KeybindsKdl.js
 .pragma library
 .import "KeybindsKdl.js" as KeybindsKdl
 
@@ -20,8 +8,6 @@ function start(rootPath, home) {
         bindings: [], errors: [], total: 0};
 }
 
-// Walk the stack tops, collecting binds nodes, until a file must be read (an include) or
-// the traversal ends. Returns the next absolute path to read, or null when finished.
 function nextRead(state) {
     while (true) {
         if (state.pending !== null) return state.pending;
@@ -34,7 +20,7 @@ function nextRead(state) {
             const raw = node.args[0];
             const expanded = expandHome(raw, state.home);
             const path = normalize(expanded.charAt(0) === "/" ? expanded : dirname(frame.path) + "/" + expanded);
-            if (state.visited.indexOf(path) >= 0) continue;  // a repeat include is silent
+            if (state.visited.indexOf(path) >= 0) continue;
             if (state.stack.length > 12 || state.visited.length >= 32) {
                 state.errors.push("Include limit reached (32 files / 12 levels).");
                 continue;

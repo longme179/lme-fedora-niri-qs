@@ -1,4 +1,5 @@
-// REL: qml/panels/NotificationToasts.qml, NotificationCenter.qml – presentation; qml/services/LocalOpsState.qml – persistence.
+// Quiet hours and ingress rate limiting adapted from iNiR.
+// REL: qml/panels/NotificationToasts.qml, qml/panels/NotificationCenter.qml, qml/services/LocalOpsState.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -6,8 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 
-// Keep immutable, plain-text snapshots after expiry. Expired history has no
-// actionable references to the destroyed native notification object.
+// Snapshot plain JS fields because Quickshell destroys Notification objects on close.
 Singleton {
     id: root
 
@@ -24,9 +24,6 @@ Singleton {
     readonly property bool dnd: dndUntil === -1 || dndUntil > now
     readonly property bool sharingDnd: ShellState.preferences.dndWhileSharing !== false && PrivacyState.sharing
     readonly property bool effectiveDnd: dnd || sharingDnd
-    // Quiet hours: a recurring daily window that suppresses popups only —
-    // notifications still arrive and land in history. Manual DND stays the
-    // user's explicit act; this is derived policy (the iNiR pattern, rewritten).
     readonly property bool quietHoursActive: {
         if (ShellState.preferences.notificationQuietHours !== true) return false
         const start = parseHourMinute(ShellState.preferences.notificationQuietStart || "22:00")
@@ -34,7 +31,6 @@ Singleton {
         if (start < 0 || end < 0 || start === end) return false
         const clock = new Date(now)
         const minutes = clock.getHours() * 60 + clock.getMinutes()
-        // A window whose end is before its start wraps past midnight.
         return start < end ? (minutes >= start && minutes < end) : (minutes >= start || minutes < end)
     }
     function parseHourMinute(value): int {
@@ -55,8 +51,6 @@ Singleton {
     readonly property bool saving: submittedRevision >= 0
     readonly property var mutedApps: ShellState.preferences.notificationMutedApps || []
     readonly property var blockedApps: ShellState.preferences.notificationBlockedApps || []
-    // Ingress rate limit: one global 20/s window; critical urgency always passes.
-    // Excess never lands in history, unread or popups (the iNiR pattern, rewritten).
     property double _lastIngressSec: 0
     property int _ingressCountThisSec: 0
     readonly property int maxIngressPerSecond: 20
@@ -252,8 +246,6 @@ Singleton {
     }
 
     function receive(notification) {
-        // Ingress policies, in order: a blocked sender never enters history,
-        // unread or popups; then the global rate window (critical passes).
         if (blockedApps.includes(notification.appName)) return
         if (!ingressAllowed(notification.urgency)) return
         notification.tracked = true;
@@ -377,8 +369,6 @@ Singleton {
         if (effectiveDnd) clearPopups();
     }
 
-    // Entering the quiet window dismisses popups already on screen; the
-    // notifications stay in history (popups, not history, is what it quiets).
     onQuietHoursActiveChanged: {
         if (quietHoursActive) clearPopups();
     }
@@ -409,8 +399,7 @@ Singleton {
             function resetTimeout() {
                 expiry.stop();
                 if (!notification || notification.expireTimeout === 0) return;
-                // The freedesktop protocol and Quickshell use milliseconds.
-                // Critical notifications with a default timeout stay until dismissed.
+                // Freedesktop notification expireTimeout is in ms; 0 never expires and <0 uses server default (critical stays until dismissed).
                 if (notification.expireTimeout < 0 && notification.urgency === NotificationUrgency.Critical) return;
                 expiry.interval = notification.expireTimeout < 0 ? 7000 : Math.max(1, notification.expireTimeout);
                 expiry.start();

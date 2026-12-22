@@ -1,9 +1,3 @@
-// REL: Quickshell.DesktopEntries – applications/byId/execute(); Quickshell.Io.FileView – launcher.json store.
-// INVARIANT: the apps list and usage scores mirror the backend's apps/launcherUsage sections
-// (scripts/launcher_history.py; tests/test_native_files.py
-// freezes the shapes and decay). Known fidelity edges (A/B window catches both): quickshell exposes no
-// OnlyShowIn/NotShowIn/TryExec, so the native list can be a small superset of the backend's; Exec field
-// codes are stripped rather than expanded; ids keep the backend's ".desktop" suffix for history continuity.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -17,33 +11,30 @@ QtObject {
     readonly property bool demo: SessionEnv.demo
     readonly property bool nativeMode: SessionEnv.liveSession
 
-    // scripts/launcher_history.py constants (launch-score decay adapted from Serpantinum; THIRD_PARTY.md).
+    // Launch-score decay constants adapted from Serpantinum (THIRD_PARTY.md).
     readonly property real halfLifeDays: 7
     readonly property real launchSecondsPerEvent: 90
     readonly property int retentionDays: 60
     readonly property int maxApps: 256
 
-    property var store: ({})   // validated {app: {last, days}} from the history file
-    property string error: ""  // mirrors the backend launcherHistoryError surface
-    property var recordQueue: [] // launches awaiting the next fresh read (read-modify-write, like the flock'd Python)
+    property var store: ({})
+    property string error: ""
+    property var recordQueue: []
     property bool writingSelf: false
     property double lastSelfWriteMs: 0
 
     readonly property string storePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/lme-shell/launcher.json"
 
-    // The native app list; null in every fixture mode so DesktopEntries is never even
-    // referenced there (no desktop scan in demo/tests/Settings).
     readonly property var apps: {
         if (!nativeMode) return null;
         return mapApplications(DesktopEntries.applications.values);
     }
 
-    // Port of Applications.scan's output shape and ordering (name casefold, then id).
     function mapApplications(values) {
         const apps = [];
         for (let index = 0; index < values.length; index++) {
             const entry = values[index];
-            if (!entry.name || !entry.command || !entry.command.length) continue; // backend drops nameless/no-exec entries
+            if (!entry.name || !entry.command || !entry.command.length) continue;
             const id = entry.id + ".desktop";
             const genericName = entry.genericName || "";
             const comment = entry.comment || "";
@@ -60,7 +51,6 @@ QtObject {
         return apps;
     }
 
-    // Port of launcher_history.py::snapshot — decayed scores over the validated store, cached per (store, UTC day).
     function usage(rankingEnabled) {
         if (!nativeMode || rankingEnabled === false) return {};
         const now = Date.now() / 1000;
@@ -80,8 +70,6 @@ QtObject {
         });
     }
 
-    // Port of launcher_history.py::record — bounded, validated, atomic store update.
-    // The write waits for a fresh read (the Python side held an flock around read+write).
     function record(app) {
         if (!nativeMode || !validAppId(app)) return;
         recordQueue.push(app);
@@ -127,16 +115,13 @@ QtObject {
 
     function launchEntryFallback(entry) {
         if (entry.runInTerminal === true) {
-            // Wrap with the configured terminal plus the entry command.
             terminalProcess.command = [terminal || "kitty", "-e"].concat(Array.from(entry.command));
             terminalProcess.startDetached();
         } else {
-            entry.execute(); // Quickshell execDetached: survives the shell (no SIGKILL-on-destroy trap)
+            entry.execute();  // DesktopEntry.execute() detaches so launched apps survive shell exit.
         }
     }
 
-    // Native launch: fixture modes keep the backend round-trip (demo preview, pending UX);
-    // real sessions resolve the entry by id and detach it from the shell process.
     function launch(id) {
         if (!nativeMode) { launchRequested(id); return; }
         const entry = DesktopEntries.byId(String(id || "").replace(/\.desktop$/, ""));
@@ -178,7 +163,7 @@ QtObject {
             if (root.recordQueue.length) root.applyRecords(next, root.recordQueue);
         }
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) { // first launch on a machine
+            if (error === FileViewError.FileNotFound) {
                 root.store = {};
                 if (root.recordQueue.length) root.applyRecords({}, root.recordQueue);
             } else if (root.nativeMode) root.error = "Usage history could not be read: " + FileViewError.toString(error);
@@ -187,14 +172,13 @@ QtObject {
         onSaveFailed: error => { root.writingSelf = false; root.lastSelfWriteMs = 0; root.error = "Usage history could not be saved: " + FileViewError.toString(error); }
     }
 
-    // Object.fromEntries is ES2019 — quickshell 0.3.2's V4 engine lacks it (real-machine Q2 verify, round 2).
+    // Qt 6 V4 lacks Object.fromEntries.
     function fromPairs(pairs) {
         const out = {};
         for (let i = 0; i < pairs.length; i++) out[pairs[i][0]] = pairs[i][1];
         return out;
     }
 
-    // Port of launcher_history.py::read — every bound and cap the Python side enforces.
     function parseStore(text) {
         let raw;
         try { raw = JSON.parse(text); } catch (error) { return {}; }
@@ -214,7 +198,7 @@ QtObject {
                 const dayCount = days[day];
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(dayCount) || dayCount < 1 || dayCount > 1000000) continue;
                 const age = Math.round((today - daySeconds(day)) / 86400);
-                if (age < retentionDays) valid[day] = dayCount; // python keeps future-stamped days too (age < 60); NaN fails the test
+                if (age < retentionDays) valid[day] = dayCount;
             }
             const keys = Object.keys(valid).sort().reverse().slice(0, retentionDays);
             if (keys.length) result[app] = {last: last, days: fromPairs(keys.map(key => [key, valid[key]]))};
@@ -223,7 +207,6 @@ QtObject {
         return fromPairs(ordered.map(app => [app, result[app]]));
     }
 
-    // Port of launcher_history.py::record's mutation — read-fresh, stamp every queued launch, re-cap, write.
     function applyRecords(current, queue) {
         const now = Date.now() / 1000;
         const today = dayKey(now);
@@ -254,7 +237,7 @@ QtObject {
     }
 
     function daySeconds(day) {
-        return Date.parse(day + "T00:00:00Z") / 1000;  // NaN for invalid keys (python's fromisoformat ValueError)
+        return Date.parse(day + "T00:00:00Z") / 1000;
     }
 
     function dayKey(seconds) {

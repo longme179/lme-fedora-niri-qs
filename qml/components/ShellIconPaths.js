@@ -1,7 +1,6 @@
 .pragma library
 
-// Shared 24x24 SVG path definitions for ShellIcon (stroke + optional fill).
-// All geometry stays inside [2, 22] for 2.0px round-capped strokes without clipping.
+// 24x24 viewBox: keep stroke geometry inside [2, 22] so 2.0px round caps do not clip.
 const CLOUD = "M 6.5 16.5 C 3.2 16.5 2.5 11.5 6 10.5 C 7.2 6.5 14.5 6.2 16 10.2 C 20.5 10.2 21 16.5 17 16.5 Z";
 const CLOUD_HIGH = "M 6.5 14.5 C 3.2 14.5 2.5 9.5 6 8.5 C 7.2 4.5 14.5 4.2 16 8.2 C 20.5 8.2 21 14.5 17 14.5 Z";
 const BELL = "M 5 17 L 7 14 L 7 9 C 7 2.5 17 2.5 17 9 L 17 14 L 19 17 Z M 10 20 C 10.8 21.4 13.2 21.4 14 20";

@@ -1,8 +1,3 @@
-// REL: Quickshell.Bluetooth::Bluetooth – defaultAdapter/adapters/devices; BluetoothAdapter.enabled/.dbusPath;
-// BluetoothDevice.paired/.connected/.battery. INVARIANT: sectionFor() shape is frozen by
-// tests/test_native_state.py; rfkill soft/hard-block flags come from PlatformState.
-// GOTCHA: this singleton is created while the merged-system binding evaluates — never read that merged
-// property from here (binding loop); preferences/demo/settingsApp reads are safe (different properties).
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -33,10 +28,6 @@ Singleton {
         consumers = next;
     }
 
-    // Native section (Q1): preferred adapter selection mirrors the backend — the
-    // preference path when it exists, else the first adapter. `batteries` carries
-    // every paired-or-connected device across ALL adapters (peripheral merge input);
-    // `devices` is scoped to the selected adapter like the backend section.
     readonly property var nativeAdapters: Bluetooth.adapters.values.map(adapter => ({
         path: adapter.dbusPath, name: adapter.name, enabled: adapter.enabled
     }))
@@ -58,7 +49,6 @@ Singleton {
         return section;
     }
 
-    // Port of scripts/peripheral_values.py::bluetooth_device over the Quickshell device API.
     function nativeDevice(device) {
         return {path: device.dbusPath, id: Peripheral.identity(device.address, "bluez:" + device.dbusPath),
                 name: device.name || device.deviceName || device.address || "Bluetooth device",
@@ -100,15 +90,9 @@ Singleton {
         }
     }
 
-    // Pairing stays with the agent above. INVARIANT: the user-facing strings are frozen by
-    // tests/test_native_controls.py. ----
-
     readonly property var handledActions: ["bluetoothToggle", "bluetoothDevice"]
     function handles(action) { return handledActions.includes(action); }
 
-    // Validation for bluetoothDevice: the org.bluez path
-    // shape, a boolean state and membership in the live device set (all adapters — a
-    // superset of the backend's selected-adapter section; the UI only offers those).
     function deviceProblem(request, paths) {
         const path = request && request.path, connected = request && request.connected;
         if (typeof path !== "string"
@@ -118,7 +102,6 @@ Singleton {
         return "";
     }
 
-    // The sectionFor selection rule over live objects: the preferred adapter, else first.
     function selectedAdapter() {
         for (const item of Bluetooth.adapters.values)
             if (item.dbusPath === adapter) return item;
@@ -178,13 +161,11 @@ Singleton {
         if (!device || device.connected === wanted)
             return done(true, wanted ? "Bluetooth device connected" : "Bluetooth device disconnected");
         deviceTarget = device; deviceDone = done; deviceWanted = wanted;
-        device.connected = wanted;  // setConnected -> connect()/disconnect()
+        device.connected = wanted;
         deviceTimeout.restart();
     }
 
-    // set_bluetooth's confirmation loop: three 120 ms re-checks backend-side; BlueZ property
-    // writes can lag, so the native poll keeps the same cadence with a wider ceiling and
-    // the same terminal message.
+    // BlueZ adapter power writes lag asynchronously; poll until enabled matches or fail after 8 ticks.
     property Timer toggleConfirm: Timer {
         interval: 120
         property int ticks: 0
@@ -208,8 +189,7 @@ Singleton {
         }
     }
 
-    // busctl Connect/Disconnect's 15 s ceiling, event-driven: the connection settles when
-    // the device reports the wanted state (a failure never signals — the timeout speaks).
+    // Quickshell BluetoothDevice emits no connect-failure signal; timeout handles unresponsive devices.
     property var deviceTarget: null
     property var deviceDone: null
     property bool deviceWanted: false

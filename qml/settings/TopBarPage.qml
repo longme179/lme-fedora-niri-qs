@@ -81,7 +81,7 @@ ColumnLayout {
     }
     onIslandsChanged: styleTarget.currentIndex = islands ? 1 : 0
     function patchStyle(field, value) {
-        if (styleZone) ShellState.run("setting", {key: "barIslandStyles", token: styleZone, value: Object.assign({}, selectedStyle, {[field]: value})}); // REL: config/control-grid.json, qml/bar/BarRegistry.qml::defaults
+        if (styleZone) ShellState.run("setting", {key: "barIslandStyles", token: styleZone, value: Object.assign({}, selectedStyle, {[field]: value})});
         else if (field === "corners" || field === "borderWidth") ShellState.run("setting", {key: field === "corners" ? "barCorners" : "barBorderWidth", value: value});
         else ShellState.run("setting", {key: "themeOverrides", token: field === "borderColor" ? "barBorder" : "barFill", value: value});
     }

@@ -1,9 +1,4 @@
-"""Bounded KDL include graph and staged niri validation, preserving logical bases.
-
-Callers: scripts/deploy_niri.py/deploy.py. Parses/validates niri config include graph in staged context.
-INVARIANT: bounded traversal and staged validation preserve logical include bases; supports backup/rollback safety chain.
-REL: scripts/deploy_niri.py::plan; scripts/deploy_state.py – staged artifacts before publication.
-"""
+"""Bounded KDL include graph and staged niri validation, preserving logical bases."""
 import json
 import os
 from pathlib import Path
@@ -11,7 +6,6 @@ import re
 import subprocess
 import tempfile
 
-# shortcut: ordinary niri KDL only; use a full KDL library for v2 multiline strings or custom typed properties.
 TOKEN = re.compile(r'(?P<space>[^\S\n]+)|(?P<line>\n)|(?P<continuation>\\\r?\n)|(?P<comment>//[^\n]*)|(?P<block>/\*)|(?P<disabled>/-)|(?P<raw>r?#+"|r")|(?P<string>")|(?P<mark>[{};=()])|(?P<word>[^\s{};=()"]+)')
 
 

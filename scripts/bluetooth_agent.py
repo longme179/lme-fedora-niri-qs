@@ -1,9 +1,5 @@
 #!/usr/bin/python3
-"""On-demand BlueZ discovery and KeyboardDisplay agent, using JSON lines and Gio.
-
-The main backend retains power/connect controls. This process owns its discovery
-session and Pair calls; it never replaces another application's default agent.
-"""
+"""On-demand BlueZ discovery and KeyboardDisplay agent, using JSON lines and Gio."""
 
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
@@ -171,7 +167,7 @@ class BluetoothAgent:
             120000 if method == "Pair" else 10000,
             None,
             done,
-        )  # GOTCHA: Pair timeout 120s
+        )
 
     def initialize(self):
         try:
@@ -207,7 +203,7 @@ class BluetoothAgent:
                 Gio.DBusCallFlags.NONE,
                 3000,
                 None,
-            )  # Related (see docs/WORKSPACE_MAP.md/config/architecture.json) org.bluez.Agent1 (BlueZ; not a file path)
+            )
             self.ready = True
             self.error = ""
             self.select_adapter()

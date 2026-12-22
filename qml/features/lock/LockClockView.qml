@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Ported from the clock half of iNiR's LockSurface.qml @ edca6cc (GPL-3.0):
-// the status row (network · bluetooth · volume · battery), the large clock,
-// the bottom-left weather readout and the unlock hint that fades after 4s.
-// The clock→login view machine and all input handling stay in LockSurface.
-// REL: services (NetworkState/BluetoothState/AudioState/PowerState/WeatherState),
-// components (ShellIcon/ShellText), theme. No context dependency on purpose —
-// this view only reads services, so engine fixtures can load it standalone.
+// Adapted from iNiR LockSurface.qml @ edca6cc (GPL-3.0).
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -17,15 +11,12 @@ Item {
     id: root
 
     readonly property date now: lockClock.date
-    // The clock sits above centre so the media widget can sit below it (iNiR layout).
     readonly property real clockOffset: -Math.min(width, height) * 0.10
     readonly property bool batteryLow: PowerState.battery.available && !PowerState.battery.charging
         && PowerState.battery.percent !== null && PowerState.battery.percent <= 15
     readonly property bool weatherReady: typeof WeatherState.data.temperature === "number"
-    // The widget preference (Phase 3 PR2, config/lock.json) gates the readout.
     readonly property bool weatherEnabled: weatherReady && ShellState.preferences.lockWeather !== false
     readonly property bool bluetoothOn: BluetoothState.nativeAdapters.some(adapter => adapter.enabled)
-    // Read-only surface state (engine cases pin the service gates through these).
     readonly property alias weatherVisible: weatherRow.visible
     readonly property alias batteryVisible: batteryRow.visible
     readonly property string clockLabel: clockText.text
@@ -158,7 +149,6 @@ Item {
         }
     }
 
-    // Minute-precision system clock: wakes once per minute instead of every 5 s while locked.
     SystemClock {
         id: lockClock
         precision: SystemClock.Minutes

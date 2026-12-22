@@ -1,13 +1,4 @@
-// INVARIANT: watcher lifecycle stays main-shell scoped; Settings/demo must not start capture.
-// REL: scripts/clipboard.py (one-shot actions + the capture worker); scripts/clipboard_watch.py
-//      (flock + PR_SET_PDEATHSIG wl-paste supervisor — quickshell SIGKILLs its children on
-//      normal exit and the kernel SIGTERMs the wrapper when the shell dies any other way,
-//      probed on quickshell 0.3.2, 2026-11-13); qml/panels/ClipboardPanel.qml – consumer UI.
-// The Q5 native port retired the JSON-lines serve daemon: every action is a one-shot
-// subcommand through the tool Process, and the messages are frozen by the local suite.
-// The Q6 refresh fix: the capture worker announces each commit as one JSON line on the
-// watcher's stdout pipe (noteWatcherOutput → eventDebounce → runSearch); monitoring
-// derives from ShellState's panel routing, and the 2 s repeat poll is the fallback.
+// REL: scripts/clipboard.py, scripts/clipboard_watch.py, qml/panels/ClipboardPanel.qml
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -35,10 +26,6 @@ QtObject {
     property int pendingSearches: 0
     property bool demoPaused: false
     property var lastResult: null
-    // The panel host (SlideLoader) parks closed panels off-screen WITHOUT toggling the
-    // item's visible (a visible flip costs ~800 ms on a retained tree), so a panel-side
-    // visible hookup can never fire — derive the open state from the shell's panel
-    // routing instead. Gates the revision poll and the on-open refresh.
     property bool monitoring: ShellState.catalogPanelOpen && ShellState.panelKind === "clipboard"
     property int lastRevision: -1
     property int resultSequence: 0
@@ -54,11 +41,6 @@ QtObject {
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/clipboard.py"), "--directory", directory]
 
     property CommandRunner toolRunner: CommandRunner {}
-    // ShellState signals a clean flameshot exit with the capture's start
-    // time; the newest PNG of THAT capture goes onto the Wayland clipboard
-    // so Ctrl+V and this service's wl-paste watcher both pick it up.
-    // Outcome via the tool's stdout: "copied" / "failed" / "none" (an
-    // escaped gui round-trip — silent by design).
     property Connections captureLink: Connections {
         target: ShellState
         function onCaptureSaved(startedAt) { root.copyCapture(startedAt) }
@@ -89,8 +71,6 @@ QtObject {
     function noteWatcherOutput(line) {
         const text = String(line || "").trim();
         if (!text) return;
-        // The worker's post-commit announcement rides the same pipe; anything else is
-        // the supervisor's or wl-paste's own error text and keeps the old error surface.
         const parsed = text.startsWith("{") ? toolRunner.parseLastJsonLine(text) : null;
         if (parsed && parsed.revision !== undefined) {
             if (monitoring) eventDebounce.restart();
@@ -133,7 +113,6 @@ QtObject {
             return;
         }
         if (!started || !SessionEnv.liveSession) return;
-        // The serve daemon's capture-failure surface, message for message.
         state = Object.assign({}, state, {capturing: false,
             error: "Clipboard capture stopped. Check Wayland data-control support and the session."});
         if (restartAttempts < 3) { restartAttempts++; retryTimer.restart(); }
@@ -146,11 +125,7 @@ QtObject {
         onTriggered: root.refreshState()
     }
 
-    // clipboard.py --capture prints {"revision": N} after every store; wl-paste --watch
-    // forwards the worker's stdout (probed live 2026-11-13), so the event rides the pipe
-    // the watchers already own — no polling, no file watching (quickshell 0.3.2's file
-    // watcher never reloads on change), no Wayland focus dependency (the clipboard
-    // signal needs a focused surface). The debounce coalesces copy bursts into one search.
+    // wl-paste --watch forwards capture stdout without needing Wayland focus or FileView change events.
     property Timer eventDebounce: Timer {
         interval: 250
         onTriggered: if (root.monitoring && root.ready && SessionEnv.liveSession) root.runSearch()
@@ -177,7 +152,7 @@ QtObject {
             if (parsed.revision !== lastRevision) {
                 const changed = lastRevision >= 0;
                 lastRevision = parsed.revision;
-                if (changed || fresh) runSearch();  // fresh entries on capture while the panel is open
+                if (changed || fresh) runSearch();
             }
             syncWatchers();
         });
@@ -193,7 +168,7 @@ QtObject {
                 state = Object.assign({}, state, {entries: entries, total: parsed.total || 0});
                 if (parsed.revision !== undefined) lastRevision = parsed.revision;
             } else {
-                query = ""; filter = "all";  // the serve loop reset an invalid search
+                query = ""; filter = "all";
             }
             searching = pendingSearches > 0;
             if (!searching) searched(good);
@@ -246,7 +221,6 @@ QtObject {
                 state = Object.assign({}, state, {paused: parsed.paused === true, total: parsed.total || 0});
                 if (action === "pause") syncWatchers();
                 if (parsed.revision !== undefined && parsed.revision !== lastRevision) { lastRevision = parsed.revision; runSearch(); }
-                // The undo-first way back: delete/clear park the rows under a batch id.
                 if ((action === "delete" || action === "clear") && parsed.batch !== undefined) {
                     const batch = parsed.batch;
                     if (!pendingUndoBatches.includes(batch)) pendingUndoBatches = pendingUndoBatches.concat([batch]);

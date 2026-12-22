@@ -1,4 +1,3 @@
-// Bar surface item; advances the wallpaper playlist via the wallpaperNext action.
 import QtQuick
 import "../components"
 import "../services"

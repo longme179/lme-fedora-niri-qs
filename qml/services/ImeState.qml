@@ -12,10 +12,6 @@ Singleton {
     property string lastIMLabel: ""
     property bool imInitialized: false
 
-    // Q4 native routing: the fcitx5-remote -n one-shot whose
-    // result message IS the method name — the existing lastResult consumer below keeps
-    // working because nativeDone sets lastResult exactly like the backend reply did.
-    // Fixture modes keep the backend round-trip (the demo registry owns its reply).
     property CommandRunner tools: CommandRunner { }
     readonly property var handledActions: ["inputMethod"]
     function handles(action) { return handledActions.includes(action); }

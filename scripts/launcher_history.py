@@ -1,6 +1,4 @@
-"""Bounded local launch counts; no window tracking or background index.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: launcher; Phase 3 graph).
-"""
+"""Bounded local launch counts; no window tracking or background index."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Illia Miroshnichenko
 # Launch-score decay adapted from Serpantinum app_rank.py; see THIRD_PARTY.md.
@@ -68,7 +66,6 @@ class LauncherHistory:
                 write_json(self.path,{'schema':1,'apps':apps})
             self.error='';self.stamp=None
         except (OSError,ValueError) as exc:
-            # Launch already succeeded; history failure must not turn it into a launch failure.
             self.error='Usage history could not be saved: '+str(exc)[:180]
 
     def snapshot(self,enabled=True,now=None):

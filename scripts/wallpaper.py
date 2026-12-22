@@ -1,8 +1,4 @@
-"""Bounded wallpaper playlists and per-output awww images; no rendering daemon.
-Invoked by scripts/media_ops.py and scripts/session_restore.py for one-shot wallpaper saves/restores;
-live playlist scheduling runs natively in qml/services/WallpaperState.qml.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: wallpaper; Phase 3 graph).
-"""
+"""Bounded wallpaper playlists and per-output awww images; no rendering daemon."""
 
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from pathlib import Path
@@ -160,7 +156,7 @@ def validate(key, value):
 
 
 def query_outputs(text):
-    # Both legacy "OUTPUT: WxH" and current "NAMESPACE: OUTPUT: WxH" are supported.
+    # awww query emits either "OUTPUT: WxH" (older) or "NAMESPACE: OUTPUT: WxH".
     return set(
         re.findall(
             r"^(?:[^:\n]*:\s*)?([A-Za-z0-9][A-Za-z0-9_.-]*):\s*\d+x\d+\b",

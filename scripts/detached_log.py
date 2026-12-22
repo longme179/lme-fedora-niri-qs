@@ -1,6 +1,4 @@
-"""Detached user-job relay: bounded disk output, no parent-death cancellation.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: launchpad; Phase 3 graph).
-"""
+"""Detached user-job relay: bounded disk output, no parent-death cancellation."""
 
 import os
 import signal

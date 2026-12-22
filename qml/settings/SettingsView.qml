@@ -1,5 +1,4 @@
 // REL: qml/settings/SettingsRegistry.qml – page resolution; qml/components/PageNavigation.qml – local routing.
-// INVARIANT: page IDs/legacyIndex routes remain compatible with CLI/catalog (implicit coupling #3/#5).
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
@@ -11,7 +10,6 @@ import "../theme"
 Item {
     id: root
     property string page: "appearance"
-    // false parks the shown page (a hidden Settings window keeps no page timers running).
     property bool active: true
     property bool suppressVisual: false
     property string role: "settingsFill"
@@ -23,7 +21,6 @@ Item {
     property real now: Date.now()
     onDisplayPreviewChanged: now = Date.now()
     Timer { interval: 1000; repeat: true; running: ["applying", "pending", "reverting"].includes(root.displayPreview.status); onTriggered: { root.now = Date.now(); if (ShellState.backendReady) ShellState.run("displayRefresh"); } }
-    // Read FeatureCatalog.ready directly so model, indicator, and search filter swap atomically on settle.
     readonly property var availablePages: FeatureCatalog.ready ? SettingsRegistry.pages : SettingsRegistry.legacyPages
     readonly property var results: availablePages.length && search.text.trim().length > 0
         ? SettingsRegistry.search(search.text)
@@ -70,10 +67,6 @@ Item {
                     ScrollBar.vertical: ScrollBar {}
                     StretchIndicator {
                         parent: navigationScroll.contentItem; vertical: true
-                        // itemAt() is not notifiable: async incubation can leave the
-                        // count stable before delegates exist, latching the indicator
-                        // to null. Re-evaluate on every population change; the index is a
-                        // place in the filtered results, which is what the Repeater shows.
                         targetItem: {
                             navRepeater.population;
                             const idx = root.availablePages.findIndex(p => p.key === root.page);
@@ -86,17 +79,13 @@ Item {
                         width: navigationScroll.width - 16; spacing: 6
                         Repeater {
                             id: navRepeater; model: root.availablePages
-                            // Notifiable revision: itemAt() bindings latch null when count
-                            // settles before async delegates are instantiated.
+                            // Qt Repeater.itemAt() is non-notifiable during async incubation; bump population so bindings re-run.
                             property int population: 0
                             onItemAdded: population++
                             onItemRemoved: population--
                             delegate: LiquidButton {
                                 id: nav
                                 required property var modelData
-                                // Hidden delegates drop out of the layout. Match by key:
-                                // around a catalog settle, results and the model can hold
-                                // different objects for the same page.
                                 visible: root.results.some(p => p.key === modelData.key)
                                 Layout.fillWidth: true; Layout.preferredHeight: Math.max(48, contentItem.implicitHeight + 14)
                                 selectionFill: !Theme.animatedTabs
@@ -161,8 +150,6 @@ Item {
                     id: pageLoader
                     x: 6; y: 6
                     width: pageScroll.width - 12
-                    // The host clips, so it must be as tall as the page content (or the
-                    // viewport while the page is still loading), never zero.
                     height: item ? (item as Item).implicitHeight : pageScroll.height
                     active: root.active
                     key: root.currentPage.key

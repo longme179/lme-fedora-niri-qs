@@ -4,8 +4,7 @@ import QtQuick.Controls
 import "../services"
 import "../theme"
 
-// Serpantinum MusicEqView port: ten vertical band sliders, lightning sweep and
-// per-band pulses. Band edits are staged through EqualizerState.setBand.
+// Adapted from Serpantinum MusicEqView (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 Item {
     id: root
     property bool presented: true
@@ -122,7 +121,6 @@ Item {
                         radius: 6
                         color: Theme.sliderTrack
 
-                        // Glow ring around the struck track (GPU scale + opacity avoids per-frame geometry rebuilds).
                         Rectangle {
                             z: -1
                             anchors.centerIn: parent
@@ -137,7 +135,6 @@ Item {
                             visible: opacity > 0.001
                         }
 
-                        // Filled range from the bottom up to the handle.
                         Item {
                             width: parent.width
                             height: (1 - bandSlider.visualPosition) * parent.height
@@ -150,7 +147,6 @@ Item {
                                 color: root.accentColor
                             }
 
-                            // Fill flash riding the lightning strike.
                             Rectangle {
                                 anchors.fill: parent
                                 radius: track.radius
@@ -163,7 +159,6 @@ Item {
                                 }
                             }
 
-                            // Rising pulse bar under the struck band.
                             Rectangle {
                                 width: parent.width
                                 height: 70
@@ -225,7 +220,6 @@ Item {
                             }
                         }
 
-                        // White release flash over the handle.
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
@@ -234,7 +228,6 @@ Item {
                             visible: opacity > 0.001
                         }
 
-                        // Halo burst when the lightning passes this band (GPU scale avoids geometry churn).
                         Rectangle {
                             anchors.centerIn: parent
                             width: 47
@@ -263,7 +256,6 @@ Item {
         }
     }
 
-    // Lightning strand across the band positions (eq_lightning.frag port).
     ShaderEffect {
         id: lightning
         anchors.fill: parent

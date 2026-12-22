@@ -148,7 +148,6 @@ Singleton {
         }
     }
 
-    // Blocking final write flushes a small local buffer before QML children are destroyed.
     Component.onDestruction: {
         if (!ShellState.demo && ready && dirty && !conflict && content.length <= 100000)
             file.setText(content);

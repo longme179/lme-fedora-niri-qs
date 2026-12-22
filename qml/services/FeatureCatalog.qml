@@ -1,5 +1,4 @@
-// REL: config/features.json – canonical feature index/descriptors; scripts/feature_catalog.py::document – validation/catalog logic.
-// REL: qml/services/ShellState.qml::backend – catalog affects bootstrap/UI; implicit coupling #3 (IDs/paths).
+// REL: config/features.json, scripts/feature_catalog.py, qml/services/ShellState.qml
 pragma Singleton
 import QtQuick
 import Quickshell

@@ -18,7 +18,6 @@ LiquidComboBox {
     onActivated: index => {
         const item = choices[index];
         if (item && item.available) chosen(item.name);
-        // Selection is a request; the displayed value always follows observed state.
         currentIndex = actualIndex;
     }
 }

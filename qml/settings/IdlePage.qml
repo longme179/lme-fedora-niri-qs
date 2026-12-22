@@ -9,10 +9,6 @@ ColumnLayout {
     spacing: 20
     readonly property var status: ShellState.idle || {}
     readonly property var durations: [0,1,2,3,5,10,15,20,30,60,120,240]
-    // Presentation gate (CPU plan P2b): the page is retained after its first visit and
-    // `visible` stays true while parked and while the settings window is closed, so it
-    // cannot gate this timer. `presented` is set by the hosting PageHost (the same
-    // opt-in pattern as `embedded`); one refresh fires when the page is presented again.
     property bool presented: false
     onPresentedChanged: if (presented) refresh()
     function refresh() { if (ShellState.backendReady) ShellState.run("idleRefresh"); }

@@ -1,6 +1,4 @@
-"""Isolated Matugen preview: never executes the user's theme templates.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: wallpaper; Phase 3 graph).
-"""
+"""Isolated Matugen preview: never executes the user's theme templates."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 from pathlib import Path

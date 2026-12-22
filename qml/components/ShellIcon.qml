@@ -1,5 +1,3 @@
-// Shared vector/icon glyph surface for shell UI; maps symbolic name + color to GPU Shape curves.
-// Consumed widely by buttons, bars, panels and settings (shared component layer).
 import QtQuick
 import QtQuick.Shapes
 import "ShellIconPaths.js" as Paths
@@ -13,8 +11,6 @@ Item {
     implicitWidth: 18
     implicitHeight: 18
 
-    // Draw small shell icons with a shared 24px vector grid via CurveRenderer:
-    // uniform scaling + centered positioning prevents non-square distortion and clipping.
     Shape {
         width: 24
         height: 24

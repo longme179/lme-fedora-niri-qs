@@ -22,11 +22,9 @@ Item {
     readonly property real resizeStrain: resizeElasticity ? Math.max(-maxResizeStrain, Math.min(maxResizeStrain, resizeShape.value)) : 0
     readonly property bool usingResizeStrain: resizeElasticity && !shape.running && Math.abs(primaryStrain) <= .0005 && (resizeShape.running || Math.abs(resizeStrain) > .0005)
     readonly property real strain: usingResizeStrain ? resizeStrain : primaryStrain
-    // FBO jelly-mesh layer only engages for slide flight (primaryStrain); resize inertia uses zero-FBO Scale.
     readonly property bool rendering: engaged && (warmup || shape.running || Math.abs(primaryStrain) > .0005)
     readonly property real stretch: 1 + .7 * Math.abs(strain)
     readonly property real fitScale: bounded ? 1 / (1 + .94 * Math.abs(strain)) : 1
-    // Latch dominant resize axis at morph start so 2D resizes never flip 90 deg mid-flight.
     property bool resizeHorizontal: true
     readonly property real resizeScaleFactor: usingResizeStrain && !rendering ? 1 + .45 * resizeStrain : 1
     onResizeVelocityXChanged: if (resizeElasticity && !resizeShape.running && Math.abs(resizeShape.value) <= .0005 && (Math.abs(resizeVelocityX) > 1 || Math.abs(resizeVelocityY) > 1)) resizeHorizontal = Math.abs(resizeVelocityX) >= Math.abs(resizeVelocityY)
@@ -45,7 +43,6 @@ Item {
         positionEpsilon: .0005; velocityEpsilon: .005
         onTargetChanged: retarget(target)
     }
-    // Subtle capped resize inertia for fluid container morphs (applied via zero-FBO Scale).
     SpringMotion {
         id: resizeShape
         enabled: root.resizeElasticity

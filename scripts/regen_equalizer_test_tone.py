@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot generator for assets/equalizer-test.wav (the ChannelTestTone synthesis, verbatim).
-
-L 660 Hz, R 880 Hz, then both 770 Hz with 15 ms fades — the equalizer.sh test port. The
-native eqTest ships this file instead of synthesizing it (quickshell 0.3.2 cannot write
-files); regeneration is deterministic, so the asset never drifts.
-"""
+"""Deterministic generator for assets/equalizer-test.wav (Quickshell 0.3.2 cannot write files)."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import math
 import wave

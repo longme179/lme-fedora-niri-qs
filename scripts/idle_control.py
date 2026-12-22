@@ -1,20 +1,4 @@
-"""Session-infrastructure helper for swayidle, locking, prepare-sleep/resume, and PDEATHSIG wrapping.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: idle; Phase 3 graph).
-Native IdleState.qml owns live swayidle lifecycle; this helper provides the lock/prepare-sleep/resume
-subcommands (flock + ready-fd + /proc birth checks + IPC status polling), the PDEATHSIG wrapper
-for swayidle/wlsunset, and availability probes.
-
-Phase 2 (idle rewiring, iNiR Idle.qml v3.1.0 semantics): the shell's native lock
-(LockState.qml, the `lock` IPC target) is the primary locker; secure_lock()'s swaylock
-stays as the fail-closed fallback for demo sessions, boot windows and a stuck shell.
-`prepare-sleep` is the before-sleep handshake — swayidle holds logind's delay
-inhibitor while it runs, but a delay inhibitor can only delay the sleep: logind
-ignores it after InhibitDelayMaxSec (default 5s) and the command continues after
-resume, so the handshake is deadline-budgeted to finish the secure-or-fallback
-decision inside that window.
-`resume` is the after-resume hook: power the displays back on and refocus the lock
-input (niri drops lock-surface focus after resume).
-"""
+"""Session-infrastructure helper for locking, prepare-sleep/resume, and PDEATHSIG wrapping."""
 
 import ctypes
 import fcntl
@@ -142,7 +126,6 @@ def swaylock_engaged():
 
 
 def quickshell_binary():
-    # The deploy wrapper exports the deployment's private binary; PATH covers the rest.
     binary = os.environ.get("LME_QS_BINARY")
     if binary and Path(binary).exists():
         return binary
@@ -150,8 +133,7 @@ def quickshell_binary():
 
 
 # logind ignores a delay inhibitor after InhibitDelayMaxSec (default 5s) and sleeps
-# anyway — the handshake must decide secure-or-fallback inside that window, leaving
-# roughly a second for the swaylock fallback to engage.
+# anyway; keep the lock-or-fallback handshake inside that window.
 HANDSHAKE_BUDGET = 4.0
 POST_LOCK_SETTLE = 0.5
 POST_SECURE_INPUT_SETTLE = 0.25
@@ -264,9 +246,9 @@ def native_lock():
         response = lock_ipc("activate")
         if response is not None and wait_lock_status(("locked", "secure"), 20):
             return
-        lock_ipc("deactivate")  # do not stack swaylock over a half-engaged native lock
+        lock_ipc("deactivate")
         wait_lock_status(("unlocked",), 10)
-        secure_lock()  # fail closed: raises when neither locker can take the session
+        secure_lock()
 
 
 def prepare_sleep():
@@ -281,15 +263,12 @@ def prepare_sleep():
         deadline = start + HANDSHAKE_BUDGET
         max_deadline = (
             start + 4.5
-        )  # strictly below systemd-logind InhibitDelayMaxSec=5s
+        )
         if swaylock_engaged():
             return
         if _recent_prepare_sleep() and lock_ipc("status", timeout=0.5) == "secure":
             return
         have_swaylock = shutil.which("swaylock") is not None
-        # Boot window: the lock IPC registers after the first shell frame — a fast-failing
-        # call retries for the whole budget (a lid close during boot still fails closed
-        # below); a hung call burns its timeout against the same budget and falls back.
         response = lock_ipc("prepareSleep", timeout=1.0)
         while response is None and time.monotonic() < deadline:
             time.sleep(0.1)
@@ -307,7 +286,6 @@ def prepare_sleep():
             wait_post_lock_settle(deadline, POST_SECURE_INPUT_SETTLE)
             _stamp_prepare_sleep()
             return
-        # 'unlocked' = the demo/env gates keep the native lock inert → the swaylock path.
         if response != "unlocked" and wait_lock_status(
             ("secure",), 20, deadline=deadline
         ):
@@ -318,7 +296,7 @@ def prepare_sleep():
         if have_swaylock:
             lock_ipc(
                 "deactivate", timeout=1.0
-            )  # do not race a second ext-session-lock client against QS
+            )  # ext-session-lock forbids a second concurrent client
             wait_lock_status(("unlocked",), 10, deadline=deadline)
             try:
                 secure_lock()
@@ -328,14 +306,12 @@ def prepare_sleep():
             except (OSError, RuntimeError):
                 lock_ipc(
                     "prepareSleep", timeout=1.0
-                )  # restore the QS lock request, keep waiting
+                )
         else:
-            # Not inert, not secure, no fallback: raise swaylock's own guidance if absent.
             secure_lock()
             wait_post_lock_settle(max_deadline, 0.35)
             _stamp_prepare_sleep()
             return
-        # Stay strictly below InhibitDelayMaxSec (5s) even on recovery.
         if wait_lock_status(("secure",), 20, deadline=max_deadline):
             wait_post_lock_settle(max_deadline, POST_LOCK_SETTLE)
             _stamp_prepare_sleep()
@@ -373,13 +349,12 @@ def main():
         parser.error("Unexpected arguments: " + " ".join(command))
     try:
         if args.action == "probe":
-            # Availability discovery for the native services: print the missing names.
             print(" ".join(name for name in command if not shutil.which(name)))
             return 0
         if args.action == "client":
             if not args.parent or not command:
                 raise RuntimeError("Idle client requires its parent and command")
-            # Quickshell may kill the backend without cleanup; Linux stops its owned client too.
+            # PR_SET_PDEATHSIG ensures Linux stops the wrapped client if the parent shell dies.
             libc = ctypes.CDLL(None, use_errno=True)
             libc.prctl.argtypes = [
                 ctypes.c_int,
@@ -392,8 +367,6 @@ def main():
                 raise OSError(ctypes.get_errno(), "Cannot supervise session client")
             if os.getppid() != args.parent:
                 return 0
-            # execvp (PATH-resolved): the native services pass plain command names where the
-            # backend passed which()-resolved absolute paths — both resolve to the same binary.
             os.execvp(command[0], command)
         if args.action == "lock":
             native_lock()

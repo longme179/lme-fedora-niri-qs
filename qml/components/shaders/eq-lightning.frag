@@ -1,5 +1,4 @@
 #version 440
-// Shader source consumed by QML ShaderEffect/material; .qsb is generated output (do not edit).
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -62,7 +61,6 @@ void main() {
     float invFade = 1.0 - fade;
     float colStep = max(itemSize.x * 0.1, 1.0);
 
-    // Evaluate only the neighboring band columns within padX of p.x.
     float minDistSqOuter = 1e12;
     float minDistSqCore = 1e12;
     float padX = 36.0 * sc;
@@ -85,7 +83,7 @@ void main() {
         for (int j = 1; j <= 4; ++j) {
             float t = min(float(j) * 0.25, fraction);
             vec2 c = mix(p1, p2, t);
-            float env = 4.0 * t * (1.0 - t); // cheap parabolic envelope matching sin(t*PI)
+            float env = 4.0 * t * (1.0 - t);
             float fi = float(i);
             float fj = float(j);
 
@@ -109,7 +107,6 @@ void main() {
     float dOuter = sqrt(minDistSqOuter);
     float dCore = sqrt(minDistSqCore);
 
-    // Composite glow, mid-arc, and hot white core from the two distance fields.
     vec4 accum = vec4(0.0);
     float a0 = clamp(8.5 * sc + 1.0 - dOuter, 0.0, 1.0) * 0.35;
     accum = vec4(accentColor.rgb * a0, a0);

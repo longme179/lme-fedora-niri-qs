@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: qml/services/WeatherModel.js – native weather client; the section shape (available/
-// configured/automatic/location/loading/stale/error/search) and the scheduling constants
-// (geo 3600/120, forecast 900/120, keep-last-good) are frozen by tests/test_native_weather_lyrics.py.
-// INVARIANT: fixture modes (demo/preview, standalone Settings) never
-// touch the network — sync() is inert there and the backend section keeps serving them.
-// GOTCHA: XMLHttpRequest materializes the reply before the 1 MiB post-hoc size check (the
-// Python reader truncated at the socket; open-meteo replies are ~10-50 KB).
+// REL: qml/services/WeatherModel.js
 pragma Singleton
 import QtQuick
 import "WeatherModel.js" as Weather
@@ -26,12 +20,8 @@ QtObject {
     property bool forecastPending: false
     property var searchState: ({query: "", loading: false, results: [], error: ""})
     property var lastPreferences: ({})
-    // A plain assigned property, not a binding: consumers read it immediately after sync()
-    // returns, and a queued binding evaluation would hand them the previous section (seen
-    // as a read race on the real machine).
     property var section: null
 
-    // The default transport: bounded GET with the Python client's User-Agent and timeout.
     readonly property var xhrLoader: (url, onDone, onFail) => {
         const request = new XMLHttpRequest();
         request.open("GET", url);
@@ -77,7 +67,6 @@ QtObject {
         refreshTimer.restart();
     }
 
-    // Snapshot hook (reactive on preferences + exact one-shot timer for geoDue/forecastDue).
     function sync(preferences) {
         lastPreferences = preferences || {};
         if (inert) return;

@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""niri output previews with an independent, crash-resistant revert timer.
-
-Callers: scripts/platform_ops.py display preview/confirm actions; scripts/session_restore.py.
-Touches: `niri msg --json outputs`/layout application via display_layout.py; XDG runtime/state preview journal.
-INVARIANT: preview state is scoped to NIRI_SOCKET/session; revert/confirm decisions must not apply stale sessions.
-"""
+"""niri output previews with an independent, crash-resistant revert timer."""
 from __future__ import annotations
 
 import fcntl
@@ -61,7 +56,6 @@ class DisplayControl:
 
     def snapshot(self):
         state = read_json(self.path, {})
-        # A previous compositor session cannot be confirmed or applied here.
         if state.get("socket") != os.environ.get("NIRI_SOCKET", ""): state = {}
         return {"outputs": self.outputs(), "preview": {k: state[k] for k in ("token", "status", "deadline", "error") if k in state}}
 
@@ -116,7 +110,6 @@ def watch(path, payload, run, duration=20):
             with locked(path.with_suffix(".lock")):
                 state.update(status="pending", deadline=time.time() + duration)
                 write_json(path, state)
-            # NTP/manual clock changes must not extend the safety timeout.
             revert_at = time.monotonic() + duration
             while time.monotonic() < revert_at:
                 with locked(path.with_suffix(".lock")):
@@ -136,7 +129,6 @@ def watch(path, payload, run, duration=20):
 def main():
     if len(sys.argv) != 3 or sys.argv[1] != "--watch": return 2
     payload = json.loads(sys.stdin.buffer.read(65536))
-    # Detach the wait from the initiating Settings/backend process.
     if os.fork(): return 0
     from command_runner import CommandRunner
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(RuntimeError("Display preview interrupted")))

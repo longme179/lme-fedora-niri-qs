@@ -11,8 +11,6 @@ PanelWindow {
     property bool preview: false
     property string message: ""
     property bool error: false
-    // Status popups follow statusToastPosition; "bar" tracks the bar side and
-    // the default keeps the historical bottom-center placement.
     readonly property string position: {
         const value = ShellState.preferences.statusToastPosition
         return !value || value === "bar" ? (Theme.barBottom ? "bottom-center" : "top-center") : value

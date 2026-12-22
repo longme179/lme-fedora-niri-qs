@@ -4,8 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../theme"
 
-// Serpantinum MusicAudioView balance card port: notch scale, center-origin
-// fill, L/R percentages and a descriptive center label.
+// Adapted from Serpantinum MusicAudioView (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 Rectangle {
     id: root
     property var eqData: ({})
@@ -79,7 +78,6 @@ Rectangle {
                 radius: height / 2
                 color: Theme.sliderTrack
 
-                // Fill grows from the center toward the handle.
                 Item {
                     property real handleCenter: balanceSlider.handleSize / 2 + balanceSlider.visualPosition * (parent.width - balanceSlider.handleSize)
                     x: Math.min(parent.width / 2, handleCenter)

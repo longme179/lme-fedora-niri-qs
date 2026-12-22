@@ -1,5 +1,5 @@
 // REL: config/features.json, qml/services/FeatureCatalog.qml::publication – settings page descriptors/IDs.
-// REL: qml/settings/SettingsApplication.qml::openPage – IPC navigation entry; preserve legacyIndex/integer routes.
+// REL: qml/settings/SettingsApplication.qml::openPage – IPC navigation entry.
 pragma Singleton
 import QtQuick
 import "../services"

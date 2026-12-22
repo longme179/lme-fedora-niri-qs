@@ -18,7 +18,6 @@ void main() {
     float along = mix(p.y, p.x, u.horizontal);
     float across = mix(p.x, p.y, u.horizontal);
     float stretch = 1.0 + 0.7 * abs(u.strain);
-    // Taper the trailing side and bow the edges, with bounded positive scale.
     float bent = along * stretch + u.strain * 0.12 * (1.0 - 4.0 * across * across);
     float tapered = across / stretch * (1.0 + 1.3 * u.strain * along);
     vec2 warped = mix(vec2(tapered, bent), vec2(bent, tapered), u.horizontal);

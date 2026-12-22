@@ -5,7 +5,6 @@ Rectangle {
     id: root
     property bool shown: false
     property real strength: .13
-    // Keep QML opacity synchronized so quick closes (<220 ms) fade smoothly instead of snapping visible=false.
     color: Theme.background
     opacity: shown ? strength : 0
     visible: shown || opacity > 0

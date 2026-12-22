@@ -1,7 +1,3 @@
-// Phase 3 PR2 of the native lock port: the owner decisions D2 (blur, off in
-// battery saver) and D3 (keyring auto-unlock, opt-out) plus the widget toggles.
-// The preferences themselves live in config/lock.json (catalog schema).
-// REL: components (SettingsCard/PreferenceSwitch), services (ShellState), theme.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts

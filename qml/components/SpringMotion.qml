@@ -37,9 +37,7 @@ QtObject {
     }
 
     function snapTo(v) {
-        // Never assign `target` here: an imperative write would sever a
-        // declarative `target:` binding (snapTo runs on every park/close and
-        // MotionValue users bind target). Callers move the target via retarget().
+        // Do not assign target here: an imperative write breaks declarative QML target: bindings.
         value = v;
         velocity = 0;
         _running = false;

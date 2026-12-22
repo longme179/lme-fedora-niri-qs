@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// REL: LockContext (context.locked), ShellState (attempt deadlines), Theme,
-// ShellText (components).
 pragma ComponentBehavior: Bound
 import QtQuick
 import "../../services"

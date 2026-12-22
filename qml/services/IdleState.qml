@@ -1,20 +1,4 @@
-// REL: scripts/idle_control.py::IdleControl.sync and idle_command – the swayidle
-// ownership this ports: the AC/battery profile selection, the signature that restarts
-// the child only on change, the availability gate over the profile's required tools,
-// the exact swayidle argv (shlex-joined command strings — swayidle runs them through
-// sh -c) and the close-time power-on-monitors restore. Also handles
-// idleRefresh/idleInhibit messages. The lock/prepare-sleep/resume/client helpers stay
-// in idle_control.py (flock + ready-fd + PDEATHSIG + lock-IPC polling are outside
-// quickshell 0.3.2's API surface — the same infra-helper pattern as the pkexec charge
-// helper). qml/services/LockState.qml – the `lock` IPC target the helper drives
-// (before-sleep prepareSleep handshake, after-resume focus).
-// INVARIANT: the section keeps {enabled, running, paused, source, profile, available,
-// error}; a child that exits on its own is reported and not respawned, while a signature
-// change during a run sets restartPending and the exit handler starts the new argv.
-// GOTCHA: the availability probe runs through the helper asynchronously — an enable
-// holds one sync round while it settles; its callback re-enters sync, so the install
-// message stays exact. GOTCHA: the backend surfaces any swayidle stderr as the section
-// error (its own behavior) — ported as-is.
+// REL: scripts/idle_control.py, qml/services/LockState.qml
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -31,7 +15,7 @@ QtObject {
                             profile: {}, available: true, error: ""})
     property string signature: ""
     property string error: ""
-    property string tail: ""           // the last 400 characters of the child's stderr
+    property string tail: ""
     property bool paused: false
     property bool processActive: false
     property bool stopping: false
@@ -91,7 +75,6 @@ QtObject {
         } catch (failure) { done(false, String(failure)); }
     }
 
-    // The snapshot hook's entry point: IdleState.sync(preferences, acOnline).
     function sync(preferences, acOnline) { syncPaused(preferences, acOnline, paused); }
 
     function syncPaused(preferences, acOnline, pausedValue) {
@@ -101,12 +84,11 @@ QtObject {
         lastAcOnline = acOnline === true;
         const profile = preferencesProfile(lastPreferences, lastAcOnline);
         const lockBeforeSleep = lastPreferences.idleLockBeforeSleep === true;
-        if (!profile) return;  // a malformed profile keeps the previous section (the backend's loader validates)
+        if (!profile) return;
         ensureProbe(requiredNames(profile, lockBeforeSleep));
         const signature = [lastPreferences.idleEnabled === true, paused, lastAcOnline ? "ac" : "battery",
                            profile.display, profile.lock, profile.suspend, lockBeforeSleep].join("\u0000");
         if (signature !== root.signature && !((lastPreferences.idleEnabled === true) && !paused && !probeSettled)) {
-            // The first enable holds one sync round while the probe settles; its callback re-enters.
             root.signature = signature;
             error = "";
             if (lastPreferences.idleEnabled !== true || paused) {
@@ -117,8 +99,6 @@ QtObject {
                 close();
                 error = "Install " + probeMissing.join(", ") + " to enable this idle profile.";
             } else if (swayidle.running || processActive || restartPending) {
-                // Serialize the restart behind the old child's exit: a childExited from the
-                // previous command must never clear the command we just installed.
                 restartPending = true;
                 close();
             } else {
@@ -153,25 +133,19 @@ QtObject {
     }
 
     function requiredNames(profile, lockBeforeSleep) {
-        // The shell's native lock (LockState, the `lock` IPC target) is the primary
-        // locker; swaylock is only its fail-closed fallback inside idle_control.py.
         const required = ["swayidle", "niri"];
         if (!profile || typeof profile !== "object") return required;
         if (profile.suspend) required.push("systemctl");
         return required;
     }
 
-    // scripts/idle_control.py::idle_command — the swayidle argv. The timeout commands are
-    // single shlex-joined strings (swayidle runs them through sh -c); shlex.quote's rule
-    // (safe unless a character falls outside the portable set) is reproduced exactly.
+    // swayidle passes timeout commands to sh -c, so arguments require POSIX shell quoting.
     function shellQuote(words) {
         const safe = /^[A-Za-z0-9@%+=:,./_-]+$/;
         return words.map(word => safe.test(word) ? word : "'" + String(word).replace(/'/g, "'\\''") + "'").join(" ");
     }
 
-    // iNiR Idle.qml: with suspend and lock-before-sleep on, the lock must engage before
-    // the suspend timer fires — pull it 5 seconds earlier when the raw lock timeout is
-    // disabled or would fire later than the suspend timeout.
+    // Adapted from iNiR Idle.qml: engage lock 5s before suspend when lock-before-sleep is enabled.
     function effectiveLockSeconds(profile, lockBeforeSleep) {
         if (!profile.lock && !lockBeforeSleep) return 0;
         if (!profile.suspend || !lockBeforeSleep) return profile.lock * 60;
@@ -198,8 +172,6 @@ QtObject {
         return argv;
     }
 
-    // The availability probe through the session helper; re-run when the profile's
-    // required set changes (the backend re-checked each sync, caching only misses).
     function ensureProbe(names) {
         const key = names.join(" ");
         if (key === probedNames && (probeSettled || key === "")) return;
@@ -236,8 +208,6 @@ QtObject {
         publish(preferencesProfile(lastPreferences, lastAcOnline));
     }
 
-    // IdleControl.close — stopping the child restores the displays (best-effort, like the
-    // backend's swallowed RuntimeError/OSError).
     function close() {
         processActive = false;
         if (swayidle.running) {

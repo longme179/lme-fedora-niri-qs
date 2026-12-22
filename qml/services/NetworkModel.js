@@ -1,9 +1,4 @@
-// REL: qml/services/NetworkInventoryState.qml – the pure contracts (same bounds, same error
-// strings); qml/services/NetworkInventoryState.qml – the I/O orchestration; qml/services/
-// Digest.js – the server identity hash.
-// GOTCHA: nmcli terse/multiline formatting varies by version — parse defensively, identifiers
-// are never display labels, and secrets never appear in parsed fields. Errors are thrown as
-// the exact backend message strings.
+// REL: qml/services/NetworkInventoryState.qml, qml/services/Digest.js
 .pragma library
 .import "Digest.js" as Digest
 
@@ -18,7 +13,6 @@ var LIST_FIELDS = "UUID,TYPE,NAME,DEVICE,STATE,ACTIVE-PATH,SLAVE";
 var TYPES = {vpn: "vpn", wireguard: "wireguard", "802-3-ethernet": "ethernet", ethernet: "ethernet",
     "802-11-wireless": "wifi", wifi: "wifi"};
 
-// Escape-aware ':' split for nmcli terse output.
 function splitNmcli(line) {
     const fields = [];
     let current = "", escaped = false;
@@ -32,14 +26,12 @@ function splitNmcli(line) {
     return fields;
 }
 
-// Python str.splitlines parity (no trailing empty segment, interior blanks kept).
 function lines(raw) {
     const split = String(raw).split(/\r\n|\n|\r/);
     if (split.length && split[split.length - 1] === "") split.pop();
     return split;
 }
 
-// User-facing failure mapping (safe_error).
 function safeError(error) {
     const value = String(error).toLowerCase();
     if (value.indexOf("secret") >= 0 || value.indexOf("password") >= 0 || value.indexOf("authentication") >= 0)
@@ -85,11 +77,8 @@ function path(value, kind) {
 }
 
 function keyValue(line) {
-    // Multiline rows are KEY:VALUE with colon-free keys, but nmcli's escaping of colons in
-    // multiline values changed across versions: <=1.4x printed `key:v\:al`, >=1.5x prints the
-    // raw `key:v:al` (verified on 1.56.1). Split at the first unescaped colon; in the value
-    // only the legacy `\:` escape is folded to `:` — raw backslashes stay literal, so both
-    // spellings converge without eating modern names' backslashes (network_inventory.key_value).
+    // nmcli <=1.4x escapes colons in multiline values as "\:", while >=1.5x prints raw ":".
+    // Split at the first unescaped colon and unescape only "\:" so literal backslashes survive.
     let cut = -1;
     for (let index = 0; index < line.length; index++) {
         if (line[index] !== ":") continue;
@@ -183,7 +172,6 @@ function devices(raw, radio) {
     return result;
 }
 
-// Order-insensitive comparison for the duplicate-detail guard (Python dict equality).
 function canonical(value) {
     if (value === null || typeof value !== "object") return value === undefined ? "null" : JSON.stringify(value);
     if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";

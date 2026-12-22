@@ -1,6 +1,4 @@
-"""Validated JSON settings transfer; no archive extraction or private preset data.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: shared; Phase 3 graph).
-"""
+"""Validated JSON settings transfer; no archive extraction or private preset data."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import errno
 import json
@@ -33,7 +31,6 @@ def validate_document(data, validator, defaults):
         values = {k:v for k,v in values.items() if k not in retired}
     if not isinstance(values,dict) or not values or not set(values)<=allowed:
         raise ValueError('Unknown or private settings in this document')
-    # Validate everything before the caller mutates preferences.
     return {k:validator(k,v) for k,v in values.items()}
 
 

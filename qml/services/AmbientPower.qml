@@ -2,29 +2,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// PB-31: ambient power predicate. Whether always-on decorative surfaces
-// (desktop ambient shapes, audio spectrum) may run at all.
-//
-// NAME NOTE: the design called this singleton "PowerState", but that name is
-// already taken by the battery/AC/UPower service (qml/services/PowerState.qml).
-// This is the same predicate under a non-conflicting name; consumers reference
-// it as AmbientPower.
-//
-// Reactive on purpose — no timers, no debounce: a stale fullscreen cache
-// outlives the real exit (iNiR's GameMode documented this exact bug).
-//
-// "Covered" derivation: niri 26.04 exposes no is_fullscreen flag, so a
-// window whose layout covers >= 98% of both dimensions of an output counts.
-// niri reserves the bar's exclusive zone plus margins, so a normal maximized
-// tiled window tops out around ~94% height and stays active; only truly
-// fullscreen windows (100%) pause ambient.
-// Both failure modes are benign: a false positive only freezes decoration
-// the user cannot see; a false negative only animates hidden decoration.
-
 QtObject {
     id: root
 
-    // Manual override hook for a future GameMode toggle (PB-11). false = automatic.
     property bool ambientSuppressed: false
 
     readonly property bool ambientActive: !ShellState.batterySaverActive
@@ -32,16 +12,13 @@ QtObject {
                                         && !root.outputCovered
                                         && !root.ambientSuppressed
 
-    // Human-readable cause, for logs and settings display.
     readonly property string state: root.ambientActive ? "active"
         : root.ambientSuppressed ? "suppressed"
         : LockState.screenLocked ? "locked"
         : ShellState.batterySaverActive ? "battery"
         : "covered"
 
-    // niri's windows[].layout has carried different shapes across versions.
-    // 26.04 ships window_size as a [w, h] array; other builds use
-    // {width,height} or {size:{width,height}}. Handle all three.
+    // Niri windows[].layout varies across versions: [w, h] in window_size, or {width, height} directly or under size.
     function _windowSize(win) {
         const l = win && win.layout;
         if (!l) return null;
@@ -52,6 +29,7 @@ QtObject {
         return null;
     }
 
+    // Niri exposes no is_fullscreen flag; infer covered outputs from fullscreen (>=98%) or tiled (>=94%x90%) layout geometry.
     readonly property bool outputCovered: {
         const section = NiriState.section || {};
         const wins = section.windows || [];

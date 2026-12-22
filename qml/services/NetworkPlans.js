@@ -1,8 +1,4 @@
-// REL: qml/services/NetworkInventoryState.qml – the
-// pure contracts this ports (same validation order, same error strings, the sha256 plan token
-// over Python's exact json.dumps formatting); qml/services/NetworkModel.js – the uuid/path/
-// interface validators; qml/services/Digest.js – the token hash; qml/services/
-// NetworkInventoryState.qml – the I/O orchestration.
+// REL: qml/services/NetworkInventoryState.qml, qml/services/NetworkModel.js, qml/services/Digest.js
 .pragma library
 .import "Digest.js" as Digest
 .import "NetworkModel.js" as NetworkModel
@@ -77,8 +73,6 @@ function pick(device, keys) {
     return chosen;
 }
 
-// The change flow's selection and argv plan;
-// returns {already, profile, device, existing, args} or throws the backend's message.
 function planChange(action, request, model) {
     const pair = select(model, request, action === "networkDisconnect");
     const profile = pair[0], device = pair[1];
@@ -105,8 +99,6 @@ function planChange(action, request, model) {
     return {already: false, profile: profile, device: device, existing: existing, args: args};
 }
 
-// Epoch helpers — busctl identity parsing and the
-// server hash over the D-Bus unique ids.
 function busIdentity(raw) {
     let value;
     try { value = JSON.parse(raw); }

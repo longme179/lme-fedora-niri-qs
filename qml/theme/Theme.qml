@@ -279,7 +279,6 @@ QtObject {
     readonly property color border: colorFor("border", custom.border || "#605975")
     readonly property color glassAccent: ShellState.preferences.accent || "#d7e7f5"
     readonly property color accent: liquidGlass ? glassAccent : ShellState.preferences.accent || purple
-    // Material color roles retain the user's Dracula palette and glass opacity.
     readonly property color primaryContainer: colorFor("primaryContainer", mix(panel, accent, 0.30))
     readonly property color secondaryContainer: colorFor("secondaryContainer", mix(panel, pink, 0.22))
     readonly property color tertiaryContainer: colorFor("tertiaryContainer", mix(panel, cyan, 0.19))
@@ -343,11 +342,8 @@ QtObject {
     readonly property int radius: 28
     readonly property int smallRadius: 16
     readonly property int barHeight: ShellState.preferences.barHeight || 42
-    // matches Serpantinum GlassFill pad / GlassMaterial.pad
     readonly property real glassShadowPad: 12
-    // bar pill drop shadow strength (shadowAmt scale; Serpantinum default 1)
     readonly property real glassPillShadow: ShellState.preferences.barPillShadow === false ? 0 : 3.0
-    // Shadow flight envelope: surface padding so bounds cannot clip pill shadows; 0 when off.
     readonly property int barShadowPad: liquidGlass && glassPillShadow > 0 ? glassShadowPad : 0
     readonly property int barWindowSideMargin: Math.max(0, barSideMargin - barShadowPad)
     readonly property int barWindowTopMargin: barBottom ? 0 : Math.max(0, barTopMargin - barShadowPad)
@@ -500,7 +496,6 @@ QtObject {
         ? Math.round((activeMotionPreset.exitMs || 200) / motionSpeed)
         : 0
 
-    // Spatial curves may overshoot; colors/opacity use monotonic effects easing.
     function motionCurve(base, overshoot) {
         const c = Array.isArray(base) && base.length === 6 ? base : [.38, 1, .22, 1, 1, 1];
         return [c[0], c[1] + (overshoot || 0) * effectiveMotionBounce, c[2], c[3], c[4], c[5]];

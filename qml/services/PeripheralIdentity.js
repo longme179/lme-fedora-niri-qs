@@ -1,4 +1,3 @@
-// INVARIANT: identity/kind/percentage mirror the Python helpers exactly (tests freeze the section shapes).
 .pragma library
 
 function percentage(value) {

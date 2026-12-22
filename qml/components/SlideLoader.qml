@@ -14,7 +14,6 @@ Loader {
     property bool suppressRevealScale: false
     property bool resizeMorphReady: false
     property string exitEdge: "nearest"
-    // Retain the built tree after close for instant reopens (host window hides it).
     readonly property bool isSlideLoader: true
     property bool keepAlive: false
     property bool dormant: false
@@ -60,16 +59,12 @@ Loader {
     readonly property real offsetY: slideOffsetY + (Theme.springMotion ? exitSpringY.value : exitY)
     readonly property bool fillsTravelAxis: parent && (!localReveal ? (travelEdge < 2 ? width >= parent.width - 1 : height >= parent.height - 1)
         : (horizontalDirection ? width >= parent.width - 1 : height >= parent.height - 1))
-    // Scale also deforms the translation; include travel before declaring a popup off-screen.
     readonly property real overdraw: Math.max(width, height) * Math.abs(elasticity.strain) + Math.max(width, height, Math.abs(offsetX), Math.abs(offsetY)) * Math.abs(Theme.deformation * revealDelta) + 2
     readonly property bool outsideViewport: parent && (x + offsetX + width + overdraw < 0 || x + offsetX - overdraw > parent.width || y + offsetY + height + overdraw < 0 || y + offsetY - overdraw > parent.height)
     readonly property bool invisibleClose: localReveal && !shown && (!Theme.animations || slideProgress <= 0.015)
     active: mounted
-    // Incubate content across frames so mounting a heavy panel never blocks the UI.
     asynchronous: true
-    // NOTE: dormant trees stay "visible" and are hidden purely by the off-screen
-    // park offset — toggling Item.visible on a large retained tree costs ~800ms
-    // of main-thread time on reopen (visibility propagation through every node).
+    // Keep dormant trees visible and park off-screen: toggling Item.visible costs ~800ms propagation.
     enabled: shown
     opacity: warmupActive || pendingSwap || (keepAlive && dormant) ? 0
         : (localReveal && Theme.animations) ? Math.max(0, Math.min(1, slideProgress / fadeWindow)) : 1
@@ -104,15 +99,12 @@ Loader {
     }
     function finishClose() {
         if (warmupActive || shown || !mounted) return;
-        // Off-screen or faded-out content need not wait for the spring's sub-pixel settling tail.
         if (!localReveal ? !outsideViewport && transitioning : !invisibleClose && transitioning) return;
         snapResizeToTarget();
         if (keepAlive) {
             dormant = true;
             pendingSwap = false;
             motion.stop(); exitMotionX.stop(); exitMotionY.stop();
-            // Park outside the viewport even for localReveal surfaces so retained
-            // trees preserve the ~800ms visibility optimization and clear blur.
             const park = edgeOffset(true);
             spring.snapTo(0); exitSpringX.snapTo(park.x); exitSpringY.snapTo(park.y);
             if (!Theme.springMotion) slideProgress = 0;
@@ -128,8 +120,6 @@ Loader {
         exitX = 0; exitY = 0;
         travelEdge = -1;
     }
-    // Phase 1 of panel-to-panel swap: snap progress to 0 before panelKind changes
-    // so Behavior on width/height is disabled while geometry switches to the newcomer.
     function prepareSwap() {
         if (!shown || !mounted) return;
         motion.stop(); exitMotionX.stop(); exitMotionY.stop();
@@ -139,8 +129,6 @@ Loader {
         travelEdge = -1;
         pendingSwap = true;
     }
-    // Phase 2 of panel-to-panel swap: once bindings settle on the newcomer's size
-    // and anchor, seed its entry offset and launch a fresh entrance flight.
     function finishSwap() {
         if (!pendingSwap) return;
         pendingSwap = false;
@@ -156,9 +144,6 @@ Loader {
         }
         move(1);
     }
-    // Instantly retire a closing or closed surface — a replacement panel is
-    // taking the stage, so the outgoing one must not finish its exit flight
-    // visibly next to the newcomer.
     function snapOut() {
         if (shown || !mounted) return;
         pendingSwap = false;
@@ -184,20 +169,13 @@ Loader {
     function startControlWarmup(panelOpen, activityOpen) {
         if (controlWarmupDone || warmupActive || !controlWarmupPending) return;
         if (!Theme.animations) { controlWarmupPending = false; controlWarmupDone = true; return; }
-        // A busy stage only defers the pass; pending survives so the next
-        // quiet park (or the all-closed signal) retries instead of dropping it.
         if (panelOpen || activityOpen) return;
         if (!mounted || !dormant || !item) return;
         warmupActive = true; warmupShow();
     }
     function finishControlWarmup() { if (!warmupActive) return; warmupFrames.frames = 0; warmupPark(); warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
     FrameAnimation { id: warmupFrames; running: root.warmupActive; property int frames: 0; onTriggered: { frames++; if (frames >= 3) root.finishControlWarmup(); } }
-    // Idle-scene incubation pump: Quickshell only advances asynchronous incubation
-    // on rendered frames, and a quiet shell renders none — so a dormant prewarm
-    // mount (shell.qml's startup timers) would sit in Loader.Loading forever and
-    // the first real open would still pay the whole build. Rendering cheap frames
-    // while the load is pending gives the incubator its time slices; it stops
-    // itself the moment the item lands (running binds to status).
+    // Quickshell only steps async Loader incubation on rendered frames; pump until Loader.Loading finishes.
     FrameAnimation { id: incubationPump; running: root.mounted && root.status === Loader.Loading }
     function edgeOffset(forceEdge) {
         let dx = 0, dy = 0;
@@ -209,7 +187,6 @@ Loader {
             const edge = travelEdge >= 0 ? travelEdge : (forced >= 0 ? forced : gaps.indexOf(Math.min(...gaps)));
             if (!forceEdge || !localReveal) travelEdge = edge;
             const cushion = Math.max(w, h) * Theme.deformation + 16;
-            // Use one edge for the entire lifecycle, including size changes and reversals.
             if (edge === 0) dx = -(x + w + cushion) * 1.3;
             else if (edge === 1) dx = (parent.width - x + cushion) * 1.3;
             else if (edge === 2) dy = -(y + h + cushion) * 1.3;
@@ -234,10 +211,6 @@ Loader {
         const wakingFromDormant = to === 1 && dormant;
         if (to === 1) {
             dormant = false;
-            // A real open interrupts the warm pass: park first so the entrance
-            // plays the full flight from the edge instead of continuing the
-            // invisible open-position render, and retire the warm-up (the tree
-            // is about to render live, a later invisible pass would be redundant).
             if (warmupActive) { warmupPark(); warmupActive = false; controlWarmupPending = false; controlWarmupDone = true; }
         }
         if (to === 1 && (!mounted || wakingFromDormant)) {
@@ -290,9 +263,7 @@ Loader {
             if (status === Loader.Ready) { move(1); controlWarmupPending = false; controlWarmupDone = true; }
             else {
                 dormant = false;
-                // Park at the flight origin BEFORE setting mounted = true: synchronous Loaders
-                // (asynchronous: false, e.g. shell.qml panelLoader) fire onLoaded() -> move(1)
-                // inside `mounted = true`, so snapping after would clobber the entrance flight.
+                // Seed origin before mounted = true: sync Loaders fire onLoaded() -> move(1) synchronously inside that write.
                 travelEdge = -1;
                 seededEmptyGeometry = width <= 0 || height <= 0;
                 const offset = Theme.animations && !localReveal ? edgeOffset(true) : {x: 0, y: 0};
@@ -311,9 +282,6 @@ Loader {
         retainedContent = content;
         if (!mounted) move(1);
         else if (status !== Loader.Ready) {
-            // A different panel took over while this surface stayed shown; the
-            // swap resets the flight so the newcomer slides in instead of
-            // popping in at full progress.
             travelEdge = -1;
             seededEmptyGeometry = width <= 0 || height <= 0;
             const park = Theme.animations && !localReveal ? edgeOffset(true) : {x: 0, y: 0};
@@ -339,7 +307,6 @@ Loader {
             }
             seededEmptyGeometry = false;
             move(1);
-            // The tree renders live now; the invisible warm pass is moot.
             controlWarmupPending = false; controlWarmupDone = true;
             if (panel) panel.forceActiveFocus();
         } else finishClose();
@@ -363,7 +330,6 @@ Loader {
         positionEpsilon: .5; velocityEpsilon: 1
         target: root.morphTargetHeight > 0 ? root.morphTargetHeight : 0
     }
-    // Long-distance travel needs bounded bounce; tight native surfaces must not overshoot their clip.
     SpringMotion { id: exitSpringX; enabled: Theme.springMotion; stiffness: spring.stiffness; damping: root.shown && !root.fillsTravelAxis ? Math.max(spring.damping, 1.6 * Math.sqrt(stiffness)) : 2 * Math.sqrt(stiffness); onRunningChanged: if (!running) Qt.callLater(root.finishClose) }
     SpringMotion { id: exitSpringY; enabled: Theme.springMotion; stiffness: spring.stiffness; damping: exitSpringX.damping; onRunningChanged: if (!running) Qt.callLater(root.finishClose) }
     MotionAnimation { id: exitMotionX; target: root; property: "exitX"; duration: root.shown ? Theme.slideDuration : Theme.exitDuration; easing.bezierCurve: root.shown ? Theme.effectsCurve : Theme.exitCurve; onFinished: root.finishClose() }

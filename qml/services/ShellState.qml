@@ -13,24 +13,18 @@ QtObject {
     readonly property bool settingsApp: SessionEnv.settingsApp
     readonly property bool nativeSession: SessionEnv.liveSession
     property var snapshot: demo ? DemoSnapshot.initial() : ({})
-    // Q2: native app list in real sessions (qml/services/LauncherState.qml)
     readonly property var apps: NativeState.apps(snapshot.apps)
-    // Q2: native history store
     readonly property var launcherUsage: NativeState.usage(
         snapshot.launcherUsage,
         preferences.launcherRanking !== false
     )
-    // Q3: native audio device inventory (AudioDeviceState.qml)
     readonly property var audioDevices: NativeState.audioDevices(snapshot.audioDevices)
-    // Q3: native saved connections (NetworkInventoryState.qml)
     readonly property var networkConnections: NativeState.networkConnections(snapshot.networkConnections)
     readonly property var vpn: NativeState.vpn(snapshot.vpn)
-    // Q4: native keybinding viewer (KeybindsState.qml)
     readonly property var keybinds: NativeState.keybinds(snapshot.keybinds)
-    // Q4: native niri event-stream section (NiriState.qml)
     readonly property var niri: NativeState.niri(snapshot.niri, draggingWindow)
     readonly property var displays: {
-        const base = NativeState.displays(snapshot.displays); // Q4: native display refresh (DisplayState.qml)
+        const base = NativeState.displays(snapshot.displays);
         const pPreview = (PlatformState.displays || {}).preview || {};
         const dPreview = (DisplayState.section || {}).preview || {};
         const dStatus = dPreview.status;
@@ -43,17 +37,12 @@ QtObject {
         }
         return base;
     }
-    // Q4: native mirroring (MirrorState.qml)
     readonly property var mirror: NativeState.mirror(snapshot.mirror)
-    // Q4: native Night Light (NightLightState.qml)
     readonly property var nightLight: NativeState.nightLight(snapshot.nightLight)
-    // Q4: native idle profiles (IdleState.qml)
     readonly property var idle: NativeState.idle(snapshot.idle)
     readonly property var system: demo ? (snapshot.system || {}) : (NativeState.baseSections || {})
     readonly property var recorder: !demo ? PlatformState.recording : (snapshot.recorder || {active: false})
-    // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var weather: NativeState.weather(snapshot.weather)
-    // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch)
     readonly property var preferences: (!demo && StorageState.values)
         ? StorageState.values
@@ -138,7 +127,6 @@ QtObject {
     }
     property bool draggingWindow: false
     property bool authenticationActive: false
-    // INVARIANT: action ownership/pending state tracks JSON-lines requests/results.
     property var pendingActions: ({})
     property var pendingState: Pending.initial()
     property real trayAnchorX: -1
@@ -153,9 +141,6 @@ QtObject {
         || overviewOpen
         || activityOpen
         || wifiOpen
-    // Two-phase atomic panel swap: panelWillSwap fires before geometry mutates
-    // (disabling resize behaviors), then panelSwap retires outgoing surfaces
-    // and launches the newcomer's entrance once state bindings settle.
     property int panelWillSwap: 0
     property int panelSwap: 0
     property string nextPanelKind: ""
@@ -244,7 +229,7 @@ QtObject {
             wifiConsumers = wifiConsumers.filter(item => item !== consumer);
         const watching = wifiConsumers.length > 0;
         if (!demo && !settingsApp)
-            NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
+            NetworkState.watching = watching;
     }
 
     onBackendReadyChanged: {
@@ -422,9 +407,6 @@ QtObject {
         nativeOverviewDelay.restart();
     }
 
-    // A capture attempt while the session is locked parks in the two timers
-    // below: the deadline bump has already raised the lock surface's capture
-    // notice, and flameshot is never spawned while locked.
     property bool overlayVisible: false
     property real captureDeadline: 0
     onOverlayVisibleChanged: {
@@ -524,9 +506,6 @@ QtObject {
             root.launchFlameshot();
         }
     }
-    // Capture re-entrancy follows the flameshot process itself, so an Escape
-    // exit clears it without a manual flag. The deadline is cleared on exit so
-    // the lock notice only rides an actual attempt.
     property Process shooter: Process {
         onExited: exitCode => {
             root.captureDeadline = 0;
@@ -541,10 +520,6 @@ QtObject {
             root.captureSaved(root.captureStartedAt);
         }
     }
-    // Q3 native router — the write families (plan §5 Q3). Real sessions route a family's
-    // action names to the owning service's native calls (Pending sequencing unchanged so
-    // busy/status UX is identical); fixture modes keep the backend round-trip, and real
-    // sessions a service cannot serve natively fall back to the backend registry.
     readonly property var nativeMutationActions: [
         "wifiConnect",
         "wifiSaved",
@@ -560,16 +535,13 @@ QtObject {
     function nativeOwner(action) {
         if (NetworkInventoryState.handles(action)) return NetworkInventoryState;
         if (AudioDeviceState.handles(action)) return AudioDeviceState;
-        if (KeybindsState.handles(action)) return KeybindsState; // Q4: keybinding viewer
-        if (DisplayState.handles(action)) return DisplayState; // Q4: display refresh
-        if (MirrorState.handles(action)) return MirrorState; // Q4: display mirroring
-        if (NightLightState.handles(action)) return NightLightState; // Q4: Night Light retry
-        if (IdleState.handles(action)) return IdleState; // Q4: idle refresh + inhibit
-        // Q5: search/detect/refresh; Q6 leg 1: select writes preferences through StorageState
+        if (KeybindsState.handles(action)) return KeybindsState;
+        if (DisplayState.handles(action)) return DisplayState;
+        if (MirrorState.handles(action)) return MirrorState;
+        if (NightLightState.handles(action)) return NightLightState;
+        if (IdleState.handles(action)) return IdleState;
         if (WeatherState.handles(action)) return WeatherState;
-        // Q5 leg 2: daemon status/ensure + the playlist advance (settingsApp routes wallpaperNext to MediaOpsState)
         if (WallpaperState.handles(action) && !(settingsApp && action === "wallpaperNext")) return WallpaperState;
-        // Q5 leg 3b: the eq staging machine + daemon runner + test tone
         if (EqualizerState.handles(action)) return EqualizerState;
         if (VpnState.handles(action)) return VpnState;
         if (settingsApp) return null;
@@ -577,17 +549,13 @@ QtObject {
         if (AudioState.handles(action)) return AudioState;
         if (BluetoothState.handles(action)) return BluetoothState;
         if (PowerState.handles(action)) return PowerState;
-        if (WindowState.handles(action)) return WindowState; // Q4: compositor window/workspace actions
-        if (ImeState.handles(action)) return ImeState; // Q4: input-method name
-        // Q5 leg 3: the search worker + fileOpen entry validation
+        if (WindowState.handles(action)) return WindowState;
+        if (ImeState.handles(action)) return ImeState;
         if (FileSearchState.handles(action)) return FileSearchState;
-        if (LockState.handles(action)) return LockState; // Native session lock
+        if (LockState.handles(action)) return LockState;
         return null;
     }
 
-    // The inventory families' pending gates: one audio operation at a time
-    // (bluetoothDevice included — a route may target its card), and the connection actions
-    // block each other including refresh/plan (mutations also block wifi work below).
     function inventoryBusy(action) {
         const audioFamily = [
             "audioDevicesRefresh",
@@ -612,8 +580,7 @@ QtObject {
     }
 
     function run(action, payload) {
-        // Release the layer-shell keyboard grab before any external agent opens.
-        // The built-in Polkit agent also closes panels for requests from apps.
+        // Release the layer-shell keyboard grab before launching external dialogs or Polkit agents.
         if (
             ((action === "imageOpen" || action === "chargeMode") && !demo)
             || [
@@ -722,7 +689,6 @@ QtObject {
         return false;
     }
 
-    // Settle a natively-served action: update Pending state and surface result/toast.
     readonly property var routineActions: [
         "calculate",
         "notificationSave",

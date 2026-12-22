@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Ported from snowarch/iNiR v3.1.0 modules/shared/lock/LockContext.qml @ edca6cc
-// (GPL-3.0; see THIRD_PARTY.md): the state shared by every lock surface plus the two
-// PAM conversations (password via the system `login` stack; fingerprints via the
-// vendored config/pam/fprintd.conf, dormant while no reader is enrolled).
-// Shared service type (like CommandRunner, non-singleton) so both LockState and
-// the lock surfaces in qml/features/lock/ can see it without a services→feature edge.
-// REL: qml/services/LockState.qml (owner) — surfaces receive this as their `context`.
-// The fprintd-list detection and the 10s/750ms timers follow iNiR; the pamConfig/
-// pamConfigDirectory overrides exist only so engine cases can point the password
-// conversation at disposable test configs (defaults reproduce iNiR exactly).
+// Ported from snowarch/iNiR v3.1.0 modules/shared/lock/LockContext.qml @ edca6cc (GPL-3.0, THIRD_PARTY.md).
+// REL: qml/services/LockState.qml, config/pam/fprintd.conf
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -24,16 +16,14 @@ QtObject {
     signal unlocked(var targetAction)
     signal failed()
 
-    // State shared by all lock surfaces (one context, one conversation at a time).
     property string currentText: ""
     property bool unlockInProgress: false
     property bool showFailure: false
     property bool fingerprintsConfigured: false
     property int targetAction: LockContext.ActionEnum.Unlock
     property bool alsoInhibitIdle: false
-    property bool locked: false // kept in sync by LockState; drives the finger retry
+    property bool locked: false
 
-    // Test seams: defaults match iNiR (system `login` stack, default directory).
     property string pamConfig: "login"
     property string pamConfigDirectory: ""
 
@@ -59,7 +49,6 @@ QtObject {
             Qt.callLater(root.tryFingerUnlock);
     }
 
-    // Clear the entry after 10s of inactivity so a half-typed password never lingers.
     property Timer passwordClearTimer: Timer {
         interval: 10000
         onTriggered: root.reset()
@@ -68,7 +57,6 @@ QtObject {
     onCurrentTextChanged: {
         if (currentText.length > 0) {
             showFailure = false;
-            // Typing a password takes over from the finger conversation.
             if (fingerPam.active)
                 stopFingerPam();
             passwordClearTimer.restart();
@@ -91,7 +79,6 @@ QtObject {
         }
     }
 
-    // Safety timeout: if PAM never answers, surface the failure and re-arm input.
     property Timer pamTimeoutTimer: Timer {
         interval: 10000
         onTriggered: {
@@ -126,8 +113,7 @@ QtObject {
         onTriggered: root.tryFingerUnlock()
     }
 
-    // Fingerprint enrollment probe: fprintd-list's enrolled-print rows are stable
-    // machine-readable identifiers, independent of localized headings (iNiR lesson).
+    // Match fprintd-list's "- #N:" entries so enrollment detection stays locale-independent.
     readonly property bool probeFingerprint: SessionEnv.liveSession
         && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     property Process fingerprintCheckProc: Process {
@@ -143,21 +129,18 @@ QtObject {
         }
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0)
-                root.fingerprintsConfigured = false; // fprintd absent or no reader: dormant
+                root.fingerprintsConfigured = false;
         }
     }
 
-    // The password conversation (system `login` stack; test overrides above).
     property PamContext pam: PamContext {
         id: pam
 
         config: root.pamConfig
         configDirectory: root.pamConfigDirectory.length > 0 ? root.pamConfigDirectory : "/etc/pam.d"
 
-        // pam_unix asks for the password through the conversation.
         onPamMessage: if (pam.responseRequired) pam.respond(root.currentText)
 
-        // A completion replaces the state; Error and MaxTries are failures too.
         onCompleted: result => {
             root.pamTimeoutTimer.stop();
             if (result == PamResult.Success) {
@@ -173,7 +156,6 @@ QtObject {
         }
     }
 
-    // The fingerprint conversation; dormant unless prints are enrolled.
     property PamContext fingerPam: PamContext {
 
         configDirectory: Quickshell.shellPath("config/pam")
@@ -184,9 +166,7 @@ QtObject {
                 root.fingerprintRetryTimer.stop();
                 root.unlocked(root.targetAction);
             } else if (root.locked && root.fingerprintsConfigured) {
-                // Failed scans, PAM errors and max-tries completions are recoverable
-                // while the lock stays active; retry through a timer so a broken
-                // device/PAM stack cannot create a tight loop (iNiR lesson).
+                // Retry via timer so a failing PAM/fprintd stack cannot spin in a tight loop.
                 root.fingerprintRetryTimer.restart();
             }
         }

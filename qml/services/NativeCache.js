@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Stored in a .pragma library module rather than QML `property var` fields so reading and updating
-// the cache inside declarative bindings never registers a QML property dependency or triggers binding loops.
+// Keep mutable caches in .pragma library so binding reads/writes never register QML dependencies or binding loops.
 .pragma library
 
 var sectionCache = {};

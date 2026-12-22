@@ -1,6 +1,6 @@
 """Kitty palette sink orchestration: synchronous sync, reload, undo and status."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# REL: scripts/media_ops.py + scripts/wallpaper_palette.py; qml/settings/WallpaperPage.qml; docs/WORKSPACE_MAP.md
+# REL: scripts/media_ops.py, scripts/wallpaper_palette.py, qml/settings/WallpaperPage.qml, docs/WORKSPACE_MAP.md
 import copy
 import hashlib
 import os

@@ -4,9 +4,7 @@ import QtQuick.Layouts
 import "../services"
 import "../theme"
 
-// Serpantinum MusicAudioView port: balance card, mono/swap toggles and the
-// three-mode dynamic range selector, all driving EqualizerState directly.
-// Shared by the shell panel and the Settings page.
+// Adapted from Serpantinum MusicAudioView (AGPL-3.0-or-later, third_party/Serpantinum-NOTICE).
 ColumnLayout {
     id: root
     property var eqData: EqualizerState.eqData

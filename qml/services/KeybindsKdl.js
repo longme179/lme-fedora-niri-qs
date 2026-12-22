@@ -1,15 +1,6 @@
-// REL: qml/services/KeybindsModel.js – tokens()/nodes(): the token classes
-// (space, line, continuation, comment, block, disabled, raw, string, mark, word) with line
-// numbers, raw strings (r#"..."#), block comments, KDL braced Unicode escapes decoded to
-// JSON escapes, type annotations skipped by value, disabled (/-) nodes and the 32-level
-// depth cap. Errors are thrown as the exact backend strings (KeybindsModel formats them).
-// INVARIANT: token boundaries and reported line numbers match the Python module so error
-// lines are byte-identical; string values are decoded (JSON escapes + \u{...} + \s).
+// REL: qml/services/KeybindsModel.js
 .pragma library
 
-// The Python TOKEN alternation, numbered by group: space, line, continuation, comment,
-// block, disabled, raw (r?#+"), string, mark, word. Sticky so each match starts exactly at
-// the cursor; a failed match is the "Invalid KDL near line" case.
 var TOKEN = /([^\S\n]+)|(\n)|(\\\r?\n)|(\/\/[^\n]*)|(\/\*)|(\/-)|(r?#+")|(")|([{};=()])|([^\s{};=()"]+)/y;
 var KINDS = ["space", "line", "continuation", "comment", "block", "disabled", "raw", "string", "mark", "word"];
 
@@ -20,7 +11,7 @@ function tokens(text) {
         TOKEN.lastIndex = offset;
         const match = TOKEN.exec(text);
         if (!match || match.index !== offset) throw "Invalid KDL near line " + line;
-        const begin = line;  // reported line numbers are the token's start line
+        const begin = line;
         let kind = "";
         for (let index = 0; index < KINDS.length; index++)
             if (match[index + 1] !== undefined) { kind = KINDS[index]; break; }
@@ -35,7 +26,6 @@ function tokens(text) {
             }
             end = search;
         } else if (kind === "raw") {
-            // The closing delimiter is '"' plus the same number of '#'.
             const closing = '"' + "#".repeat((match[0].match(/#/g) || []).length);
             const finish = text.indexOf(closing, end);
             if (finish < 0) throw "Unclosed raw string at line " + begin;
@@ -61,10 +51,7 @@ function tokens(text) {
     return result;
 }
 
-// KDL uses braced Unicode escapes in addition to JSON-style escapes; \s is a space. Other
-// escapes pass through for JSON.parse, which rejects invalid ones exactly like the
-// backend's json.loads does (the codepoint is re-escaped through JSON.stringify so quotes
-// and backslashes stay quoted inside the literal).
+// Rewrite KDL \u{...} and \s escapes into valid JSON escapes before delegating the rest to JSON.parse.
 function decodeString(literal) {
     const decoded = literal.replace(/\\u\{([0-9a-fA-F]{1,6})\}|\\s|\\./g, (whole, hex) => {
         if (hex !== undefined) return JSON.stringify(String.fromCodePoint(parseInt(hex, 16))).slice(1, -1);

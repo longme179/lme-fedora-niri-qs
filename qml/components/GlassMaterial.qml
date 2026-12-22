@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Glass material/shader binding for shell surfaces; selects blur/optics paths from settings/capabilities.
 // REL: qml/components/GlassOptics.qml, qml/components/shaders/liquid-glass.frag(.qsb) – uniforms/effects.
-// GOTCHA: Shader/material changes affect many surfaces; keep fallbacks for unsupported/backdrop cases.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
@@ -24,9 +22,6 @@ Item {
     readonly property bool parked: (!!hostPage && hostPage.pageParked === true)
         || (!!hostSlide && hostSlide.dormant === true && !hostSlide.warmupActive)
     readonly property bool active: allowed && Theme.liquidGlass && visible && !parked && width > 0 && height > 0 && !!hostWindow && hostWindow.visible
-    // Glass-on-glass nesting (Liquid Glass 2.0, gap G1): every ancestor stratum
-    // carrying a glass surface below this one attenuates its rim and grain
-    // instead of compounding them.
     readonly property bool isGlassFill: true
     property bool allowed: true
     property bool visualHidden: false
@@ -67,8 +62,7 @@ Item {
         nestQueued = true;
         Qt.callLater(updateNest);
     }
-    // Defer nest/host walks until completion so mid-construction parent assignment
-    // does not force LiquidButton.targetFill before its palette/selected bindings finalize.
+    // Defer tree walks until Component.onCompleted so mid-construction parent assignment does not force sibling bindings early.
     onActiveChanged: if (ready) scheduleNestUpdate()
     onParentChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }
     onHostWindowChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }

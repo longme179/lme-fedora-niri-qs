@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in timed laptop workload; inclusive PSS checkpoints, no runtime integration.
-Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: host; Phase 3 graph).
-"""
+"""Opt-in timed laptop workload; inclusive PSS checkpoints, no runtime integration."""
 
 import argparse
 from collections import Counter
@@ -39,7 +37,7 @@ def same_process(pid, started):
     except FileNotFoundError:
         return False
     except OSError:
-        return True  # Unreadable does not confirm exit.
+        return True
 
 
 class Session:
@@ -172,7 +170,7 @@ class Session:
     def open_settings(self):
         if self.instances() != [self.main]:
             raise ValueError("Close Settings/other instances before continuing")
-        self.command("toggle", "settings")  # Same owner/environment as clicking Gear.
+        self.command("toggle", "settings")
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             found = [
@@ -194,7 +192,7 @@ class Session:
                         self.report["settings_instance"] = self.settings
                         return
                 except subprocess.TimeoutExpired:
-                    pass  # Readiness may retry; toggles never do.
+                    pass
             time.sleep(0.2)
         raise ValueError("Settings did not confirm a visible window within 30 seconds")
 

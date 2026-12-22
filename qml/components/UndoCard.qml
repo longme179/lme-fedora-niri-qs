@@ -1,5 +1,4 @@
-// REL: qml/services/UndoState.qml (registry); qml/panels/UndoToast.qml and
-//      qml/settings/SettingsApplication.qml (the two hosts).
+// REL: qml/services/UndoState.qml, qml/panels/UndoToast.qml, qml/settings/SettingsApplication.qml
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
@@ -33,9 +32,6 @@ GlassPanel {
         }
     }
 
-    // The offer outlives the card by design (the registry holds it); the card only
-    // decides when an unanswered offer settles. Hovering holds the door open, like
-    // the OSD (OSDWindow.qml keeps the same stop/restart contract).
     Timer {
         id: expiry
         interval: 7000

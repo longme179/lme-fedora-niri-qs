@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pure JS arithmetic evaluator mirroring scripts/desktop_features.py::calculate
-// (recursive descent, zero eval/Function, Python precedence/floor-div/modulo/bounds).
-// REL: qml/services/LocalOpsState.qml – in-process fast-path for Launcher calculator.
+// REL: qml/services/LocalOpsState.qml
 .pragma library
 
 function format12g(value) {

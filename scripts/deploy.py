@@ -1,9 +1,4 @@
-"""Explicit owner-invoked deployment: verified runtime, journalled niri integration.
-
-Callers: deploy.sh (repo root). Coordinates deploy_runtime/state/files/niri stages.
-INVARIANT: owner-invoked apply may patch niri only with backup, staged validation, diff, and rollback path (AGENTS.md).
-REL: scripts/deploy_runtime.py, deploy_state.py, deploy_files.py, deploy_niri.py, deploy_niri_tree.py.
-"""
+"""Explicit owner-invoked deployment: verified runtime, journalled niri integration."""
 import argparse
 from datetime import datetime, timezone
 import os
@@ -41,7 +36,6 @@ def parse():
 
 
 def session_conflicts(config):
-    # Report external ownership; never kill running agents or rewrite desktop autostarts.
     for folder in (config/'autostart', Path('/etc/xdg/autostart')):
         if folder.is_dir():
             for path in sorted(folder.glob('*.desktop')):
@@ -53,7 +47,6 @@ def session_conflicts(config):
 def start_shell(command, binary):
     if not os.environ.get('NIRI_SOCKET') or not os.environ.get('WAYLAND_DISPLAY'):
         raise ValueError('--start requires a running niri Wayland session; deployment remains installed')
-    # --daemonize waits for configuration load; IPC verifies an actual loaded shell.
     run([command, 'start', '--daemonize'])
     reply = subprocess.run([str(binary), '-c', 'lme-shell', 'ipc', 'call', 'shell', 'nightLightStatus'],
                             capture_output=True, text=True, timeout=10)
@@ -105,7 +98,6 @@ def deploy(args):
         if not niri: raise ValueError('niri is missing after provisioning')
         found = version(niri)[:2]
         if found < (25, 11): raise ValueError('niri >=25.11 is required')
-        # Re-plan if package installation upgraded niri, never publish unvalidated edits.
         changes, notes = plan(root, ROOT, config/'lme-shell', command, found)
         validate(root.expanduser().absolute(), changes, niri)
         if args.charge_helper: run(['sudo', ROOT/'scripts/install-charge-helper.sh', '--install'])
@@ -116,7 +108,6 @@ def deploy(args):
         tx.link(managed, binary)
         tx.write(command, wrapper(ROOT, managed), mode=0o755)
         tx.write(entry, desktop(desktop_exec(command)+' settings')+b'X-LME-Deployment=true\n')
-        # Root include is published last, after all its dependencies exist.
         actual_root = root.expanduser().resolve()
         for path, content in sorted(changes.items(), key=lambda pair: pair[0] == actual_root): tx.write(path, content)
         result = subprocess.run([niri, 'validate', '--config', str(root)], capture_output=True, text=True, timeout=30)

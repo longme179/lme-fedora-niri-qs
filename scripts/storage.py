@@ -15,6 +15,11 @@ import time
 
 LOCK_TIMEOUT = 2.0
 LOCK_RETRY_INTERVAL = 0.4
+RETIRED_PERSISTENCE = frozenset({"connectedPopups", "favoriteApps", "wallpaperFavorites"})
+
+
+class CommandError(RuntimeError):
+    """A missing command, timeout, or unsuccessful subprocess."""
 
 
 def acquire_exclusive(stream, path, timeout=LOCK_TIMEOUT):

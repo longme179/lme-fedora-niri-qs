@@ -2,7 +2,7 @@
 // Role: LocalOpsState.qml (Q6 leg 2b) — one-shot owner for calculator, clipboard copy, notes, notifications, and launchpad.
 // REL: scripts/local_ops.py (--op <op> --payload <json>);
 //      qml/services/ShellState.qml (routes local/launchpad actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview/backendDemo are inert.
+// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -14,9 +14,7 @@ QtObject {
 
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
 
     property var launchpadJobs: ({})
     property var notificationHistory: ([])
@@ -32,7 +30,6 @@ QtObject {
     property CommandRunner toolRunner: CommandRunner {}
 
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "local_ops";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
@@ -59,13 +56,9 @@ QtObject {
         return handledActions.includes(action);
     }
 
-    function canRoute(action, payload, context) {
-        return !inert && handles(action) && (!settingsApp || action === "launchpadRun" || action === "launcherHistoryClear" || action === "notifyTest");
-    }
-
     function perform(action, request, done, context) {
         const payload = Object.assign({}, request || {});
-        if (action === "calculate" && !runner) {
+        if (action === "calculate") {
             const query = payload.query;
             const evaluated = Calculator.evaluate(query);
             if (evaluated.ok) {

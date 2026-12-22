@@ -35,9 +35,6 @@ QtObject {
 
     readonly property var handledActions: ["networkRefresh", "networkConnect", "networkDisconnect", "networkHotspotPlan", "networkHotspotStart", "networkEdit", "networkCancel"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (missing tools keep the
-    // install message), so real sessions always route here; fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         if (action === "networkCancel") return cancel(done);

@@ -19,7 +19,7 @@ Item {
     readonly property var bluetooth: ShellState.system.bluetooth || {}
     readonly property var microphone: ShellState.system.microphone || {}
     readonly property var battery: ShellState.system.battery || {}
-    readonly property var monitorFields: ShellState.backendDemo ? ShellState.system : MonitorState.systemFields
+    readonly property var monitorFields: ShellState.demo ? ShellState.system : MonitorState.systemFields
     readonly property var players: ShellState.demo ? [] : Mpris.players.values
     property string selectedPlayerName: ""
     readonly property var player: players.find(item => item.dbusName === selectedPlayerName) || players.find(item => item.isPlaying) || players[0] || null

@@ -23,9 +23,6 @@ QtObject {
 
     readonly property var handledActions: ["audioDevicesRefresh", "audioPort", "audioProfile", "audioRoute"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (a missing pactl keeps the
-    // install message), so real sessions always route here; fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         const deadline = Date.now() + (action === "audioDevicesRefresh" ? 6000 : 8000);

@@ -23,7 +23,6 @@ from pathlib import Path
 import select
 import shutil
 import signal
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -45,85 +44,6 @@ def validate_profiles(value):
         if any(type(v) is not int or not 0 <= v <= 240 for v in profile.values()): raise ValueError('Idle timeouts must be 0–240 minutes')
         if profile['lock'] and profile['suspend'] and profile['lock'] > profile['suspend']: raise ValueError('Lock must happen before automatic suspend')
     return {key: dict(profile) for key, profile in value.items()}
-
-
-def effective_lock_seconds(profile, lock_before_sleep):
-    """The idle lock timer (iNiR Idle.qml): with suspend and lock-before-sleep on, the
-    lock must engage before the suspend timer fires — pull it 5 seconds earlier when
-    the raw lock timeout is disabled or would fire later than the suspend timeout."""
-    if not profile['lock'] and not lock_before_sleep: return 0
-    if not profile['suspend'] or not lock_before_sleep: return profile['lock']*60
-    floor = max(1, profile['suspend']*60 - 5)
-    return floor if (not profile['lock'] or profile['lock']*60 > floor) else profile['lock']*60
-
-
-def idle_command(profile, lock_before_sleep, runner):
-    helper = Path(__file__).resolve()
-    argv = [runner.executable('swayidle'), '-w']
-    lock_seconds = effective_lock_seconds(profile, lock_before_sleep)
-    if lock_seconds: argv += ['timeout', str(lock_seconds), shlex.join([sys.executable, str(helper), 'lock'])]
-    if profile['display']:
-        argv += ['timeout', str(profile['display']*60), shlex.join([runner.executable('niri'), 'msg', 'action', 'power-off-monitors']),
-                 'resume', shlex.join([runner.executable('niri'), 'msg', 'action', 'power-on-monitors'])]
-    if profile['suspend']:
-        argv += ['timeout', str(profile['suspend']*60), shlex.join([sys.executable, str(helper), 'sleep'])]
-    if lock_before_sleep: argv += ['before-sleep', shlex.join([sys.executable, str(helper), 'prepare-sleep'])]
-    argv += ['after-resume', shlex.join([sys.executable, str(helper), 'resume'])]
-    return argv
-
-
-class IdleControl:
-    """Legacy Python swayidle wrapper kept for helper/compatibility callers; native IdleState.qml owns live sessions."""
-
-    def __init__(self, runner):
-        self.runner, self.child, self.log = runner, None, None
-        self.signature = None
-        self.error = ''
-        self.paused = False
-
-    def close(self):
-        if self.child:
-            if self.child.poll() is None:
-                try: os.killpg(self.child.pid, signal.SIGTERM)
-                except ProcessLookupError: pass
-                try: self.child.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    try: os.killpg(self.child.pid, signal.SIGKILL)
-                    except ProcessLookupError: pass
-                    self.child.wait(timeout=2)
-            self.child = None
-            # Restore displays when switching profiles, disabling idle, or exiting.
-            try: self.runner.run('niri', 'msg', 'action', 'power-on-monitors')
-            except (RuntimeError, OSError): pass
-        if self.log: self.log.close(); self.log = None
-
-    def sync(self, preferences, ac_online):
-        source = 'ac' if ac_online else 'battery'
-        profile = preferences['idleProfiles'][source]
-        signature = (preferences['idleEnabled'], self.paused, source, tuple(profile[k] for k in ("display", "lock", "suspend")), preferences['idleLockBeforeSleep'])
-        required = ['swayidle', 'niri']  # the native lock is the primary locker; swaylock is only its fallback
-        if profile['suspend']: required.append('systemctl')
-        missing = [name for name in required if not self.runner.available(name)]
-        if signature != self.signature:
-            self.close(); self.signature = signature; self.error = ''
-            if preferences['idleEnabled'] and not self.paused:
-                if missing: self.error = 'Install ' + ', '.join(missing) + ' to enable this idle profile.'
-                else:
-                    try:
-                        self.log = tempfile.TemporaryFile(mode='w+')
-                        argv = [sys.executable, str(Path(__file__).resolve()), '--parent', str(os.getpid()), 'client', *idle_command(profile, preferences['idleLockBeforeSleep'], self.runner)]
-                        self.child = subprocess.Popen(argv,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self.log, start_new_session=True)
-                    except OSError as exc: self.error = 'Could not start swayidle: ' + str(exc)
-        if self.child and self.child.poll() is not None:
-            self.log.seek(0); self.error = 'swayidle stopped: ' + self.log.read()[-400:].strip()
-            self.close()
-        if self.log:
-            size = os.fstat(self.log.fileno()).st_size
-            if size: self.error = os.pread(self.log.fileno(), min(size, 400), max(0, size-400)).decode(errors='replace').strip()
-        return {'enabled': preferences['idleEnabled'], 'running': self.child is not None,
-                'paused': self.paused, 'source': source, 'profile': profile,
-                'available': not missing, 'error': self.error}
 
 
 def process_birth(pid):

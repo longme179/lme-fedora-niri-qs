@@ -50,7 +50,6 @@ QtObject {
     // the shell's snapshot hook (ShellState.accept) drives this with the same cadence.
     readonly property var handledActions: ["mirrorRefresh", "mirrorStart", "mirrorStop"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         try {

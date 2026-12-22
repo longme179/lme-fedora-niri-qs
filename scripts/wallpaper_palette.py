@@ -6,8 +6,7 @@ import json
 from pathlib import Path
 import re
 import tempfile
-from desktop_features import IMAGE_SUFFIXES, THEME_SCHEMA, PALETTE_SCHEMES, validate_palette
-import palette_sinks
+from desktop_features import IMAGE_SUFFIXES, PALETTE_SCHEMES, validate_palette
 
 ROLES={'background':'background','panel':'surface_container','surface':'surface_container_high','text':'on_surface','muted':'on_surface_variant','border':'outline',
        'green':'tertiary','yellow':'secondary','purple':'primary','pink':'secondary','cyan':'tertiary','red':'error','primaryContainer':'primary_container','secondaryContainer':'secondary_container',
@@ -57,7 +56,6 @@ def follow_wallpaper_palette(host, message, raw):
         colors = validate_palette(result.get('colors'))
         host.palette_preview = result
         host.preferences.update({'wallpaperPalette': colors, 'paletteSource': 'wallpaper', 'accent': colors['accent']})
-        palette_sinks.request_sync()
         return message + ' (palette updated)'
     except Exception as error:
         return message + ' (palette unchanged: ' + str(error)[:120] + ')'

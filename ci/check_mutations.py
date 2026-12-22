@@ -117,10 +117,10 @@ MUTANTS = [
         "test": "ci/unit/test_qml_js_logic.py",
     },
     {
-        "name": "ActionPending.js_drop_local_unacknowledged",
+        "name": "ActionPending.js_drop_pending_flag",
         "file": "qml/services/ActionPending.js",
-        "old": "        if (state.local[action] > metadata.acknowledged) {",
-        "new": "        if (false && state.local[action] > metadata.acknowledged) {",
+        "old": "        pending: Object.assign({}, state.pending, {[action]: true})});",
+        "new": "        pending: state.pending});",
         "test": "ci/unit/test_qml_js_logic.py",
     },
     {

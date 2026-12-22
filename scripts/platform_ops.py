@@ -8,15 +8,8 @@ import json
 import math
 import os
 from pathlib import Path
-import pwd
-import re
-import shlex
-import shutil
-import subprocess
 import sys
 import time
-
-from command_runner import CommandError, CommandRunner
 
 
 def _lazy(name: str):
@@ -28,6 +21,10 @@ def _lazy(name: str):
         from battery_saver import brightness_state as sym
     elif name == "ChargeControl":
         from charge_control import ChargeControl as sym
+    elif name == "CommandError":
+        from storage import CommandError as sym
+    elif name == "CommandRunner":
+        from command_runner import CommandRunner as sym
     elif name == "DisplayControl":
         from display_control import DisplayControl as sym
     elif name == "idle_control":
@@ -36,6 +33,16 @@ def _lazy(name: str):
         import liquid_glass as sym
     elif name == "Preferences":
         from prefs_store import Preferences as sym
+    elif name == "pwd":
+        import pwd as sym
+    elif name == "re":
+        import re as sym
+    elif name == "shlex":
+        import shlex as sym
+    elif name == "shutil":
+        import shutil as sym
+    elif name == "subprocess":
+        import subprocess as sym
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     globals()[name] = sym
@@ -56,12 +63,12 @@ POWER_PROFILE_SERVICES = (
 POWER_PROFILES = {"power-saver", "balanced", "performance"}
 
 
-def _try_run(runner: CommandRunner, name: str, *args: str) -> str | None:
+def _try_run(runner, name: str, *args: str) -> str | None:
     if not runner.available(name):
         return None
     try:
         return runner.run(name, *args)
-    except CommandError:
+    except _lazy("CommandError"):
         return None
 
 
@@ -75,7 +82,7 @@ def _read_sysfs(path: Path) -> str | None:
 class _HardwareAdapters:
     """Brightness and power-profile adapters matching desktop_backend without importing it."""
 
-    def __init__(self, runner: CommandRunner, sysfs: Path = Path("/sys")) -> None:
+    def __init__(self, runner, sysfs: Path = Path("/sys")) -> None:
         self.runner = runner
         self.sysfs = sysfs
         self.power_profile_provider: tuple[str, ...] | None = None
@@ -121,7 +128,7 @@ class _HardwareAdapters:
             if output is None:
                 return None
             try:
-                fields = shlex.split(output)
+                fields = _lazy("shlex").split(output)
             except ValueError:
                 return None
             if len(fields) != 2 or fields[0] != "s":
@@ -148,12 +155,13 @@ class _HardwareAdapters:
         provider = self.power_profile_provider
         if provider is None:
             return []
+        re_mod = _lazy("re")
         if provider[0] == "dbus":
             raw = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "Profiles") or ""
-            advertised = re.findall(r'"Profile"\s+s\s+"([^"]+)"', raw)
+            advertised = re_mod.findall(r'"Profile"\s+s\s+"([^"]+)"', raw)
         else:
             raw = _try_run(self.runner, "powerprofilesctl", "list") or ""
-            advertised = re.findall(r"^\s*\*?\s*(power-saver|balanced|performance):", raw, re.MULTILINE)
+            advertised = re_mod.findall(r"^\s*\*?\s*(power-saver|balanced|performance):", raw, re_mod.MULTILINE)
         order = ["power-saver", "balanced", "performance"]
         return [profile for profile in order if profile in advertised] if advertised else order
 
@@ -163,7 +171,7 @@ class _HardwareAdapters:
         current = self.read_profile()
         provider = self.power_profile_provider
         if current is None or provider is None:
-            raise CommandError("No compatible power-profile service is available")
+            raise _lazy("CommandError")("No compatible power-profile service is available")
         if provider[0] == "dbus":
             self.runner.run("busctl", "--system", "set-property", *provider[1:], "ActiveProfile", "s", value, timeout=30)
         else:
@@ -240,7 +248,7 @@ def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
             uid = directory.stat().st_uid
             if uid not in users:
                 try:
-                    users[uid] = pwd.getpwuid(uid).pw_name
+                    users[uid] = _lazy("pwd").getpwuid(uid).pw_name
                 except KeyError:
                     users[uid] = str(uid)
             if rss:
@@ -269,7 +277,7 @@ def _system_probe(hw: _HardwareAdapters) -> dict:
     }
 
 
-def _make_saver(runner: CommandRunner, config_dir: Path, ctrl) -> object:
+def _make_saver(runner, config_dir: Path, ctrl) -> object:
     hw = _HardwareAdapters(runner)
     return _lazy("BatterySaver")(
         runner,
@@ -293,20 +301,21 @@ def dispatch(op: str, payload: dict) -> dict:
         commands = {"network": "nm-connection-editor", "bluetooth": "blueman-manager", "audio": "pavucontrol"}
         if not isinstance(target, str) or target not in commands:
             raise ValueError("Unknown settings panel")
-        exe = shutil.which(commands[target])
+        exe = _lazy("shutil").which(commands[target])
         if not exe:
             raise ValueError(f"Required command is unavailable: {commands[target]}")
-        subprocess.Popen(
+        subprocess_mod = _lazy("subprocess")
+        subprocess_mod.Popen(
             [exe],
             start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=subprocess_mod.DEVNULL,
+            stdout=subprocess_mod.DEVNULL,
+            stderr=subprocess_mod.DEVNULL,
             close_fds=True,
         )
         return {"ok": True, "message": f"Opened {target} settings"}
 
-    runner = CommandRunner()
+    runner = _lazy("CommandRunner")()
 
     if op == "systemProbe":
         hw = _HardwareAdapters(runner)
@@ -336,7 +345,7 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "platformRefresh":
         version = _try_run(runner, "niri", "--version") or "Unavailable"
-        release = re.search(r"\b(\d{2})\.(\d{2})\b", version)
+        release = _lazy("re").search(r"\b(\d{2})\.(\d{2})\b", version)
         platform = {
             "niriVersion": version,
             "popupBlurSupported": bool(release and tuple(map(int, release.groups())) >= (26, 4)),
@@ -383,7 +392,7 @@ def dispatch(op: str, payload: dict) -> dict:
         keep = op == "displayConfirm"
         layout = ctrl.decide(payload.get("token"), keep)
         if keep:
-            _lazy("Preferences")().set("displayLayout", layout)
+            _lazy("Preferences")(preload=False).set("displayLayout", layout)
         return {
             "ok": True,
             "message": "Display layout saved" if keep else "Restoring displays",
@@ -436,7 +445,7 @@ def dispatch(op: str, payload: dict) -> dict:
                     try:
                         ic.prepare_sleep()
                     except RuntimeError as exc:
-                        raise CommandError(str(exc)) from exc
+                        raise _lazy("CommandError")(str(exc)) from exc
                 else:
                     ic.wait_post_lock_settle(duration=ic.POST_SECURE_INPUT_SETTLE)
                 runner.run("systemctl", "suspend", timeout=30)
@@ -444,7 +453,7 @@ def dispatch(op: str, payload: dict) -> dict:
             try:
                 ic.secure_lock()
             except RuntimeError as exc:
-                raise CommandError(str(exc)) from exc
+                raise _lazy("CommandError")(str(exc)) from exc
             ic.wait_post_lock_settle(duration=0.35)
             runner.run("systemctl", "suspend", timeout=30)
             return {"ok": True, "message": "Suspend requested after locking"}

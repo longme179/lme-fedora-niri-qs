@@ -11,7 +11,7 @@ Item {
     id: root
     objectName: "systemMonitor"
     readonly property var monitorState: presented ? (NativeState.monitor(ShellState.snapshot.monitor) || {}) : ({}) // Q2: native cores/interfaces/history over the backend process table
-    readonly property var monitorFields: ShellState.backendDemo ? ShellState.system : MonitorState.systemFields
+    readonly property var monitorFields: ShellState.demo ? ShellState.system : MonitorState.systemFields
     readonly property var samples: monitorState.history || []
     property string query: ""
     property int order: 0
@@ -41,7 +41,6 @@ Item {
     // keeps one subscription across the walk; the parked page still unsubscribes
     // once the cycling stops.
     property bool presented: false
-    property bool backendSubscribed: false
     property Timer unsubscribeDelay: Timer {
         interval: 5000
         onTriggered: root.syncSubscription()   // presented is settled false by now
@@ -50,10 +49,6 @@ Item {
         const wanted = presented;
         if (wanted) unsubscribeDelay.stop();
         if (wanted !== MonitorState.enabled) MonitorState.enabled = wanted;
-        if (!ShellState.backendReady) return;
-        if (wanted === backendSubscribed) return;
-        backendSubscribed = wanted;
-        ShellState.run("monitor", {enabled: wanted});
     }
     onPresentedChanged: {
         if (presented) syncSubscription();   // subscribe at once; park/close defers to the debounce
@@ -65,8 +60,7 @@ Item {
         }
     }
     Component.onCompleted: syncSubscription()   // presented is false: nothing subscribed until the first presentation
-    Component.onDestruction: { unsubscribeDelay.stop(); MonitorState.enabled = false; if (backendSubscribed && ShellState.backendReady) ShellState.run("monitor", {enabled: false}); backendSubscribed = false; }
-    Connections { target: ShellState; function onBackendReadyChanged() { if (ShellState.backendReady && root.presented) root.syncSubscription(); } }
+    Component.onDestruction: { unsubscribeDelay.stop(); MonitorState.enabled = false; }
     Flickable {
         id: scroll; anchors.fill: parent; clip: true
         contentWidth: width; contentHeight: body.implicitHeight + 16; boundsBehavior: Flickable.StopAtBounds

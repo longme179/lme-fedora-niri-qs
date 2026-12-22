@@ -17,8 +17,6 @@ Item {
     property real bottomRightRadius: radius
     property real shadow: 0
     readonly property real pad: shadow > 0 ? Theme.glassShadowPad : 0
-    property bool hovered: false
-    property bool pressed: false
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property var hostWindow: Window.window
     property var hostPage: null
@@ -37,7 +35,6 @@ Item {
     property int nestLevel: 0
     readonly property bool shaderActive: root.active && (!root.skipWhenNested || root.nestLevel === 0)
     readonly property real nest: Math.min(1, nestLevel * 0.5)
-    property int nestWalks: 0
     property bool nestQueued: false
     property bool ready: false
     readonly property real baseRim: .45 * (Theme.glass.rim ?? 1)
@@ -56,7 +53,6 @@ Item {
     function updateNest() {
         nestQueued = false;
         if (!root.active) return;
-        nestWalks++;
         const stop = root.hostWindow ? root.hostWindow.contentItem : null;
         const level = GlassNesting.nestLevel(root, stop);
         if (level !== nestLevel) nestLevel = level;
@@ -74,9 +70,9 @@ Item {
     // Defer nest/host walks until completion so mid-construction parent assignment
     // does not force LiquidButton.targetFill before its palette/selected bindings finalize.
     onActiveChanged: if (ready) scheduleNestUpdate()
-    onParentChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
-    onHostWindowChanged: if (ready) { syncHostContainers(); scheduleNestUpdate(); }
-    Component.onCompleted: { ready = true; syncHostContainers(); if (root.active) updateNest(); }
+    onParentChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }
+    onHostWindowChanged: if (ready) { syncHostContainers(); if (!root.skipWhenNested) scheduleNestUpdate(); }
+    Component.onCompleted: { ready = true; syncHostContainers(); if (root.active && !root.skipWhenNested) updateNest(); }
 
     Loader {
         anchors.centerIn: parent

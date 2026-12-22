@@ -15,10 +15,6 @@ QtObject {
 
     readonly property var handledActions: ["focusWindow", "moveWindow", "nativeOverview", "workspace"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (missing NIRI_SOCKET
-    // surfaces through NiriIpc's exact string), so real sessions always route here;
-    // fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         try {

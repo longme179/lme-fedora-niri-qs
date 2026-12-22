@@ -14,7 +14,6 @@ GlassPanel {
     implicitWidth: Math.max(ShellState.preferences.controlWidth || 600, (ShellState.preferences.controlGrid || {}).columns === 8 ? 900 : 480)
     implicitHeight: 900
     focus: true
-    property real lastTabChange: 0
     readonly property var tabEntries: ControlRegistry.tabs
     property var tabs: tabEntries.map(tab => tab.title)
     readonly property var tabComponents: ({ControlDashboard: controls, AudioMixer: audio, DeviceControls: devices, Agenda: agenda, SystemMonitor: monitor})
@@ -156,13 +155,12 @@ GlassPanel {
             id: dashboard
             Layout.fillWidth: true; Layout.fillHeight: true
             hostPresented: root.presented
-            // Build tabs on demand and retain visited tabs (maxPages: 0) with 0-cost
+            // Build tabs on demand and retain visited tabs with 0-cost
             // parked glass/timers instead of eagerly building all 5 tabs on open.
             asyncPages: true
             key: root.selectedTab.id || ""
             resolve: id => { const entry = ControlRegistry.tabs.find(tab => tab.id === id)?.entry; return root.tabComponents[entry] || FeatureCatalog.component(entry); }
             onPageLoaded: item => { if (item && "embedded" in item) item.embedded = true; }
-            onKeyChanged: root.lastTabChange = Date.now()
         }
     }
     Component { id: monitor; SystemMonitor {} }

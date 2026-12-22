@@ -62,12 +62,6 @@ QtObject {
         return floor % 2 === 0 ? floor : floor + 1;
     }
 
-    // Route natively when the target node is bound (the harness/private-bus case falls back
-    // to the backend registry for its canonical errors); brightness always routes.
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
-
     function perform(action, request, done, context) {
         if (action === "brightness") {
             const value = percent(request.value, 1);

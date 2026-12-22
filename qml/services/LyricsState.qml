@@ -17,11 +17,9 @@ import "LyricsModel.js" as Lyrics
 QtObject {
     id: root
 
-    property var loader
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1" || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+        || Quickshell.env("LME_SHELL_SETTINGS") === "1"
     property int serial: 0
-    property var pending: null  // {serial, song, next} — the in-flight flow after the async reads
 
     readonly property var xhrLoader: (url, onDone, onFail) => {
         const request = new XMLHttpRequest();
@@ -106,8 +104,7 @@ QtObject {
         if (request.duration) params.duration = request.duration;
         const parts = [];
         for (var key in params) parts.push(encodeURIComponent(key) + "=" + encodeURIComponent(params[key]));
-        const transport = loader || xhrLoader;
-        transport("https://lrclib.net/api/get?" + parts.join("&"), value => {
+        xhrLoader("https://lrclib.net/api/get?" + parts.join("&"), value => {
             const raw = value && (value.syncedLyrics || value.plainLyrics) || "";
             const found = Lyrics.result(raw, "LRCLIB", value && value.instrumental === true);
             if (mine !== serial) return;

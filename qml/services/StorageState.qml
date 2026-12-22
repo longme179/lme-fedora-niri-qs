@@ -19,8 +19,6 @@ QtObject {
     id: root
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
     property var defaults: null
     property string lastValuesJson: ""
     property bool documentSeen: false
@@ -86,7 +84,6 @@ QtObject {
     // ---- the writer tool (delegated to CommandRunner) ----------------------------------
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "prefs_store";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
@@ -168,10 +165,6 @@ QtObject {
 
     function handles(action) {
         return action === "setting";
-    }
-
-    function canRoute(action, payload, context) {
-        return !inert && action === "setting";
     }
 
     function perform(action, request, done, context) {

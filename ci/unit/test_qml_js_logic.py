@@ -284,21 +284,43 @@ class TestActionPendingJs(unittest.TestCase):
         res = _run_node(
             self.MOD,
             "(() => {"
-            "  let s = initial();"
-            "  s = sent(s, 'wifiToggle');"
-            "  s = sent(s, 'mute');"
-            "  const bad = received(s, {acknowledged: -1, active: []});"
-            "  const neg = received(s, {acknowledged: 1, active: ['bgTask']});"
-            "  const after = settled(neg.state, 'mute');"
-            "  return {badInvalid: bad.invalid, negInvalid: neg.invalid, "
-            "          negPending: neg.state.pending, afterPending: after.pending, afterLocal: after.local};"
+            "  const s0 = initial();"
+            "  const s1 = sent(s0, 'wifiToggle');"
+            "  const s2 = sent(s1, 'mute');"
+            "  const s3 = sent(s2, 'mute');"
+            "  const stale = settled(s3, 'mute', s2.serial);"
+            "  const afterMute = settled(stale, 'mute', s3.serial);"
+            "  const afterUnknown = settled(afterMute, 'nonexistent', 999);"
+            "  const afterAll = settled(afterUnknown, 'wifiToggle');"
+            "  let exhaustErr = '';"
+            "  try { sent({serial: Number.MAX_SAFE_INTEGER, local: {}, pending: {}}, 'mute'); }"
+            "  catch (e) { exhaustErr = String(e.message || e); }"
+            "  return {"
+            "    initState: s0,"
+            "    serials: [s1.serial, s2.serial, s3.serial],"
+            "    s0Untouched: Object.keys(s0.pending).length === 0,"
+            "    s3Pending: s3.pending,"
+            "    staleKeptMute: stale === s3 && !!stale.pending.mute,"
+            "    afterMutePending: afterMute.pending,"
+            "    afterMuteLocal: afterMute.local,"
+            "    unknownSameRef: afterUnknown === afterMute,"
+            "    afterAllPending: afterAll.pending,"
+            "    afterAllLocal: afterAll.local,"
+            "    exhaustErr"
+            "  };"
             "})()",
         )
-        self.assertTrue(res["badInvalid"])
-        self.assertFalse(res["negInvalid"])
-        self.assertEqual(res["negPending"], {"bgTask": True, "mute": True})
-        self.assertEqual(res["afterPending"], {"bgTask": True})
-        self.assertEqual(res["afterLocal"], {})
+        self.assertEqual(res["initState"], {"serial": 0, "local": {}, "pending": {}})
+        self.assertEqual(res["serials"], [1, 2, 3])
+        self.assertTrue(res["s0Untouched"])
+        self.assertEqual(res["s3Pending"], {"wifiToggle": True, "mute": True})
+        self.assertTrue(res["staleKeptMute"])
+        self.assertEqual(res["afterMutePending"], {"wifiToggle": True})
+        self.assertEqual(res["afterMuteLocal"], {"wifiToggle": 1})
+        self.assertTrue(res["unknownSameRef"])
+        self.assertEqual(res["afterAllPending"], {})
+        self.assertEqual(res["afterAllLocal"], {})
+        self.assertIn("counter exhausted", res["exhaustErr"])
 
 
 class TestControlGridLogicJs(unittest.TestCase):
@@ -404,43 +426,6 @@ class TestDemoSnapshotJs(unittest.TestCase):
         self.assertTrue(res["appSplitOn"])
         self.assertFalse(res["appSplitOff"])
         self.assertEqual(res["wgStats"], {"interface": "wg-work", "listenPort": 51820, "peers": []})
-
-
-class TestSystemMergeJs(unittest.TestCase):
-    MOD = "qml/services/SystemMerge.js"
-
-    def test_reference_stability_and_changed_section_merge(self):
-        res = _run_node(
-            self.MOD,
-            "(() => {"
-            "  const audio = {volume: 40};"
-            "  const net = {enabled: true};"
-            "  const base = {audio, network: net};"
-            "  const b1 = {tempC: 45, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: false}};"
-            "  const b2 = {tempC: 45, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: false}};"
-            "  const b3 = {tempC: 55, brightness: 70, charging: false, recording: false, privacy: false, bluetooth: {softBlocked: true}};"
-            "  const compose = (b, s) => ({tempC: b.tempC, audio: s.audio, network: s.network});"
-            "  const m1 = merge(b1, base, compose);"
-            "  const m1SameRef = merge(b1, base, compose);"
-            "  const m2EqualVal = merge(b2, {audio, network: net}, compose);"
-            "  const m3ChangedBackend = merge(b3, base, compose);"
-            "  const m4ChangedBase = merge(b3, {audio: {volume: 80}, network: net}, compose);"
-            "  return {"
-            "    sameRef: m1 === m1SameRef,"
-            "    equalVal: m1 === m2EqualVal,"
-            "    changedBackend: m1 !== m3ChangedBackend && m3ChangedBackend.tempC === 55,"
-            "    changedBase: m3ChangedBackend !== m4ChangedBase && m4ChangedBase.audio.volume === 80,"
-            "    nullSections: sameSections(null, null),"
-            "    diffLenSections: sameSections({a: 1}, {a: 1, b: 2})"
-            "  };"
-            "})()",
-        )
-        self.assertTrue(res["sameRef"])
-        self.assertTrue(res["equalVal"])
-        self.assertTrue(res["changedBackend"])
-        self.assertTrue(res["changedBase"])
-        self.assertTrue(res["nullSections"])
-        self.assertFalse(res["diffLenSections"])
 
 
 class TestNightLightModelJs(unittest.TestCase):

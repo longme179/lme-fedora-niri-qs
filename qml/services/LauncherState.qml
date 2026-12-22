@@ -17,9 +17,8 @@ QtObject {
     // Env-derived context, mirroring NativeState's flags (reading env here avoids a
     // ShellState -> LauncherState -> ShellState singleton creation cycle).
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool backendDemo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool nativeMode: !settingsApp && !backendDemo  // 'native' is a reserved QML keyword
+    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool nativeMode: !settingsApp && !demo  // 'native' is a reserved QML keyword
 
     // scripts/launcher_history.py constants (launch-score decay adapted from Serpantinum; THIRD_PARTY.md).
     readonly property real halfLifeDays: 7

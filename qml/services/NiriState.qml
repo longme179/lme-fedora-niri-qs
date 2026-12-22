@@ -28,10 +28,9 @@ QtObject {
     // Env-derived context mirroring NativeState's flags (the per-process source of truth;
     // reading it here avoids a creation-order dependency on ShellState).
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool backendDemo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
+    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
     readonly property string socketPath: Quickshell.env("NIRI_SOCKET") || ""
-    readonly property bool live: !backendDemo && !settingsApp && socketPath !== ""
+    readonly property bool live: !demo && !settingsApp && socketPath !== ""
 
     property var cache: NiriModel.initial()
     property var section: ({available: false, workspaces: [], windows: []})

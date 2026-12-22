@@ -20,9 +20,8 @@ QtObject {
     id: root
 
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    readonly property bool backendDemo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool live: !backendDemo
+    readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
+    readonly property bool live: !demo
 
     // display_control.py's directory: runtime, else state, else the home fallback.
     readonly property string journalDirectory: {
@@ -47,10 +46,6 @@ QtObject {
 
     readonly property var handledActions: ["displayRefresh"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical degradation itself (a failed read is
-    // the empty list with the same acknowledgement), so real sessions always route here;
-    // fixture modes never reach the router.
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         runner.dispatch("niri", ["niri", "msg", "--json", "outputs"], 3000, 16777216, (ok, text, error) => {

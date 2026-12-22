@@ -11,11 +11,8 @@ QtObject {
     id: root
     readonly property bool demo: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
-    // Development fixtures can simulate hardware while testing native services
-    // on a private bus. The public demo/preview modes isolate both pathways.
-    readonly property bool backendDemo: demo || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    readonly property bool nativeSession: !demo && !settingsApp && !backendDemo
-    property var snapshot: backendDemo ? DemoSnapshot.initial() : ({})
+    readonly property bool nativeSession: !demo && !settingsApp
+    property var snapshot: demo ? DemoSnapshot.initial() : ({})
     readonly property var apps: NativeState.apps(snapshot.apps) // Q2: native app list in real sessions (qml/services/LauncherState.qml)
     readonly property var launcherUsage: NativeState.usage(snapshot.launcherUsage, preferences.launcherRanking !== false) // Q2: native history store
     readonly property var audioDevices: NativeState.audioDevices(snapshot.audioDevices) // Q3: native audio device inventory (AudioDeviceState.qml)
@@ -31,7 +28,7 @@ QtObject {
         const pDeadline = pPreview.deadline;
         const pExpired = typeof pDeadline === "number" && Number.isFinite(pDeadline)
             && (pDeadline > 1e12 ? pDeadline : pDeadline * 1000) <= Date.now();
-        if (!backendDemo && pPreview.status === "pending" && !pExpired && (!dStatus || dStatus === "pending")) {
+        if (!demo && pPreview.status === "pending" && !pExpired && (!dStatus || dStatus === "pending")) {
             return Object.assign({}, base, {preview: pPreview});
         }
         return base;
@@ -39,20 +36,20 @@ QtObject {
     readonly property var mirror: NativeState.mirror(snapshot.mirror) // Q4: native mirroring (MirrorState.qml)
     readonly property var nightLight: NativeState.nightLight(snapshot.nightLight) // Q4: native Night Light (NightLightState.qml)
     readonly property var idle: NativeState.idle(snapshot.idle) // Q4: native idle profiles (IdleState.qml)
-    readonly property var system: NativeState.merge(snapshot.system || {}) // Q1: native sections merged over the backend's (qml/services/NativeState.qml)
-    readonly property var recorder: !backendDemo ? PlatformState.recording : (snapshot.recorder || {active: false})
+    readonly property var system: demo ? (snapshot.system || {}) : (NativeState.baseSections || {})
+    readonly property var recorder: !demo ? PlatformState.recording : (snapshot.recorder || {active: false})
     readonly property var weather: NativeState.weather(snapshot.weather) // Q5: native weather (WeatherState.qml); backend section stays the A/B window
     readonly property var fileSearch: NativeState.fileSearch(snapshot.fileSearch) // Q5 leg 3: native search results (FileSearchState.qml); backend section stays the A/B window
-    readonly property var preferences: (!backendDemo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
-    readonly property var platform: !backendDemo ? PlatformState.platform : (snapshot.platform || {niriVersion: "Checking…", popupBlurSupported: false})
-    readonly property var batterySaver: !backendDemo ? PlatformState.batterySaver : (snapshot.batterySaver || {})
-    readonly property var wallpaperLibrary: !backendDemo ? MediaOpsState.wallpaperLibrary : (snapshot.wallpaperLibrary || {entries: []})
-    readonly property var palettePreview: !backendDemo ? MediaOpsState.palettePreview : (snapshot.palettePreview || {colors: {}, path: ""})
-    readonly property var paletteSinks: !backendDemo ? MediaOpsState.paletteSinks : (snapshot.paletteSinks || {})
-    readonly property var imageUtilities: !backendDemo ? MediaOpsState.imageUtilities : (snapshot.imageUtilities || {themes: [], images: [], colors: []})
-    readonly property var wallpaperTransitions: !backendDemo ? MediaOpsState.wallpaperTransitions : (snapshot.wallpaperTransitions || ["fade"])
-    readonly property var launchpadJobs: !backendDemo ? LocalOpsState.launchpadJobs : (snapshot.launchpadJobs || {})
-    readonly property var notificationHistory: !backendDemo ? LocalOpsState.notificationHistory : (snapshot.notificationHistory || [])
+    readonly property var preferences: (!demo && StorageState.values) ? StorageState.values : (snapshot.preferences || {})
+    readonly property var platform: !demo ? PlatformState.platform : (snapshot.platform || {niriVersion: "Checking…", popupBlurSupported: false})
+    readonly property var batterySaver: !demo ? PlatformState.batterySaver : (snapshot.batterySaver || {})
+    readonly property var wallpaperLibrary: !demo ? MediaOpsState.wallpaperLibrary : (snapshot.wallpaperLibrary || {entries: []})
+    readonly property var palettePreview: !demo ? MediaOpsState.palettePreview : (snapshot.palettePreview || {colors: {}, path: ""})
+    readonly property var paletteSinks: !demo ? MediaOpsState.paletteSinks : (snapshot.paletteSinks || {})
+    readonly property var imageUtilities: !demo ? MediaOpsState.imageUtilities : (snapshot.imageUtilities || {themes: [], images: [], colors: []})
+    readonly property var wallpaperTransitions: !demo ? MediaOpsState.wallpaperTransitions : (snapshot.wallpaperTransitions || ["fade"])
+    readonly property var launchpadJobs: !demo ? LocalOpsState.launchpadJobs : (snapshot.launchpadJobs || {})
+    readonly property var notificationHistory: !demo ? LocalOpsState.notificationHistory : (snapshot.notificationHistory || [])
     readonly property bool batterySaverActive: (root.batterySaver || {}).active === true; readonly property bool reducedTransparency: preferences.reducedTransparency === true
     readonly property string shellName: preferences.shellName || "LME Shell"
     readonly property bool popupBlurEnabled: !demo && !batterySaverActive && !reducedTransparency && preferences.surfaceStyle !== "liquid" && preferences.popupBlur !== false && (root.platform || {}).popupBlurSupported === true
@@ -93,14 +90,14 @@ QtObject {
     property string nextPanelKind: ""
     property var panelScreen: null
     readonly property var activePanelScreen: {
-        const ws = (!backendDemo && !settingsApp && NiriState.section.available)
+        const ws = (!demo && !settingsApp && NiriState.section.available)
             ? (NiriState.workspaces || []) : ((niri || {}).workspaces || []);
         return NiriModel.resolveScreen(Quickshell.screens, panelScreen, ws);
     }
     property string statusMessage: ""
     property bool statusError: false
     property bool readyFallback: false
-    readonly property bool backendReady: backendDemo || StorageState.values !== null || readyFallback
+    readonly property bool backendReady: demo || StorageState.values !== null || readyFallback
     property Timer readyTimer: Timer { interval: 500; onTriggered: root.readyFallback = true }
     Component.onCompleted: {
         OSDManager.enabled = Qt.binding(() => root.preferences.osdEnabled !== false);
@@ -114,11 +111,10 @@ QtObject {
         VpnState.preferences = Qt.binding(() => root.preferences);
         VpnState.initialized = true;
 
-        if (!root.backendDemo) {
-            PrivacyState.liveNative = Qt.binding(() => !root.backendDemo && !root.settingsApp);
+        if (!root.demo) {
+            PrivacyState.liveNative = Qt.binding(() => !root.demo && !root.settingsApp);
             PrivacyState.watching = Qt.binding(() => !root.demo && !root.settingsApp
                 && (root.preferences.privacyIndicators !== false || root.preferences.dndWhileSharing !== false));
-            PrivacyState.systemPrivacy = Qt.binding(() => (root.system || {}).privacy || ({}));
             PrivacyState.mirror = Qt.binding(() => root.mirror || ({}));
             PrivacyState.systemRecording = Qt.binding(() => (root.system || {}).recording || ({}));
 
@@ -126,7 +122,7 @@ QtObject {
             EqualizerState.animationsEnabled = Qt.binding(() => !root.batterySaverActive && root.preferences.animations !== false);
         }
 
-        if (!root.backendDemo && !root.settingsApp) {
+        if (!root.demo && !root.settingsApp) {
             BluetoothState.preferredAdapter = Qt.binding(() => root.preferences.bluetoothAdapter || "");
             BluetoothState.pairingAllowed = Qt.binding(() => !root.demo && !root.settingsApp && root.preferences.bluetoothPairing !== false);
 
@@ -145,7 +141,7 @@ QtObject {
             statusMessage = FeatureCatalog.error;
             statusError = true;
         }
-        if (!backendDemo) readyTimer.start();
+        if (!demo) readyTimer.start();
         if (backendReady && nativeSession) {
             syncNativeServices();
             checkPeripheralBatteries();
@@ -156,7 +152,7 @@ QtObject {
         if (enabled && !wifiConsumers.includes(consumer)) wifiConsumers = [...wifiConsumers, consumer];
         else if (!enabled) wifiConsumers = wifiConsumers.filter(item => item !== consumer);
         const watching = wifiConsumers.length > 0;
-        if (!backendDemo && !settingsApp) NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
+        if (!demo && !settingsApp) NetworkState.watching = watching; // Q3: native scanner + list gating (A6)
     }
     onBackendReadyChanged: {
         if (backendReady && stayAwake && !settingsApp) run("idleInhibit", {value: true});
@@ -170,8 +166,6 @@ QtObject {
     signal notificationMarkReadRequested()
     signal localNotificationRequested(string title, string body)
     property var wifiResult: null
-    property string osdLabel: ""; property real osdValue: 0
-    property bool osdOpen: false
     property int lastFocusedWindowId: -1
     readonly property var niriWindows: niri.windows || []
     onNiriWindowsChanged: {
@@ -255,7 +249,7 @@ QtObject {
         return NativeCache.cachedAppIcon(icon, name => Quickshell.iconPath(name, true));
     }
     function workspacesFor(screen) {
-        if (!backendDemo && !settingsApp && NiriState.section.available) {
+        if (!demo && !settingsApp && NiriState.section.available) {
             const list = NiriState.workspaces || [];
             return !screen ? list : list.filter(w => !w.output || w.output === screen.name);
         }
@@ -276,7 +270,7 @@ QtObject {
     property bool overlayVisible: false; property real captureDeadline: 0
     onOverlayVisibleChanged: if (!overlayVisible && !panelOpen && panelScreen) panelScreen = null
     property real recordDeadline: 0
-    property var recordingRequest: ({}); property bool snapshotWarning: false
+    property var recordingRequest: ({})
     function startRecording(request) { if(demo || authenticationActive) return; closePanels(); captureDelay.stop(); statusMessage=""; recordingRequest=request; recordDeadline=Date.now()+3000; recordDelay.restart(); }
     property Timer recordDelay: Timer { interval: 80; onTriggered: { if(LockState.locked) return; if(root.authenticationActive) return; if(root.panelOpen) return; if(root.overlayVisible) { if(Date.now()<root.recordDeadline) restart(); else { root.statusMessage="Recording cancelled: the overlay did not close"; root.statusTimer.restart(); } return; } root.run("recordStart",root.recordingRequest); } }
     property string captureMode: "screen"
@@ -360,11 +354,11 @@ QtObject {
         // Release the layer-shell keyboard grab before any external agent opens.
         // The built-in Polkit agent also closes panels for requests from apps.
         if (((action === "imageOpen" || action === "chargeMode") && !demo) || ["suspend", "networkConnect", "networkDisconnect", "networkHotspotStart", "networkEdit", "vpnKillSwitch", "vpnAppSplitApply", "vpnMultiSplitApply", "vpnAppSplitClear", "vpnWgStats", "vpnInstallHelper"].includes(action)) closePanels();
-        if (backendDemo) {
+        if (demo) {
             const applied = DemoSnapshot.apply(snapshot, action, payload);
             snapshot = applied.snapshot;
             lastResult = applied.result;
-            if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = applied.result;
+            if (String(action).startsWith("wifi")) wifiResult = applied.result;
             if (applied.result.message && (!applied.result.ok || !routineActions.includes(action))) {
                 statusMessage = applied.result.message;
                 statusError = !applied.result.ok;
@@ -384,15 +378,6 @@ QtObject {
             nativeDone(action, true, "");
             return true;
         }
-        if (action === "monitor") {
-            MonitorState.enabled = !!(payload && payload.enabled);
-            nativeDone(action, true, "");
-            return true;
-        }
-        if (action === "wifiWatch") {
-            nativeDone(action, true, "");
-            return true;
-        }
         let owner = StorageState.handles(action) ? StorageState : nativeOwner(action);
         if (!owner) {
             if (MediaOpsState.handles(action)) owner = MediaOpsState;
@@ -401,18 +386,16 @@ QtObject {
         }
         if (owner) {
             const context = {system: system, niri: niri, preferences: preferences, status: message => { statusMessage = message; statusError = false; statusTimer.restart(); }};
-            if (owner.canRoute(action, payload || {}, context)) {
-                const busy = inventoryBusy(action) || (nativeMutationActions.includes(action) && nativeMutationActions.some(name => pendingActions[name]) ? "This operation is already running" : "");
-                if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return false; }
-                let sent;
-                try { sent = Pending.sent(pendingState, action); }
-                catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return false; }
-                pendingState = sent;
-                pendingActions = sent.pending;
-                const reqSerial = sent.serial;
-                owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra, reqSerial), context);
-                return true;
-            }
+            const busy = inventoryBusy(action) || (nativeMutationActions.includes(action) && nativeMutationActions.some(name => pendingActions[name]) ? "This operation is already running" : "");
+            if (busy) { statusMessage = busy; statusError = true; statusTimer.restart(); return false; }
+            let sent;
+            try { sent = Pending.sent(pendingState, action); }
+            catch (error) { statusMessage = String(error); statusError = true; statusTimer.restart(); return false; }
+            pendingState = sent;
+            pendingActions = sent.pending;
+            const reqSerial = sent.serial;
+            owner.perform(action, payload || {}, (ok, message, extra) => nativeDone(action, ok, message, extra, reqSerial), context);
+            return true;
         }
         console.warn("ShellState: Action unavailable:", action);
         statusMessage = "Action unavailable: " + action;
@@ -421,17 +404,14 @@ QtObject {
         return false;
     }
     // Settle a natively-served action: update Pending state and surface result/toast.
-    readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "monitor", "wifiWatch", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "vpnRefresh", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
+    readonly property var routineActions: ["calculate", "notificationSave", "displayRefresh", "controlsRefresh", "audioDevicesRefresh", "networkRefresh", "networkHotspotPlan", "vpnRefresh", "keybindRefresh", "idleRefresh", "idleInhibit", "platformRefresh", "nightLightRefresh", "mirrorRefresh", "ready", "volume", "mute", "micVolume", "micMute", "brightness", "bluetoothDevice", "focusWindow", "workspace", "moveWindow", "nativeOverview", "weatherSearch", "weatherDetect", "weatherRefresh", "fileSearch", "notesInit", "recordStart", "inputMethod", "eqGet", "lock"]
     function nativeDone(action, ok, message, extra, serial) {
         pendingState = Pending.settled(pendingState, action, serial);
         pendingActions = pendingState.pending;
         const result = Object.assign({action: action, ok: ok, message: message, pending: false}, extra || {});
         lastResult = result;
         if (action === "nativeOverview" && !ok) togglePanel("overview");
-        if (ok && ["appearanceSave", "appearanceApply", "appearanceDelete", "palettePreset", "paletteReset", "settingsImport"].includes(action) && !MediaOpsState.handles(action)) {
-            StorageState.refresh();
-        }
-        if (String(action).startsWith("wifi") && action !== "wifiWatch") wifiResult = result;
+        if (String(action).startsWith("wifi")) wifiResult = result;
         if (ok && (action === "chargeMode" || action === "bluetoothToggle")) PlatformState.probeSystem();
         if (message && (!ok || (!routineActions.includes(action) && (!settingsApp || action !== "setting")))) { statusMessage = message; statusError = !ok; statusTimer.restart(); }
     }
@@ -439,7 +419,7 @@ QtObject {
     readonly property var peripheralList: system.peripheralBatteries || []
 
     function niriOutputNames() {
-        const ws = (!backendDemo && !settingsApp && NiriState.section.available)
+        const ws = (!demo && !settingsApp && NiriState.section.available)
             ? (NiriState.workspaces || []) : ((niri || {}).workspaces || []);
         const seen = {};
         const out = [];
@@ -550,13 +530,11 @@ QtObject {
     property Connections audioOsd: Connections {
         target: AudioState
         function onOsd(volume, muted) {
-            root.osdLabel = muted ? "Muted" : "Volume"; root.osdValue = muted ? 0 : volume;
-            root.osdOpen = true; root.osdTimer.restart(); OSDManager.show(root.osdLabel, root.osdValue);
+            OSDManager.show(muted ? "Muted" : "Volume", muted ? 0 : volume);
         }
         function onBrightnessWritten(percent) {
             PlatformState.brightness = {available: true, percent: percent};
-            root.osdLabel = "Brightness"; root.osdValue = percent;
-            root.osdOpen = true; root.osdTimer.restart(); OSDManager.show(root.osdLabel, root.osdValue);
+            OSDManager.show("Brightness", percent);
         }
     }
     property Process settingsProcess: Process {
@@ -572,6 +550,5 @@ QtObject {
         }
     }
     property Timer statusTimer: Timer { interval: 4500; onTriggered: root.statusMessage = "" }
-    property Timer osdTimer: Timer { interval: 1600; onTriggered: root.osdOpen = false }
     property Timer nativeOverviewDelay: Timer { interval: 80; onTriggered: root.run("nativeOverview") }
 }

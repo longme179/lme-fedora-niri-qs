@@ -7,9 +7,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from desktop_features import APPEARANCE_KEYS
 
 from settings_schema import portable_keys
+from storage import RETIRED_PERSISTENCE  # noqa: F401
 PORTABLE = set(portable_keys())
 
 
@@ -22,9 +22,6 @@ def transfer_path(value):
 def document(values, kind):
     if kind not in ('preset','backup'): raise ValueError('Choose preset or backup')
     return {'schema':1,'kind':kind,'settings':{k:v for k,v in values.items() if kind=='backup' or k in PORTABLE}}
-
-
-RETIRED_PERSISTENCE = frozenset({'connectedPopups', 'favoriteApps', 'wallpaperFavorites'})
 
 
 def validate_document(data, validator, defaults):

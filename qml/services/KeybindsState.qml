@@ -26,9 +26,6 @@ QtObject {
 
     readonly property var handledActions: ["keybindRefresh"]
     function handles(action) { return handledActions.includes(action); }
-    // The service produces the backend's canonical errors itself (the model formats the
-    // parser's exact strings), so real sessions always route here.
-    function canRoute(action, payload, context) { return true; }
 
     property FileView reader: FileView {
         watchChanges: false

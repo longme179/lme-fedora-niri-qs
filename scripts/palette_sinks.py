@@ -1,4 +1,4 @@
-"""Kitty palette sink orchestration: async latest-wins sync, reload, undo and status."""
+"""Kitty palette sink orchestration: synchronous sync, reload, undo and status."""
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # REL: scripts/media_ops.py + scripts/wallpaper_palette.py; qml/settings/WallpaperPage.qml; docs/WORKSPACE_MAP.md
 import copy
@@ -21,80 +21,22 @@ SIGNAL_ERRORS = (ProcessLookupError, PermissionError)
 _lock = threading.RLock()
 _config = None
 _status = {'kitty': {'enabled': False}}
-_generation = 0
-_done_generation = 0
-_worker = None
-_epoch = 0
 
 
 def configure(prefs_getter, runner, config_home=None, state_home=None, proc_root='/proc'):
-    """Bind the sink to its paths and prefs; a new epoch retires the old worker."""
-    global _config, _status, _generation, _done_generation, _worker, _epoch
+    """Bind the sink to its paths and prefs."""
+    global _config, _status
     if config_home is None:
         config_home = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
     if state_home is None:
         state_home = os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state')
     kitty_dir = Path(config_home) / 'kitty'
     with _lock:
-        _epoch += 1
         _config = {'prefs': prefs_getter, 'runner': runner, 'kitty_dir': kitty_dir,
                    'kitty_conf': kitty_dir / 'kitty.conf', 'palette_conf': kitty_dir / 'lme-palette.conf',
                    'bookkeeping': Path(state_home) / 'lme-shell' / 'sink-managed.json',
-                   'proc_root': Path(proc_root), 'epoch': _epoch}
+                   'proc_root': Path(proc_root)}
         _status = {'kitty': {'enabled': False}}
-        _generation = 0
-        _done_generation = 0
-        _worker = None
-
-
-def request_sync():
-    """A4: cheap gate, then a lazy background worker; never blocks and never raises."""
-    global _generation, _worker
-    with _lock:
-        config = _config
-    if config is None:
-        return
-    try:
-        prefs = config['prefs']()
-    except Exception:
-        return
-    if not isinstance(prefs, dict) or prefs.get('paletteSinkKitty') is not True:
-        return
-    with _lock:
-        if _config is not config:
-            return
-        _generation += 1
-        if _worker is None or not _worker.is_alive():
-            _worker = threading.Thread(target=_worker_loop, name='palette-sink', daemon=True)
-            _worker.start()
-
-
-def _worker_loop():
-    global _done_generation
-    with _lock:
-        epoch = _config['epoch'] if _config is not None else None
-    while True:
-        with _lock:
-            if _config is None or _config['epoch'] != epoch:
-                return
-            current = _generation
-            if current == _done_generation:
-                return
-        try:
-            _run()
-        except Exception as error:
-            _record_error(error)
-        with _lock:
-            if _config is None or _config['epoch'] != epoch:
-                return
-            _done_generation = current
-
-
-def _wait_for_idle(timeout=5.0):
-    with _lock:
-        worker = _worker
-    if worker is not None:
-        worker.join(timeout)
 
 
 def _config_snapshot():
@@ -228,14 +170,6 @@ def _run_guarded(force, heavy):
     else:
         fields['error'] = 'validation failed'
     _status_update(**fields)
-
-
-def run_apply_now():
-    _run(force=True, heavy=True)
-    kitty = status().get('kitty', {})
-    if kitty.get('validated') is True and kitty.get('file') == 'written':
-        return 'Kitty palette applied'
-    return 'Kitty palette not applied: ' + str(kitty.get('error') or 'not enabled')
 
 
 def run_undo(prefs_setter):

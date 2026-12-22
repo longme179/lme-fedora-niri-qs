@@ -3,7 +3,7 @@
 // REL: qml/services/WeatherModel.js – native weather client; the section shape (available/
 // configured/automatic/location/loading/stale/error/search) and the scheduling constants
 // (geo 3600/120, forecast 900/120, keep-last-good) are frozen by tests/test_native_weather_lyrics.py.
-// INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings) never
+// INVARIANT: fixture modes (demo/preview, standalone Settings) never
 // touch the network — sync() is inert there and the backend section keeps serving them.
 // GOTCHA: XMLHttpRequest materializes the reply before the 1 MiB post-hoc size check (the
 // Python reader truncated at the socket; open-meteo replies are ~10-50 KB).
@@ -15,12 +15,7 @@ import "WeatherModel.js" as Weather
 QtObject {
     id: root
 
-    // Test seams mirroring the Python opener/clock/wall_clock injection (tests swap these).
-    property var loader
-    property var clock
-    property var wallClock
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var data: ({})
     property string error: ""
@@ -62,9 +57,7 @@ QtObject {
     }
     property var built: ({})
 
-    function transport() { return loader || xhrLoader; }
-    function now() { return clock ? clock() : Date.now() / 1000; }
-    function today() { return wallClock ? wallClock() : Date.now() / 1000; }
+    function now() { return Date.now() / 1000; }
     function place() { return lastPreferences.weatherAutoLocation === undefined || lastPreferences.weatherAutoLocation === true
         ? autoLocation : (lastPreferences.weatherLocation || {}); }
     function unit() { return lastPreferences.weatherUnit === undefined ? "celsius" : lastPreferences.weatherUnit; }
@@ -98,8 +91,8 @@ QtObject {
         if (key !== forecastKey && !forecastPending) { forecastKey = key; data = {}; error = ""; forecastDue = 0; }
         if (spot && key && !forecastPending && time >= forecastDue) {
             forecastPending = true;
-            transport()(Weather.FORECAST_URL + Weather.forecastParams(spot, unit()), value => {
-                try { data = Weather.normalizeForecast(value, unit(), today()); error = ""; forecastDue = now() + 900; }
+            xhrLoader(Weather.FORECAST_URL + Weather.forecastParams(spot, unit()), value => {
+                try { data = Weather.normalizeForecast(value, unit(), now()); error = ""; forecastDue = now() + 900; }
                 catch (failure) { error = String(failure.message || failure).slice(0, 180); forecastDue = now() + 120; }
                 forecastPending = false; sync(lastPreferences);
             }, message => { error = String(message).slice(0, 180); forecastDue = now() + 120; forecastPending = false; sync(lastPreferences); });
@@ -110,7 +103,7 @@ QtObject {
 
     function detect() {
         geoPending = true;
-        transport()(Weather.DETECT_URL + Weather.query({fields: "success,message,city,country,latitude,longitude"}), value => {
+        xhrLoader(Weather.DETECT_URL + Weather.query({fields: "success,message,city,country,latitude,longitude"}), value => {
             try { autoLocation = Weather.detectLocation(value); geoError = ""; geoDue = now() + 3600; }
             catch (failure) { geoError = String(failure.message || failure).slice(0, 180); geoDue = now() + 120; }
             geoPending = false; sync(lastPreferences);
@@ -134,17 +127,8 @@ QtObject {
     }
 
     // ---- Q5/Q6 action surface (Q6 leg 1: select writes preferences natively through StorageState) ----
-    // Q6 leg 1 persistence seam: demo/preview and the Settings-in-demo contexts stay in-memory
-    // (the backend's demo path); live sessions write through the StorageState single-writer.
-    // Tests inject storageWriter to pin the payload and the failure surface.
-    property var storageWriter  // (values, done) => void — done(ok, message); tests inject
-    function defaultStorageWriter(values, done) {
-        if (inert) { done(true, "Settings updated"); return; }  // inert covers exactly ShellState.demo's env pair
-        StorageState.apply(values, done);
-    }
     readonly property var handledActions: ["weatherSearch", "weatherDetect", "weatherRefresh", "weatherSelect"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         if (action === "weatherSearch") {
@@ -155,7 +139,7 @@ QtObject {
             const trimmed = query.trim();
             searchState = {query: trimmed, loading: true, results: [], error: ""};
             rebuild();
-            transport()(Weather.GEOCODE_URL + Weather.query({name: trimmed, count: 6, language: "en", format: "json"}), value => {
+            xhrLoader(Weather.GEOCODE_URL + Weather.query({name: trimmed, count: 6, language: "en", format: "json"}), value => {
                 let results = [], message = "";
                 try { results = Weather.normalizeSearch(value); }
                 catch (failure) { message = String(failure.message || failure).slice(0, 180); }
@@ -175,12 +159,13 @@ QtObject {
             const place = Weather.location(request && request.location);
             if (!place) return done(false, "Select a city first.");
             const values = {weatherLocation: place, weatherAutoLocation: false};
-            const write = storageWriter || defaultStorageWriter;
-            write(values, (ok, message) => {
+            const finish = (ok, message) => {
                 if (ok) { lastPreferences = Object.assign({}, lastPreferences, values); sync(lastPreferences); }
                 done(ok, ok ? "Weather location updated"
                     : (message || "Settings could not be written. Check the session and local storage."));
-            });
+            };
+            if (inert) finish(true, "Settings updated");
+            else StorageState.apply(values, finish);
             return;
         }
         return done(false, "Unknown weather action");

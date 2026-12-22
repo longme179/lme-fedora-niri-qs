@@ -143,7 +143,7 @@ Loader {
             readonly property date now: clock.date
             readonly property var audio: root.moduleId === "audio" ? (ShellState.system.audio || {}) : ({})
             readonly property var network: root.moduleId === "network" ? (ShellState.system.network || {}) : ({})
-            readonly property var monitor: root.moduleId === "resources" ? (ShellState.backendDemo ? ShellState.system : MonitorState.systemFields) : ({})
+            readonly property var monitor: root.moduleId === "resources" ? (ShellState.demo ? ShellState.system : MonitorState.systemFields) : ({})
             readonly property string caption: root.moduleId === "clock" ? Qt.locale("en_US").toString(now, root.compact ? "HH:mm" : "ddd, MMM d  ·  HH:mm")
                 : root.moduleId === "audio" ? audio.available ? audio.muted ? "Mute" : Math.round(audio.volume) + "%" : "—"
                 : root.moduleId === "network" ? network.connected ? network.ssid === "Ethernet" ? "Ethernet" : "Wi-Fi" : "Offline"

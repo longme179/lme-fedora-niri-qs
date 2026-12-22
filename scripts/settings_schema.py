@@ -131,17 +131,7 @@ class Schema:
     def definitions(self):
         return self._ensure_meta()[0]
 
-    @property
-    def _appearance(self):
-        return self._ensure_meta()[1]
-
-    @property
-    def legacy_keys(self):
-        return self._ensure_meta()[2]
-
     def defaults(self, context=None):
-        # The worker needs only its fragment and never imports the desktop backend.
-        keys = [k for k in self.definitions if k.startswith('clipboard')] if context == 'clipboard' else self.definitions
         home = Path(context['home']) if isinstance(context,dict) and 'home' in context else Path.home()
         builtin = {
             'recordingFolder': lambda key: str(home/'Videos/Recordings'),
@@ -150,7 +140,7 @@ class Schema:
         }
         resolvers = {**builtin,**self._resolvers}
         return {key:copy.deepcopy(resolvers[definition['defaultResolver']](key)) if 'defaultResolver' in definition
-                else thaw(definition['default']) for key in keys for definition in [self.definitions[key]]}
+                else thaw(definition['default']) for key, definition in self.definitions.items()}
 
     def validate(self, key, value):
         definition = self.definitions.get(key)
@@ -163,9 +153,3 @@ class Schema:
         if name == 'boolean' and type(value) is bool: return value
         if name == 'integer' and type(value) is int and definition['min'] <= value <= definition['max']: return value
         raise ValueError(f'Invalid preference: {key}')
-
-    def portable_keys(self): return portable_keys()
-    def appearance_keys(self): return appearance_keys()
-
-# The Clipboard worker binds only its three validators and never imports the backend.
-clipboard_schema = Schema()

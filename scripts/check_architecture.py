@@ -40,6 +40,7 @@ def resource(root, source, value):
 
 def dependencies(root, source):
     text = source.read_text(encoding='utf-8'); edges = set()
+    source_rel = source.relative_to(root).as_posix()
     if source.suffix == '.py':
         tree = ast.parse(text, filename=str(source))
         for node in ast.walk(tree):
@@ -72,7 +73,9 @@ def dependencies(root, source):
                     types[name] = folder/value
             for name, path in types.items():
                 symbol = re.escape((alias+'.' if alias else '')+name)
-                if re.search(r'(?:\btarget\s*:\s*'+symbol+r'\b|\b'+symbol+r'\s*(?:\{|\.))', body) and (found := local(root, path)): edges.add(found)
+                if re.search(r'(?:\btarget\s*:\s*'+symbol+r'\b|\b'+symbol+r'\s*(?:\{|\.))', body) and (found := local(root, path)):
+                    if found == source_rel: continue
+                    edges.add(found)
         if source.suffix == '.js':
             for value in re.findall(r"""\b(?:import|export)\s+[^;\n]*?\bfrom\s*["']([^"']+)["']""", clean):
                 if found := resource(root, source, value): edges.add(found)
@@ -88,6 +91,7 @@ def dependencies(root, source):
                 for v in value: visit(v)
             elif found := resource(root, source, value): edges.add(found)
         visit(json.loads(text))
+    edges.discard(source_rel)
     return edges
 
 

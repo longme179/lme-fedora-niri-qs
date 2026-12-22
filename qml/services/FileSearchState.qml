@@ -3,7 +3,7 @@
 // and the fileOpen entry validation.
 // REL: scripts/file_search.py – messages and section shape frozen by
 // tests/test_native_search_visualizer.py.
-// INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings)
+// INVARIANT: fixture modes (demo/preview, standalone Settings)
 // never spawn the worker — the backend keeps serving them.
 // GOTCHA: the scandir core cannot leave Python (quickshell 0.3.2 has no directory
 // listing), so the search runs in file_search.py --worker — one request line in, one
@@ -20,15 +20,13 @@ QtObject {
     id: root
 
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1" || Quickshell.env("LME_SHELL_SETTINGS") === "1"
+        || Quickshell.env("LME_SHELL_SETTINGS") === "1"
 
     property var section: ({query: "", entries: [], truncated: false})
-    property string pendingPath: ""
     property bool opening: false
 
     readonly property var handledActions: ["fileSearch", "fileOpen"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         if (inert) return done(false, "File search is unavailable in this mode");

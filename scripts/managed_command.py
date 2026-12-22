@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from idle_control import PR_SET_PDEATHSIG
+PR_SET_PDEATHSIG = 1
 
 
 class _StopSignal(BaseException):

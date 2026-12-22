@@ -35,43 +35,19 @@ Item {
     // comparison by reference failed and the sidebar went blank). Before the catalog settles
     // both fall back to the SAME legacy list, and delegates match by key, never by reference.
     readonly property var results: FeatureCatalog.ready ? SettingsRegistry.search(search.text) : SettingsRegistry.legacyPages
-    // Background builds (pageLoader.prewarm) start only while the window is quiet and
-    // visible: the pointer still, nothing typed or clicked, neither list moving and the last
-    // page change finished entering, for quietMs. A function, not a binding: it reads the clock.
-    readonly property int quietMs: 600
-    property real lastActivity: 0
-    property point pointerSample: Qt.point(-1, -1)
-    property bool pointerInside: false
-    function activity() { lastActivity = Date.now(); }
-    function quiet() {
-        const p = pointerWatch.point.position;
-        if (p.x !== pointerSample.x || p.y !== pointerSample.y || pointerWatch.hovered !== pointerInside) {
-            pointerSample = p; pointerInside = pointerWatch.hovered;
-            activity();
-        }
-        return active && !pageScroll.moving && !navigationScroll.moving && !pageLoader.entering
-               && Date.now() - lastActivity >= quietMs;
-    }
     function navigate(key) {
         if (key === page) return;
         history = history.concat(page); page = SettingsRegistry.page(key).key;
         search.clear(); pageScroll.contentY = 0;
-        activity();
     }
     PageNavigation { target: pageLoader.item; onRequested: pageId => root.navigate(pageId) }
     function goBack() {
         if (!history.length) return;
         page = history[history.length - 1]; history = history.slice(0, -1); pageScroll.contentY = 0;
-        activity();
     }
     Shortcut { sequence: "Ctrl+F"; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Alt+Left"; onActivated: root.goBack() }
     Shortcut { sequence: "Escape"; onActivated: { if (search.text) search.clear(); else root.closeRequested(); } }
-    // Pointer motion anywhere in the window counts as activity. Qt delivers hover to the
-    // topmost hover-accepting item only, so a MouseArea under the controls would miss the
-    // pointer over every button and field; a non-blocking HoverHandler on this item keeps
-    // following it. Its point has no change signals, hence the sampling in quiet().
-    HoverHandler { id: pointerWatch }
     GlassPanel { anchors.fill: parent; radius: root.radius; role: root.role; suppressVisual: root.suppressVisual }
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 24
@@ -92,14 +68,12 @@ Item {
                     placeholderText: "Search settings"
                     Accessible.name: "Search settings"
                     onAccepted: { if (root.results.length) root.navigate(root.results[0].key); }
-                    onTextChanged: root.activity()
                 }
                 Flickable {
                     id: navigationScroll
                     Layout.fillWidth: true; Layout.fillHeight: true
                     contentWidth: width; contentHeight: navigationColumn.implicitHeight + 8
                     clip: true; boundsBehavior: Flickable.StopAtBounds
-                    onContentYChanged: root.activity()
                     ScrollBar.vertical: ScrollBar {}
                     StretchIndicator {
                         parent: navigationScroll.contentItem; vertical: true
@@ -193,7 +167,6 @@ Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: width; contentHeight: pageLoader.item ? (pageLoader.item as Item).implicitHeight + 12 : 0
                 clip: true; boundsBehavior: Flickable.StopAtBounds
-                onContentYChanged: root.activity()
                 ScrollBar.vertical: ScrollBar {}
                 PageHost {
                     id: pageLoader
@@ -206,10 +179,6 @@ Item {
                     key: root.currentPage.key
                     readonly property var legacy: ({topbar: barPage, display: displayPage, controlLayout: controlPage, elements: elementsPage, behavior: behaviorPage, appearance: appearancePage})
                     resolve: key => { const entry = SettingsRegistry.page(key).entry; return entry ? FeatureCatalog.component(entry) : legacy[key] || appearancePage; }
-                    // Keep every visited page built (RAM cap lifted 2026-11-24).
-                    // Build pages on demand (no eager 18-page prewarm); visited pages stay
-                    // retained and 0-cost while parked.
-                    maxPages: 0
                     asyncPages: true
                 }
             }

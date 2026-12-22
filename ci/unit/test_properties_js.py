@@ -48,21 +48,37 @@ class TestQmlJsPropertyInvariants(unittest.TestCase):
               const actions = ["volume", "wifi", "vpn", "setting", "powerProfile"];
               let state = initial();
               let ok = true;
+              const staleSerials = {};
               for (let i = 0; i < 80; i++) {
                 const act = actions[randInt(rng, 0, actions.length - 1)];
-                state = sent(state, act);
-                if (!state.pending[act]) ok = false;
+                const prevSerial = state.local[act];
+                if (prevSerial !== undefined) staleSerials[act] = prevSerial;
+                const next = sent(state, act);
+                if (next.serial !== state.serial + 1 || !next.pending[act] || next.local[act] !== next.serial) ok = false;
+                state = next;
+                if (staleSerials[act] !== undefined && staleSerials[act] < state.local[act]) {
+                  const ignored = settled(state, act, staleSerials[act]);
+                  if (ignored !== state || !ignored.pending[act]) ok = false;
+                }
                 if (rng() < 0.6) {
-                  state = settled(state, act);
-                  if (state.pending[act]) ok = false;
+                  state = settled(state, act, state.local[act]);
+                  if (state.pending[act] || act in state.local) ok = false;
                 }
               }
+              const noop = settled(state, "neverSent", 1);
+              if (noop !== state) ok = false;
               for (const act of actions) state = settled(state, act);
-              return {ok, remaining: Object.keys(state.pending).length, serial: state.serial};
+              return {
+                ok,
+                remainingPending: Object.keys(state.pending).length,
+                remainingLocal: Object.keys(state.local).length,
+                serial: state.serial,
+              };
             })()""",
         )
         self.assertTrue(res["ok"])
-        self.assertEqual(res["remaining"], 0)
+        self.assertEqual(res["remainingPending"], 0)
+        self.assertEqual(res["remainingLocal"], 0)
         self.assertEqual(res["serial"], 80)
 
     # Invariant 8: ControlGridLogic bounds & non-overlap
@@ -110,31 +126,6 @@ class TestQmlJsPropertyInvariants(unittest.TestCase):
                 const perm = keys.slice().sort(() => rng() - 0.5);
                 perm.forEach(k => { b[k] = a[k]; });
                 if (pyJson(a) !== pyJson(b) || sha256hex(pyJson(a)) !== sha256hex(pyJson(b))) { ok = false; break; }
-              }
-              return {ok};
-            })()""",
-        )
-        self.assertTrue(res["ok"])
-
-    # Invariant 10: SystemMerge cache invalidation & null-safety
-    def test_prop_system_merge_reactivity_and_null_safety(self):
-        res = _run_js_prop(
-            "qml/services/SystemMerge.js",
-            """(() => {
-              const rng = mulberry32(2026121410);
-              let ok = true;
-              for (let t = 0; t < 80; t++) {
-                const temp = randInt(rng, 25, 95);
-                const bright = {available: true, percent: randInt(rng, 1, 100)};
-                const base1 = {audio: {volume: randInt(rng, 0, 100)}, tempC: temp, brightness: bright};
-                const m1 = merge({}, base1, (b, s) => s);
-                const m1Same = merge({}, base1, (b, s) => s);
-                if (m1 !== m1Same) { ok = false; break; }
-                const base2 = Object.assign({}, base1, {tempC: temp + 1});
-                const m2 = merge({}, base2, (b, s) => s);
-                if (m2 === m1 || m2.tempC !== temp + 1) { ok = false; break; }
-                const mNull = merge(null, null, () => ({}));
-                if (typeof mNull !== "object" || mNull === null) { ok = false; break; }
               }
               return {ok};
             })()""",

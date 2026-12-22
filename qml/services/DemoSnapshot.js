@@ -1,4 +1,4 @@
-// Role: DemoSnapshot.js — pure in-memory demo snapshot and mutation handler for demo/preview/backendDemo modes.
+// Role: DemoSnapshot.js — pure in-memory demo snapshot and mutation handler for demo/preview modes.
 .pragma library
 
 function initial() {

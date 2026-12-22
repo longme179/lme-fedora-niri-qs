@@ -110,12 +110,6 @@ Singleton {
     readonly property var handledActions: ["bluetoothToggle", "bluetoothDevice"]
     function handles(action) { return handledActions.includes(action); }
 
-    // Pure admission for the router: enabling through an rfkill block is blocked unless
-    // unblocked; turning the radio off always routes natively.
-    function toggleRoutes(enabled, softBlocked, hardBlocked) {
-        return enabled || !(softBlocked === true || hardBlocked === true);
-    }
-
     // Validation for bluetoothDevice: the org.bluez path
     // shape, a boolean state and membership in the live device set (all adapters — a
     // superset of the backend's selected-adapter section; the UI only offers those).
@@ -152,10 +146,6 @@ Singleton {
 
     property CommandRunner rfkillTool: CommandRunner { }
     property bool toggleInFlight: false
-
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
 
     function perform(action, request, done, context) {
         if (action === "bluetoothToggle") {

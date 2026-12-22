@@ -122,7 +122,7 @@ Singleton {
 
     function restoreHistory() {
         if (!root.enabled || root.historyLoaded) return;
-        if (ShellState.backendDemo) {
+        if (ShellState.demo) {
             if (!ShellState.backendReady) return;
         } else if (!LocalOpsState.historyLoaded) {
             return;

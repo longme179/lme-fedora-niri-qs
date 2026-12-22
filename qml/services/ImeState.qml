@@ -5,7 +5,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
-import "../services"
 
 Singleton {
     id: root
@@ -22,7 +21,6 @@ Singleton {
     property CommandRunner tools: CommandRunner { }
     readonly property var handledActions: ["inputMethod"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
     function perform(action, request, done, context) {
         tools.dispatch("fcitx5-remote", ["fcitx5-remote", "-n"], 3000, 8388608,
             (ok, text, error) => done(ok, ok ? String(text).trim() : error));

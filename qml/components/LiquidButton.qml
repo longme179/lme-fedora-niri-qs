@@ -64,7 +64,6 @@ Button {
         anchors.fill: parent
         skipWhenNested: true
         radius: root.plate ? root.plate.radius : root.cornerRadius
-        hovered: root.hovered; pressed: root.down
         tintColor: {
             if (root.selected && root.selectionFill) {
                 const sel = Qt.color(root.selectionColor);

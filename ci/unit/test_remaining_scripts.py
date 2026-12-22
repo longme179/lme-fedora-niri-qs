@@ -19,7 +19,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import bluetooth_agent  # noqa: E402
-import command_output  # noqa: E402
+import command_runner  # noqa: E402
 import content_types  # noqa: E402
 import deploy_runtime  # noqa: E402
 import desktop_widgets  # noqa: E402
@@ -28,7 +28,6 @@ import image_utilities  # noqa: E402
 import memory_report  # noqa: E402
 import memory_workload  # noqa: E402
 import palette_render  # noqa: E402
-import peripheral_values  # noqa: E402
 import regen_equalizer_test_tone  # noqa: E402
 
 
@@ -288,24 +287,24 @@ class TestBluetoothAndPeripherals(unittest.TestCase):
         self.assertEqual(bluetooth_agent.response_value("confirm", "ignored"), ("()", ()))
 
     def test_peripheral_values_normalization(self):
-        self.assertEqual(peripheral_values.percentage(0), 0)
-        self.assertEqual(peripheral_values.percentage(87.5), 87.5)
-        self.assertEqual(peripheral_values.percentage(100), 100)
+        self.assertEqual(bluetooth_agent.percentage(0), 0)
+        self.assertEqual(bluetooth_agent.percentage(87.5), 87.5)
+        self.assertEqual(bluetooth_agent.percentage(100), 100)
         for bad in (True, False, -1, 100.1, float("nan"), float("inf"), "50", None):
-            self.assertIsNone(peripheral_values.percentage(bad))
+            self.assertIsNone(bluetooth_agent.percentage(bad))
 
         self.assertEqual(
-            peripheral_values.identity("aa-bb_cc:dd:ee:ff", "fallback"),
+            bluetooth_agent.identity("aa-bb_cc:dd:ee:ff", "fallback"),
             "bluetooth:AA:BB:CC:DD:EE:FF",
         )
-        self.assertEqual(peripheral_values.identity("not-a-mac", "bluez:/dev"), "bluez:/dev")
-        self.assertEqual(peripheral_values.kind("audio-headphones"), "headphones")
-        self.assertEqual(peripheral_values.kind("My Earbuds"), "headphones")
-        self.assertEqual(peripheral_values.kind("input-mouse"), "mouse")
-        self.assertEqual(peripheral_values.kind("input-keyboard"), "keyboard")
-        self.assertEqual(peripheral_values.kind("phone"), "device")
+        self.assertEqual(bluetooth_agent.identity("not-a-mac", "bluez:/dev"), "bluez:/dev")
+        self.assertEqual(bluetooth_agent.kind("audio-headphones"), "headphones")
+        self.assertEqual(bluetooth_agent.kind("My Earbuds"), "headphones")
+        self.assertEqual(bluetooth_agent.kind("input-mouse"), "mouse")
+        self.assertEqual(bluetooth_agent.kind("input-keyboard"), "keyboard")
+        self.assertEqual(bluetooth_agent.kind("phone"), "device")
 
-        dev_off = peripheral_values.bluetooth_device(
+        dev_off = bluetooth_agent.bluetooth_device(
             "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF",
             {
                 "org.bluez.Device1": {
@@ -323,7 +322,7 @@ class TestBluetoothAndPeripherals(unittest.TestCase):
         self.assertEqual(dev_off["kind"], "headphones")
         self.assertIsNone(dev_off["percentage"])
 
-        dev_on = peripheral_values.bluetooth_device(
+        dev_on = bluetooth_agent.bluetooth_device(
             "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF",
             {
                 "org.bluez.Device1": {
@@ -555,12 +554,12 @@ class TestCommandOutputDetachedLogDeployRuntimeAndTone(unittest.TestCase):
             stderr=subprocess.PIPE,
         )
         deadline = time.monotonic() + 5.0
-        out, err, overflow = command_output.capture(proc, lambda: max(0.05, deadline - time.monotonic()), limit=64)
+        out, err, overflow = command_runner.capture(proc, lambda: max(0.05, deadline - time.monotonic()), limit=64)
         self.assertTrue(overflow)
         self.assertEqual(len(out) + len(err), 64)
         self.assertEqual(proc.returncode, 0)
 
-        self.assertEqual(command_output.text(b"a\r\nb\rc\xff"), "a\nb\nc\ufffd")
+        self.assertEqual(command_runner.text(b"a\r\nb\rc\xff"), "a\nb\nc\ufffd")
 
     def test_detached_log_truncates_with_marker_at_cap(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -41,7 +41,7 @@ QtObject {
 
     // The last published section. `state` is a readonly binding, so every re-evaluation (each
     // access-point signalStrength tick among them) used to hand QML a brand-new object;
-    // NativeState.baseSections then changed identity, SystemMerge produced a new `system`, and
+    // NativeState.baseSections then changed identity, producing a new `system`, and
     // every Repeater with a ShellState.system-derived model rebuilt its delegates (VDM +
     // QMetaObjectBuilder — the multi-second GUI stalls of run s1-n10-b). The binding now
     // returns the previous section unless a *consumed* field moved: strength is banded by 8
@@ -169,9 +169,6 @@ QtObject {
 
     readonly property var handledActions: ["wifiScan", "wifiConnect", "wifiSaved", "wifiDisconnect", "wifiForget", "wifiToggle"]
     function handles(action) { return handledActions.includes(action); }
-    // Route natively only when quickshell's NetworkManager backend and an adapter are present;
-    // otherwise fall back to the backend registry (canonical errors, A/B window).
-    function canRoute(action, payload, context) { return handles(action); }
 
     function perform(action, request, done) {
         if (action === "wifiToggle") {

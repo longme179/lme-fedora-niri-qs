@@ -41,7 +41,6 @@ QtObject {
     // visible hookup can never fire — derive the open state from the shell's panel
     // routing instead. Gates the revision poll and the on-open refresh.
     property bool monitoring: ShellState.catalogPanelOpen && ShellState.panelKind === "clipboard"
-    property bool watchersSuspended: false  // engine-test isolation: never spawn real watchers
     property int lastRevision: -1
     property int resultSequence: 0
     signal copied()
@@ -56,10 +55,8 @@ QtObject {
     readonly property var baseArgs: ["python3", "-u", Quickshell.shellPath("scripts/clipboard.py"), "--directory", directory]
 
     // ---- the action tool (delegated to CommandRunner to avoid watchdog/onExited races) ---
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "clipboard";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
@@ -118,7 +115,7 @@ QtObject {
         state = Object.assign({}, state, {error: text});
     }
     function wantedKinds() {
-        if (watchersSuspended || !started || ShellState.demo || ShellState.settingsApp) return [];
+        if (!started || ShellState.demo || ShellState.settingsApp) return [];
         if (ShellState.preferences.clipboardEnabled === false || state.paused === true) return [];
         return ShellState.preferences.clipboardImages === false ? ["text"] : ["text", "image"];
     }

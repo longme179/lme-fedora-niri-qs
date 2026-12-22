@@ -10,8 +10,7 @@ import "../theme"
 // work for ~1/3 frame per frame while anything animates, several times slower than the raw
 // build. asyncPages trades that latency for a surface that never blocks.
 // Every built page stays built (hidden pages park past the right edge, and root.active stops
-// their visible-bound timers), so a revisit is the next frame. maxPages bounds the retained
-// set; the least recently shown page is destroyed first.
+// their visible-bound timers), so a revisit is the next frame.
 Item {
     id: root
     clip: true
@@ -46,62 +45,25 @@ Item {
     // change signal, so bindings cannot watch it (PanelStage's prewarm timer used to
     // bind on `entries["control"] !== undefined` and never re-evaluated -> dead timer).
     property int pageCount: 0
-    // Least recently shown first. 0 keeps every page (owner lifted the RAM cap 2026-11-24).
-    property int maxPages: 0
-    property var order: []
     property real enter: 1
     // True while the shown page slides in (prewarm() gates use it to stay out of the way).
     readonly property bool entering: enterMotion.running
     signal pageLoaded(var item)
-    // The item that just became the shown page (CPU plan P2a). Parked pages have no
-    // observable "I am presented" state of their own — parking is an x offset, visible
-    // stays true for the whole retained tree — so pages doing background work subscribe
-    // through this hook and unsubscribe when another page is presented instead.
-    signal pagePresented(var item)
 
-    function touch(pageKey) {
-        const i = order.indexOf(pageKey);
-        if (i >= 0) order.splice(i, 1);
-        order.push(pageKey);
-    }
-    function trim() {
-        if (maxPages <= 0) return;
-        for (let i = 0; order.length > maxPages && i < order.length;) {
-            const victim = order[i];
-            const page = entries[victim];
-            if (!page || page === shown || page === fadingOut || page === prewarming || page === pending || victim === key) { i++; continue; }
-            order.splice(i, 1);
-            delete entries[victim];
-            pageCount--;
-            page.destroy();
-        }
-    }
     // `incubate` hands the build to Quickshell's incubator instead of running it here.
     function entry(pageKey, incubate) {
         let page = entries[pageKey];
-        if (page) { touch(pageKey); return page; }
+        if (page) return page;
         const content = pageKey && resolve ? resolve(pageKey) : null;
         if (!content) return null;
         page = pageLoader.createObject(root, {pageKey: pageKey, asynchronous: incubate === true});
         entries[pageKey] = page;
         pageCount++;
-        touch(pageKey);
         const started = Heartbeat.enabled ? Heartbeat.now() : 0;
         page.sourceComponent = content;
         // A synchronous build completes inside the assignment above; an incubated one has only started.
         if (Heartbeat.enabled) Heartbeat.mark("build " + pageKey + (incubate === true ? " start" : " " + (Heartbeat.now() - started).toFixed(1) + "ms"));
-        trim();
         return page;
-    }
-    // Start a first visit before the click; it builds synchronously here, so callers
-    // stagger calls (see ControlCenter's warm-up timer). With asyncPages on, preload
-    // incubates instead (the walk may only START builds, never block a frame for one).
-    function preload(keys) {
-        for (const pageKey of keys) {
-            if (pageKey === key || entries[pageKey]) continue;
-            const page = entry(pageKey, root.asyncPages);
-            if (root.asyncPages && page && page.status === Loader.Loading) prewarming = page;
-        }
     }
     // Background walk over every page this host can resolve, one page at a time.
     // asyncPages off (default): one synchronous build per tick; `gate` (false while the
@@ -112,7 +74,6 @@ Item {
     // page) to finish. The walk also stops while the host is hidden (root.active false).
     property bool asyncPages: false
     property var prewarmQueue: []
-    property var prewarmSource: null // () => array of keys
     property var prewarmGate: null // () => bool, true = quiet enough to build
     property Loader prewarming: null // page of the background walk still incubating
     property Loader pending: null // requested page still incubating
@@ -135,7 +96,7 @@ Item {
         }
     }
     function prewarm(source, gate) {
-        prewarmSource = source; prewarmGate = gate;
+        prewarmGate = gate;
         prewarmQueue = source ? source() : [];
     }
     function present(page) {
@@ -154,11 +115,9 @@ Item {
             fadingOut = null;
             crossfadeProgress = 1;
         }
-        touch(page.pageKey);
         const hadFocus = !!shown && shown.activeFocus;
         shown = page;
-        pagePresented(page.item || null);   // parked pages learn they are no longer it
-        syncPresented(shown, null);
+        syncPresented(shown);
         page.focus = true;
         if (hadFocus) page.forceActiveFocus();
         if (doCrossfade) { enter = 1; crossfadeMotion.restart(); }
@@ -168,7 +127,7 @@ Item {
     // Keeps every built page's `presented` flag truthful (P2b): exactly the shown page
     // of a presented host is presented. Called from present(), onHostPresentedChanged and
     // the page delegate's onLoaded — the only places the truth can change.
-    function syncPresented(page, skip) {
+    function syncPresented(page) {
         for (const key in entries) {
             const other = entries[key];
             if (other === page) continue;
@@ -189,8 +148,6 @@ Item {
         if (pending === page) pending = null;
         delete entries[page.pageKey];
         pageCount--;
-        const i = order.indexOf(page.pageKey);
-        if (i >= 0) order.splice(i, 1);
         page.destroy();
     }
     function show() {
@@ -211,7 +168,7 @@ Item {
         // window for seconds instead.
         drop(pending);
         if (asyncPages && !entries[key]) drop(prewarming);
-        const page = entry(key, asyncPages && order.length > 0);
+        const page = entry(key, asyncPages && pageCount > 0);
         if (page && page.status === Loader.Ready) present(page);
         else if (asyncPages && page && page.status === Loader.Loading) { pending = page; recede(); }
         else unrecede(); // nothing to show for this key: the shown page stays, at full strength

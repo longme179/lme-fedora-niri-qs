@@ -12,7 +12,34 @@ import re
 import signal
 import sys
 
-from catalog_metadata import KINDS, FIELDS, validate_indices, validate_contexts, validate_backend
+KINDS = {'bar': 'id', 'settingsPage': 'key', 'controlTab': 'id', 'agendaTab': 'id', 'panel': 'id', 'bootstrap': 'id', 'gesture': 'id'}
+FIELDS = {
+    'bar': {'id', 'title', 'detail', 'icon', 'entry', 'after'},
+    'settingsPage': {'key', 'title', 'icon', 'description', 'keywords', 'entry', 'after'},
+    'controlTab': {'id', 'title', 'entry', 'refresh', 'markRead', 'after', 'legacyIndex'},
+    'agendaTab': {'id', 'title', 'entry', 'after', 'legacyIndex', 'setting', 'fallback'},
+    'panel': {'id', 'entry', 'centered', 'scrim'},
+    'bootstrap': {'id', 'entry', 'contexts'},
+    'gesture': {'id', 'title', 'after'},
+}
+
+
+def validate_indices(data, navigation, error):
+    for kind, field in [('controlTab', 'tabs'), ('agendaTab', 'agendaTabs')]:
+        seen = set()
+        for item in navigation.get(field, []) + data['all'][kind]:
+            if 'legacyIndex' not in item: continue
+            value = item['legacyIndex']
+            if type(value) is not int or not 0 <= value <= 2147483647 or value in seen:
+                raise error(f'Invalid or duplicate {kind} legacyIndex: {value!r}')
+            seen.add(value)
+
+
+def validate_contexts(value, error):
+    allowed = {'live-main', 'demo', 'preview', 'settings'}
+    if (not isinstance(value, list) or not value or any(type(item) is not str or item not in allowed for item in value)
+            or len(set(value)) != len(value)):
+        raise error('Invalid bootstrap contexts')
 
 
 class CatalogError(ValueError):
@@ -20,7 +47,7 @@ class CatalogError(ValueError):
 
 
 def empty_catalog():
-    return {'version': 1, **{kind: [] for kind in KINDS}, 'preferences': {}, 'preferenceMetadata': {},
+    return {'version': 1, **{kind: [] for kind in KINDS}, 'preferences': {},
             'ids': {'features': [], **{kind: [] for kind in KINDS}},
             'all': {kind: [] for kind in KINDS}}
 
@@ -130,7 +157,7 @@ def load_catalog(root=None, *, legacy=None, setting_keys=()):
         if ident in result['ids']['features']: raise CatalogError(f'Duplicate feature ID: {ident}')
         result['ids']['features'].append(ident)
         descriptor = document(resource(root, record['descriptor'], '.json'))
-        shape(descriptor, {'id', 'sources', 'preferences', 'preferenceMetadata', 'backend', *KINDS}, {'id'})
+        shape(descriptor, {'id', 'sources', 'preferences', *KINDS}, {'id'})
         if descriptor['id'] != ident: raise CatalogError(f'Descriptor ID does not match index: {ident}')
         startup = record.get('startup', {})
         shape(startup, set(KINDS), set())
@@ -141,17 +168,6 @@ def load_catalog(root=None, *, legacy=None, setting_keys=()):
         sources = descriptor.get('sources', [])
         if not isinstance(sources, list): raise CatalogError('Invalid sources')
         for source in sources: resource(root, source)
-        if 'backend' in descriptor:
-            provider = validate_backend(descriptor['backend'], sources, lambda entry: resource(root, entry, '.py'), CatalogError, root=root)
-            if provider in result.get('backend', {}).values(): raise CatalogError(f'Duplicate backend provider: {ident}')
-            result.setdefault('backend', {})[ident] = provider
-        metadata = descriptor.get('preferenceMetadata', {})
-        if not isinstance(metadata, dict): raise CatalogError('Invalid preference metadata')
-        for key, definition in metadata.items():
-            identifier(key)
-            shape(definition, {'type', 'default', 'min', 'max'}, {'type', 'default'})
-            if key in result['preferenceMetadata']: raise CatalogError(f'Duplicate metadata key: {key}')
-            result['preferenceMetadata'][key] = definition
         preferences = descriptor.get('preferences', {})
         if not isinstance(preferences, dict): raise CatalogError('Invalid preference fragment')
         for key, definition in preferences.items():

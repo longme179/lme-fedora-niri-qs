@@ -3,32 +3,22 @@
 // REL: qml/services/ShellState.qml::backend – catalog affects bootstrap/UI; implicit coupling #3 (IDs/paths).
 pragma Singleton
 import QtQuick
-import QtQml.Models
 import Quickshell
 import Quickshell.Io
 
 QtObject {
     id: root
     property var publication: ({settled: false, error: "", data: {
-        bar: [], settingsPage: [], controlTab: [], all: {}, ids: {}, preferences: {}}})
+        bar: [], settingsPage: [], controlTab: [], all: {}, ids: {}}})
     readonly property bool settled: publication.settled
     readonly property string error: publication.error
     readonly property bool ready: settled
-    property bool indexLoaded: false
     property var records: []
-    onRecordsChanged: { if (records.length) verified = true; assemble(); }
-    property var descriptors: ({})
-    property bool verified: false
-    onVerifiedChanged: if (verified) assemble()
-    property var requested: []
     property var components: ({})
-    signal descriptorLoaded(string id)
     signal diagnosticError(string message)
     readonly property var data: publication.data
-    property real retryAt: 0
-    property int retryDelayMs: 5000
     property bool errorReported: false
-    function emptyData() { return {bar: [], settingsPage: [], controlTab: [], all: {}, ids: {}, preferences: {}}; }
+    function emptyData() { return {bar: [], settingsPage: [], controlTab: [], all: {}, ids: {}}; }
     function fail(message) {
         if (error) return;
         publication = {settled: true, error: "Feature catalog: " + message, data: emptyData()};
@@ -37,47 +27,19 @@ QtObject {
             errorReported = true;
             diagnosticError(error);
         }
-        retryAt = Date.now() + retryDelayMs;
-    }
-    function validate(verdict) {
-        if (!verdict) return;
-        if (verdict.error) { fail(verdict.error); return; }
-        if (error) {
-            if (Date.now() < retryAt) return;
-            // The backend accepted a later snapshot: retry the local index and descriptors.
-            retryAt = 0;
-            publication = {settled: false, error: "", data: emptyData()};
-            verified = false; descriptors = {}; components = {}; requested = [];
-            indexLoaded = false; records = [];
-            indexFile.reload();
-            return;
-        }
-        if (!verified) verified = true;
     }
     function featureEnabled(id) {
         const record = records.find(item => item.id === id);
         return !!record && record.enabled === true;
     }
-    function descriptor(id) {
-        if (error || !records.some(record => record.id === id)) return null;
-        if (descriptors[id]) return descriptors[id];
-        if (!requested.includes(id)) requested = requested.concat(id);
-        return null;
-    }
-    function acceptDescriptor(id, value) {
-        if (error) return;
-        if (!value || value.id !== id) { fail("Invalid descriptor identity"); return; }
-        descriptors[id] = value;
-        assemble(); descriptorLoaded(id);
-    }
     function assemble() {
-        if (!indexLoaded || !verified || settled || error || records.some(record => record.startup === undefined && !descriptors[record.id])) return;
+        if (settled || error) return;
         try {
-            const result = {bar: [], settingsPage: [], controlTab: [], all: {bar: [], settingsPage: [], controlTab: []}, ids: {features: [], bar: [], settingsPage: [], controlTab: []}, preferences: {}};
+            const result = {bar: [], settingsPage: [], controlTab: [], all: {bar: [], settingsPage: [], controlTab: []}, ids: {features: [], bar: [], settingsPage: [], controlTab: []}};
             records.forEach(record => {
-                const descriptor = record.startup === undefined ? descriptors[record.id] : record.startup;
+                const descriptor = record.startup;
+                if (!descriptor || typeof descriptor !== "object") throw new Error("Missing startup descriptor");
                 result.ids.features.push(record.id);
-                Object.assign(result.preferences, descriptor.preferences || {});
                 for (const kind of ["bar", "settingsPage", "controlTab", "agendaTab", "panel", "bootstrap", "gesture"]) {
                     const item = descriptor[kind];
                     if (!item) continue;
@@ -159,31 +121,11 @@ QtObject {
                 if (value.version !== 1 || !Array.isArray(value.features)) throw new Error("Unsupported version or index");
                 for (const item of value.features)
                     if (!item || typeof item.id !== "string" || typeof item.descriptor !== "string" || typeof item.enabled !== "boolean") throw new Error("Invalid index record");
-                root.records = value.features; root.indexLoaded = true; root.assemble();
-                if (!root.records.length) { root.publication = {data: root.data, settled: true, error: ""}; root.errorReported = false; }
+                root.records = value.features;
+                root.assemble();
             } catch (exception) { root.fail(String(exception)); }
         }
         onLoadFailed: root.fail("Index could not be read")
-    }
-    property Instantiator files: Instantiator {
-        model: root.verified && !root.error ? root.records.filter(record => record.startup === undefined || root.requested.includes(record.id)) : []
-        delegate: FileView {
-            id: descriptorFile
-            property bool done: false
-            required property var modelData
-            path: Quickshell.shellPath(modelData.descriptor)
-            onLoaded: {
-                if (done || root.error) return;
-                done = true;
-                try { root.acceptDescriptor(modelData.id, JSON.parse(text())); }
-                catch (exception) { root.fail(String(exception)); }
-            }
-            onLoadFailed: { done = true; root.fail("Descriptor could not be read"); }
-            property Timer deadline: Timer {
-                interval: 3000; running: !descriptorFile.done && !root.error
-                onTriggered: { descriptorFile.done = true; root.fail("Descriptor read timed out; using legacy entries"); }
-            }
-        }
     }
     property Timer deadline: Timer {
         interval: 3000; running: !root.settled

@@ -27,7 +27,6 @@ QtObject {
         !settingsApp
         && Quickshell.env("LME_SHELL_DEMO") !== "1"
         && Quickshell.env("LME_SHELL_PREVIEW") !== "1"
-        && Quickshell.env("LME_SHELL_BACKEND_DEMO") !== "1"
         && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     // ext-session-lock exists only under a compositor; fixtures blank WAYLAND_DISPLAY.
     readonly property bool wayland: (Quickshell.env("WAYLAND_DISPLAY") || "").length > 0
@@ -300,7 +299,6 @@ QtObject {
     property CommandRunner fallbackLockTool: CommandRunner { }
     readonly property var handledActions: ["lock"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return handles(action); }
     function perform(action, payload, done, context) {
         if (root.enabled) {
             activate();

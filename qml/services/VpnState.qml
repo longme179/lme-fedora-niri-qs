@@ -75,10 +75,6 @@ QtObject {
         return handledActions.indexOf(action) >= 0;
     }
 
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
-
     function isRelevantNmMonitorLine(line) {
         const text = String(line || "").trim().toLowerCase();
         if (!text) return false;

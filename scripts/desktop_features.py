@@ -80,20 +80,13 @@ def __getattr__(name: str):
     if name == 'MOTION_PRESET_IDS': return tuple(p['id'] for p in _motion_doc()['presets'])
     if name == 'MOTION_DEFAULTS': return _motion_defaults()
     if name == 'THEME_SCHEMA': return _theme_schema()
-    if name == 'PALETTE_DOCUMENT': return _palette_doc()
     if name == 'PALETTE_CATALOG': return _palette_doc()['palettes']
     if name == 'PALETTE_IDS': return {p['id'] for p in _palette_doc()['palettes']}
     if name == 'PALETTE_SCHEMES': return tuple(_palette_doc()['schemes'])
     if name == 'APPEARANCE_KEYS': return _appearance_keys()
     if name == 'DRACULA_PROFILE': return _dracula_profile()
-    if name == 'CONTROL_CATALOG': return _control_catalog()
-    if name == 'CONTROL_TILES': return _control_meta()[0]
-    if name == 'CONTROL_MODULES': return _control_meta()[1]
     if name == 'DEFAULT_CONTROL_LAYOUT': return _control_meta()[2]
-    if name == 'CONTROL_SPANS': return _control_meta()[3]
     if name == 'DEFAULT_CONTROL_GRID': return _control_meta()[4]
-    if name == 'LEGACY_GRID_IDS': return _control_meta()[5]
-    if name == 'ALLOWED': return _allowed_palette_keys()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -182,25 +175,11 @@ def control_layout(value):
             ids = ('volume', 'micLevel', 'brightness') if item['id'] == 'sliders' else ('capture', 'captureScreen', 'captureArea', 'captureWindow') if item['id'] == 'capture' else (item['id'],)
             migrated.extend({**item, 'id': id} for id in ids)
         result = [*migrated, {'id': 'settings', 'enabled': actions_enabled, 'size': 'half'}, {'id': 'power', 'enabled': actions_enabled, 'size': 'half'}]
-    if {item['id'] for item in result} == set(modules) - {'batterySaver'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'equalizer'}:
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'equalizer'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'wallpaper'}:
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'wallpaper'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'equalizer', 'wallpaper'}:
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
-    if {item['id'] for item in result} == set(modules) - {'batterySaver', 'equalizer', 'wallpaper'}:
-        result.append({'id': 'batterySaver', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'equalizer', 'enabled': True, 'size': 'half'})
-        result.append({'id': 'wallpaper', 'enabled': True, 'size': 'half'})
+    missing = set(modules) - {item['id'] for item in result}
+    if missing and missing <= {'batterySaver', 'equalizer', 'wallpaper'}:
+        for module_id in ('batterySaver', 'equalizer', 'wallpaper'):
+            if module_id in missing:
+                result.append({'id': module_id, 'enabled': True, 'size': 'half'})
     if {item['id'] for item in result} != set(modules):
         raise ValueError('The layout must include every control module exactly once')
     return result

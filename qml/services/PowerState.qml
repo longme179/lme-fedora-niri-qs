@@ -90,11 +90,6 @@ QtObject {
 
     property bool chargeBusy: false
 
-    // canSet carries the helper/pkexec availability and the canonical reason.
-    function canRoute(action, payload, context) {
-        return handles(action);
-    }
-
     // Pure admission prechecks for chargeMode: exact strings.
     function chargeProblem(request, charging, busy) {
         if (busy) return "A charge-mode change is already running.";

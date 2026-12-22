@@ -2,7 +2,7 @@
 // Role: WallpaperState.qml (wallpaper layer, fan-in 1) — Q5 native wallpaper daemon owner
 // and playlist scheduler.
 // REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); due()/advance()/restore() semantics stay synced.
-// INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings) never
+// INVARIANT: fixture modes (demo/preview, standalone Settings) never
 // spawn awww or touch preferences — sync() is inert and the backend keeps serving them.
 // The in-QML busy guard replaces the Python flock's in-process half (one awww operation at a
 // time); user-initiated shared saves delegate to the backend 'wallpaper' action, which stays
@@ -21,14 +21,10 @@ import "WallpaperModel.js" as Wallpaper
 QtObject {
     id: root
 
-    property var runner        // (args, seconds, done) => void — done(ok, stdout); tests inject
-    property var spawner       // () => void — spawn awww-daemon --no-cache
-    property var clock
     property var writeSetting  // (key, value, token) => void — injected by ShellState.accept
     property var runAction     // (action, payload) => void — injected by ShellState.accept
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1" || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var machine: ({connected: null, applied: {}, signature: null, cursor: null,
                            deadline: null, remaining: null, wasPaused: false, retryAt: 0})
@@ -36,9 +32,8 @@ QtObject {
     property bool powerSaving: false
     property bool busy: false
     property var statusResult: ({available: true, running: false, query: "", error: ""})
-    property string daemonError: ""
 
-    function now() { return clock ? clock() : Date.now() / 1000; }
+    function now() { return Date.now() / 1000; }
     function current(output) {
         const outputs = lastPreferences.wallpaperOutputs || {};
         return output ? (outputs[output] || lastPreferences.wallpaper || "") : (lastPreferences.wallpaper || "");
@@ -47,7 +42,6 @@ QtObject {
     // ---- awww plumbing (delegated to CommandRunner to avoid watchdog/onExited races) ---
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(args, seconds, done) {
-        if (runner) return runner(args, seconds, done);
         toolRunner.dispatch("awww", ["awww"].concat(args), Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
         });
@@ -59,7 +53,7 @@ QtObject {
         runTool(["query"], 1.2, (ok, text) => {
             if (ok) return done(true, text);
             if (now() >= limit) return done(false, "awww-daemon did not become ready. Check your Wayland session.");
-            if (!spawned) { if (spawner) spawner(); else spawnDaemon(); spawned = true; }
+            if (!spawned) { spawnDaemon(); spawned = true; }
             retryTimer.restart();
             retryTimer.callback = () => ready(done, limit, true);
         });
@@ -202,7 +196,6 @@ QtObject {
     // ---- Q5 action surface ----------------------------------------------------------
     readonly property var handledActions: ["wallpaperStatus", "wallpaperEnsure", "wallpaperNext"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return !(settingsApp && action === "wallpaperNext"); }
 
     function perform(action, request, done, context) {
         if (busy) return done(false, "A wallpaper change is already running");

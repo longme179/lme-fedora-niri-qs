@@ -13,7 +13,9 @@ import re
 SCRIPTS = {'prefs_store.py', 'platform_ops.py', 'media_ops.py', 'local_ops.py',
            'clipboard.py', 'clipboard_watch.py', 'bluetooth_agent.py',
            'lyrics.py', 'display_control.py', 'idle_control.py', 'detached_log.py',
-           'managed_command.py', 'shell_update.py', 'session_restore.py'}
+           'managed_command.py', 'shell_update.py', 'session_restore.py',
+           'screen_recording.py', 'file_search.py', 'json_store.py',
+           'vpn_control.py', 'vpn_presets.py', 'vpn_app_sync.py'}
 
 
 def read_identity(folder):

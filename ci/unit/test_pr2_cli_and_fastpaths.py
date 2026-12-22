@@ -70,7 +70,7 @@ class TestPr2CliLatencyAndLazyImports(unittest.TestCase):
             wallpaper_dir.mkdir()
             checks = [
                 ("local_ops", "calculate", '{"query":"2+2"}', ("prefs_store", "settings_schema", "argparse")),
-                ("platform_ops", "processTable", "{}", ("prefs_store", "settings_schema", "argparse")),
+                ("platform_ops", "processTable", "{}", ("prefs_store", "settings_schema", "argparse", "command_runner", "subprocess", "shutil", "shlex")),
                 ("media_ops", "wallpaperScan", json.dumps({"folder": str(wallpaper_dir)}), ("prefs_store", "settings_schema", "argparse")),
             ]
             for mod, op, payload, forbidden in checks:

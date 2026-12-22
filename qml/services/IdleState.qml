@@ -29,7 +29,6 @@ QtObject {
     readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
 
     property var section: ({enabled: false, running: false, paused: false, source: "ac",
                             profile: {}, available: true, error: ""})
@@ -59,7 +58,6 @@ QtObject {
 
     readonly property var handledActions: ["idleRefresh", "idleInhibit"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
     function perform(action, request, done, context) {
         try {

@@ -23,8 +23,7 @@ import threading
 import time
 from typing import Any
 
-from command_runner import CommandError
-from storage import acquire_exclusive, finite_number, fsync_directory, write_json
+from storage import CommandError, RETIRED_PERSISTENCE, acquire_exclusive, finite_number, fsync_directory, write_json
 
 
 def clock_minutes(value: Any) -> int:
@@ -269,12 +268,6 @@ def _clone_defaults() -> dict[str, Any]:
     return json.loads(_default_preferences_json())
 
 
-@lru_cache(maxsize=1)
-def _retired_persistence() -> frozenset[str]:
-    from settings_transfer import RETIRED_PERSISTENCE
-    return RETIRED_PERSISTENCE
-
-
 def __getattr__(name: str) -> Any:
     if name == "PREFERENCE_SCHEMA":
         return _preference_schema()
@@ -513,8 +506,7 @@ class Preferences:
                     if saved.get("recordingEncoder") == "cpu" and "recordingFormat" not in saved:
                         values["recordingEncoder"] = "auto"
                     self.values = values
-                    retired = _retired_persistence()
-                    self._unknown = {k: v for k, v in saved.items() if k not in defaults and k not in retired}
+                    self._unknown = {k: v for k, v in saved.items() if k not in defaults and k not in RETIRED_PERSISTENCE}
                     self._stamp = stamp
                     self._corrupt = False
                 else:

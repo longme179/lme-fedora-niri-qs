@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "EqualizerModel.js" as Equalizer
-import "../services"
 
 Singleton {
     id: root
@@ -237,10 +236,7 @@ Singleton {
         "eqRevert", "eqPreset", "eqBalance", "eqMono", "eqSwap", "eqDyneq", "eqDynamics",
         "eqReset", "eqTest", "eqTestStop"]
     function handles(action) { return handledActions.includes(action); }
-    function canRoute(action, payload, context) { return true; }
 
-    property var runner        // (argv, seconds, done) => void — done(ok, stdout); tests inject
-    property var storeWriter   // (document, done) => void — done(ok); tests inject
     property var stateDocument: null
     property bool documentSeen: false
     property var committed: null  // push's committed bands view — the revert target
@@ -261,7 +257,6 @@ Singleton {
     // ---- the daemon transport (delegated to CommandRunner) ----------------------------
     property CommandRunner toolRunner: CommandRunner {}
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "serpantinum-audio";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text, err) => {
             if (done) done(ok, text, /timed out$/.test(String(err || "")));
@@ -339,7 +334,6 @@ Singleton {
     function persist(state, done, immediate) {
         stateDocument = state;
         documentSeen = true;
-        if (storeWriter) return storeWriter(state, done);
         if (immediate) {
             persistDebounce.stop();
             pendingPersistState = state;

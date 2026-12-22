@@ -62,12 +62,12 @@ Item {
         borderColor: Theme.barBorder
         borderWidth: Theme.barBorderWidth
         rectCount: 3
-        rect0: root.hasLeft ? Qt.vector4d(pad + leftGroup.x + leftGroup.width / 2, pad + leftGroup.y + leftGroup.height / 2, leftGroup.width / 2, leftGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii0: Qt.vector4d(Theme.barCornerRadius("topLeft", leftGroup.height, "left"), Theme.barCornerRadius("topRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomLeft", leftGroup.height, "left"))
-        rect1: root.hasCenter ? Qt.vector4d(pad + centerGroup.x + centerGroup.width / 2, pad + centerGroup.y + centerGroup.height / 2, centerGroup.width / 2, centerGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii1: Qt.vector4d(Theme.barCornerRadius("topLeft", centerGroup.height, "center"), Theme.barCornerRadius("topRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomLeft", centerGroup.height, "center"))
-        rect2: root.hasRight ? Qt.vector4d(pad + rightGroup.x + rightGroup.width / 2, pad + rightGroup.y + rightGroup.height / 2, rightGroup.width / 2, rightGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
-        radii2: Qt.vector4d(Theme.barCornerRadius("topLeft", rightGroup.height, "right"), Theme.barCornerRadius("topRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomLeft", rightGroup.height, "right"))
+        rect0: root.liquidBridgeActive && root.hasLeft ? Qt.vector4d(pad + leftGroup.x + leftGroup.width / 2, pad + leftGroup.y + leftGroup.height / 2, leftGroup.width / 2, leftGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii0: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", leftGroup.height, "left"), Theme.barCornerRadius("topRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomRight", leftGroup.height, "left"), Theme.barCornerRadius("bottomLeft", leftGroup.height, "left")) : Qt.vector4d(0, 0, 0, 0)
+        rect1: root.liquidBridgeActive && root.hasCenter ? Qt.vector4d(pad + centerGroup.x + centerGroup.width / 2, pad + centerGroup.y + centerGroup.height / 2, centerGroup.width / 2, centerGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii1: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", centerGroup.height, "center"), Theme.barCornerRadius("topRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomRight", centerGroup.height, "center"), Theme.barCornerRadius("bottomLeft", centerGroup.height, "center")) : Qt.vector4d(0, 0, 0, 0)
+        rect2: root.liquidBridgeActive && root.hasRight ? Qt.vector4d(pad + rightGroup.x + rightGroup.width / 2, pad + rightGroup.y + rightGroup.height / 2, rightGroup.width / 2, rightGroup.height / 2) : Qt.vector4d(0, 0, 0, 0)
+        radii2: root.liquidBridgeActive ? Qt.vector4d(Theme.barCornerRadius("topLeft", rightGroup.height, "right"), Theme.barCornerRadius("topRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomRight", rightGroup.height, "right"), Theme.barCornerRadius("bottomLeft", rightGroup.height, "right")) : Qt.vector4d(0, 0, 0, 0)
     }
     BarGroup {
         id: leftGroup; zone: "left"

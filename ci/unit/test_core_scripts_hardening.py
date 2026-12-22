@@ -331,11 +331,10 @@ class TestFeatureCatalogAdmission(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             mini = pathlib.Path(tmp)
             (mini / "scripts").mkdir()
-            for fname in ("feature_catalog.py", "catalog_metadata.py"):
-                (mini / "scripts" / fname).write_text(
-                    (REPO_ROOT / "scripts" / fname).read_text(encoding="utf-8"),
-                    encoding="utf-8",
-                )
+            (mini / "scripts" / "feature_catalog.py").write_text(
+                (REPO_ROOT / "scripts" / "feature_catalog.py").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
             (mini / "config").mkdir()
             (mini / "qml").mkdir()
             (mini / "qml/DemoPage.qml").write_text("import QtQuick\nItem {}\n", encoding="utf-8")

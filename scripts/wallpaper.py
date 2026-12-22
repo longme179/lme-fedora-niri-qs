@@ -5,7 +5,7 @@ Callers/callees: see config/architecture.json and docs/WORKSPACE_MAP.md (owner: 
 """
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from pathlib import Path
-from content_types import EXTENSIONS, image_path
+from content_types import image_path
 from contextlib import contextmanager
 import fcntl
 import math
@@ -62,10 +62,6 @@ def query_outputs(text):
     return set(re.findall(r'^(?:[^:\n]*:\s*)?([A-Za-z0-9][A-Za-z0-9_.-]*):\s*\d+x\d+\b',text,re.MULTILINE))
 
 
-def query_images(text):
-    return {name:path.strip() for name,path in re.findall(r'^(?:[^:\n]*:\s*)?([A-Za-z0-9][A-Za-z0-9_.-]*):\s*\d+x\d+[^\n]*?currently displaying:\s*image:\s*(.+)$',text,re.MULTILINE)}
-
-
 def image_arguments(path,p,animate=True):
     transition=p['wallpaperTransition'] if animate and p['animations'] else 'none'
     args=['img',str(path),'--transition-type',transition,'--resize',p['wallpaperResize'],
@@ -83,16 +79,6 @@ class Wallpapers:
     def __init__(self,runner,preferences):
         self.runner=runner
         self.preferences=preferences
-        self.applied={}
-        self.retry_at=0
-        self.deadline=None
-        self.remaining=None
-        self.signature=None
-        self.was_paused=False
-        self.connected=None
-        self.cursor=None
-        self.closed=False
-        self.power_saving=False
 
     @contextmanager
     def operation(self):
@@ -104,14 +90,12 @@ class Wallpapers:
             yield
 
     def ready(self):
-        if self.closed: raise ValueError('Wallpaper operation was cancelled')
         self.runner.executable('awww')
         try: return self.runner.run('awww','query',timeout=1)
         except RuntimeError:
-            if self.closed: raise ValueError('Wallpaper operation was cancelled')
             self.runner.spawn([self.runner.executable('awww-daemon'),'--no-cache'])
         deadline=time.monotonic()+4
-        while not self.closed:
+        while True:
             try: return self.runner.run('awww','query',timeout=1)
             except RuntimeError:
                 if time.monotonic()>=deadline: break
@@ -136,12 +120,9 @@ class Wallpapers:
         if not output and p['wallpaperOutputs'] and not outputs:
             raise ValueError('awww did not report its displays; existing wallpapers were kept')
         if targets or not output and not p['wallpaperOutputs']:
-            args=image_arguments(path,p,animate and not self.power_saving)
+            args=image_arguments(path,p,animate)
             if targets: args+=['--outputs',','.join(targets)]
-            if self.closed: raise ValueError('Wallpaper operation was cancelled')
             self.runner.run('awww',*args,timeout=15)
-            self.applied={**self.applied,**{name:str(path) for name in targets}}
-        if self.closed: raise ValueError('Wallpaper operation was cancelled')
         if save:
             if output: self.preferences.set('wallpaperOutputs',str(path),token=output)
             else: self.preferences.set('wallpaper',str(path))
@@ -158,7 +139,7 @@ class Wallpapers:
     def advance(self,output=None,automatic=False):
         with self.operation():
             p=self.preferences.values
-            if automatic and (self.power_saving or not p['wallpaperPlaylistEnabled'] or p['wallpaperPlaylistPaused'] or p['wallpaperPlaylistOutput']!=output): return ''
+            if automatic and (not p['wallpaperPlaylistEnabled'] or p['wallpaperPlaylistPaused'] or p['wallpaperPlaylistOutput']!=output): return ''
             return self._advance(output)
 
     def _advance(self,output):
@@ -172,65 +153,10 @@ class Wallpapers:
             choices=[path for path in paths if path!=current]
             random.shuffle(choices)
         else:
-            previous=self.cursor[1] if self.cursor and self.cursor[0]==output and self.cursor[2]==current else current
-            index=(paths.index(previous)+1)%len(paths) if previous in paths else 0
+            index=(paths.index(current)+1)%len(paths) if current in paths else 0
             choices=[path for path in paths[index:]+paths[:index] if path!=current]
         error='No wallpaper could be applied'
         for path in choices[:10]:
-            self.cursor=(output,path,current)
             try: return self._apply(path,output)
             except (RuntimeError,ValueError,OSError) as exc: error=str(exc)
         raise ValueError(error)
-
-    def due(self,outputs,now=None):
-        """Return one job for the existing backend executor; no new polling loop."""
-        now=time.monotonic() if now is None else now
-        p=self.preferences.values
-        outputs=set(outputs)
-        if outputs!=self.connected: self.retry_at=0
-        if self.connected is None and outputs:
-            # start.sh owns the initial shared image, including its --wallpaper override.
-            self.applied={**self.applied,**{name:p['wallpaper'] for name in outputs if name not in p['wallpaperOutputs']}}
-        if outputs or self.connected is not None: self.connected=outputs
-        self.applied={name:path for name,path in self.applied.items() if name in outputs}
-        signature=(tuple(p['wallpaperPlaylist']),p['wallpaperPlaylistEnabled'],p['wallpaperPlaylistShuffle'],
-                   p['wallpaperPlaylistInterval'],p['wallpaperPlaylistOutput'],p['wallpaper'],tuple(sorted(p['wallpaperOutputs'].items())))
-        if signature!=self.signature:
-            self.signature=signature; self.cursor=None; self.remaining=None; self.deadline=None
-            self.retry_at=0
-        paused=p['wallpaperPlaylistPaused'] or self.power_saving
-        if not p['wallpaperPlaylistEnabled'] or not p['wallpaperPlaylist']:
-            self.deadline=None; self.remaining=None
-        elif paused:
-            if self.deadline is not None: self.remaining=max(0,self.deadline-now)
-            self.deadline=None
-        elif self.deadline is None:
-            self.deadline=now+(self.remaining if self.was_paused and self.remaining is not None else p['wallpaperPlaylistInterval'])
-            self.remaining=None
-        self.was_paused=paused
-        if not outputs: return None
-        # Restore only changed or newly connected displays, preserving fixed overrides.
-        desired={name:self.current(name) for name in outputs}
-        restore=[name for name,path in desired.items() if path and Path(path).is_file() and self.applied.get(name)!=path]
-        if restore and now>=self.retry_at:
-            self.retry_at=now+30
-            if self.deadline is not None and self.deadline<=now: self.deadline=now+p['wallpaperPlaylistInterval']
-            return lambda: self.restore(restore)
-        if self.deadline is not None and now>=self.deadline:
-            self.deadline=now+p['wallpaperPlaylistInterval']
-            if p['wallpaperPlaylistOutput'] and p['wallpaperPlaylistOutput'] not in outputs: return None
-            return lambda output=p['wallpaperPlaylistOutput']: self.advance(output,automatic=True)
-        return None
-
-    def restore(self,outputs):
-        with self.operation():
-            # Another backend may have just started this transition; don't cancel it.
-            displayed=query_images(self.ready())
-            for name in outputs:
-                path=self.current(name)
-                if path and displayed.get(name)==str(Path(path).resolve()): self.applied[name]=path
-                elif path: self._apply(path,name,save=False,animate=False)
-        return ''
-
-    def close(self):
-        self.closed=True

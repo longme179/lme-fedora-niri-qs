@@ -2,7 +2,7 @@
 // Role: PlatformState.qml (Q6 leg 2b) — one-shot owner for platform probe, displays, battery saver, and glass blur.
 // REL: scripts/platform_ops.py (--op <op> --payload <json>);
 //      qml/services/ShellState.qml (routes platform/display/saver/glassBlur actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview/backendDemo are inert.
+// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -14,8 +14,6 @@ QtObject {
 
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
 
     property var platform: ({niriVersion: "Checking…", popupBlurSupported: false})
     property var batterySaver: ({active: false, busy: false, error: "", warnings: []})
@@ -55,7 +53,6 @@ QtObject {
     property CommandRunner toolRunner: CommandRunner {}
 
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "platform_ops";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
@@ -127,10 +124,6 @@ QtObject {
 
     function handles(action) {
         return handledActions.includes(action);
-    }
-
-    function canRoute(action, payload, context) {
-        return !inert && handles(action);
     }
 
     function perform(action, request, done, context) {

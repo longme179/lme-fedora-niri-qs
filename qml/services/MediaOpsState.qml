@@ -3,7 +3,7 @@
 // REL: scripts/media_ops.py (--op <op> --payload <json>);
 //      qml/services/StorageState.qml (publishValues for live preferences updates);
 //      qml/services/ShellState.qml (routes media/palette/gowall actions here).
-// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview/backendDemo are inert.
+// INVARIANT: ZERO ShellState import (composition stays acyclic); demo/preview are inert.
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -15,8 +15,6 @@ QtObject {
 
     readonly property bool inert: Quickshell.env("LME_SHELL_DEMO") === "1"
         || Quickshell.env("LME_SHELL_PREVIEW") === "1"
-        || Quickshell.env("LME_SHELL_BACKEND_DEMO") === "1"
-    property var runner  // (argv, seconds, done) => void — done(ok, stdout); tests inject
 
     property var wallpaperLibrary: ({entries: []})
     property var palettePreview: ({colors: {}, path: ""})
@@ -37,7 +35,6 @@ QtObject {
     property CommandRunner toolRunner: CommandRunner {}
 
     function runTool(argv, seconds, done) {
-        if (runner) return runner(argv, seconds, done);
         const name = (argv && argv.length) ? String(argv[0]) : "media_ops";
         toolRunner.dispatch(name, argv, Math.max(100, Math.round(seconds * 1000)), 0, (ok, text) => {
             if (done) done(ok, text);
@@ -53,7 +50,10 @@ QtObject {
     function applyParsed(parsed) {
         if (!parsed || typeof parsed !== "object") return;
         if (parsed.library !== undefined) root.wallpaperLibrary = parsed.library;
-        if (parsed.preferences !== undefined) StorageState.refresh();
+        if (parsed.preferences !== undefined) {
+            if (StorageState.defaults !== null) StorageState.publishValues(parsed.preferences);
+            else StorageState.refresh();
+        }
         if (parsed.palettePreview !== undefined) root.palettePreview = parsed.palettePreview;
         if (parsed.paletteSinks !== undefined) root.paletteSinks = parsed.paletteSinks;
         if (parsed.imageUtilities !== undefined) {
@@ -74,10 +74,6 @@ QtObject {
 
     function handles(action) {
         return handledActions.includes(action);
-    }
-
-    function canRoute(action, payload, context) {
-        return !inert && handles(action);
     }
 
     function perform(action, request, done, context) {

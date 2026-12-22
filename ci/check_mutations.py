@@ -277,6 +277,48 @@ MUTANTS = [
         "new": "        '        oifname \"lo\" accept',\n        '        ct state established,related accept',\n    ]",
         "test": "ci/unit/test_adversarial_audit_bf9206b.py",
     },
+    {
+        "name": "display_control.drop_raw_mode_index",
+        "file": "scripts/display_control.py",
+        "old": "            if type(index) is int and i == index:",
+        "new": "            if type(index) is int and len(modes) - 1 == index:",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
+    {
+        "name": "charge_control.drop_threshold_digit_check",
+        "file": "scripts/charge_control.py",
+        "old": "            if not value.isdigit() or not (1 <= int(value) <= 100):",
+        "new": "            if False:",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
+    {
+        "name": "deploy_state.skip_missing_backup_preflight",
+        "file": "scripts/deploy_state.py",
+        "old": "            if current != before and before[0] in ('file', 'directory'):",
+        "new": "            if False and current != before and before[0] in ('file', 'directory'):",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
+    {
+        "name": "sink_files.allow_symlink_backup_restore",
+        "file": "scripts/sink_files.py",
+        "old": "        if backup_path.is_symlink():",
+        "new": "        if False and backup_path.is_symlink():",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
+    {
+        "name": "shell_update.skip_dirty_worktree_check",
+        "file": "scripts/shell_update.py",
+        "old": "        if self.git('status', '--porcelain=v1', '--untracked-files=normal'):",
+        "new": "        if False:",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
+    {
+        "name": "feature_catalog.allow_noncanonical_index",
+        "file": "scripts/feature_catalog.py",
+        "old": "    if path.read_text(encoding='utf-8') != canonical_index(index):",
+        "new": "    if False:",
+        "test": "ci/unit/test_core_scripts_hardening.py",
+    },
 ]
 
 COPY_DIRS = ("ci", "scripts", "config", "qml")

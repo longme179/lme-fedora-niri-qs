@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """niri output previews with an independent, crash-resistant revert timer.
-DEPRECATED(Q4->Q6): the shell's displayRefresh routes natively (DisplayState.qml); the
-Settings preview flow keeps this path until its owning phase — fallback through A/B.
 
-Callers: scripts/desktop_backend.py display/preview actions; scripts/display_actions.py.
+Callers: scripts/platform_ops.py display preview/confirm actions; scripts/session_restore.py.
 Touches: `niri msg --json outputs`/layout application via display_layout.py; XDG runtime/state preview journal.
 INVARIANT: preview state is scoped to NIRI_SOCKET/session; revert/confirm decisions must not apply stale sessions.
 """
@@ -29,13 +27,21 @@ def normalized_outputs(raw):
     outputs = []
     for name, output in raw.items():
         if not isinstance(output, dict) or not isinstance(name, str): continue
-        modes = output.get("modes") or []
-        modes = [{"width": m["width"], "height": m["height"], "refresh": m["refresh_rate"],
-                  "label": f'{m["width"]} × {m["height"]} · {m["refresh_rate"] / 1000:g} Hz'}
-                 for m in modes if isinstance(m, dict) and all(type(m.get(k)) is int and m[k] > 0 for k in ("width", "height", "refresh_rate"))]
+        raw_modes = output.get("modes") or []
+        modes = []
         index = output.get("current_mode")
+        current = None
+        for i, m in enumerate(raw_modes):
+            if not (isinstance(m, dict) and all(type(m.get(k)) is int and m[k] > 0 for k in ("width", "height", "refresh_rate"))):
+                continue
+            entry = {
+                "width": m["width"], "height": m["height"], "refresh": m["refresh_rate"],
+                "label": f'{m["width"]} × {m["height"]} · {m["refresh_rate"] / 1000:g} Hz',
+            }
+            modes.append(entry)
+            if type(index) is int and i == index:
+                current = entry
         logical = output.get("logical") or {}
-        current = modes[index] if type(index) is int and 0 <= index < len(modes) else None
         outputs.append({"name": name, "description": " ".join(str(output.get(k) or "") for k in ("make", "model")).strip(),
                         "modes": modes, "current": current, "enabled": current is not None,
                         "scale": logical.get("scale", 1), "x": logical.get("x", 0), "y": logical.get("y", 0),
@@ -86,8 +92,10 @@ class DisplayControl:
     def decide(self, token, keep):
         with locked(self.path.with_suffix(".lock")):
             state = read_json(self.path, {})
+            deadline = state.get("deadline")
             if (not isinstance(token, str) or state.get("token") != token or state.get("status") != "pending"
-                    or state.get("socket") != os.environ.get("NIRI_SOCKET", "") or time.time() >= state["deadline"]):
+                    or state.get("socket") != os.environ.get("NIRI_SOCKET", "")
+                    or not isinstance(deadline, (int, float)) or time.time() >= deadline):
                 raise ValueError("This display preview has expired")
             state["status"] = "confirmed" if keep else "reverting"
             write_json(self.path, state)

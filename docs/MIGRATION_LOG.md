@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-22 — Core script hardening, 43-mutant gate, single-process clipboard & doc sync
+
+- **Fixed 5 edge-case/data-safety bugs in core Python scripts:** Preserved raw `current_mode` indices across filtered modes and guarded missing/non-numeric `deadline` in `scripts/display_control.py`; guarded non-numeric sysfs reads in `scripts/charge_control.py::state()`; added pre-flight backup verification in `scripts/deploy_state.py::Transaction.rollback()` to prevent partial rollbacks; added `fsync` + parent-dir `fsync`, per-target backup filenames, and symlink backup refusal in `scripts/sink_files.py`; caught `OSError` on `self.lock()` in `scripts/shell_update.py::inspect()`.
+- **Expanded test & mutation coverage (`43/43` killed):** Added real-boundary stdlib suite `ci/unit/test_core_scripts_hardening.py` covering `display_control`, `display_layout`, `charge_control`, `deploy_state`, `deploy_files`, `sink_files`, `shell_update`, `feature_catalog`, and `clipboard_watch --kind both`; added 6 mutants to `ci/check_mutations.py` (`37 -> 43`).
+- **Single-process clipboard supervisor (`scripts/clipboard_watch.py`, `qml/services/ClipboardState.qml`):** Added `--kind both` so one Python supervisor holds both per-kind flocks/FIFOs, both `wl-paste` children, and one persistent SQLite `History` connection instead of two 24/7 Python processes (`~10–12 MB` steady PSS reduction).
+- **Living-doc sync & stale comment cleanup:** Archived superseded `docs/AUDIT.md` → `docs/archive/reviews/AUDIT_2026-11-03.md` and `docs/OPTIMIZATION_PLAN.md` → `docs/archive/plans/OPTIMIZATION_PLAN_2026-11-13.md`, refreshed `docs/INDEX.md` and `docs/WORKSPACE_MAP.md` for post-Q6/VPN/Fluid/PR-255 architecture, and replaced obsolete `DEPRECATED(Q2/Q4/Q5->Q6)` comments across 11 source files.
+
 ## 2026-12-20 — Live binding-loop fix, multi-monitor targeting, zero-alloc blur & qmllint paydown
 
 - **Live `LiquidButton.targetFill` binding-loop fix (`qml/components/GlassMaterial.qml`):** Added `property bool ready: false` so `onActiveChanged`, `onParentChanged`, and `onHostWindowChanged` wait until `Component.onCompleted` before calling `syncHostContainers()`/`scheduleNestUpdate()`. Eliminates mid-construction re-entrancy through `LiquidButton.targetFill` (`5 -> 0` live warnings across `BarModule`, `ChargingWidget`, `ControlCenter`, `ActivityCard`, `ClipboardPanel`) and removes 2 redundant ancestor walks per `GlassMaterial` instantiation.

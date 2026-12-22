@@ -18,6 +18,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import queue
 import select
 import shutil
 import signal
@@ -43,7 +44,7 @@ def _parse_args(argv: list[str]) -> tuple[int, str, Path | None]:
         import argparse
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--parent", type=int, required=True, help="The shell pid to die with")
-        parser.add_argument("--kind", choices=["text", "image"], required=True)
+        parser.add_argument("--kind", choices=["text", "image", "both"], required=True)
         parser.add_argument("--directory", type=Path, default=None)
         args = parser.parse_args(argv)
         return args.parent, args.kind, args.directory
@@ -61,7 +62,7 @@ def _parse_args(argv: list[str]) -> tuple[int, str, Path | None]:
             directory = Path(argv[i + 1]); i += 2
         else:
             raise ValueError(f"Unknown argument: {tok}")
-    if parent is None or kind not in ("text", "image"):
+    if parent is None or kind not in ("text", "image", "both"):
         raise ValueError("Missing required --parent/--kind arguments")
     return parent, kind, directory
 
@@ -128,38 +129,52 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    # Hold the per-kind capture lock for the watcher's entire lifetime (rejects duplicate instances).
-    lock_fd = os.open(directory / f"capture-{kind}.lock", os.O_WRONLY | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        os.close(lock_fd)
-        print("Another shell instance owns clipboard capture.", flush=True)
-        return 1
+    kinds = ("text", "image") if kind == "both" else (kind,)
+    # Hold each per-kind capture lock for the watcher's entire lifetime (rejects duplicate instances).
+    lock_fds: list[int] = []
+    for k in kinds:
+        fd = os.open(directory / f"capture-{k}.lock", os.O_WRONLY | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(fd)
+            for prev in lock_fds:
+                os.close(prev)
+            print("Another shell instance owns clipboard capture.", flush=True)
+            return 1
+        lock_fds.append(fd)
 
     if not _arm_pdeathsig(parent_pid):
-        os.close(lock_fd)
+        for fd in lock_fds:
+            os.close(fd)
         if os.getppid() != parent_pid:
             return 0
         print("Cannot supervise clipboard capture.", flush=True)
         return 1
 
-    fifo_path = directory / f".ingest-{kind}-{os.getpid()}.fifo"
-    stop = threading.Event()
     my_pid = os.getpid()
-    max_bytes = MAX_TEXT if kind == "text" else MAX_IMAGE
+    fifo_paths = {k: directory / f".ingest-{k}-{my_pid}.fifo" for k in kinds}
+    stop = threading.Event()
+    ingest_q: queue.Queue[tuple[str, bytes] | None] = queue.Queue(maxsize=64)
     wake_r = -1
     wake_w = -1
     history = None
-    wl_proc = None
+    wl_procs: list[subprocess.Popen[str]] = []
+    reader_threads: list[threading.Thread] = []
 
     def _request_stop() -> None:
+        if stop.is_set():
+            return
         stop.set()
         if wake_w >= 0:
             try:
                 os.write(wake_w, b"\x01")
             except OSError:
                 pass
+        try:
+            ingest_q.put_nowait(None)
+        except queue.Full:
+            pass
 
     def _on_signal(_signum, _frame):
         _request_stop()
@@ -170,8 +185,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         try:
-            fifo_path.unlink(missing_ok=True)
-            os.mkfifo(fifo_path, 0o600)
+            for fifo_path in fifo_paths.values():
+                fifo_path.unlink(missing_ok=True)
+                os.mkfifo(fifo_path, 0o600)
         except OSError:
             print("Cannot initialize clipboard ingest pipe.", flush=True)
             return 1
@@ -185,77 +201,99 @@ def main(argv: list[str] | None = None) -> int:
 
         prefs_stamp, cfg = _load_prefs_if_changed(None, None, preferences)
         history = History(directory, cfg["clipboardLimit"])
-        wl_proc = subprocess.Popen(
-            [paste, "--no-newline", "--type", kind, "--watch", "/bin/sh", "-c", _SH_BRIDGE, "_", str(fifo_path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            start_new_session=True,
-            preexec_fn=_child_preexec,
-        )
 
-        def _watch_child():
-            assert wl_proc is not None
-            if wl_proc.stdout is not None:
-                for line in wl_proc.stdout:
+        def _watch_child(proc: subprocess.Popen[str]) -> None:
+            if proc.stdout is not None:
+                for line in proc.stdout:
                     text = line.strip()
                     if text:
                         print(text, flush=True)
-            wl_proc.wait()
+            proc.wait()
             _request_stop()
 
-        monitor = threading.Thread(target=_watch_child, daemon=True)
-        monitor.start()
+        def _read_fifo_loop(item_kind: str, fifo_path: Path, max_bytes: int) -> None:
+            while not stop.is_set():
+                try:
+                    read_fd = os.open(fifo_path, os.O_RDONLY | os.O_NONBLOCK)
+                except OSError as exc:
+                    if exc.errno == errno.EINTR:
+                        continue
+                    break
+                try:
+                    if stop.is_set():
+                        break
+                    data = _read_bounded(read_fd, max_bytes, wake_r, stop)
+                finally:
+                    os.close(read_fd)
+                if not data or stop.is_set():
+                    continue
+                while not stop.is_set():
+                    try:
+                        ingest_q.put((item_kind, data), timeout=0.1)
+                        break
+                    except queue.Full:
+                        continue
+
+        for k in kinds:
+            proc = subprocess.Popen(
+                [paste, "--no-newline", "--type", k, "--watch", "/bin/sh", "-c", _SH_BRIDGE, "_", str(fifo_paths[k])],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+                preexec_fn=_child_preexec,
+            )
+            wl_procs.append(proc)
+            threading.Thread(target=_watch_child, args=(proc,), daemon=True).start()
+            limit = MAX_TEXT if k == "text" else MAX_IMAGE
+            reader = threading.Thread(target=_read_fifo_loop, args=(k, fifo_paths[k], limit), daemon=True)
+            reader.start()
+            reader_threads.append(reader)
 
         while not stop.is_set():
-            try:
-                read_fd = os.open(fifo_path, os.O_RDONLY | os.O_NONBLOCK)
-            except OSError as exc:
-                if exc.errno == errno.EINTR:
-                    continue
+            item = ingest_q.get()
+            if item is None or stop.is_set():
                 break
-            try:
-                if stop.is_set():
-                    break
-                data = _read_bounded(read_fd, max_bytes, wake_r, stop)
-            finally:
-                os.close(read_fd)
-
-            if not data or stop.is_set():
-                continue
+            item_kind, data = item
             prefs_stamp, cfg = _load_prefs_if_changed(prefs_stamp, cfg, preferences)
-            if not cfg["clipboardEnabled"] or (kind == "image" and not cfg["clipboardImages"]):
+            if not cfg["clipboardEnabled"] or (item_kind == "image" and not cfg["clipboardImages"]):
                 continue
             if history.limit != cfg["clipboardLimit"]:
                 history.limit = cfg["clipboardLimit"]
             try:
-                ident = history.store(kind, data)
+                ident = history.store(item_kind, data)
                 if ident:
-                    if kind == "image":
+                    if item_kind == "image":
                         history._reclaim_if_needed()
                     print(json.dumps({"revision": history.revision}), flush=True)
             except ValueError:
                 pass
             except (sqlite3.Error, OSError) as exc:
                 print(f"clipboard_watch: {exc}", file=sys.stderr, flush=True)
-        return wl_proc.returncode if (wl_proc is not None and wl_proc.returncode is not None) else 0
+        for proc in wl_procs:
+            if proc.returncode is not None and proc.returncode != 0:
+                return proc.returncode
+        return 0
     finally:
         _request_stop()
-        if wl_proc is not None and wl_proc.poll() is None:
-            try:
-                os.killpg(wl_proc.pid, signal.SIGTERM)
-                wl_proc.wait(timeout=2)
-            except (OSError, subprocess.TimeoutExpired):
+        for proc in wl_procs:
+            if proc.poll() is None:
                 try:
-                    os.killpg(wl_proc.pid, signal.SIGKILL)
-                    wl_proc.wait(timeout=1)
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    proc.wait(timeout=2)
                 except (OSError, subprocess.TimeoutExpired):
                     try:
-                        wl_proc.kill()
-                        wl_proc.wait(timeout=1)
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait(timeout=1)
                     except (OSError, subprocess.TimeoutExpired):
-                        pass
+                        try:
+                            proc.kill()
+                            proc.wait(timeout=1)
+                        except (OSError, subprocess.TimeoutExpired):
+                            pass
+        for reader in reader_threads:
+            reader.join(timeout=1)
         if history is not None:
             try:
                 history.db.close()
@@ -267,8 +305,10 @@ def main(argv: list[str] | None = None) -> int:
                     os.close(fd)
                 except OSError:
                     pass
-        fifo_path.unlink(missing_ok=True)
-        os.close(lock_fd)
+        for fifo_path in fifo_paths.values():
+            fifo_path.unlink(missing_ok=True)
+        for fd in lock_fds:
+            os.close(fd)
 
 
 if __name__ == "__main__":

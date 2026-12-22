@@ -537,9 +537,9 @@ Preferences still live in `lme-shell/settings.json`.
 
 For contributors: [Architecture](docs/ARCHITECTURE.md), [Workspace map](docs/WORKSPACE_MAP.md),
 [Resource limits](docs/RESOURCE_LIMITS.md), [Release checks](docs/RELEASE_CHECKLIST.md),
-[Roadmap](docs/ROADMAP.md) and the [migration log](docs/MIGRATION_LOG.md). The
-[defect audit](docs/AUDIT.md) tracks current issues; the
-[architecture audit](docs/archive/reviews/ARCHITECTURE_AUDIT.md) it superseded is kept for history.
+[Roadmap](docs/ROADMAP.md) and the [migration log](docs/MIGRATION_LOG.md). Historical audits
+([2026-11-03 defect audit](docs/archive/reviews/AUDIT_2026-11-03.md) and
+[architecture audit](docs/archive/reviews/ARCHITECTURE_AUDIT.md)) are kept under `docs/archive/`.
 
 ## Troubleshooting and development
 

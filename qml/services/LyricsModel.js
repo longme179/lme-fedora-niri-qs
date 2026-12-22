@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: LyricsModel.js (lyrics layer, fan-in 1) — pure LRC contracts for the Q5 native lyrics.
-// REL: scripts/lyrics.py::parse/track/result – DEPRECATED(Q5->Q6); bounds (512 KiB, 4000 lines/
-// cues), the offset tag, equal-time grouping and every status are frozen by
-// tests/test_native_weather_lyrics.py.
+// REL: scripts/lyrics.py (cache-store helper); bounds (512 KiB, 4000 lines/
+// cues), the offset tag, equal-time grouping and every status are frozen by tests.
 // INVARIANT: byte budgets use UTF-8 code-point sums (JS strings are UTF-16; the estimate
 // matches Python len(str.encode('utf-8')) for every representable code point).
 // GOTCHA: the BOM is stripped before parsing (the Python side decoded utf-8-sig).

@@ -20,8 +20,15 @@ def _atomic_write(path, text, mode):
     try:
         with os.fdopen(handle, 'w', encoding='utf-8', newline='') as stream:
             stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.chmod(temporary, mode)
         os.replace(temporary, path)
+        dir_fd = os.open(str(path.parent), os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
     except BaseException:
         try:
             os.unlink(temporary)
@@ -126,7 +133,7 @@ class ManagedEdit:
         created = bool(entry.get('created_by_lme')) and not ''.join(lines).strip()
         backup = entry.get('backup')
         if not created and not backup:
-            backup = str(self.bookkeeping_path.parent / 'kitty.conf.backup')
+            backup = str(self.bookkeeping_path.parent / f'{target.name}.{_sha256(str(target))[:12]}.backup')
             self._write_backup(text, backup, mode)
         if not text or text.endswith('\n\n'):
             separator = ''
@@ -170,7 +177,12 @@ class ManagedEdit:
         """A5: restoring is an explicit user action, never part of undo."""
         target = Path(os.path.realpath(path))
         backup = self._load()['paths'].get(str(target), {}).get('backup')
-        if not backup or not Path(backup).is_file():
+        if not backup:
+            raise FileNotFoundError('No kitty.conf backup recorded for ' + str(target))
+        backup_path = Path(backup)
+        if backup_path.is_symlink():
+            raise ValueError('Refusing to restore symlinked backup: ' + str(backup_path))
+        if not backup_path.is_file():
             raise FileNotFoundError('No kitty.conf backup recorded for ' + str(target))
         mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o644
-        _atomic_write(target, Path(backup).read_text(encoding='utf-8'), mode)
+        _atomic_write(target, backup_path.read_text(encoding='utf-8'), mode)

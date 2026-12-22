@@ -99,6 +99,10 @@ class ChargeControl:
             return base
         base.update(writable=os.access(path, os.W_OK), reason='')
         if kind == 'threshold':
+            if not value.isdigit() or not (1 <= int(value) <= 100):
+                base.update(available=False, writable=False,
+                            reason='Charge threshold could not be read from sysfs.')
+                return base
             limit = int(value)
             base.update(limitPercent=limit, mode='max' if limit == 100 else 'conservation')
         elif kind == 'charge-types':

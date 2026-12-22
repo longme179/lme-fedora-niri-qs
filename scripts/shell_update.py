@@ -100,6 +100,7 @@ class ShellUpdate:
         if value.get('stage') in BUSY:
             try: fd = self.lock()
             except BlockingIOError: return value
+            except OSError as error: return self.write(self.state('blocked', str(error)))
             os.close(fd)
             return self.write(self.state('error', 'The previous update was interrupted. Check again to retry.'))
         try: current = self.local()

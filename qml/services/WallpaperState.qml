@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Role: WallpaperState.qml (wallpaper layer, fan-in 1) — Q5 native wallpaper daemon owner
 // and playlist scheduler.
-// REL: scripts/wallpaper.py::Wallpapers – DEPRECATED(Q5->Q6); due()/advance()/restore() semantics
-// and messages are frozen by tests/test_native_wallpaper.py.
+// REL: scripts/wallpaper.py (one-shot wallpaper/playlist persistence); due()/advance()/restore() semantics stay synced.
 // INVARIANT: fixture modes (demo/preview, LME_SHELL_BACKEND_DEMO, standalone Settings) never
 // spawn awww or touch preferences — sync() is inert and the backend keeps serving them.
 // The in-QML busy guard replaces the Python flock's in-process half (one awww operation at a

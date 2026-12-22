@@ -12,16 +12,12 @@ from types import SimpleNamespace
 from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci", REPO_ROOT / "scripts/perf"):
+for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-import analyze  # noqa: E402
 import deploy_niri  # noqa: E402
 import deploy_niri_tree  # noqa: E402
-import probe as perf_probe  # noqa: E402
-import run as perf_run  # noqa: E402
-import sampler as perf_sampler  # noqa: E402
 import vpn_app_sync  # noqa: E402
 import vpn_control  # noqa: E402
 import vpn_presets  # noqa: E402
@@ -240,163 +236,6 @@ class TestLaneBQmlFixes(unittest.TestCase):
         self.assertIn("passwordClearTimer.stop()", lock_src)
         eq_src = _read("qml/services/EqualizerState.qml")
         self.assertIn("committed = Object.assign({}, savedEqData, {pending: false})", eq_src)
-
-
-class TestLaneCPerfHarness(unittest.TestCase):
-    def _make_run_dir(self, tmp, frame_lines=None, rss_kb=250000):
-        root = pathlib.Path(tmp)
-        (root / "meta.json").write_text(json.dumps({"label": "p01", "epoch_ms": 0, "screen": {"refresh_hz": 120.0}}))
-        (root / "records.json").write_text(json.dumps({
-            "records": [{"scenario": "s1", "variant": "fast", "rep": 1, "ok": True, "duration_ms": 2000.0,
-                         "clicks": [{"t": 1000.5, "tab": "monitor"}], "stalls": [], "react_ms": [12.0],
-                         "final_settle_ms": 40.0, "close_ms": 30.0, "open_frame_ms": 30.0, "close_frame_ms": 20.0,
-                         "ping_ms": 3.0}],
-            "problems": [], "meta": {},
-        }))
-        threads = [
-            {"t": 2000, "kind": "threads", "procs": {"shell": {
-                "pid": 41, "rss_kb": rss_kb,
-                "threads": {"1": ["quickshell", "R", 70, 30, "do_nanosleep"]},
-                "proc": {"child_ms": 0, "voluntary": 10, "nonvoluntary": 0, "sched_ns": 0, "starttime": "12"},
-                "thread_extras": {},
-            }}},
-            {"t": 12000, "kind": "threads", "procs": {"shell": {
-                "pid": 41, "rss_kb": rss_kb,
-                "threads": {"1": ["quickshell", "R", 170, 80, "do_nanosleep"]},
-                "proc": {"child_ms": 0, "voluntary": 50, "nonvoluntary": 0, "sched_ns": 0, "starttime": "12"},
-                "thread_extras": {},
-            }}},
-        ]
-        (root / "sampler.jsonl").write_text("".join(json.dumps(t) + "\n" for t in threads))
-        probe_dir = root / "probe"
-        probe_dir.mkdir(exist_ok=True)
-        if frame_lines is not None:
-            (probe_dir / "probe.shell.log").write_text("".join(frame_lines))
-        return root
-
-    def test_p01_20fps_fails_and_empty_probe_or_zero_rss_is_incomplete(self):
-        # 20 FPS (50 ms frame gaps on 120 Hz) must FAIL, never PASS
-        with tempfile.TemporaryDirectory() as tmp:
-            lines = ["@@PROBE sink epoch=1000 clock=0 t0=0 hires=true\n"] + [
-                f"@@PROBE F {1000.0 + i * 50.0:.2f} bar\n" for i in range(8)
-            ]
-            summary = analyze.summarize(self._make_run_dir(tmp, frame_lines=lines))
-            self.assertEqual(summary["verdict"]["verdict"], "FAIL", summary["verdict"])
-            self.assertGreater(summary["global"]["frames"]["bar"]["over_16.6"], 0)
-            self.assertAlmostEqual(summary["global"]["frames"]["bar"]["frame_ms"]["p99"], 50.0, places=1)
-
-        # Empty probe.shell.log must be INCOMPLETE, never PASS, and markdown must print INCOMPLETE
-        with tempfile.TemporaryDirectory() as tmp:
-            summary = analyze.summarize(self._make_run_dir(tmp, frame_lines=[]))
-            self.assertEqual(summary["verdict"]["verdict"], "INCOMPLETE", summary["verdict"])
-            md = analyze.to_markdown(summary)
-            self.assertIn("| INCOMPLETE |", md)
-
-        # 0 KB RSS baseline must be INCOMPLETE, never PASS
-        with tempfile.TemporaryDirectory() as tmp:
-            lines = ["@@PROBE sink epoch=1000 clock=0 t0=0 hires=true\n"] + [
-                f"@@PROBE F {1000.0 + i * 8.33:.2f} bar\n" for i in range(6)
-            ]
-            summary = analyze.summarize(self._make_run_dir(tmp, frame_lines=lines, rss_kb=0))
-            self.assertEqual(summary["verdict"]["verdict"], "INCOMPLETE", summary["verdict"])
-
-    def test_p02_scenarios_s2_all_checks_already_before_click(self):
-        src = _read("scripts/perf/scenarios.py")
-        m = re.search(r'if variant == "all":[\s\S]{0,2000}entry\["react_ms"\]', src)
-        self.assertIsNotNone(m)
-        block = m.group(0)
-        self.assertLess(
-            block.index("already ="),
-            block.index("at = ctx.click_at(*point)"),
-            "S2 all must query `already` BEFORE clicking!",
-        )
-
-    def test_p03_sampler_survives_60s_hang_and_put_back_always_restores(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args = SimpleNamespace(
-                pid=os.getpid(), out=pathlib.Path(tmp), settings=None,
-                interval=200, niri_every=100, ping_ms=50, stall_ms=10,
-                no_gpu=True, no_niri=True,
-            )
-            s = perf_sampler.Sampler(args)
-            s.env = dict(os.environ)
-
-            class HungProc:
-                returncode = -9
-
-                def __init__(self):
-                    self.killed = False
-                    self.calls = 0
-
-                def communicate(self, timeout=None):
-                    self.calls += 1
-                    if self.calls <= 2:
-                        raise subprocess.TimeoutExpired(cmd="qs", timeout=timeout)
-                    return ("", "")
-
-                def kill(self):
-                    self.killed = True
-                    s.stop_event.set()
-
-                def wait(self, timeout=None):
-                    return -9
-
-            hung = HungProc()
-            with mock.patch.object(perf_sampler.subprocess, "Popen", return_value=hung), \
-                 mock.patch.object(s, "take_stack", return_value="stack-1.txt"):
-                s.ping_loop()
-            s.write.handle.close()
-            self.assertTrue(hung.killed, "Hung ping child was not killed after 60s timeout")
-            lines = [json.loads(line) for line in (pathlib.Path(tmp) / "sampler.jsonl").read_text().splitlines() if line.strip()]
-            ping_recs = [r for r in lines if r.get("kind") == "ping"]
-            self.assertEqual(len(ping_recs), 1)
-            self.assertTrue(ping_recs[0].get("timed_out"))
-            self.assertEqual(ping_recs[0].get("stack"), "stack-1.txt")
-
-        # put_back() must still call standin.restore_state() even if helper.wait & inj.close fail
-        class StubHelper:
-            def __init__(self):
-                self.killed = False
-                self.waited_after_kill = False
-
-            def poll(self):
-                return None
-
-            def terminate(self):
-                pass
-
-            def wait(self, timeout=None):
-                if not self.killed:
-                    raise subprocess.TimeoutExpired(cmd="helper", timeout=timeout)
-                self.waited_after_kill = True
-
-            def kill(self):
-                self.killed = True
-
-        class FailingInj:
-            def release(self):
-                raise RuntimeError("release fail")
-
-            def close(self):
-                raise RuntimeError("close fail")
-
-        helper = StubHelper()
-        with tempfile.TemporaryDirectory() as tmp, \
-             mock.patch.object(perf_run.standin, "restore_state", return_value={"ok": True}) as restore_mock, \
-             mock.patch.object(perf_run.idlegate, "stop"):
-            code = perf_run.put_back(None, FailingInj(), helper, None, None, pathlib.Path(tmp), {}, pathlib.Path(tmp))
-            self.assertTrue(helper.killed)
-            self.assertTrue(helper.waited_after_kill)
-            restore_mock.assert_called_once()
-            self.assertNotEqual(code, 0)
-
-    def test_p2_probe_screen_handles_null_logical(self):
-        p = perf_probe.Probe({}, pathlib.Path("."), pathlib.Path("."), pathlib.Path("."))
-        outputs = {"DP-1": {"logical": None, "modes": [{"refresh_rate": 60000}], "current_mode": 0}}
-        with mock.patch.object(perf_probe, "niri", side_effect=[{"name": "DP-1"}, outputs]):
-            info = p.screen()
-            self.assertIsNone(info["scale"])
-            self.assertEqual(info["refresh_hz"], 60.0)
 
 
 if __name__ == "__main__":

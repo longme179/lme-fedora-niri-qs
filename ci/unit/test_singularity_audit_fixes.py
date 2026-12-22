@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci", REPO_ROOT / "scripts/perf"):
+for _p in (REPO_ROOT / "scripts", REPO_ROOT / "ci"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -141,66 +141,6 @@ class TestB01ToB05AndPythonBugs(unittest.TestCase):
                 st_after = vpn_control._read_state(state_path)
                 self.assertIn("us", st_after.get("appSplitDownSlots", []))
 
-    def test_b09_sampler_uses_untriggered_stop_event_not_busy_spin(self):
-        sampler_mod = _load("sampler_b09", "scripts/perf/sampler.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            args = type("Args", (), {
-                "pid": os.getpid(), "out": pathlib.Path(tmp), "settings": None,
-                "interval": 200, "niri_every": 100, "ping_ms": 200, "stall_ms": 150,
-                "no_gpu": True, "no_niri": True,
-            })()
-            s = sampler_mod.Sampler(args)
-            t0 = time.monotonic()
-            # Calling wait(0.15) on the sampler's wait primitive while running must actually sleep ~0.15s
-            self.assertTrue(hasattr(s, "stop_event"), "Sampler should use an unset stop_event for Event.wait()")
-            self.assertFalse(s.stop_event.is_set())
-            woke = s.stop_event.wait(0.12)
-            elapsed = time.monotonic() - t0
-            self.assertFalse(woke)
-            self.assertGreaterEqual(elapsed, 0.09)
-            s.stop()
-            self.assertTrue(s.stop_event.is_set())
-            s.write.handle.close()
-
-    def test_b10_perf_run_wraps_focused_workspace_inside_try_in_finally(self):
-        src = _read("scripts/perf/run.py")
-        # Ensure focused_workspace() in finally is guarded so ProbeError cannot skip put_back()
-        m = re.search(r"finally:[\s\S]{0,1200}put_back\(", src)
-        self.assertIsNotNone(m)
-        block = m.group(0)
-        fw_idx = block.index("focused_workspace()")
-        # There must be a try: before focused_workspace() inside finally:
-        before_fw = block[:fw_idx]
-        self.assertRegex(before_fw, r"try:\s*\n\s*workspace_after\s*=", "focused_workspace() in finally must be guarded by try/except")
-
-    def test_b11_b17_perf_analyze_and_scenarios_s3_and_amdgpu_fixes(self):
-        analyze = _load("analyze_b11", "scripts/perf/analyze.py")
-        # B11a: skipped workspace check in S3 should not fail the rep
-        s3_records = [{
-            "scenario": "s3", "rep": 1, "load": 0,
-            "steps": [{"panel": "control", "open_ms": 20, "close_ms": 20, "closed": True}],
-            "stalls": [], "final_open": [],
-            "workspace": {"skipped": "the focused workspace holds no window: leaving it would remove it"},
-        }]
-        res = analyze.summarize_s3(s3_records)
-        self.assertEqual(res["failures"], 0, f"Skipped workspace check must not fail S3 rep: {res}")
-
-        # B11b: scenarios.py updates rec["restored"] when retry succeeds
-        scen_src = _read("scripts/perf/scenarios.py")
-        retry_block = _extract_block(scen_src.replace("if not rec[\"restored\"]:", "if not rec[\"restored\"]: {"), r"if not rec\[\"restored\"\]: \{")
-        self.assertIn('rec["restored"] =', retry_block[:400])
-
-        # B17a: close_frame_ms in S3 markdown table must be formatted via fmt(...)
-        analyze_src = _read("scripts/perf/analyze.py")
-        self.assertIn('fmt(panel["close_frame_ms"])', analyze_src)
-
-        # B17b: amdgpu_busy_max must be populated even when nvidia is None (AMD-only host)
-        with tempfile.TemporaryDirectory() as tmp:
-            sp = pathlib.Path(tmp) / "sampler.jsonl"
-            sp.write_text(json.dumps({"t": 1000, "kind": "gpu", "nvidia": None, "amdgpu": [["card0", 42, 15]]}) + "\n")
-            sm = analyze.sampler_summary(sp, since_ms=0)
-            self.assertEqual(sm["gpu"].get("amdgpu_busy_max"), 42)
-
     def test_b16_deploy_niri_handles_symlinked_niri_config_dir(self):
         deploy_niri = _load("deploy_niri_b16", "scripts/deploy_niri.py")
         deploy_tree = _load("deploy_tree_b16", "scripts/deploy_niri_tree.py")
@@ -222,16 +162,6 @@ class TestB01ToB05AndPythonBugs(unittest.TestCase):
             with mock.patch.object(deploy_tree.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="", stderr="")) as run_mock:
                 deploy_tree.validate(root_cfg, changes, binary="niri")
                 run_mock.assert_called_once()
-
-    def test_b18_perf_probe_timeout_cap_is_seconds_not_milliseconds(self):
-        probe_mod = _load("probe_b18", "scripts/perf/probe.py")
-        src = _read("scripts/perf/probe.py")
-        # Timeout passed to _ask/sh/subprocess.run must be <= 100s, not 100,000s
-        if hasattr(probe_mod, "PROBE_TIMEOUT_S"):
-            self.assertLessEqual(probe_mod.PROBE_TIMEOUT_S, 120.0)
-        else:
-            self.assertLessEqual(probe_mod.PROBE_MS, 120.0, "PROBE_MS (100000.0) passed directly as seconds to subprocess timeout!")
-        self.assertNotIn("min(timeout, PROBE_MS)", src)
 
 
 class TestB06ToB15QmlBugs(unittest.TestCase):

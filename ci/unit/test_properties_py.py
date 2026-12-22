@@ -1,4 +1,4 @@
-"""Deterministic stdlib property-based fuzz tests covering core Python invariants (1-5, 7, 14).
+"""Deterministic stdlib property-based fuzz tests covering core Python invariants (1-5, 7).
 
 Zero third-party dependencies (stdlib `random.Random` with fixed seeds) so tests run
 identically offline and in CI while catching boundary/invariant regressions across
@@ -13,17 +13,14 @@ import re
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-for rel in ("scripts", "scripts/perf"):
-    p = str(REPO_ROOT / rel)
-    if p not in sys.path:
-        sys.path.insert(0, p)
+_SCRIPTS = str(REPO_ROOT / "scripts")
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
 
-import analyze  # noqa: E402
 from command_runner import CommandError  # noqa: E402
 import idle_control  # noqa: E402
 import prefs_store  # noqa: E402
@@ -188,35 +185,6 @@ class TestPythonPropertyInvariants(unittest.TestCase):
             for bad_num in (math.nan, math.inf, -math.inf, 10**300):
                 with self.assertRaises(ValueError):
                     prefs_store.validate_preference("nightLightTemperature", bad_num)
-
-    # Invariant 14: Perf budget scaling & A/B regression filter
-    def test_prop_perf_budget_and_ab_regression_filter(self):
-        rng = random.Random(2026121414)
-        for _ in range(40):
-            hz = rng.choice([30.0, 60.0, 75.0, 90.0, 120.0, 144.0, 165.0, 240.0, 360.0])
-            budget = analyze.frame_budget({"screen": {"refresh_hz": hz}})
-            self.assertAlmostEqual(budget, round(1000.0 / hz, 2), places=2)
-            # Gaps cleanly within 1x budget must yield 0 over_16.6 frames
-            good_events = [SimpleNamespace(epoch=i * budget, kind="F", text="bar") for i in range(1, 8)]
-            g_good = analyze.frame_gaps(good_events, since_ms=0.0, budget_ms=budget)
-            self.assertEqual(g_good["bar"]["over_16.6"], 0)
-            # Gaps slightly over 2x budget (cleanly within FRAME_TOLERANCE_MS) must be flagged as over_16.6
-            late_gap = 2 * budget + 0.25
-            bad_events = [SimpleNamespace(epoch=i * late_gap, kind="F", text="bar") for i in range(1, 6)]
-            g_bad = analyze.frame_gaps(bad_events, since_ms=0.0, budget_ms=budget)
-            self.assertEqual(g_bad["bar"]["over_16.6"], 4)
-
-            freeze_delta = rng.randint(1, 5)
-            steps_delta = rng.randint(1, 5)
-            small_ms_delta = rng.uniform(0.1, 1.5)
-            a = {"metrics": {"s1.fast.freeze_reps": 0, "s3.failed_steps": 0, "s4.close_ms.p95": 10.0, "s1.fast.reps": 10}}
-            b = {"metrics": {"s1.fast.freeze_reps": freeze_delta, "s3.failed_steps": steps_delta,
-                             "s4.close_ms.p95": 10.0 + small_ms_delta, "s1.fast.reps": 25}}
-            keys = [row[0] for row in analyze.ab_regressions(a, b)]
-            self.assertIn("s1.fast.freeze_reps", keys)
-            self.assertIn("s3.failed_steps", keys)
-            self.assertNotIn("s1.fast.reps", keys)
-            self.assertNotIn("s4.close_ms.p95", keys)
 
 
 if __name__ == "__main__":

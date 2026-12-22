@@ -279,29 +279,6 @@ class TestStateMachinesPerfVisualsAndCI(unittest.TestCase):
         island = (REPO_ROOT / "qml/panels/ActivityIsland.qml").read_text(encoding="utf-8")
         self.assertIn("else if (root.shown && root.status === Loader.Ready)", island)
 
-        analyze = _load("an_prf04", "scripts/perf/analyze.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            log = pathlib.Path(tmp) / "sampler.jsonl"
-            # Put QQmlThread BEFORE tid==pid to prove tid==pid wins regardless of dict order,
-            # and verify proc_ms captures exited worker CPU missing from live threads.
-            records = [
-                {"t": 1000, "kind": "threads", "procs": {"shell": {
-                    "pid": 500,
-                    "threads": {"501": ["QQmlThread", "S", 10, 5, "poll"], "500": ["main", "S", 100, 20, "poll"]},
-                    "proc": {"proc_ms": 200, "child_ms": 0, "voluntary": 10},
-                }}},
-                {"t": 2000, "kind": "threads", "procs": {"shell": {
-                    "pid": 500,
-                    "threads": {"501": ["QQmlThread", "S", 90, 5, "poll"], "500": ["main", "S", 130, 25, "poll"]},
-                    "proc": {"proc_ms": 450, "child_ms": 0, "voluntary": 25},
-                }}},
-            ]
-            log.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
-            summary = analyze.cpu_summary(log, since_ms=0)
-            shell_cpu = summary["processes"]["shell"]
-            self.assertEqual(shell_cpu["gui_thread_ms"], 35, "GUI thread must match tid==pid (35ms), not QQmlThread (80ms)")
-            self.assertEqual(shell_cpu["cpu_core_ms"], 250, "Total CPU must use proc_ms delta (250ms) including exited workers")
-
     def test_gui01_to_08_visual_contracts(self):
         for rel in (
             "qml/panels/Overview.qml",

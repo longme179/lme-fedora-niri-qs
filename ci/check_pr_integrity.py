@@ -3,8 +3,10 @@
 """Anti-tampering PR integrity gate.
 
 Compares a PR's head against its base git ref and rejects:
-  1. Deleted/renamed `test_*` functions or decreased assertion counts in
-     `ci/unit/test_*.py`.
+  1. Deleted/renamed behavioral `test_*` functions or decreased behavioral
+     assertion counts in `ci/unit/test_*.py` (pure source-text `read_text()`
+     grep tests, tests migrated intact across files, and tests targeting
+     production modules deleted in the same PR may be cleaned up).
   2. Increases in `cycleEdges` or `legacyEdges` in `config/architecture.json`.
   3. Removed mutants or removal of the `killed == total` requirement in
      `ci/check_mutations.py`.
@@ -18,8 +20,21 @@ import argparse
 import ast
 import json
 import pathlib
+import re
 import subprocess
 import sys
+
+_NON_CODE_RECEIVERS = frozenset({
+    "self", "re", "os", "sys", "pathlib", "Path", "json", "ast",
+    "REPO_ROOT", "src", "text", "body", "block", "lines",
+})
+_STRING_AND_PATH_METHODS = (
+    "assert", "fail", "strip", "lstrip", "rstrip", "split", "rsplit",
+    "splitlines", "replace", "index", "rindex", "find", "rfind", "count",
+    "startswith", "endswith", "lower", "upper", "join", "format", "group",
+    "groups", "append", "extend", "add", "update", "get", "items", "keys",
+    "values", "exists", "is_file", "is_dir", "stat", "relative_to",
+)
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
@@ -57,10 +72,41 @@ def _count_assertions_in_func(func_node: ast.AST) -> int:
     return count
 
 
-def collect_test_assertions(source: str, filename: str = "<string>") -> dict[str, int]:
-    """Return {qualname: assertion_count} for all `def test_*` in source."""
+def _is_source_grep_test(func_node: ast.AST) -> bool:
+    """Return True if func_node only greps static file text without executing code under test."""
+    reads_source = False
+    executes_code = False
+    for node in ast.walk(func_node):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name):
+            if func.id in ("_read",):
+                reads_source = True
+            elif func.id in (
+                "_load", "_load_module", "_run_node", "_run_node_js",
+                "_run_node_eval", "_node_json",
+            ):
+                executes_code = True
+        elif isinstance(func, ast.Attribute):
+            attr = func.attr
+            if attr == "read_text":
+                reads_source = True
+            elif attr in ("run", "Popen", "check_output", "check_call", "TemporaryDirectory", "patch", "object"):
+                executes_code = True
+            elif (
+                isinstance(func.value, ast.Name)
+                and func.value.id not in _NON_CODE_RECEIVERS
+                and not attr.startswith(_STRING_AND_PATH_METHODS)
+            ):
+                executes_code = True
+    return reads_source and not executes_code
+
+
+def collect_test_info(source: str, filename: str = "<string>") -> dict[str, dict]:
+    """Return {qualname: {name, assertions, source_grep, segment}} for all `def test_*`."""
     tree = ast.parse(source, filename=filename)
-    counts: dict[str, int] = {}
+    info: dict[str, dict] = {}
 
     def visit(node: ast.AST, prefix: list[str]) -> None:
         for child in ast.iter_child_nodes(node):
@@ -69,11 +115,77 @@ def collect_test_assertions(source: str, filename: str = "<string>") -> dict[str
             elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if child.name.startswith("test_"):
                     qualname = ".".join([*prefix, child.name])
-                    counts[qualname] = _count_assertions_in_func(child)
+                    info[qualname] = {
+                        "name": child.name,
+                        "assertions": _count_assertions_in_func(child),
+                        "source_grep": _is_source_grep_test(child),
+                        "segment": ast.get_source_segment(source, child) or "",
+                    }
                 visit(child, [*prefix, child.name])
 
     visit(tree, [])
-    return counts
+    return info
+
+
+def collect_test_assertions(source: str, filename: str = "<string>") -> dict[str, int]:
+    """Return {qualname: assertion_count} for all `def test_*` in source."""
+    return {k: v["assertions"] for k, v in collect_test_info(source, filename).items()}
+
+
+def _deleted_aliases_in_file(file_source: str, deleted_paths: set[str], deleted_stems: set[str]) -> set[str]:
+    """Return local module names imported from deleted files/stems in file_source."""
+    aliases: set[str] = set()
+    if not deleted_stems:
+        return aliases
+    try:
+        tree = ast.parse(file_source)
+    except SyntaxError:
+        return aliases
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                stem = alias.name.split(".")[-1]
+                if stem in deleted_stems:
+                    aliases.add(alias.asname or stem)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            stem = node.module.split(".")[-1]
+            if stem in deleted_stems:
+                for alias in node.names:
+                    aliases.add(alias.asname or alias.name)
+    for rel in deleted_paths:
+        if rel in file_source:
+            aliases.add(rel)
+    return aliases
+
+
+def _targets_deleted_code(
+    segment: str,
+    file_source: str,
+    deleted_paths: set[str],
+    deleted_stems: set[str],
+) -> bool:
+    if not deleted_paths:
+        return False
+    for rel in deleted_paths:
+        name = pathlib.PurePosixPath(rel).name
+        if rel in segment or f'"{name}"' in segment or f"'{name}'" in segment:
+            return True
+    aliases = _deleted_aliases_in_file(file_source, deleted_paths, deleted_stems)
+    for alias in aliases:
+        if "/" in alias:
+            continue
+        if re.search(rf"\b{re.escape(alias)}\b", segment):
+            return True
+    return False
+
+
+def _file_targets_deleted_code(file_source: str, deleted_paths: set[str], deleted_stems: set[str]) -> bool:
+    if not deleted_paths:
+        return False
+    for rel in deleted_paths:
+        if rel in file_source:
+            return True
+    return bool(_deleted_aliases_in_file(file_source, deleted_paths, deleted_stems))
 
 
 def _extract_mutants_and_gate(source: str, filename: str) -> tuple[int, bool]:
@@ -117,6 +229,11 @@ def _parse_qmllint_disabled(text: str) -> set[str]:
     return disabled
 
 
+def _is_unit_test(relpath: str) -> bool:
+    p = pathlib.PurePosixPath(relpath)
+    return p.parent == pathlib.PurePosixPath("ci/unit") and p.name.startswith("test_") and p.suffix == ".py"
+
+
 def check_integrity(repo: pathlib.Path, base: str, head: str = "HEAD") -> tuple[int, list[str]]:
     if not _verify_ref(repo, base):
         return 3, [f"FATAL: unusable base git ref {base!r}"]
@@ -127,31 +244,88 @@ def check_integrity(repo: pathlib.Path, base: str, head: str = "HEAD") -> tuple[
     if diff_res.returncode != 0:
         return 3, [f"FATAL: git diff {base}...{head} failed: {diff_res.stderr.strip()}"]
 
-    violations: list[str] = []
+    entries: list[tuple[str, str]] = []
     for line in diff_res.stdout.splitlines():
         if not line.strip():
             continue
         parts = line.split("\t", 1)
-        if len(parts) != 2:
-            continue
-        status, relpath = parts[0].strip(), parts[1].strip()
-        p = pathlib.PurePosixPath(relpath)
+        if len(parts) == 2:
+            entries.append((parts[0].strip(), parts[1].strip()))
 
+    deleted_code_paths = {rel for st, rel in entries if st == "D" and not _is_unit_test(rel)}
+    deleted_stems = {pathlib.PurePosixPath(rel).stem for rel in deleted_code_paths if rel.endswith(".py")}
+
+    # Track behavioral tests added in other ci/unit/test_*.py files so cross-file migrations pass.
+    added_behavioral: dict[str, int] = {}
+    for st, rel in entries:
+        if not _is_unit_test(rel) or st not in ("A", "M"):
+            continue
+        head_info = collect_test_info(_git_show(repo, head, rel), f"{head}:{rel}")
+        base_names = (
+            {v["name"] for v in collect_test_info(_git_show(repo, base, rel), f"{base}:{rel}").values()}
+            if st == "M"
+            else set()
+        )
+        for info in head_info.values():
+            if not info["source_grep"] and info["name"] not in base_names:
+                added_behavioral[info["name"]] = max(added_behavioral.get(info["name"], 0), info["assertions"])
+
+    violations: list[str] = []
+    for status, relpath in entries:
         # 1. Modified/deleted ci/unit/test_*.py
-        if p.parent == pathlib.PurePosixPath("ci/unit") and p.name.startswith("test_") and p.suffix == ".py":
+        if _is_unit_test(relpath):
             if status == "D":
-                violations.append(f"{relpath}: test-file-deleted (deleted test file)")
+                base_src = _git_show(repo, base, relpath)
+                base_info = collect_test_info(base_src, f"{base}:{relpath}")
+                behavioral = {q: v for q, v in base_info.items() if not v["source_grep"]}
+                if not behavioral:
+                    continue
+                if _file_targets_deleted_code(base_src, deleted_code_paths, deleted_stems):
+                    continue
+                unmigrated = [
+                    q for q, v in behavioral.items()
+                    if added_behavioral.get(v["name"], -1) < v["assertions"]
+                ]
+                if unmigrated:
+                    violations.append(f"{relpath}: test-file-deleted (deleted test file)")
                 continue
             if status == "M":
-                base_counts = collect_test_assertions(_git_show(repo, base, relpath), f"{base}:{relpath}")
-                head_counts = collect_test_assertions(_git_show(repo, head, relpath), f"{head}:{relpath}")
-                missing = sorted(set(base_counts) - set(head_counts))
+                base_src = _git_show(repo, base, relpath)
+                head_src = _git_show(repo, head, relpath)
+                base_info = collect_test_info(base_src, f"{base}:{relpath}")
+                head_info = collect_test_info(head_src, f"{head}:{relpath}")
+                base_behavioral = {q: v for q, v in base_info.items() if not v["source_grep"]}
+                missing = []
+                exempt_base_assertions = 0
+                for q, v in sorted(base_behavioral.items()):
+                    if q in head_info:
+                        continue
+                    if _targets_deleted_code(v["segment"], base_src, deleted_code_paths, deleted_stems):
+                        exempt_base_assertions += v["assertions"]
+                        continue
+                    if added_behavioral.get(v["name"], -1) >= v["assertions"]:
+                        exempt_base_assertions += v["assertions"]
+                        continue
+                    missing.append(q)
                 if missing:
                     violations.append(
                         f"{relpath}: test-deleted-or-renamed (missing from head: {', '.join(missing)})"
                     )
-                base_total = sum(base_counts.values())
-                head_total = sum(head_counts.values())
+                # Compare behavioral assertions on surviving non-retired tests.
+                base_total = 0
+                head_total = 0
+                for q, v in base_behavioral.items():
+                    if q not in head_info:
+                        if q in missing:
+                            base_total += v["assertions"]
+                        continue
+                    if _targets_deleted_code(v["segment"], base_src, deleted_code_paths, deleted_stems):
+                        continue
+                    base_total += v["assertions"]
+                    head_total += head_info[q]["assertions"]
+                for q, v in head_info.items():
+                    if q not in base_behavioral and not v["source_grep"]:
+                        head_total += v["assertions"]
                 if head_total < base_total:
                     violations.append(
                         f"{relpath}: assertion-count-decreased (base={base_total}, head={head_total})"

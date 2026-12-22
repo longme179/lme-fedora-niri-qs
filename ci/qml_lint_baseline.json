@@ -1,6 +1,6 @@
 {
  "categories": {
-  "info": 26
+  "info": 24
  },
  "files": 208,
  "findings": {
@@ -20,8 +20,6 @@
   "info|qml/settings/ControlLayoutPage.qml|Detected width on an item that is managed by a layout. This is undefined behavior; use implicitWidth or Layout.preferredWidth instead.": 1,
   "info|qml/settings/ElementsPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
   "info|qml/settings/NotificationsPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
-  "info|qml/settings/SettingsApplication.qml|Unqualified access": 1,
-  "info|qml/settings/SettingsView.qml|Unqualified access": 1,
   "info|qml/settings/TopBarPage.qml|Detected anchors on an item that is managed by a layout. This is undefined behavior; use Layout.alignment instead.": 1,
   "info|qml/settings/TopBarPage.qml|Detected height on an item that is managed by a layout. This is undefined behavior; use implictHeight or Layout.preferredHeight instead.": 1,
   "info|qml/settings/TopBarPage.qml|Detected width on an item that is managed by a layout. This is undefined behavior; use implicitWidth or Layout.preferredWidth instead.": 2,

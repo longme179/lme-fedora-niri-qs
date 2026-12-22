@@ -108,14 +108,6 @@ console.log(JSON.stringify({{
         self.assertNotIn("pagesWarmupArmed", settings_view)
         self.assertNotIn("warmQueue", control_center)
 
-    def test_settings_view_frame_counter_disabled_in_production_with_anchors_intact(self):
-        src = _read("qml/settings/SettingsView.qml")
-        # Exact probe_patch.py anchors must remain verbatim.
-        self.assertIn("    property int framesRendered: 0\n", src)
-        self.assertIn("        function onFrameSwapped() { root.framesRendered++ }\n", src)
-        self.assertNotIn("        target: hostWindow\n", src)
-        self.assertIn("LME_PERF_PROBE_LOG", src)
-
     def test_settings_pages_gate_on_presented_and_avoid_pixmap_pinning(self):
         appearance = _read("qml/settings/AppearancePage.qml")
         liquid = _read("qml/settings/LiquidGlassSettings.qml")

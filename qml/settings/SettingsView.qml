@@ -3,10 +3,8 @@
 // INVARIANT: page IDs/legacyIndex routes remain compatible with CLI/catalog (implicit coupling #3/#5).
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import "../components"
 import "../services"
 import "../theme"
@@ -44,7 +42,6 @@ Item {
     property real lastActivity: 0
     property point pointerSample: Qt.point(-1, -1)
     property bool pointerInside: false
-    property int framesRendered: 0
     function activity() { lastActivity = Date.now(); }
     function quiet() {
         const p = pointerWatch.point.position;
@@ -75,15 +72,6 @@ Item {
     // pointer over every button and field; a non-blocking HoverHandler on this item keeps
     // following it. Its point has no change signals, hence the sampling in quiet().
     HoverHandler { id: pointerWatch }
-    // Rendered-frame counter for the host surfaces: the Quickshell window type carries no
-    // frame signal, but the attached Window.window resolves to the QQuickWindow, which has
-    // frameSwapped. Counting here (not in the panel) keeps production free of probe code.
-    readonly property var hostWindow: Window.window
-    readonly property bool frameCounterActive: !!Quickshell.env("LME_PERF_PROBE_LOG") || Quickshell.env("LME_SHELL_FRAME_COUNTER") === "1"
-    Connections {
-        target: root.frameCounterActive ? hostWindow : null
-        function onFrameSwapped() { root.framesRendered++ }
-    }
     GlassPanel { anchors.fill: parent; radius: root.radius; role: root.role; suppressVisual: root.suppressVisual }
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 24

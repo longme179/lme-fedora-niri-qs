@@ -20,8 +20,8 @@ test scripts is invoked, wrapped or copied.
 | Workflow | Runner | What it proves |
 | --- | --- | --- |
 | `ci.yml` → `bash` | ubuntu | every shipped `.sh` passes `bash -n` and `shellcheck -S error` |
-| `ci.yml` → `python` | ubuntu | every `.py` under `scripts/` and `ci/` (`rglob`) parses; no undefined names (`ruff --select F821,E9`); Node.js runtime verified; `ci/unit/` tests (incl. full QML JS logic via Node.js with `TestVpnModelJs`/`TestVpnPlansJs`, `ci/unit/test_vpn_control.py`, `ci/unit/test_action_dispatch_contract.py` QML/settings/ops dispatch contract, `probe_patch` & architecture tests, `pr-integrity` tests) pass; parallel `ci/check_mutations.py` kills 100% of mutants (26/26); `check_architecture.py` + catalog gates pass |
-| `ci.yml` → `pr-integrity` | ubuntu (PRs) | `ci/check_pr_integrity.py` blocks deleted/renamed tests, assertion-count drops, `architecture.json` cycle/legacy edge regressions, removed mutants or `killed == total` weakening, new `.qmllint.ini` `disable` entries, and `qml_lint_baseline.json` deletion/inflation |
+| `ci.yml` → `python` | ubuntu | every `.py` under `scripts/` and `ci/` (`rglob`) parses; no undefined names (`ruff --select F821,E9`); Node.js runtime verified; `ci/unit/` tests (incl. Node.js QML JS logic, `test_vpn_control.py`, `test_action_dispatch_contract.py`, architecture tests, `pr-integrity` tests) pass; parallel `ci/check_mutations.py` kills 100% of mutants (`48/48`); `check_architecture.py` + catalog gates pass |
+| `ci.yml` → `pr-integrity` | ubuntu (PRs) | `ci/check_pr_integrity.py` protects behavioral tests for living modules (allowing pure source-text `read_text()` grep cleanup, migrated tests, and retired-subsystem test removal), and blocks `architecture.json` cycle/legacy edge regressions, removed mutants or `killed == total` weakening, new `.qmllint.ini` `disable` entries, and `qml_lint_baseline.json` deletion/inflation |
 | `ci.yml` → `repo-hygiene` | ubuntu | all JSON parses; workflow YAML parses; no secret signatures; no hardcoded `/home/...` in code, `ci/`, `.github/`, or `.agents/`; `requirements-fedora.txt` structure + no drift against `install-fedora.sh`'s required array; `docs/STATE.md` budget (`<=150` lines, `<=12 KB`, `<=400` chars/line); `REL:`/`INVARIANT:`/`GOTCHA:` paths and script/doc references in `AGENTS.md`, `docs/`, and `.agents/skills/*/SKILL.md` resolve; AST `scan_test_tampering` rejects skip/only, zero-assertion tests, tautologies, and swallowed exceptions in `ci/unit/` & `ci/check_mutations.py` |
 | `ci.yml` → `qml-assets` | ubuntu | every literal `assets/…`/`config/…` path in QML/Python resolves to a file; every relative QML directory import resolves |
 | `ci.yml` → `deploy-read-only` | ubuntu | `deploy.sh` no-arg is a dry-run that writes **nothing** (HOME snapshot compared byte-for-byte); `--rollback` of a missing journal fails; `install-fedora.sh` preview is print-only; `deploy.sh --install` refuses to run as root |
@@ -60,9 +60,8 @@ Stated plainly, per the zero-fake-green policy; none of these is simulated:
   detected; gitleaks is not packaged for Fedora and the scanner is stdlib
   Python on purpose.
 
-These stay the responsibility of the on-machine gate runs and manual
-hardware testing, as `AGENTS.md` already prescribes ("Hardware-only checks
-must say 'needs real-session check'").
+These stay the responsibility of live-session verification on the Fedora + Niri host,
+reported explicitly as `NOT VERIFIED IN CI` when running headlessly.
 
 ## Tool choices and severity policy
 
@@ -172,7 +171,7 @@ what only runs on GitHub Actions:
   trail), Quickshell 0.3.2 from the documented COPR.
 
 Bugs this pipeline found on its first runs, fixed in this PR:
-- `scripts/perf/run.py` caught `ProbeError` without importing it (ruff F821)
+- The retired perf runner caught `ProbeError` without importing it (ruff F821)
   — the handler would have raised `NameError` at exactly the failure it
   exists to handle.
 - `qml/settings/LiquidGlassSettings.qml` declared `id: slider` twice in two

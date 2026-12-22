@@ -8,6 +8,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import "WallpaperModel.js" as WallpaperModel
 
 QtObject {
     id: root
@@ -21,10 +22,7 @@ QtObject {
     property var palettePreview: ({colors: {}, path: ""})
     property var paletteSinks: ({})
     property var imageUtilities: ({themes: [], images: [], colors: []})
-    readonly property var wallpaperTransitions: [
-        "fade", "simple", "left", "right", "top", "bottom",
-        "wipe", "wave", "grow", "center", "any", "outer", "random"
-    ]
+    readonly property var wallpaperTransitions: WallpaperModel.TRANSITIONS
 
     readonly property string scriptPath: Quickshell.shellPath("scripts/media_ops.py")
     readonly property var handledActions: [

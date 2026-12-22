@@ -14,7 +14,7 @@ import random
 import re
 import time
 
-TRANSITIONS = ('fade','wipe','wave','grow','outer','left','right','top','bottom','simple','none','random')
+TRANSITIONS = ('fade','simple','left','right','top','bottom','wipe','wave','grow','center','any','outer','none','random')
 DEFAULTS = {'wallpaperPlaylist':[], 'wallpaperPlaylistEnabled':False, 'wallpaperPlaylistPaused':False,
             'wallpaperPlaylistShuffle':False, 'wallpaperPlaylistInterval':300, 'wallpaperPlaylistOutput':'',
             'wallpaperTransition':'fade', 'wallpaperTransitionDuration':3.0, 'wallpaperOutputs':{},

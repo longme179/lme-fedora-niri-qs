@@ -13,6 +13,7 @@
 // INVARIANT: LME_SHELL_DEMO=1 or LME_SHELL_LOCK_ENABLED=0 keeps every entry point
 // inert — IPC answers "unlocked" so swayidle/idle_control keep their swaylock path.
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
@@ -21,9 +22,12 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    // Demo/preview sessions, engine fixtures and the hard env override stay inert.
+    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
     readonly property bool enabled:
-        Quickshell.env("LME_SHELL_DEMO") !== "1"
+        !settingsApp
+        && Quickshell.env("LME_SHELL_DEMO") !== "1"
+        && Quickshell.env("LME_SHELL_PREVIEW") !== "1"
+        && Quickshell.env("LME_SHELL_BACKEND_DEMO") !== "1"
         && Quickshell.env("LME_SHELL_LOCK_ENABLED") !== "0"
     // ext-session-lock exists only under a compositor; fixtures blank WAYLAND_DISPLAY.
     readonly property bool wayland: (Quickshell.env("WAYLAND_DISPLAY") || "").length > 0
@@ -264,12 +268,13 @@ QtObject {
     }
 
     property FileView recoveryFile: FileView {
-        path: root.recoveryPath
+        path: root.enabled ? root.recoveryPath : ""
         blockLoading: true
         atomicWrites: true
         printErrors: false
-        onLoaded: root.loadRecoveryState()
+        onLoaded: if (root.enabled) root.loadRecoveryState()
         onLoadFailed: {
+            if (!root.enabled) return;
             root.recoveryLoaded = true;
             // stock Quickshell forgets a write started inside its own load signal
             Qt.callLater(() => root.writeRecoveryState(root.screenLocked));
@@ -307,38 +312,40 @@ QtObject {
         });
     }
 
-    // ---- IPC surface (swayidle, keybinds, idle_control) ----------------------
-    property IpcHandler lockIpc: IpcHandler {
-        target: "lock"
+    property LazyLoader lockIpc: LazyLoader {
+        active: !root.settingsApp
+        component: IpcHandler {
+            target: "lock"
 
-        /// Lock the screen (debounced 150ms).
-        function activate(): void {
-            root.activate();
-        }
+            /// Lock the screen (debounced 150ms).
+            function activate(): void {
+                root.activate();
+            }
 
-        /// Suspend handshake: lock immediately; "secure" once the compositor confirms.
-        function prepareSleep(): string {
-            return root.prepareSleep();
-        }
+            /// Suspend handshake: lock immediately; "secure" once the compositor confirms.
+            function prepareSleep(): string {
+                return root.prepareSleep();
+            }
 
-        /// Cancel the lock and mark the session unlocked.
-        function deactivate(): void {
-            root.deactivate();
-        }
+            /// Cancel the lock and mark the session unlocked.
+            function deactivate(): void {
+                root.deactivate();
+            }
 
-        /// Return the lock state ("secure", "locked", "activating" or "unlocked").
-        function status(): string {
-            return root.status;
-        }
+            /// Return the lock state ("secure", "locked", "activating" or "unlocked").
+            function status(): string {
+                return root.status;
+            }
 
-        /// Return "ready" once the compositor confirms the lock AND the surface loaded.
-        function ready(): string {
-            return root.secure && root.surfaceReady ? "ready" : root.status;
-        }
+            /// Return "ready" once the compositor confirms the lock AND the surface loaded.
+            function ready(): string {
+                return root.secure && root.surfaceReady ? "ready" : root.status;
+            }
 
-        /// Refocus the lock surface input (called after logind resume).
-        function focus(): void {
-            root.focus();
+            /// Refocus the lock surface input (called after logind resume).
+            function focus(): void {
+                root.focus();
+            }
         }
     }
 }

@@ -234,6 +234,19 @@ class MediaOpsTests(unittest.TestCase):
                 self.assertFalse(undo_res["paletteSinks"]["kitty"]["enabled"])
                 self.assertFalse((cfg / "kitty" / "lme-palette.conf").exists())
 
+    def test_wallpaper_transitions_cover_all_awww_modes(self):
+        import wallpaper
+
+        expected = {
+            "none", "simple", "fade", "left", "right", "top", "bottom",
+            "wipe", "wave", "grow", "center", "any", "outer", "random",
+        }
+        self.assertEqual(set(wallpaper.TRANSITIONS), expected)
+        for mode in sorted(expected):
+            self.assertEqual(wallpaper.validate("wallpaperTransition", mode), mode)
+        with self.assertRaises(ValueError):
+            wallpaper.validate("wallpaperTransition", "bogus-transition")
+
 
 if __name__ == "__main__":
     unittest.main()

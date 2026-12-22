@@ -28,10 +28,9 @@ QtObject {
         const pPreview = (PlatformState.displays || {}).preview || {};
         const dPreview = (DisplayState.section || {}).preview || {};
         const dStatus = dPreview.status;
-        const expMs = pPreview.expiresAt !== undefined
-            ? (Number(pPreview.expiresAt) > 1e12 ? Number(pPreview.expiresAt) : Number(pPreview.expiresAt) * 1000)
-            : 0;
-        const pExpired = pPreview.expiresAt !== undefined && expMs <= Date.now();
+        const pDeadline = pPreview.deadline;
+        const pExpired = typeof pDeadline === "number" && Number.isFinite(pDeadline)
+            && (pDeadline > 1e12 ? pDeadline : pDeadline * 1000) <= Date.now();
         if (!backendDemo && pPreview.status === "pending" && !pExpired && (!dStatus || dStatus === "pending")) {
             return Object.assign({}, base, {preview: pPreview});
         }

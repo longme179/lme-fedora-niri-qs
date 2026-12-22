@@ -16,11 +16,13 @@
 // the stopping flag marks an owned teardown.
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import "DisplayModel.js" as DisplayModel
 
 QtObject {
     id: root
+    readonly property bool settingsApp: Quickshell.env("LME_SHELL_SETTINGS") === "1"
 
     property var section: ({active: false, source: "", target: "", error: "", available: true})
     property string source: ""
@@ -53,10 +55,55 @@ QtObject {
     function perform(action, request, done, context) {
         try {
             if (context && context.preferences) preferences = context.preferences;
+            if (settingsApp) return forwardSettingsIpc(action, request, done);
             if (action === "mirrorStop") return stopMirror(done);
             if (action === "mirrorRefresh") return recheck(preferences, () => done(true, "Mirror refreshed"));
             return start(request, done);
         } catch (error) { done(false, String(error)); }
+    }
+
+    function forwardSettingsIpc(action, request, done) {
+        const bin = Quickshell.env("LME_QS_BINARY") || "quickshell";
+        const entry = Quickshell.env("LME_SHELL_ENTRY");
+        const base = [bin].concat(entry ? ["-p", entry] : ["-c", "lme-shell"], ["ipc", "call", "shell"]);
+        const fetchStatus = (message, failOnError) => {
+            runner.dispatch(bin, base.concat(["mirrorStatus"]), 3000, 1048576, (ok, text, err) => {
+                let parsed = null;
+                if (ok && text) {
+                    try {
+                        parsed = JSON.parse(String(text).trim());
+                        if (typeof parsed === "string") parsed = JSON.parse(parsed);
+                    } catch (_) { parsed = null; }
+                }
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    root.section = parsed;
+                    return done(true, message);
+                }
+                root.section = Object.assign({}, root.section, {
+                    active: false,
+                    error: err || "Shell mirror status is unavailable"
+                });
+                return failOnError
+                    ? done(false, err || "Failed to reach running shell for display mirror")
+                    : done(true, "");
+            });
+        };
+        if (action === "mirrorRefresh") return fetchStatus("Mirror refreshed", false);
+        if (action === "mirrorStop") {
+            runner.dispatch(bin, base.concat(["mirrorStop"]), 3000, 65536, (ok, _text, err) => {
+                if (!ok) return done(false, err || "Failed to stop mirror in running shell");
+                fetchStatus("Mirror stopped", true);
+            });
+            return;
+        }
+        const source = request && request.source;
+        const target = request && request.target;
+        if (typeof source !== "string" || typeof target !== "string" || !source || !target || source === target)
+            return done(false, "Choose two different, active niri displays.");
+        runner.dispatch(bin, base.concat(["mirrorStart", source, target]), 3000, 65536, (ok, _text, err) => {
+            if (!ok) return done(false, err || "Failed to start mirror in running shell");
+            fetchStatus("Mirror started on " + target, true);
+        });
     }
 
     function start(request, done) {

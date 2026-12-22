@@ -955,6 +955,15 @@ class TestWallpaperModelJs(unittest.TestCase):
         self.assertEqual(res["badOutErr"], "Choose a valid display name")
         self.assertEqual(res["emptyListErr"], "The playlist has no available images")
 
+    def test_transitions_match_python_awww_catalog(self):
+        import wallpaper
+
+        res = _run_node(self.MOD, "TRANSITIONS.slice()")
+        self.assertEqual(set(res), set(wallpaper.TRANSITIONS))
+        self.assertIn("center", res)
+        self.assertIn("any", res)
+        self.assertIn("none", res)
+
 
 class TestWeatherModelJs(unittest.TestCase):
     MOD = "qml/services/WeatherModel.js"

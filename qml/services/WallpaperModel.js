@@ -8,7 +8,7 @@
 // instead of the Python prefilter's 'The playlist has no available images'.
 .pragma library
 
-var TRANSITIONS = ['fade', 'wipe', 'wave', 'grow', 'outer', 'left', 'right', 'top', 'bottom', 'simple', 'none', 'random'];
+var TRANSITIONS = ['fade', 'simple', 'left', 'right', 'top', 'bottom', 'wipe', 'wave', 'grow', 'center', 'any', 'outer', 'none', 'random'];
 var OUTPUT_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
 function outputName(value, shared) {

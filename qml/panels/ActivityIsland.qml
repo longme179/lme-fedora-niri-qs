@@ -11,7 +11,7 @@ import "../theme"
 SlideLoader {
     id: root
     property bool expanded: ShellState.activityOpen && !ShellState.authenticationActive
-    readonly property real expansion: progress
+    readonly property real expansion: slideProgress
     readonly property real compactRadius: 15
     readonly property real expandedRadius: compactRadius + Motion.rTile
     readonly property real sideInset: parent ? Math.min(14, Math.max(0, parent.width / 2 - 1)) : 14

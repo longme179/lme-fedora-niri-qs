@@ -18,7 +18,7 @@ Item {
     property real motionSpeed: 1
     property bool rotateShapes: true
     property bool clipToBounds: true
-    readonly property bool animating: presented && playing && visible && width > 0 && height > 0 && Theme.animations && shapesEnabled && (Window.window?.visible ?? false) && AmbientPower.ambientActive
+    readonly property bool animating: presented && playing && visible && width > 0 && height > 0 && Theme.animations && shapesEnabled && (Window.window?.visible ?? false) && AmbientPower.overlayActive
     objectName: "mediaAmbient"
     clip: clipToBounds
     Loader {

@@ -9,17 +9,42 @@ Singleton {
     property string error: ""
     property bool failed: false
     property bool stopping: false
+    property int retries: 0
     readonly property bool wanted: refs > 0 && !failed && !ShellState.demo && !ShellState.settingsApp
-        && !ShellState.batterySaverActive && ShellState.preferences.audioVisualizer === true
-    function addRef() { if (!refs) { failed=false; error=""; } refs++; }
-    function removeRef() { refs=Math.max(0,refs-1); if(!refs) bars=Array(16).fill(0); }
+        && AmbientPower.overlayActive && ShellState.preferences.audioVisualizer === true
+
+    function resetBars() {
+        bars = Array(16).fill(0);
+    }
+    function addRef() {
+        if (!refs) {
+            failed = false;
+            error = "";
+            retries = 0;
+        }
+        refs++;
+    }
+    function removeRef() {
+        refs = Math.max(0, refs - 1);
+        if (!refs) resetBars();
+    }
     function sync() {
         if (!bridge) return;
-        if (!wanted && bridge.running) { stopping = true; bridge.running = false; }
-        else if (wanted && !bridge.running && !stopping) bridge.running = true;
+        if (!wanted) {
+            retryTimer.stop();
+            resetBars();
+            if (bridge.running) {
+                stopping = true;
+                bridge.running = false;
+            }
+            return;
+        }
+        if (!bridge.running && !stopping && !retryTimer.running) bridge.running = true;
     }
+
     onWantedChanged: sync()
     Component.onCompleted: sync()
+
     function frame(line) {
         const parts = String(line).trim().replace(/^;+|;+$/g, "").split(";");
         if (parts.length !== 16) return null;
@@ -31,18 +56,50 @@ Singleton {
         }
         return values;
     }
+
+    Timer {
+        id: retryTimer
+        interval: 1000
+        repeat: false
+        onTriggered: root.sync()
+    }
+
     Process {
         id: bridge
         command: ["cava", "-p", Quickshell.shellPath("config/cava-visualizer.config")]
         property bool everStarted: false
         onStarted: everStarted = true
-        stdout: SplitParser { onRead: line => { const values = root.frame(line); if (values) root.bars = values; } }
+        stdout: SplitParser {
+            onRead: line => {
+                const values = root.frame(line);
+                if (values) {
+                    root.retries = 0;
+                    root.bars = values;
+                }
+            }
+        }
         onExited: {
             const expected = root.stopping;
             root.stopping = false;
-            if (!everStarted) { root.error = "Install cava to enable the audio visualizer"; root.failed = true; }
-            else if (expected) Qt.callLater(root.sync);
-            else if (root.wanted) { root.error = "Audio visualizer stopped"; root.failed = true; }
+            if (expected) {
+                Qt.callLater(root.sync);
+                return;
+            }
+            if (!everStarted) {
+                root.error = "Install cava to enable the audio visualizer";
+                root.failed = true;
+                return;
+            }
+            if (root.wanted) {
+                root.resetBars();
+                if (root.retries < 2) {
+                    root.retries++;
+                    retryTimer.restart();
+                } else {
+                    root.error = "Audio visualizer stopped";
+                    root.failed = true;
+                }
+            }
         }
         onRunningChanged: {
             if (!running && !everStarted && !root.stopping && !root.failed && root.wanted) {

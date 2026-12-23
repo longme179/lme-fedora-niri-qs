@@ -21,7 +21,7 @@ Item {
     property color trackColor: Theme.colorFor("sliderTrack", Theme.alpha(Theme.muted, .35))
     property color fillColor: Theme.sliderFill
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
-    readonly property bool animating: presented && isPlaying && Theme.mediaWave && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.ambientActive
+    readonly property bool animating: presented && isPlaying && Theme.mediaWave && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.overlayActive
     readonly property real ratio: indeterminate ? 1 : Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
     implicitHeight: 24
     signal frameTicked()

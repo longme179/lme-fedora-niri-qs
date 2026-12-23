@@ -283,7 +283,7 @@ Item {
                     }
                 }
                 MediaActions { Layout.fillWidth: true; player: root.player; prefix: "control" }
-                AudioVisualizer { Layout.fillWidth: true; presented: root.presented; playing: !!root.player && root.player.isPlaying }
+                AudioVisualizer { Layout.fillWidth: true; hasMedia: root.player !== null; presented: root.presented; playing: !!root.player && root.player.isPlaying }
                 MediaProgress { objectName: "controlMediaProgress"; Layout.fillWidth: true; presented: root.presented; player: root.player }
                 LyricsView { Layout.fillWidth: true; presented: root.presented; player: root.player }
                 LiquidComboBox {

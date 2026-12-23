@@ -1,16 +1,18 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import "../services"
 import "../theme"
 Item {
     id: root
-    readonly property bool spectrumEnabled: AmbientPower.ambientActive && ShellState.preferences.audioVisualizer === true
-    visible: spectrumEnabled
+    property bool hasMedia: true
     property bool presented: true
     property bool playing: false
-    readonly property bool wanted: presented && visible && playing && ShellState.preferences.audioVisualizer === true && !ShellState.demo && AmbientPower.ambientActive
+    readonly property bool spectrumEnabled: !ShellState.demo && AmbientPower.overlayActive && ShellState.preferences.audioVisualizer === true
+    visible: hasMedia && spectrumEnabled
+    readonly property bool wanted: presented && visible && playing && (Window.window?.visible ?? false)
     property bool subscribed: false
-    implicitHeight: spectrumEnabled ? 38 : 0
+    implicitHeight: visible ? 38 : 0
     function sync() { if (wanted===subscribed) return; if(wanted) VisualizerState.addRef(); else VisualizerState.removeRef(); subscribed=wanted; }
     onWantedChanged: sync()
     Component.onCompleted: sync()

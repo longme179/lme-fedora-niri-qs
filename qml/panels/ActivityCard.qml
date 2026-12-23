@@ -30,7 +30,7 @@ ColumnLayout {
         Layout.fillWidth: true; implicitHeight: mediaContent.implicitHeight + 28
         radius: 22; color: Theme.surfaceContainerHigh
         GlassMaterial { anchors.fill: parent; radius: parent.radius }
-        MediaAmbient { anchors.fill: parent; anchors.margins: 12; playing: ActivityState.playing; presented: root.presented }
+        MediaAmbient { anchors.fill: parent; anchors.margins: 12; playing: true; presented: root.presented }
         ColumnLayout {
             id: mediaContent
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
@@ -49,7 +49,7 @@ ColumnLayout {
                     LabelText { text: ActivityState.artist; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
             }
-            AudioVisualizer { Layout.fillWidth: true; visible: ActivityState.hasMedia && ShellState.preferences.audioVisualizer === true; presented: root.presented; playing: ActivityState.playing }
+            AudioVisualizer { Layout.fillWidth: true; hasMedia: ActivityState.hasMedia; presented: root.presented; playing: ActivityState.playing }
             MediaProgress { objectName: "activityMediaProgress"; Layout.fillWidth: true; presented: root.presented; player: ActivityState.player; playing: ActivityState.playing }
             RowLayout {
                 visible: ActivityState.players.length > 1; Layout.fillWidth: true

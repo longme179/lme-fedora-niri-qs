@@ -7,10 +7,11 @@ QtObject {
 
     property bool ambientSuppressed: false
 
-    readonly property bool ambientActive: !ShellState.batterySaverActive
+    readonly property bool overlayActive: !ShellState.batterySaverActive
                                         && !LockState.screenLocked
-                                        && !root.outputCovered
                                         && !root.ambientSuppressed
+
+    readonly property bool ambientActive: root.overlayActive && !root.outputCovered
 
     readonly property string state: root.ambientActive ? "active"
         : root.ambientSuppressed ? "suppressed"

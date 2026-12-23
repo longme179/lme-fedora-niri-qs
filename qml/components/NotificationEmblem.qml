@@ -9,7 +9,7 @@ Item {
     id: root
     property bool animate: true
     property color accent: Theme.notificationAccent
-    readonly property bool animating: animate && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.ambientActive
+    readonly property bool animating: animate && Theme.animations && visible && (Window.window?.visible ?? false) && AmbientPower.overlayActive
     implicitWidth: 36; implicitHeight: 36
     MorphShape {
         anchors.fill: parent

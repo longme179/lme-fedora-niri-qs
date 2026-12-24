@@ -8,7 +8,7 @@ Rectangle {
     id: root
     property var options: []
     property int currentIndex: 0
-    property real pillHeight: 30
+    property real pillHeight: Math.max(30, Theme.buttonSize + 14)
     property color accentColor: Theme.accent
     signal activated(int index)
     implicitWidth: row.implicitWidth + 8
@@ -59,7 +59,7 @@ Rectangle {
                     text: segment.modelData
                     color: segment.active ? (Theme.claudeStyle ? Theme.text : Theme.onPrimary) : Theme.muted
                     font.family: Theme.buttonFamily
-                    font.pixelSize: Theme.labelSize
+                    font.pixelSize: Theme.buttonSize
                     font.weight: segment.active ? Font.DemiBold : Font.Medium
                     Behavior on color { enabled: Theme.animations; ColorMotion {} }
                 }

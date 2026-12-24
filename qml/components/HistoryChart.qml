@@ -56,8 +56,8 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        LabelText { text: "2 min ago"; color: Theme.muted; font.pixelSize: 10 }
+        LabelText { text: "2 min ago"; color: Theme.muted; font.pixelSize: Theme.microSize }
         Item { Layout.fillWidth: true }
-        LabelText { text: "Now"; color: Theme.muted; font.pixelSize: 10 }
+        LabelText { text: "Now"; color: Theme.muted; font.pixelSize: Theme.microSize }
     }
 }

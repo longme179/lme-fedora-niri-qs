@@ -77,15 +77,15 @@ ColumnLayout {
     RowLayout {
         visible: root.progressAvailable
         Layout.fillWidth: true
-        LabelText { objectName: "mediaElapsed"; text: FocusTimer.format(Math.floor(scrub.pressed ? scrub.value : root.position)); font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted }
+        LabelText { objectName: "mediaElapsed"; text: FocusTimer.format(Math.floor(scrub.pressed ? scrub.value : root.position)); font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted }
         Item { Layout.fillWidth: true }
-        LabelText { text: FocusTimer.format(Math.floor(root.duration)); font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted }
+        LabelText { text: FocusTimer.format(Math.floor(root.duration)); font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted }
     }
     LabelText {
         objectName: "mediaTimingUnavailable"
         visible: !root.progressAvailable
         text: "Playback timing unavailable"
-        font.pixelSize: 11; color: Theme.muted
+        font.pixelSize: Theme.microSize; color: Theme.muted
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true

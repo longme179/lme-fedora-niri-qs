@@ -104,18 +104,19 @@ Rectangle {
                         LiquidButton { text: "Button" }
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: 32
-                            radius: 10
+                            implicitHeight: Math.max(32, monoPreview.implicitHeight + 12)
+                            radius: Theme.smallRadius
                             color: Theme.surface
                             border.width: 1
                             border.color: Theme.outlineVariant
                             LabelText {
+                                id: monoPreview
                                 anchors.centerIn: parent
                                 width: parent.width - 14
                                 elide: Text.ElideRight
                                 text: "25:00 · 50% · #9580ff"
                                 font.family: Theme.monoFamily
-                                font.pixelSize: Theme.labelSize
+                                font.pixelSize: Theme.monoSize
                                 font.features: ({ "tnum": 1 })
                                 color: Theme.cyan
                             }
@@ -158,7 +159,7 @@ Rectangle {
                         color: Theme.notificationTitle
                         font.family: Theme.headingFamily
                         font.pixelSize: Theme.notificationTitleSize
-                        font.weight: Font.Bold
+                        font.weight: Theme.headingWeight
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }

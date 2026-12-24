@@ -127,13 +127,14 @@ ColumnLayout {
         }
         LiquidSlider {
             id: fontSize
-            Layout.fillWidth: true; from: 12; to: 16; stepSize: 1
+            readonly property var spec: Theme.fontSizeSpec("barFontSize")
+            Layout.fillWidth: true; from: spec.min; to: spec.max; stepSize: spec.step || 1
             enabled: ShellState.backendReady
             Accessible.name: "Top bar font size"
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "barFontSize", value: Math.round(value)})
             onMoved: if (!pressed) ShellState.run("setting", {key: "barFontSize", value: Math.round(value)})
         }
-        Binding { target: fontSize; property: "value"; value: ShellState.preferences.barFontSize || 13; when: !fontSize.pressed; restoreMode: Binding.RestoreNone }
+        Binding { target: fontSize; property: "value"; value: Theme.barFontSize; when: !fontSize.pressed; restoreMode: Binding.RestoreNone }
     }
     SettingsCard {
         title: "Make room at the edge"
@@ -144,7 +145,7 @@ ColumnLayout {
             LiquidComboBox { objectName: "barEdge"; model: ["Top", "Bottom"]; boundIndex: Theme.barBottom ? 1 : 0; Accessible.name: "Bar screen edge"; onActivated: ShellState.run("setting", {key: "barEdge", value: currentIndex ? "bottom" : "top"}) }
         }
         Repeater {
-            model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 64}]
+            model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 72}]
             delegate: ColumnLayout {
                 id: dimension; required property var modelData; Layout.fillWidth: true; spacing: 8
                 LabelText { text: dimension.modelData.title + " · " + Math.round(distance.value) + " px"; font.weight: Font.Bold }

@@ -33,7 +33,7 @@ MotionPopup {
         sourceComponent: ColumnLayout {
             id: body
             spacing: 12
-            LabelText { text: "Choose element color"; font.weight: Font.Bold; font.pixelSize: 18 }
+            LabelText { text: "Choose element color"; font.weight: Theme.headingWeight; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize }
             Item {
                 id: sv; Layout.fillWidth: true; Layout.preferredHeight: 180
                 activeFocusOnTab: true

@@ -41,7 +41,7 @@ Rectangle {
         }
         LabelText {
             objectName: "bluetoothPasskey"; visible: !!root.request.code
-            text: root.request.code || ""; font.family: Theme.monoFamily; font.pixelSize: 30; font.weight: Font.Bold
+            text: root.request.code || ""; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Bold
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
         }
         LabelText { visible: root.kind === "display-passkey"; text: (root.request.entered || 0) + " of 6 digits entered"; color: Theme.muted }

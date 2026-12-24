@@ -19,14 +19,14 @@ ComboBox {
     onModelChanged: if (boundIndex >= -1) currentIndex = boundIndex
     onActivated: if (boundIndex >= -1) Qt.callLater(() => { if (boundIndex >= -1 && currentIndex !== boundIndex) currentIndex = boundIndex; })
     implicitWidth: Math.max(132, implicitContentWidth + leftPadding + rightPadding)
-    implicitHeight: 40
+    implicitHeight: Math.max(40, Math.ceil(contentItem.implicitHeight) + topPadding + bottomPadding)
     leftPadding: 10
     rightPadding: 30
     topPadding: 8
     bottomPadding: 8
     hoverEnabled: true
     font.family: Theme.buttonFamily
-    font.pixelSize: Theme.bodySize - 1
+    font.pixelSize: Theme.buttonSize
     font.weight: Font.Medium
     palette.button: Theme.liquidGlass ? Theme.buttonFill : Theme.fieldFill
     palette.buttonText: Theme.liquidGlass ? Theme.buttonText : Theme.fieldText

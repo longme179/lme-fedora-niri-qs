@@ -166,8 +166,8 @@ Loader {
                                 Math.ceil(wsMeasure.implicitWidth) + (wsFocused ? 22 : 16)
                             )
                         )
-                        height: 30
-                        implicitHeight: 30
+                        height: Math.max(30, Math.min(Theme.barHeight - 4, Theme.barFontSize + 14))
+                        implicitHeight: Math.max(30, Math.min(Theme.barHeight - 4, Theme.barFontSize + 14))
                         LabelText {
                             id: wsMeasure
                             visible: false
@@ -293,7 +293,7 @@ Loader {
                 Math.ceil(captionMeasure.implicitWidth) + 2 + (root.moduleId === "clock" ? 24 : 48),
                 root.moduleId === "media" ? 220 : 300
             )
-            implicitHeight: 30
+            implicitHeight: Math.max(30, Math.min(Theme.barHeight - 4, Theme.barFontSize + 14))
             leftPadding: 0
             rightPadding: 0
             topPadding: 0

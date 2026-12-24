@@ -29,5 +29,5 @@ Item {
             }
         }
     }
-    LabelText { anchors.fill: parent; text: VisualizerState.error; font.pixelSize: 12; color: Theme.muted; wrapMode: Text.Wrap; visible: !!text }
+    LabelText { anchors.fill: parent; text: VisualizerState.error; font.pixelSize: Theme.labelSize; color: Theme.muted; wrapMode: Text.Wrap; visible: !!text }
 }

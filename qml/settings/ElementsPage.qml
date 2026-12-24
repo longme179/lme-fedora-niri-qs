@@ -69,7 +69,7 @@ ColumnLayout {
                 LabelText {
                     text: root.rolePreviewText(fontRow.roleKey)
                     font.family: fontRow.effectiveFamily
-                    font.pixelSize: fontRow.roleKey === "heading" ? Theme.subheadingSize : fontRow.roleKey === "bar" ? Theme.barFontSize : fontRow.roleKey === "mono" ? Theme.labelSize : fontRow.roleKey === "button" ? Theme.bodySize - 1 : Theme.bodySize
+                    font.pixelSize: fontRow.roleKey === "heading" ? Theme.subheadingSize : fontRow.roleKey === "bar" ? Theme.barFontSize : fontRow.roleKey === "mono" ? Theme.monoSize : fontRow.roleKey === "button" ? Theme.buttonSize : Theme.bodySize
                     font.weight: fontRow.roleKey === "heading" ? Theme.headingWeight : (fontRow.roleKey === "button" || fontRow.roleKey === "bar") ? Font.Medium : Font.Normal
                     color: fontRow.isCustom ? Theme.text : Theme.muted
                     Layout.fillWidth: true; elide: Text.ElideRight
@@ -105,33 +105,50 @@ ColumnLayout {
         }
         LabelText { text: "Text sizes"; font.weight: Font.Bold; Layout.topMargin: 4 }
         Repeater {
-            model: [
-                {key: "fontSize", title: "Body text size", low: 12, high: 20, fallback: 14},
-                {key: "barFontSize", title: "Bar text size", low: 12, high: 16, fallback: 13},
-                {key: "notificationTitleSize", title: "Notification title size", low: 12, high: 24, fallback: 14},
-                {key: "notificationBodySize", title: "Notification body size", low: 11, high: 22, fallback: 13}
-            ]
+            model: Theme.catalog.fontSizes || Theme.defaultFontSizes
             delegate: ColumnLayout {
                 id: sizeRow; required property var modelData
+                readonly property string unitText: sizeRow.modelData.unit || " px"
+                readonly property int stepVal: sizeRow.modelData.step || 1
                 Layout.fillWidth: true; spacing: 6
-                LabelText { text: sizeRow.modelData.title + " · " + Math.round(sizeSlider.value) + " px"; font.weight: Font.Bold }
+                LabelText { text: sizeRow.modelData.title + " · " + Math.round(sizeSlider.value) + sizeRow.unitText; font.weight: Font.Bold }
                 LiquidSlider {
-                    id: sizeSlider; Layout.fillWidth: true; from: sizeRow.modelData.low; to: sizeRow.modelData.high; stepSize: 1
+                    id: sizeSlider; objectName: "size-" + sizeRow.modelData.key
+                    Layout.fillWidth: true; from: sizeRow.modelData.min; to: sizeRow.modelData.max; stepSize: sizeRow.stepVal
                     enabled: ShellState.backendReady; Accessible.name: sizeRow.modelData.title
                     onMoved: if (!pressed) ShellState.run("setting", {key: sizeRow.modelData.key, value: Math.round(value)})
                     onPressedChanged: if (!pressed) ShellState.run("setting", {key: sizeRow.modelData.key, value: Math.round(value)})
                 }
-                Binding { target: sizeSlider; property: "value"; value: ShellState.preferences[sizeRow.modelData.key] || sizeRow.modelData.fallback; when: !sizeSlider.pressed; restoreMode: Binding.RestoreNone }
+                Binding { target: sizeSlider; property: "value"; value: Theme.fontSizeValue(sizeRow.modelData.key); when: !sizeSlider.pressed; restoreMode: Binding.RestoreNone }
             }
         }
-        LiquidButton {
-            text: "Reset font overrides"
-            enabled: Object.keys(ShellState.preferences.fontOverrides || {}).length > 0 && ShellState.backendReady
-            onClicked: {
-                const gone = ShellState.preferences.fontOverrides || {};
-                if (!Object.keys(gone).length) return;
-                ShellState.run("setting", {key: "fontOverrides", value: {}});
-                UndoState.offer("Font overrides reset", () => ShellState.run("setting", {key: "fontOverrides", value: gone}));
+        Flow {
+            Layout.fillWidth: true; spacing: 8
+            LiquidButton {
+                text: "Reset font overrides"
+                enabled: Object.keys(ShellState.preferences.fontOverrides || {}).length > 0 && ShellState.backendReady
+                onClicked: {
+                    const gone = ShellState.preferences.fontOverrides || {};
+                    if (!Object.keys(gone).length) return;
+                    ShellState.run("setting", {key: "fontOverrides", value: {}});
+                    UndoState.offer("Font overrides reset", () => ShellState.run("setting", {key: "fontOverrides", value: gone}));
+                }
+            }
+            LiquidButton {
+                text: "Reset text sizes"
+                readonly property bool hasCustomSize: (Theme.catalog.fontSizes || Theme.defaultFontSizes).some(s => Theme.fontSizeValue(s.key) !== s.default)
+                enabled: hasCustomSize && ShellState.backendReady
+                onClicked: {
+                    const specs = Theme.catalog.fontSizes || Theme.defaultFontSizes;
+                    const previous = {};
+                    const defaults = {};
+                    for (const spec of specs) {
+                        previous[spec.key] = Theme.fontSizeValue(spec.key);
+                        defaults[spec.key] = spec.default;
+                    }
+                    ShellState.run("settingBatch", {values: defaults});
+                    UndoState.offer("Text sizes reset", () => ShellState.run("settingBatch", {values: previous}));
+                }
             }
         }
     }

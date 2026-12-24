@@ -52,7 +52,7 @@ GlassPanel {
             LabelText {
                 objectName: "notificationSummary"
                 width: parent.width; text: root.entry.summary || ""
-                color: Theme.notificationTitle; font.pixelSize: Theme.notificationTitleSize; font.weight: Font.Bold
+                color: Theme.notificationTitle; font.family: Theme.headingFamily; font.pixelSize: Theme.notificationTitleSize; font.weight: Theme.headingWeight
                 wrapMode: Text.Wrap
             }
             LabelText {

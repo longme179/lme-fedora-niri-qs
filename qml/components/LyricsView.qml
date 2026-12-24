@@ -96,7 +96,7 @@ ColumnLayout {
     LabelText { visible: root.expanded && root.lyricData.synced === true && root.player && !root.player.positionSupported; text: "This player does not expose playback timing."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
     RowLayout {
         visible: root.expanded && root.lyricData.status !== "loading"; Layout.fillWidth: true
-        LabelText { text: root.lyricData.source || ""; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+        LabelText { text: root.lyricData.source || ""; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; elide: Text.ElideRight }
         LiquidButton { visible: root.lyricData.status === "offline"; text: "Enable LRCLIB"; onClicked: ShellState.run("setting", {key: "lyricsOnline", value: true}) }
         LiquidButton { text: "Retry"; enabled: !!root.session.song; onClicked: root.load() }
     }

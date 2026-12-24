@@ -24,6 +24,35 @@ const BODY_CANDIDATES = [
     "sans-serif"
 ];
 
+const EDITORIAL_SERIF_CANDIDATES = [
+    "Copernicus",
+    "Tiempos Headline",
+    "Newsreader",
+    "Source Serif 4",
+    "Source Serif Pro",
+    "Lora",
+    "Merriweather",
+    "EB Garamond",
+    "Aptos Serif",
+    "Georgia",
+    "Liberation Serif",
+    "Noto Serif",
+    "FreeSerif",
+    "serif"
+];
+
+const EDITORIAL_SANS_CANDIDATES = [
+    "StyreneB",
+    "Styrene B",
+    "Inter Variable",
+    "Inter",
+    "Adwaita Sans",
+    "Roboto",
+    "Cantarell",
+    "Noto Sans",
+    "sans-serif"
+];
+
 const GENERIC_FAMILIES = {"sans-serif": true, "serif": true, "monospace": true, "system-ui": true};
 
 function _lowerMap(rawFamilies) {
@@ -75,6 +104,24 @@ function defaultBody(rawFamilies) {
     const map = _lowerMap(rawFamilies);
     for (let i = 0; i < BODY_CANDIDATES.length; i++) {
         const hit = map[BODY_CANDIDATES[i].toLowerCase()];
+        if (hit) return hit;
+    }
+    return "sans-serif";
+}
+
+function defaultEditorialSerif(rawFamilies) {
+    const map = _lowerMap(rawFamilies);
+    for (let i = 0; i < EDITORIAL_SERIF_CANDIDATES.length; i++) {
+        const hit = map[EDITORIAL_SERIF_CANDIDATES[i].toLowerCase()];
+        if (hit) return hit;
+    }
+    return "serif";
+}
+
+function defaultEditorialSans(rawFamilies) {
+    const map = _lowerMap(rawFamilies);
+    for (let i = 0; i < EDITORIAL_SANS_CANDIDATES.length; i++) {
+        const hit = map[EDITORIAL_SANS_CANDIDATES[i].toLowerCase()];
         if (hit) return hit;
     }
     return "sans-serif";

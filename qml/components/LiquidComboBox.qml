@@ -38,10 +38,12 @@ ComboBox {
     palette.highlightedText: Theme.background
 
     background: Rectangle {
-        radius: root.hovered && Theme.animations ? 12 : Theme.smallRadius
-        color: root.down ? Qt.lighter(root.palette.button, 1.18) : root.hovered && root.enabled ? Qt.lighter(root.palette.button, 1.1) : root.palette.button
+        radius: root.hovered && Theme.animations && !Theme.calmControls ? 12 : Theme.smallRadius
+        color: Theme.claudeStyle
+            ? (root.down ? Theme.buttonPressed : root.hovered && root.enabled ? Theme.buttonHover : root.palette.button)
+            : (root.down ? Qt.lighter(root.palette.button, 1.18) : root.hovered && root.enabled ? Qt.lighter(root.palette.button, 1.1) : root.palette.button)
         border.width: root.visualFocus ? 2 : 1
-        border.color: root.visualFocus ? Theme.accent : Theme.alpha(Theme.border, root.enabled ? 0.65 : 0.35)
+        border.color: root.visualFocus ? Theme.accent : Theme.claudeStyle ? Theme.border : Theme.alpha(Theme.border, root.enabled ? 0.65 : 0.35)
         Behavior on color { ColorMotion {} }
         Behavior on radius { MotionAnimation {} }
         GlassMaterial { anchors.fill: parent; radius: parent.radius }

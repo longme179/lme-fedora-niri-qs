@@ -48,7 +48,9 @@ ColumnLayout {
                     Layout.fillWidth: true; spacing: 8
                     LabelText { text: fontRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
                     LabelText {
-                        text: fontRow.isCustom ? "Custom" : (fontRow.roleKey === "body" || fontRow.roleKey === "mono" ? "Default" : "Inherited")
+                        text: fontRow.isCustom ? "Custom"
+                            : (Theme.claudeStyle && (fontRow.roleKey === "heading" || fontRow.roleKey === "body")) ? "Editorial"
+                            : (fontRow.roleKey === "body" || fontRow.roleKey === "mono" ? "Default" : "Inherited")
                         font.pixelSize: Theme.labelSize
                         color: fontRow.isCustom ? Theme.accent : Theme.muted
                     }
@@ -68,7 +70,7 @@ ColumnLayout {
                     text: root.rolePreviewText(fontRow.roleKey)
                     font.family: fontRow.effectiveFamily
                     font.pixelSize: fontRow.roleKey === "heading" ? Theme.subheadingSize : fontRow.roleKey === "bar" ? Theme.barFontSize : fontRow.roleKey === "mono" ? Theme.labelSize : fontRow.roleKey === "button" ? Theme.bodySize - 1 : Theme.bodySize
-                    font.weight: fontRow.roleKey === "heading" ? Font.Bold : (fontRow.roleKey === "button" || fontRow.roleKey === "bar") ? Font.Medium : Font.Normal
+                    font.weight: fontRow.roleKey === "heading" ? Theme.headingWeight : (fontRow.roleKey === "button" || fontRow.roleKey === "bar") ? Font.Medium : Font.Normal
                     color: fontRow.isCustom ? Theme.text : Theme.muted
                     Layout.fillWidth: true; elide: Text.ElideRight
                 }
@@ -146,8 +148,9 @@ ColumnLayout {
     }
     SettingsCard {
         title: "Color your elements"
-        enabled: !Theme.liquidGlass
-        description: Theme.liquidGlass ? "Liquid glass is active. Switch it off in Appearance to edit your saved element colors. Font settings above still apply."
+        enabled: !Theme.paletteLocked
+        description: Theme.liquidGlass ? "Liquid glass is active. Switch to Smoked in Appearance to edit your saved element colors. Font settings above still apply."
+            : Theme.claudeStyle ? "Claude editorial is active. Switch to Smoked in Appearance to edit your saved element colors. Font settings above still apply."
             : "Change individual UI classes using #RRGGBB or #AARRGGBB (alpha first). Reset returns an element to its inherited palette. Changes apply immediately and save in Appearance profiles."
         PreferenceSwitch { title: "Visual color picker"; detail: "Choose HSV and opacity, with alpha-first hex input"; preference: "colorPicker" }
         RowLayout {

@@ -291,6 +291,22 @@ class PrefsStoreTests(unittest.TestCase):
                 "settings.json could not be read; it was left unchanged. Repair it before changing settings.",
             )
 
+    def test_claude_surface_style_and_theme_validation(self):
+        for style in ("smoked", "liquid", "claude"):
+            self.assertEqual(prefs_store.validate_preference("surfaceStyle", style), style)
+        for bad in ("editorial", "glass", "", None, 1):
+            with self.assertRaises(ValueError):
+                prefs_store.validate_preference("surfaceStyle", bad)
+
+        self.assertEqual(prefs_store.DEFAULT_PREFERENCES["claudeTheme"], "light")
+        for tone in ("light", "dark"):
+            self.assertEqual(prefs_store.validate_preference("claudeTheme", tone), tone)
+        for bad in ("cream", "charcoal", "auto", "", None, 1):
+            with self.assertRaises(ValueError):
+                prefs_store.validate_preference("claudeTheme", bad)
+        import settings_schema
+        self.assertIn("claudeTheme", settings_schema.portable_keys())
+
 
 if __name__ == "__main__":
     unittest.main()

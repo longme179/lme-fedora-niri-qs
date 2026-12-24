@@ -258,7 +258,7 @@ def main(argv=None):
     parser.add_argument(
         "--theme",
         required=True,
-        choices=("liquid", "smoked"),
+        choices=("liquid", "smoked", "claude"),
         help="Your observed theme; does not change it",
     )
     parser.add_argument(

@@ -9,6 +9,7 @@ import "../services/FontCatalog.js" as FontCatalog
 QtObject {
     id: root
     readonly property bool ready: glassConfig.settled
+        && claudeThemeConfig.settled
         && palettePresets.settled
         && motionPresetsConfig.settled
         && tokenCatalog.settled
@@ -28,7 +29,62 @@ QtObject {
     readonly property bool liquidGlass: !batterySaver
         && !reducedTransparency
         && ShellState.preferences.surfaceStyle === "liquid"
+    readonly property bool claudeStyle: ShellState.preferences.surfaceStyle === "claude"
+    readonly property bool claudeDark: claudeStyle && ShellState.preferences.claudeTheme === "dark"
+    readonly property bool calmControls: claudeStyle
+    readonly property bool paletteLocked: liquidGlass || claudeStyle
     readonly property bool glassSelection: liquidGlass && ShellState.preferences.glassSelection !== false
+    property var claudeThemes: ({
+        light: {
+            background: "#faf9f5", panel: "#faf9f5", surface: "#f5f0e8", text: "#141413", muted: "#6c6a64", border: "#e6dfd8",
+            purple: "#cc785c", pink: "#a9583e", cyan: "#2b7a6b", green: "#5db872", yellow: "#d4a017", red: "#c64545", accent: "#cc785c",
+            primaryContainer: "#e8e0d2", secondaryContainer: "#f5f0e8", tertiaryContainer: "#efe9de", surfaceContainer: "#f5f0e8",
+            surfaceContainerHigh: "#efe9de", onPrimary: "#ffffff", buttonFill: "#faf9f5", buttonHover: "#f5f0e8", buttonPressed: "#e8e0d2",
+            buttonSelected: "#cc785c", buttonText: "#141413", iconColor: "#252523", iconHover: "#efe9de", fieldFill: "#faf9f5",
+            fieldText: "#141413", switchTrack: "#cc785c", switchThumb: "#ffffff", sliderTrack: "#e6dfd8", sliderFill: "#cc785c",
+            barFill: "#faf9f5", barBorder: "#e6dfd8", barText: "#141413", barMuted: "#6c6a64", barHover: "#efe9de",
+            workspaceActive: "#141413", workspaceText: "#faf9f5", panelFill: "#faf9f5", cardFill: "#efe9de", controlFill: "#faf9f5",
+            launcherFill: "#faf9f5", islandFill: "#faf9f5", settingsFill: "#faf9f5", notificationFill: "#faf9f5",
+            notificationTitle: "#141413", notificationBody: "#3d3d3a", notificationAccent: "#cc785c", notificationBorder: "#e6dfd8"
+        },
+        dark: {
+            background: "#181715", panel: "#181715", surface: "#1f1e1b", text: "#faf9f5", muted: "#a09d96", border: "#36332e",
+            purple: "#cc785c", pink: "#d9896e", cyan: "#5db8a6", green: "#5db872", yellow: "#e8a55a", red: "#d96b6b", accent: "#cc785c",
+            primaryContainer: "#3a352e", secondaryContainer: "#252320", tertiaryContainer: "#252320", surfaceContainer: "#1f1e1b",
+            surfaceContainerHigh: "#252320", onPrimary: "#ffffff", buttonFill: "#252320", buttonHover: "#2e2b27", buttonPressed: "#38342f",
+            buttonSelected: "#cc785c", buttonText: "#faf9f5", iconColor: "#faf9f5", iconHover: "#2e2b27", fieldFill: "#1f1e1b",
+            fieldText: "#faf9f5", switchTrack: "#cc785c", switchThumb: "#faf9f5", sliderTrack: "#36332e", sliderFill: "#cc785c",
+            barFill: "#181715", barBorder: "#36332e", barText: "#faf9f5", barMuted: "#a09d96", barHover: "#252320",
+            workspaceActive: "#faf9f5", workspaceText: "#181715", panelFill: "#181715", cardFill: "#252320", controlFill: "#181715",
+            launcherFill: "#181715", islandFill: "#181715", settingsFill: "#181715", notificationFill: "#1f1e1b",
+            notificationTitle: "#faf9f5", notificationBody: "#a09d96", notificationAccent: "#cc785c", notificationBorder: "#36332e"
+        }
+    })
+    readonly property var claudeColors: claudeDark ? claudeThemes.dark : claudeThemes.light
+    property FileView claudeThemeFile: FileView {
+        id: claudeThemeConfig
+        property bool settled: false
+        path: Quickshell.shellPath("config/claude-theme.json")
+        onLoaded: {
+            try {
+                const data = JSON.parse(text());
+                if (!data || typeof data !== "object" || !data.light || !data.dark) {
+                    throw new Error("expected light and dark palettes");
+                }
+                root.claudeThemes = {
+                    light: Object.assign({}, root.claudeThemes.light, data.light),
+                    dark: Object.assign({}, root.claudeThemes.dark, data.dark)
+                };
+            } catch (error) {
+                root.themeProblem("Claude theme could not be loaded", error);
+            }
+            settled = true;
+        }
+        onLoadFailed: {
+            root.themeProblem("Claude theme could not be read");
+            settled = true;
+        }
+    }
     property var glassControls: ({})
     readonly property var glass: NativeCache.stable(
         "theme.glass",
@@ -187,7 +243,9 @@ QtObject {
     function colorFor(key, fallback) {
         const value = liquidGlass
             ? glassColors[key] || fallback
-            : overrides[key] || generated[key] || fallback;
+            : claudeStyle
+                ? claudeColors[key] || fallback
+                : overrides[key] || generated[key] || fallback;
         return batterySaver && (solidBatteryKeys[key] === true || key.endsWith("Fill"))
             ? solid(value)
             : value;
@@ -221,8 +279,15 @@ QtObject {
     }
 
     function fontFor(key) {
-        return fonts[key]
-            || (key === "mono" ? defaultMonoFamily : key === "body" ? defaultBodyFamily : fontFamily);
+        if (fonts[key])
+            return fonts[key];
+        if (key === "mono")
+            return defaultMonoFamily;
+        if (key === "heading" && claudeStyle)
+            return defaultEditorialSerifFamily;
+        if (key === "body")
+            return claudeStyle ? defaultEditorialSansFamily : defaultBodyFamily;
+        return fontFamily;
     }
 
     function isFontCustom(key) {
@@ -278,13 +343,13 @@ QtObject {
     readonly property color red: colorFor("red", custom.red || "#ff9580")
     readonly property color border: colorFor("border", custom.border || "#605975")
     readonly property color glassAccent: ShellState.preferences.accent || "#d7e7f5"
-    readonly property color accent: liquidGlass ? glassAccent : ShellState.preferences.accent || purple
+    readonly property color accent: liquidGlass ? glassAccent : claudeStyle ? claudeColors.accent : ShellState.preferences.accent || purple
     readonly property color primaryContainer: colorFor("primaryContainer", mix(panel, accent, 0.30))
     readonly property color secondaryContainer: colorFor("secondaryContainer", mix(panel, pink, 0.22))
     readonly property color tertiaryContainer: colorFor("tertiaryContainer", mix(panel, cyan, 0.19))
     readonly property color surfaceContainer: colorFor("surfaceContainer", mix(background, surface, 0.66))
     readonly property color surfaceContainerHigh: colorFor("surfaceContainerHigh", mix(panel, surface, 0.74))
-    readonly property color outlineVariant: alpha(border, 0.52)
+    readonly property color outlineVariant: claudeStyle ? border : alpha(border, 0.52)
     readonly property color onPrimary: colorFor("onPrimary", readableOn(accent))
     readonly property color buttonFill: colorFor("buttonFill", surfaceContainerHigh)
     readonly property color buttonHover: colorFor("buttonHover", mix(buttonFill, text, .08))
@@ -317,12 +382,12 @@ QtObject {
     readonly property color notificationBorder: colorFor("notificationBorder", outlineVariant)
     readonly property int notificationWidth: ShellState.preferences.notificationWidth ?? 380
     readonly property int notificationMargin: ShellState.preferences.notificationMargin ?? 14
-    readonly property int notificationRadius: ShellState.preferences.notificationRadius ?? 28
+    readonly property int notificationRadius: claudeStyle ? 12 : ShellState.preferences.notificationRadius ?? 28
     readonly property int notificationPadding: ShellState.preferences.notificationPadding ?? 16
-    readonly property real notificationOpacity: batterySaver
+    readonly property real notificationOpacity: batterySaver || claudeStyle
         ? 1
         : liquidGlass ? panelOpacity : ShellState.preferences.notificationOpacity ?? .90
-    readonly property int notificationBorderWidth: liquidGlass
+    readonly property int notificationBorderWidth: liquidGlass || claudeStyle
         ? 1
         : ShellState.preferences.notificationBorderWidth ?? 1
     readonly property int notificationTitleSize: ShellState.preferences.notificationTitleSize ?? 14
@@ -334,13 +399,15 @@ QtObject {
     readonly property int activityPopupMaxHeight: ShellState.preferences.activityPopupMaxHeight ?? 0
     readonly property color islandFill: colorFor("islandFill", panelFill)
     readonly property color settingsFill: colorFor("settingsFill", panelFill)
-    readonly property real panelOpacity: batterySaver
+    readonly property real panelOpacity: batterySaver || claudeStyle
         ? 1
         : liquidGlass
             ? glass.opacity ?? .65
             : ShellState.preferences.opacity === undefined ? 0.90 : ShellState.preferences.opacity
-    readonly property int radius: 28
-    readonly property int smallRadius: 16
+    readonly property int radius: claudeStyle ? 16 : 28
+    readonly property int cardRadius: claudeStyle ? 12 : 24
+    readonly property int smallRadius: claudeStyle ? 8 : 16
+    readonly property int controlRadius: claudeStyle ? 8 : -1
     readonly property int barHeight: ShellState.preferences.barHeight || 42
     readonly property real glassShadowPad: 12
     readonly property real glassPillShadow: ShellState.preferences.barPillShadow === false ? 0 : 3.0
@@ -374,7 +441,8 @@ QtObject {
 
     function barCornerRadius(corner, height, zone) {
         const value = cornersFor(zone || "")[corner];
-        return Math.max(0, value === undefined || value < 0 ? height / 2 : Math.min(value, height / 2));
+        const fallback = claudeStyle ? Math.min(10, height / 2) : height / 2;
+        return Math.max(0, value === undefined || value < 0 ? fallback : Math.min(value, height / 2));
     }
 
     readonly property int barFontSize: ShellState.preferences.barFontSize || 13
@@ -389,7 +457,9 @@ QtObject {
     readonly property int panelTopMargin: barTopMargin + barHeight + 8
     readonly property string defaultBodyFamily: FontCatalog.defaultBody(rawFontFamilies())
     readonly property string defaultMonoFamily: FontCatalog.defaultMono(rawFontFamilies())
-    readonly property string fontFamily: fonts.body || defaultBodyFamily
+    readonly property string defaultEditorialSerifFamily: FontCatalog.defaultEditorialSerif(rawFontFamilies())
+    readonly property string defaultEditorialSansFamily: FontCatalog.defaultEditorialSans(rawFontFamilies())
+    readonly property string fontFamily: fonts.body || (claudeStyle ? defaultEditorialSansFamily : defaultBodyFamily)
     readonly property string headingFamily: fontFor("heading")
     readonly property string buttonFamily: fontFor("button")
     readonly property string barFamily: fontFor("bar")
@@ -400,16 +470,17 @@ QtObject {
     readonly property int cardTitleSize: bodySize + 4
     readonly property int panelTitleSize: bodySize + 9
     readonly property int pageTitleSize: Math.min(36, bodySize + 18)
-    readonly property int headingWeight: Font.Bold
+    readonly property int headingWeight: claudeStyle ? Font.Normal : Font.Bold
+    readonly property real headingLetterSpacing: claudeStyle ? -0.4 : 0
     readonly property bool compact: ShellState.preferences.density === "compact"
     readonly property int cardPadding: compact ? 14 : 20
     readonly property int cardSpacing: compact ? 10 : 16
     readonly property string monoFamily: fontFor("mono")
     readonly property bool animations: !batterySaver && ShellState.preferences.animations !== false
-    readonly property bool pointerRipple: ShellState.preferences.pointerRipple !== false
+    readonly property bool pointerRipple: !calmControls && ShellState.preferences.pointerRipple !== false
     readonly property bool animatedTabs: ShellState.preferences.animatedTabs !== false
     readonly property bool mediaWave: ShellState.preferences.mediaWave !== false
-    readonly property bool shapeMorph: ShellState.preferences.shapeMorph !== false
+    readonly property bool shapeMorph: !calmControls && ShellState.preferences.shapeMorph !== false
     readonly property bool springMotion: ShellState.preferences.springMotion !== false
     property string defaultMotionPreset: "expressive"
     property var motionPresets: [
@@ -482,7 +553,7 @@ QtObject {
             || ({})
     )
     readonly property string panelSwapMode: activeMotionPreset.panelSwapMode === "morph" ? "morph" : "reenter"
-    readonly property bool liquidBlend: animations && !batterySaver && activeMotionPreset.liquidBlend === true
+    readonly property bool liquidBlend: animations && !batterySaver && !claudeStyle && activeMotionPreset.liquidBlend === true
     readonly property real motionSpeed: ShellState.preferences.motionSpeed || 1
     readonly property real motionBounce: ShellState.preferences.motionBounce === undefined
         ? .35

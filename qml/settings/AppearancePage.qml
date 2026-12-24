@@ -32,24 +32,121 @@ ColumnLayout {
     }
     SettingsCard {
         title: "Surface style"
-        description: "Liquid glass combines a frosted backdrop, refractive edges and white text. Your accent keeps flowing into selected controls; the rest of your saved palette, opacity and element colors stay unchanged and return when you switch back."
-        RowLayout {
+        description: "Choose how surfaces look and feel. Smoked uses translucent Material palettes, Liquid glass renders frosted refractive optics, and Claude switches to warm matte editorial surfaces with 1px hairlines and serif headings. Switching styles never erases your saved palette, opacity or font overrides."
+        Flow {
             Layout.fillWidth: true
-            LabelText { text: "Liquid glass"; Layout.fillWidth: true; font.weight: Font.Medium }
-            ExpressiveSwitch {
-                objectName: "surfaceStyle"; Accessible.name: "Liquid glass"
-                checked: Theme.liquidGlass
-                enabled: ShellState.backendReady && !ShellState.batterySaverActive && !ShellState.pendingActions.setting
-                onToggled: {
-                    const requested = checked;
-                    checked = Qt.binding(() => Theme.liquidGlass);
-                    ShellState.run("setting", {key: "surfaceStyle", value: requested ? "liquid" : "smoked"});
+            spacing: 10
+            LabelText { text: "Active style"; font.weight: Font.Medium; height: surfaceStyleSwitch.height; verticalAlignment: Text.AlignVCenter }
+            SegmentSwitch {
+                id: surfaceStyleSwitch
+                objectName: "surfaceStyle"
+                options: ["Smoked", "Liquid glass", "Claude"]
+                readonly property var styleIds: ["smoked", "liquid", "claude"]
+                currentIndex: Math.max(0, styleIds.indexOf(ShellState.preferences.surfaceStyle || "smoked"))
+                enabled: ShellState.backendReady && !ShellState.pendingActions.setting
+                onActivated: index => {
+                    const nextStyle = styleIds[index];
+                    if (nextStyle) ShellState.run("setting", {key: "surfaceStyle", value: nextStyle});
                 }
             }
         }
         LabelText {
             visible: Theme.liquidGlass; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
             text: "Glass blurs only the area beneath each panel or popup on niri 26.04+. Full-screen popup blur and palette controls are paused. Fonts, layout, corners and motion still apply."
+        }
+        LabelText {
+            visible: Theme.claudeStyle; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
+            text: "Claude editorial uses opaque warm paper surfaces, 1px hairline borders, architectural corners (8/12/16 px), regular-weight serif headings and calm non-rippling controls. Your saved Smoked and Glass settings stay untouched."
+        }
+    }
+    SettingsCard {
+        visible: Theme.claudeStyle
+        title: "Claude editorial"
+        description: "Warm cream parchment for daytime clarity, or warm charcoal for low-light focus. Both share Anthropic-inspired coral accents and restrained motion."
+        Flow {
+            Layout.fillWidth: true
+            spacing: 10
+            LabelText { text: "Surface tone"; font.weight: Font.Medium; height: claudeToneSwitch.height; verticalAlignment: Text.AlignVCenter }
+            SegmentSwitch {
+                id: claudeToneSwitch
+                objectName: "claudeTheme"
+                options: ["Warm Cream", "Warm Charcoal"]
+                currentIndex: Theme.claudeDark ? 1 : 0
+                enabled: ShellState.backendReady && !ShellState.pendingActions.setting
+                onActivated: index => ShellState.run("setting", {key: "claudeTheme", value: index === 1 ? "dark" : "light"})
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: claudePreviewCol.implicitHeight + 24
+            radius: Theme.cardRadius
+            color: Theme.panel
+            border.width: 1
+            border.color: Theme.border
+            ColumnLayout {
+                id: claudePreviewCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 8
+                LabelText {
+                    heading: true
+                    text: Theme.claudeDark ? "Warm Charcoal · Editorial Dark" : "Warm Cream · Editorial Light"
+                    font.family: Theme.headingFamily
+                    font.pixelSize: Theme.cardTitleSize
+                    font.weight: Theme.headingWeight
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                LabelText {
+                    text: Theme.headingFamily + " (400) · " + Theme.fontFamily + " · " + Theme.monoFamily
+                    color: Theme.muted
+                    font.pixelSize: Theme.labelSize
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: [
+                            {label: "Canvas", swatch: Theme.panel},
+                            {label: "Card", swatch: Theme.cardFill},
+                            {label: "Coral", swatch: Theme.accent},
+                            {label: "Ink", swatch: Theme.text}
+                        ]
+                        delegate: RowLayout {
+                            id: swatchRow
+                            required property var modelData
+                            spacing: 5
+                            Rectangle {
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16; radius: 4
+                                color: swatchRow.modelData.swatch
+                                border.width: 1; border.color: Theme.border
+                            }
+                            LabelText { text: swatchRow.modelData.label; font.pixelSize: Theme.labelSize; color: Theme.muted }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: Theme.motionPreset !== "editorial"
+            spacing: 10
+            LabelText {
+                text: "Want matching calm panel transitions? Pair with the Editorial motion preset."
+                color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
+            }
+            LiquidButton {
+                objectName: "pairEditorialMotion"
+                text: "Use Editorial motion"
+                selected: true
+                enabled: ShellState.backendReady && !ShellState.pendingActions.setting
+                onClicked: {
+                    root.replayAfterPresetChange = true;
+                    ShellState.run("setting", {key: "motionPreset", value: "editorial"});
+                }
+            }
         }
     }
     SettingsCard {
@@ -105,13 +202,13 @@ ColumnLayout {
         title: "Appearance profiles"
         description: "Save accent, opacity, density and motion together. Dracula is your built-in default."
         RowLayout {
-            Layout.fillWidth: true; enabled: !Theme.liquidGlass
+            Layout.fillWidth: true; enabled: !Theme.paletteLocked
             LiquidComboBox { id: profiles; Layout.fillWidth: true; model: (ShellState.preferences.appearanceProfiles || []).map(p => p.name); Accessible.name: "Appearance profile" }
             LiquidButton { text: "Apply"; enabled: profiles.currentIndex >= 0 && ShellState.backendReady; onClicked: ShellState.run("appearanceApply", {name: profiles.currentText}) }
             LiquidButton { text: "Delete"; enabled: profiles.currentText !== "Dracula" && profiles.currentIndex >= 0; onClicked: ShellState.run("appearanceDelete", {name: profiles.currentText}) }
         }
         RowLayout {
-            Layout.fillWidth: true; enabled: !Theme.liquidGlass
+            Layout.fillWidth: true; enabled: !Theme.paletteLocked
             ExpressiveField { id: profileName; objectName: "appearanceProfileName"; Layout.fillWidth: true; placeholderText: "New profile name"; maximumLength: 40; Accessible.name: "Profile name"; onAccepted: if (text.trim()) ShellState.run("appearanceSave", {name: text.trim()}) }
             LiquidButton { text: "Save current"; enabled: profileName.text.trim().length > 0 && ShellState.backendReady; onClicked: ShellState.run("appearanceSave", {name: profileName.text.trim()}) }
         }
@@ -123,29 +220,50 @@ ColumnLayout {
     }
     SettingsCard {
         title: "Color palettes"
-        enabled: !Theme.liquidGlass
-        description: (Math.max(0, Theme.paletteCatalog.length - 1)) + " Gowall palettes plus LME Dracula. Preview dark or light palettes without changing your desktop, then apply. Save the result as an Appearance profile to switch quickly."
+        enabled: !Theme.paletteLocked
+        description: Theme.claudeStyle
+            ? "Claude editorial uses its curated warm palette. Switch back to Smoked to preview or apply Gowall palettes; your saved palette is preserved."
+            : (Math.max(0, Theme.paletteCatalog.length - 1)) + " Gowall palettes plus LME Dracula. Preview dark or light palettes without changing your desktop, then apply. Save the result as an Appearance profile to switch quickly."
         PalettePicker {}
     }
     SettingsCard {
-        title: "Material, through glass"
-        description: "Expressive shapes and flat tonal surfaces, with smoked glass transparency."
+        title: Theme.claudeStyle ? "Warm editorial surfaces" : "Material, through glass"
+        description: Theme.claudeStyle
+            ? "Opaque paper surfaces with 1px hairlines, crisp corners and restrained coral accents."
+            : "Expressive shapes and flat tonal surfaces, with smoked glass transparency."
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             Rectangle {
-                Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: 24; color: Theme.primaryContainer
+                Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: Theme.cardRadius; color: Theme.primaryContainer
+                border.width: Theme.claudeStyle ? 1 : 0; border.color: Theme.border
                 ShellIcon { anchors.centerIn: parent; width: 28; height: 28; name: "settings"; color: Theme.accent }
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
-                LabelText { text: ShellState.preferences.paletteSource === "preset" ? Theme.activePreset.name || "Color palette" : ShellState.preferences.paletteSource === "wallpaper" ? "Material from wallpaper" : "Dracula Pro inspired"; font.weight: Font.Bold; font.pixelSize: 16 }
-                LabelText { text: Theme.fontFamily + " · bold headings · no gradients"; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText {
+                    heading: true
+                    text: Theme.claudeStyle
+                        ? (Theme.claudeDark ? "Claude Editorial · Warm Charcoal" : "Claude Editorial · Warm Cream")
+                        : ShellState.preferences.paletteSource === "preset" ? Theme.activePreset.name || "Color palette"
+                        : ShellState.preferences.paletteSource === "wallpaper" ? "Material from wallpaper"
+                        : "Dracula Pro inspired"
+                    font.family: Theme.headingFamily; font.weight: Theme.headingWeight; font.pixelSize: 16
+                }
+                LabelText {
+                    text: Theme.claudeStyle
+                        ? Theme.headingFamily + " serif headings · " + Theme.fontFamily + " body · 1px hairlines"
+                        : Theme.fontFamily + " · bold headings · no gradients"
+                    color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap
+                }
             }
         }
     }
     SettingsCard {
         title: "Accent color"
-        description: "Your accent flows into selected controls, selection highlights and switch/slider fills in both surface styles. A licensed palette can be loaded from palette.json."
+        enabled: !Theme.claudeStyle
+        description: Theme.claudeStyle
+            ? "Claude editorial reserves terracotta coral (#CC785C) for primary actions. Your saved accent returns in Smoked and Liquid glass."
+            : "Your accent flows into selected controls, selection highlights and switch/slider fills in both surface styles. A licensed palette can be loaded from palette.json."
         RowLayout {
             spacing: 12
             Repeater {
@@ -198,20 +316,33 @@ ColumnLayout {
         title: "Glass and motion"
         enabled: !ShellState.batterySaverActive
         PreferenceSwitch {
-            title: "Blur behind popups"; preference: "popupBlur"; enabled: !Theme.liquidGlass
+            title: "Blur behind popups"; preference: "popupBlur"; enabled: !Theme.paletteLocked
             detail: Theme.liquidGlass ? "Full-screen blur is paused; each glass panel has its own local blur. Your saved preference applies in Smoked mode."
+                : Theme.claudeStyle ? "Paused in Claude editorial mode because paper surfaces are opaque. Your saved preference returns in Smoked mode."
                 : "Full-screen compositor blur for Island and shell panels. Requires niri 26.04+ and the popup-blur config fragment."
         }
-        PreferenceSwitch { title: "Blur behind the bar"; detail: "Blur through the bar's glass, following each island and its corners. Uses the same niri 26.04+ config fragment."; preference: "barBlur" }
+        PreferenceSwitch {
+            title: "Blur behind the bar"; preference: "barBlur"; enabled: !Theme.claudeStyle
+            detail: Theme.claudeStyle ? "Paused in Claude editorial mode for crisp opaque bar surfaces."
+                : "Blur through the bar's glass, following each island and its corners. Uses the same niri 26.04+ config fragment."
+        }
         LabelText { text: "Compositor: "+((ShellState.platform || {}).niriVersion || "Checking…"); color: Theme.muted; font.pixelSize: 12 }
         PreferenceSwitch { title: "Animations"; detail: "Disable to remove spatial motion and press deformation"; preference: "animations" }
-        PreferenceSwitch { title: "Geometric shape morph"; detail: "Icon buttons morph rounded polygons on hover and press"; preference: "shapeMorph" }
+        PreferenceSwitch {
+            title: "Geometric shape morph"; preference: "shapeMorph"; enabled: !Theme.calmControls
+            detail: Theme.calmControls ? "Paused in Claude editorial mode for calm controls."
+                : "Icon buttons morph rounded polygons on hover and press"
+        }
         PreferenceSwitch { title: "Moving tab indicator"; detail: "Stretch the selected tab between choices"; preference: "animatedTabs" }
         PreferenceSwitch { title: "Stable media cards"; detail: "Keep artwork and labels through brief incomplete metadata updates"; preference: "mediaStability" }
         PreferenceSwitch { title: "Extended media controls"; detail: "Seek, shuffle and repeat when supported by the selected player"; preference: "mediaControls" }
         PreferenceSwitch { title: "Moving media shapes"; detail: "Subtle Material shapes while the media card is visible and playing"; preference: "mediaShapes" }
         PreferenceSwitch { title: "Wavy media progress"; detail: "Animate media timelines in Activity Island and Control Center while playing"; preference: "mediaWave" }
-        PreferenceSwitch { title: "Pointer-origin ripple"; detail: "Press waves start at the pointer and clip to rounded corners"; preference: "pointerRipple" }
+        PreferenceSwitch {
+            title: "Pointer-origin ripple"; preference: "pointerRipple"; enabled: !Theme.calmControls
+            detail: Theme.calmControls ? "Paused in Claude editorial mode; buttons darken calmly on press."
+                : "Press waves start at the pointer and clip to rounded corners"
+        }
         PreferenceSwitch { title: "Spring motion"; detail: "Keep momentum through hover, toggles, tabs and popup reversals"; preference: "springMotion" }
         RowLayout {
             Layout.fillWidth: true
@@ -270,7 +401,7 @@ ColumnLayout {
         LiquidSlider {
             id: opacitySlider
             Layout.fillWidth: true; from: 0.72; to: 1; stepSize: 0.01
-            enabled: ShellState.backendReady && !Theme.liquidGlass
+            enabled: ShellState.backendReady && !Theme.paletteLocked
             Accessible.name: "Panel opacity"
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "opacity", value: Math.round(value * 100) / 100})
             onMoved: if (!pressed) ShellState.run("setting", {key: "opacity", value: Math.round(value * 100) / 100})

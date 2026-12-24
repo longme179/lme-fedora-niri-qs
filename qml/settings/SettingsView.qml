@@ -13,7 +13,7 @@ Item {
     property bool active: true
     property bool suppressVisual: false
     property string role: "settingsFill"
-    property real radius: 28
+    property real radius: Theme.radius
     signal closeRequested()
     property var history: []
     readonly property var currentPage: SettingsRegistry.page(page)
@@ -44,7 +44,8 @@ Item {
         Rectangle {
             Layout.preferredWidth: root.width < 850 ? 204 : 242
             Layout.fillHeight: true
-            radius: 24; color: Theme.alpha(Theme.surfaceContainer, 0.80)
+            radius: Theme.cardRadius; color: Theme.claudeStyle ? Theme.surfaceContainer : Theme.alpha(Theme.surfaceContainer, 0.80)
+            border.width: Theme.claudeStyle ? 1 : 0; border.color: Theme.border
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14; spacing: 18
                 ColumnLayout {

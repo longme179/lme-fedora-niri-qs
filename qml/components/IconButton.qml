@@ -22,8 +22,8 @@ AbstractButton {
     Accessible.name: tooltip || text || glyph
     Accessible.role: Accessible.Button
     z: hovered || down ? 1 : 0
-    readonly property real scaleTarget: !Theme.animations ? 1 : down ? .96 - Theme.deformation * .3 : hovered ? 1.045 + Theme.deformation * .2 : 1
-    readonly property real radiusTarget: down ? Math.max(8, cornerRadius - 6) : hovered && Theme.animations ? Math.max(10, cornerRadius - 3) : cornerRadius
+    readonly property real scaleTarget: !Theme.animations || Theme.calmControls ? 1 : down ? .96 - Theme.deformation * .3 : hovered ? 1.045 + Theme.deformation * .2 : 1
+    readonly property real radiusTarget: Theme.calmControls ? cornerRadius : down ? Math.max(8, cornerRadius - 6) : hovered && Theme.animations ? Math.max(10, cornerRadius - 3) : cornerRadius
     scale: scaleTarget
     Behavior on scale {
         enabled: Theme.animations
@@ -66,8 +66,8 @@ AbstractButton {
                 strokeWidth: root.visualFocus ? 2 : 0
             }
         }
-        border.width: root.visualFocus && !Theme.shapeMorph ? 2 : 0
-        border.color: Theme.accent
+        border.width: root.visualFocus && !Theme.shapeMorph ? 2 : (Theme.claudeStyle && (root.hovered || root.active) ? 1 : 0)
+        border.color: root.visualFocus ? Theme.accent : Theme.border
         Behavior on radius { enabled: Theme.animations; MotionAnimation {} }
     }
     LiquidFeedback { z: -.5; hovered: root.hovered; pressed: root.down; originX: root.pressX; originY: root.pressY; radius: root.plate ? root.plate.radius : root.cornerRadius }

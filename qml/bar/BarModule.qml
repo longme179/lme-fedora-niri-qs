@@ -190,7 +190,7 @@ Loader {
                         selectionColor: Theme.workspaceActive
                         palette.buttonText: wsFocused ? Theme.workspaceText : Theme.barMuted
                         background: Rectangle {
-                            radius: workspace.wsFocused ? 12 : 15
+                            radius: Theme.controlRadius >= 0 ? 6 : (workspace.wsFocused ? 12 : 15)
                             color: workspace.wsFocused
                                 ? Theme.workspaceActive
                                 : workspace.hovered ? Theme.barHover : "transparent"

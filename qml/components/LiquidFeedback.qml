@@ -18,7 +18,7 @@ Item {
     readonly property real maxRadius: Math.hypot(Math.max(clickX,width-clickX),Math.max(clickY,height-clickY))
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     property color ink: Theme.accent
-    property real hoverAmount: hovered && Theme.animations ? 1 : 0
+    property real hoverAmount: hovered && Theme.animations && !Theme.calmControls ? 1 : 0
     property real rippleProgress: 0
     property real rippleOpacity: 0
     readonly property bool animating: expand.running || release.running
@@ -78,7 +78,7 @@ Item {
         }
     }
     onPressedChanged: {
-        if (!Theme.animations) return;
+        if (!Theme.animations || Theme.calmControls) return;
         if (pressed) {
             clickX = Theme.pointerRipple ? Math.max(0,Math.min(width,originX)) : width/2;
             clickY = Theme.pointerRipple ? Math.max(0,Math.min(height,originY)) : height/2;

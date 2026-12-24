@@ -15,7 +15,7 @@ TextField {
     font.pixelSize: Theme.bodySize
     selectByMouse: true
     background: Rectangle {
-        radius: root.activeFocus && Theme.animations ? 12 : Theme.smallRadius
+        radius: root.activeFocus && Theme.animations && !Theme.calmControls ? 12 : Theme.smallRadius
         color: Theme.fieldFill
         border.width: root.activeFocus ? 2 : 1
         border.color: root.activeFocus ? Theme.accent : Theme.outlineVariant

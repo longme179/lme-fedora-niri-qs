@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="LME Shell Architecture Pillars">
+  <defs>
+    <linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#181715"/>
+      <stop offset="100%" stop-color="#1c1b22"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="1196" height="216" rx="18" fill="url(#pbg)" stroke="#36332e" stroke-width="1.2"/>
+
+  <!-- Pillar 1 -->
+  <g transform="translate(26, 24)">
+    <rect width="268" height="172" rx="12" fill="#252320" stroke="#36332e"/>
+    <rect x="18" y="18" width="38" height="6" rx="3" fill="#cc785c"/>
+    <text x="18" y="54" fill="#faf9f5" font-family="Georgia, serif" font-size="20">3 Surface Engines</text>
+    <text x="18" y="80" fill="#a09d96" font-family="Inter, system-ui, sans-serif" font-size="12.5">Switch live with zero data loss:</text>
+    <text x="18" y="106" fill="#e8e0d2" font-family="JetBrains Mono, monospace" font-size="11.5">• Smoked Material (35+ palettes)</text>
+    <text x="18" y="128" fill="#80ffea" font-family="JetBrains Mono, monospace" font-size="11.5">• Liquid Glass (niri blur + rim)</text>
+    <text x="18" y="150" fill="#cc785c" font-family="JetBrains Mono, monospace" font-size="11.5">• Claude Editorial (Light / Dark)</text>
+  </g>
+
+  <!-- Pillar 2 -->
+  <g transform="translate(318, 24)">
+    <rect width="268" height="172" rx="12" fill="#252320" stroke="#36332e"/>
+    <rect x="18" y="18" width="38" height="6" rx="3" fill="#9580ff"/>
+    <text x="18" y="54" fill="#faf9f5" font-family="Georgia, serif" font-size="20">Fluid Physics &amp; SDF</text>
+    <text x="18" y="80" fill="#a09d96" font-family="Inter, system-ui, sans-serif" font-size="12.5">GPU-accelerated Qt6 .qsb shaders:</text>
+    <text x="18" y="106" fill="#e8e0d2" font-family="JetBrains Mono, monospace" font-size="11.5">• 2D SDF circular smin liquid</text>
+    <text x="18" y="128" fill="#9580ff" font-family="JetBrains Mono, monospace" font-size="11.5">• Continuous container morphing</text>
+    <text x="18" y="150" fill="#a09d96" font-family="JetBrains Mono, monospace" font-size="11.5">• 0-cost parked shaders &amp; timers</text>
+  </g>
+
+  <!-- Pillar 3 -->
+  <g transform="translate(610, 24)">
+    <rect width="268" height="172" rx="12" fill="#252320" stroke="#36332e"/>
+    <rect x="18" y="18" width="38" height="6" rx="3" fill="#80ffea"/>
+    <text x="18" y="54" fill="#faf9f5" font-family="Georgia, serif" font-size="20">Daily Power Tools</text>
+    <text x="18" y="80" fill="#a09d96" font-family="Inter, system-ui, sans-serif" font-size="12.5">Built natively in QML + stdlib:</text>
+    <text x="18" y="106" fill="#e8e0d2" font-family="JetBrains Mono, monospace" font-size="11.5">• Multi-country VPN split tunnel</text>
+    <text x="18" y="128" fill="#80ffea" font-family="JetBrains Mono, monospace" font-size="11.5">• 2-col Audio + 10-band EQ</text>
+    <text x="18" y="150" fill="#e8a55a" font-family="JetBrains Mono, monospace" font-size="11.5">• 9-role Typography Scale</text>
+  </g>
+
+  <!-- Pillar 4 -->
+  <g transform="translate(902, 24)">
+    <rect width="272" height="172" rx="12" fill="#252320" stroke="#36332e"/>
+    <rect x="18" y="18" width="38" height="6" rx="3" fill="#5db872"/>
+    <text x="18" y="54" fill="#faf9f5" font-family="Georgia, serif" font-size="20">Zero-Fake-Green CI</text>
+    <text x="18" y="80" fill="#a09d96" font-family="Inter, system-ui, sans-serif" font-size="12.5">Verified contracts, no shortcuts:</text>
+    <text x="18" y="106" fill="#5db872" font-family="JetBrains Mono, monospace" font-size="11.5">• 290+ behavioral unit tests</text>
+    <text x="18" y="128" fill="#e8e0d2" font-family="JetBrains Mono, monospace" font-size="11.5">• 48/48 mutation score killed</text>
+    <text x="18" y="150" fill="#a09d96" font-family="JetBrains Mono, monospace" font-size="11.5">• qmllint + arch cycle ratchet</text>
+  </g>
+</svg>

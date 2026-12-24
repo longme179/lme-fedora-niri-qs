@@ -5,11 +5,11 @@ ShellText {
     id: root
     property bool heading: false
     onFontChanged: value => {
-        if (!heading && (value.weight >= Font.DemiBold || (Theme.claudeStyle && value.family === Theme.headingFamily)) && value.pixelSize >= Theme.bodySize + 2)
+        if (!heading && value.weight >= Font.DemiBold && value.pixelSize >= Theme.bodySize + 2)
             root.heading = true;
     }
     Component.onCompleted: {
-        if (!heading && (font.weight >= Font.DemiBold || (Theme.claudeStyle && font.family === Theme.headingFamily)) && font.pixelSize >= Theme.bodySize + 2)
+        if (!heading && font.weight >= Font.DemiBold && font.pixelSize >= Theme.bodySize + 2)
             heading = true;
     }
     color: Theme.text

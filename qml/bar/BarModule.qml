@@ -305,7 +305,7 @@ Loader {
                     ShellState.togglePanel(root.moduleId === "network" ? "wifi" : "control", root.screenInfo);
             }
             background: Rectangle {
-                radius: 15
+                radius: Theme.controlRadius >= 0 ? Theme.controlRadius : 15
                 color: statusButton.hovered
                     || (root.moduleId === "network" ? ShellState.wifiOpen : ShellState.controlOpen)
                     ? Theme.barHover

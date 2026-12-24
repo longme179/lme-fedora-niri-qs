@@ -27,7 +27,7 @@ Flickable {
         x: 4; width: parent.width - 8; spacing: 12
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 8
-            LabelText { text: "Bluetooth"; font.pixelSize: 20; font.weight: Font.Bold }
+            LabelText { text: "Bluetooth"; font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold }
             Item { Layout.fillWidth: true }
             LiquidButton {
                 text: ShellState.pendingActions.bluetoothToggle ? "Please wait…" : root.bluetooth.enabled ? "Turn off" : "Turn on"
@@ -90,7 +90,7 @@ Flickable {
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 4
                         LabelText { text: device.modelData.name; elide: Text.ElideRight; Layout.fillWidth: true }
-                        LabelText { text: device.modelData.connected ? "Connected" : device.modelData.paired === false ? "Available to pair" : "Paired"; color: device.modelData.connected ? Theme.green : Theme.muted; font.pixelSize: 12 }
+                        LabelText { text: device.modelData.connected ? "Connected" : device.modelData.paired === false ? "Available to pair" : "Paired"; color: device.modelData.connected ? Theme.green : Theme.muted; font.pixelSize: Theme.labelSize }
                     }
                     LiquidButton {
                         objectName: "bluetoothDevice-" + device.modelData.path

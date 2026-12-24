@@ -28,6 +28,6 @@ Rectangle {
         LabelText { visible: !!root.recording.audioSource; text: "Audio · " + root.recording.audioSource; color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         LabelText { visible: !!root.recording.fallback; text: "Fallback: " + (root.recording.fallback || ""); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         LiquidButton { text: "Recording settings"; onClicked: ShellState.openSettingsPage("behavior") }
-        LabelText { text: root.recording.path || (ShellState.preferences.recordingFps || 30) + " fps · " + String(ShellState.preferences.recordingFormat || "mkv").toUpperCase() + " · choose a region within the selected output"; color:Theme.muted; font.pixelSize:12; elide:Text.ElideMiddle; Layout.fillWidth:true }
+        LabelText { text: root.recording.path || (ShellState.preferences.recordingFps || 30) + " fps · " + String(ShellState.preferences.recordingFormat || "mkv").toUpperCase() + " · choose a region within the selected output"; color:Theme.muted; font.pixelSize:Theme.labelSize; elide:Text.ElideMiddle; Layout.fillWidth:true }
     }
 }

@@ -22,7 +22,7 @@ GlassPanel {
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: ({clock: "Clock", notes: "Notes", media: "Media", weather: "Weather", calendar: "Calendar", user: "Account"})[root.record.type] || "Clock"; font.weight: Font.Bold; Layout.fillWidth: true }
-            LabelText { visible: root.editing; text: "Drag header"; color: Theme.muted; font.pixelSize: 11 }
+            LabelText { visible: root.editing; text: "Drag header"; color: Theme.muted; font.pixelSize: Theme.microSize }
             MouseArea {
                 id: grip; objectName: "desktopDrag-" + root.widgetId
                 Layout.preferredWidth: 36; Layout.preferredHeight: 30; visible: root.editing
@@ -66,7 +66,7 @@ GlassPanel {
         id: clockCard
         ColumnLayout {
             spacing: 6
-            LabelText { text: Qt.formatDateTime(clock.date,"HH:mm"); font.pixelSize: Math.min(54,root.width*.15); font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+            LabelText { text: Qt.formatDateTime(clock.date,"HH:mm"); font.family: Theme.monoFamily; font.pixelSize: Math.round(Math.min(54, root.width * .15) * Theme.clockScale); font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             LabelText { text: Qt.formatDateTime(clock.date,"dddd, MMMM d"); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible && !LockState.screenLocked }
         }
@@ -94,15 +94,15 @@ GlassPanel {
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
                 ShellIcon { name: conditions.weather.icon || "weather-cloud"; color: Theme.yellow; Layout.preferredWidth: 40; Layout.preferredHeight: 40 }
-                LabelText { text: conditions.number(conditions.weather.temperature, conditions.weather.unit || "°C"); font.pixelSize: 34; font.weight: Font.Bold }
+                LabelText { text: conditions.number(conditions.weather.temperature, conditions.weather.unit || "°C"); font.pixelSize: Theme.counterSize; font.weight: Font.Bold }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 3
                     LabelText { text: conditions.weather.condition || (conditions.weather.available === true ? "" : "Weather unavailable"); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
-                    LabelText { text: "Feels like " + conditions.number(conditions.weather.feelsLike, conditions.weather.unit || "°C"); color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    LabelText { text: "Feels like " + conditions.number(conditions.weather.feelsLike, conditions.weather.unit || "°C"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
             }
-            LabelText { text: "Humidity " + conditions.number(conditions.weather.humidity, "%") + "  ·  Wind " + conditions.number(conditions.weather.wind, " " + (conditions.weather.windUnit || "km/h")); color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { text: (conditions.weather.location || {}).name || "Local weather"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+            LabelText { text: "Humidity " + conditions.number(conditions.weather.humidity, "%") + "  ·  Wind " + conditions.number(conditions.weather.wind, " " + (conditions.weather.windUnit || "km/h")); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { text: (conditions.weather.location || {}).name || "Local weather"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; elide: Text.ElideRight }
         }
     }
     Component {
@@ -130,7 +130,7 @@ GlassPanel {
                     delegate: LabelText {
                         required property int index
                         text: Qt.formatDateTime(new Date(cal.anchor.getFullYear(), cal.anchor.getMonth(), 1 - cal.lead + index), "ddd")
-                        color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter
+                        color: Theme.muted; font.pixelSize: Theme.microSize; horizontalAlignment: Text.AlignHCenter
                         width: month.width / 7 - 2
                     }
                 }
@@ -143,7 +143,7 @@ GlassPanel {
                         width: month.width / 7 - 2; height: width; radius: 10
                         color: now ? Theme.alpha(Theme.accent, .8) : "transparent"
                         opacity: index >= cal.lead ? 1 : 0
-                        LabelText { anchors.centerIn: parent; text: parent.index >= cal.lead ? String(parent.day) : ""; color: parent.now ? Theme.onPrimary : Theme.muted; font.pixelSize: 11 }
+                        LabelText { anchors.centerIn: parent; text: parent.index >= cal.lead ? String(parent.day) : ""; color: parent.now ? Theme.onPrimary : Theme.muted; font.pixelSize: Theme.microSize }
                     }
                 }
             }
@@ -161,13 +161,13 @@ GlassPanel {
                 Rectangle {
                     objectName: "userAvatar"; Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: 32
                     color: Theme.alpha(Theme.accent, .3)
-                    LabelText { anchors.centerIn: parent; text: account.name.charAt(0).toUpperCase(); font.pixelSize: 26; font.weight: Font.Bold }
+                    LabelText { anchors.centerIn: parent; text: account.name.charAt(0).toUpperCase(); font.pixelSize: Theme.counterSize; font.weight: Font.Bold }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    LabelText { text: account.name; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold; font.pixelSize: 16 }
-                    LabelText { text: "Signed in"; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: 12 }
+                    LabelText { text: account.name; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold; font.pixelSize: Theme.subheadingSize }
+                    LabelText { text: "Signed in"; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 }
             }
         }

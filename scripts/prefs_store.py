@@ -406,15 +406,19 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
         from desktop_features import theme_overrides
 
         return theme_overrides(value, fonts=key == "fontOverrides")
-    if key == "fontSize" and type(value) is int and 12 <= value <= 20:
-        return value
+    from desktop_features import FONT_SIZE_SPECS
+
+    if key in FONT_SIZE_SPECS and type(value) is int:
+        spec = FONT_SIZE_SPECS[key]
+        if spec["min"] <= value <= spec["max"]:
+            return value
     if key == "barEdge" and value in ("top", "bottom"):
         return value
     if key in {"barEdgeMargin", "barSideMargin", "barHeight"} and type(value) is int:
         low, high = {
             "barEdgeMargin": (0, 64),
             "barSideMargin": (0, 160),
-            "barHeight": (36, 64),
+            "barHeight": (36, 72),
         }[key]
         if low <= value <= high:
             return value
@@ -503,8 +507,6 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
             "notificationRadius",
             "notificationPadding",
             "notificationBorderWidth",
-            "notificationTitleSize",
-            "notificationBodySize",
             "notificationIdleSpeed",
         }
         and type(value) is int
@@ -515,8 +517,6 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
             "notificationRadius": (0, 48),
             "notificationPadding": (12, 28),
             "notificationBorderWidth": (0, 4),
-            "notificationTitleSize": (12, 24),
-            "notificationBodySize": (11, 22),
             "notificationIdleSpeed": (6, 40),
         }[key]
         if low <= value <= high:
@@ -711,8 +711,6 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
         from desktop_features import bar_island_styles
 
         return bar_island_styles(value)
-    if key == "barFontSize" and type(value) is int and 12 <= value <= 16:
-        return value
     if key == "desktopWidgets":
         from desktop_widgets import widgets as desktop_widgets
 

@@ -249,7 +249,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: bandDelegate.modelData.lbl
                     color: Theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.microSize
                     font.bold: true
                 }
             }

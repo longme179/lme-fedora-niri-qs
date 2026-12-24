@@ -38,7 +38,7 @@ ColumnLayout {
             anchors.margins: 8
             wrapMode: Text.Wrap
             color: Theme.red
-            font.pixelSize: 12
+            font.pixelSize: Theme.labelSize
             text: root.inventory.error || ""
         }
     }
@@ -77,7 +77,7 @@ ColumnLayout {
                         Layout.minimumWidth: 0
                         text: root.summaryText
                         color: Theme.muted
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                         elide: Text.ElideRight
                     }
                     IconButton {
@@ -106,7 +106,7 @@ ColumnLayout {
                     LabelText {
                         text: "Profiles"
                         color: Theme.cyan
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                         font.weight: Font.Bold
                     }
                     Repeater {
@@ -119,7 +119,7 @@ ColumnLayout {
                             LabelText {
                                 text: card.modelData.title
                                 color: Theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.microSize
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 elide: Text.ElideRight
@@ -147,7 +147,7 @@ ColumnLayout {
                     LabelText {
                         text: "Ports"
                         color: Theme.pink
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                         font.weight: Font.Bold
                     }
                     Repeater {
@@ -160,7 +160,7 @@ ColumnLayout {
                             LabelText {
                                 text: port.modelData.title + (port.modelData.kind === "source" ? " · In" : " · Out")
                                 color: Theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.microSize
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 elide: Text.ElideRight

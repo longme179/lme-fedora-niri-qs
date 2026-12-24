@@ -191,6 +191,24 @@ class TestEncodedConstraints(unittest.TestCase):
         self.assertTrue(parsed["wg"]["valid"])
         self.assertTrue(parsed["ovpn"]["valid"])
 
+    def test_qml_surfaces_use_theme_typography_tokens_not_raw_pixel_sizes(self):
+        import desktop_features
+
+        specs = desktop_features.FONT_SIZE_SPECS
+        self.assertGreaterEqual(len(specs), 9)
+        raw_px_re = re.compile(r"\bfont\.pixelSize\s*:\s*[0-9]+\b")
+        offenders = []
+        for path in sorted((REPO_ROOT / "qml").rglob("*.qml")):
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if raw_px_re.search(line):
+                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "Hardcoded font.pixelSize literals bypass Settings typography scale:\n" + "\n".join(offenders[:20]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

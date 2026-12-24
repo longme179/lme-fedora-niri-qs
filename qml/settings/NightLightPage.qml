@@ -56,7 +56,7 @@ ColumnLayout {
     SettingsCard {
         title: "Color temperature"
         description: "Lower values are warmer. 6500 K is close to the normal display white point."
-        LabelText { text: Math.round(temperature.value) + " K"; font.pixelSize: 24; font.weight: Font.Bold; color: Theme.yellow }
+        LabelText { text: Math.round(temperature.value) + " K"; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Font.Bold; color: Theme.yellow }
         LiquidSlider {
             id: temperature; objectName: "nightLightTemperature"; Layout.fillWidth: true; from: 2500; to: 6500; stepSize: 100
             Accessible.name: "Night Light temperature"

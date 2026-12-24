@@ -96,7 +96,7 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 4
-                    ShellText { text: Qt.formatDateTime(root.now, "hh:mm"); color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 32; font.weight: Font.Bold }
+                    ShellText { text: Qt.formatDateTime(root.now, "hh:mm"); color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Bold }
                     Caption { text: Qt.locale("en_US").toString(root.now, "dddd, MMMM d") }
                 }
                 Item { Layout.fillWidth: true }
@@ -322,26 +322,26 @@ Item {
                         Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "CPU" }
-                        ShellText { text: root.presented ? root.numeric(root.monitorFields.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(root.monitorFields.cpu, "%") : "—"; color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "RAM" }
-                        ShellText { text: root.presented ? root.numeric(root.monitorFields.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.presented ? root.numeric(root.monitorFields.memoryPercent, "%") : "—"; color: Theme.purple; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: Math.max(60, (resourcesColumn.width - 12) / 3)
                         spacing: 5
                         Caption { text: "Battery" }
-                        ShellText { text: root.battery.available ? root.numeric(root.battery.percent, "%") + (root.battery.charging ? " +" : "") : "—"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: 17 }
+                        ShellText { text: root.battery.available ? root.numeric(root.battery.percent, "%") + (root.battery.charging ? " +" : "") : "—"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize }
                     }
                 }
                 Caption {
                     Layout.fillWidth: true
-                    font.pixelSize: 10
+                    font.pixelSize: Theme.microSize
                     wrapMode: Text.WordWrap
                     text: {
                         if (!root.presented) return "";

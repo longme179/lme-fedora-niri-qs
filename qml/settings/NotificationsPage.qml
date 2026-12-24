@@ -67,8 +67,8 @@ ColumnLayout {
                 {key: "notificationPadding", title: "Inner padding", low: 12, high: 28, unit: " px"},
                 {key: "notificationBorderWidth", title: "Border width", low: 0, high: 4, unit: " px"},
                 {key: "notificationOpacity", title: "Surface opacity", low: 60, high: 100, unit: "%"},
-                {key: "notificationTitleSize", title: "Title size", low: 12, high: 24, unit: " px"},
-                {key: "notificationBodySize", title: "Body size", low: 11, high: 22, unit: " px"}
+                {key: "notificationTitleSize", title: "Title size", low: Theme.fontSizeSpec("notificationTitleSize").min, high: Theme.fontSizeSpec("notificationTitleSize").max, unit: " px"},
+                {key: "notificationBodySize", title: "Body size", low: Theme.fontSizeSpec("notificationBodySize").min, high: Theme.fontSizeSpec("notificationBodySize").max, unit: " px"}
             ]
             delegate: ColumnLayout {
                 id: row

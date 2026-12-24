@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 import "../services"
+import "../theme"
 GlassPanel {
     implicitWidth:700; implicitHeight:700
     focus: true
@@ -11,7 +12,7 @@ GlassPanel {
         anchors.fill:parent; anchors.margins:24; spacing:16
         RowLayout {
             Layout.fillWidth:true
-            LabelText { text:"Launchpad"; font.pixelSize:24; font.weight:Font.Bold; Layout.fillWidth:true }
+            LabelText { text:"Launchpad"; font.pixelSize:Theme.panelTitleSize; font.weight:Font.Bold; Layout.fillWidth:true }
             IconButton { glyph:"×"; tooltip:"Close Launchpad"; onClicked:ShellState.closePanels() }
         }
         ScrollView {

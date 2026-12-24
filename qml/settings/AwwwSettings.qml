@@ -20,7 +20,7 @@ SettingsCard {
         LiquidButton { text:"Check daemon"; enabled:!ShellState.pendingActions.wallpaperStatus; onClicked:ShellState.run("wallpaperStatus") }
         LiquidButton { text:"Start if needed"; enabled:!ShellState.pendingActions.wallpaperEnsure; onClicked:ShellState.run("wallpaperEnsure") }
     }
-    LabelText { text:root.daemon.error || root.daemon.query || "Check the daemon to see its current displays and images."; textFormat:Text.PlainText; Layout.fillWidth:true; wrapMode:Text.Wrap; color:root.daemon.error ? Theme.yellow : Theme.muted; font.pixelSize:12 }
+    LabelText { text:root.daemon.error || root.daemon.query || "Check the daemon to see its current displays and images."; textFormat:Text.PlainText; Layout.fillWidth:true; wrapMode:Text.Wrap; color:root.daemon.error ? Theme.yellow : Theme.muted; font.pixelSize:Theme.labelSize }
     Repeater {
         model:[{key:"wallpaperTransitionDuration",title:"Transition duration (s)",min:0.5,max:8,step:0.25,prec:2}, {key:"wallpaperTransitionFps",title:"Transition frame rate",min:10,max:240}, {key:"wallpaperTransitionStep",title:"Simple fade step (smaller is smoother)",min:1,max:255}, {key:"wallpaperTransitionAngle",title:"Wipe / wave angle",min:0,max:360}]
         delegate: ColumnLayout {
@@ -51,5 +51,5 @@ SettingsCard {
             ExpressiveField { Layout.fillWidth:true; text:ShellState.preferences[field.modelData.key] || field.modelData.hint; maximumLength:80; placeholderText:field.modelData.hint; Accessible.name:field.modelData.title; onEditingFinished:if(root.ready && text!==ShellState.preferences[field.modelData.key]) ShellState.run("setting",{key:field.modelData.key,value:text}) }
         }
     }
-    LabelText { text:"Simple ignores duration and uses its step. None and disabled shell animations apply immediately. The effect list curates five of awww's transitions; presets and manual edits can still choose the rest. Bezier values are 0–1; wave values are 1–500. A matching image already on screen has no visible transition."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
+    LabelText { text:"Simple ignores duration and uses its step. None and disabled shell animations apply immediately. The effect list curates five of awww's transitions; presets and manual edits can still choose the rest. Bezier values are 0–1; wave values are 1–500. A matching image already on screen has no visible transition."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:Theme.labelSize }
 }

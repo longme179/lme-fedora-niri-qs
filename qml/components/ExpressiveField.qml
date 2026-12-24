@@ -4,7 +4,7 @@ import "../theme"
 
 TextField {
     id: root
-    implicitHeight: 48
+    implicitHeight: Math.max(48, Theme.buttonSize + 24)
     opacity: enabled ? 1 : 0.4
     leftPadding: 16; rightPadding: 16
     color: Theme.fieldText
@@ -12,7 +12,7 @@ TextField {
     selectionColor: Theme.accent
     selectedTextColor: Theme.onPrimary
     font.family: Theme.buttonFamily
-    font.pixelSize: Theme.bodySize
+    font.pixelSize: Theme.buttonSize
     selectByMouse: true
     background: Rectangle {
         radius: root.activeFocus && Theme.animations && !Theme.calmControls ? 12 : Theme.smallRadius

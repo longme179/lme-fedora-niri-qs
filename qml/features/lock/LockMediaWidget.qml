@@ -122,7 +122,7 @@ Rectangle {
                 anchors.centerIn: parent
                 visible: !(root.artUrl !== "" && art.status === Image.Ready)
                 text: "♫"; color: root.scheme.subtext
-                font.family: Theme.fontFamily; font.pixelSize: 32
+                font.family: Theme.fontFamily; font.pixelSize: Theme.counterSize
             }
         }
 
@@ -144,7 +144,7 @@ Rectangle {
                 text: root.artist
                 elide: Text.ElideRight
                 color: root.scheme.subtext
-                font.family: Theme.fontFamily; font.pixelSize: 12
+                font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize
             }
 
             Item { Layout.fillHeight: true }
@@ -171,7 +171,7 @@ Rectangle {
                     // Fixed 44px slot so YouTube MPRIS timestamp drops do not shift the centered transport pills.
                     Layout.preferredWidth: 44; Layout.minimumWidth: 44; Layout.maximumWidth: 44
                     text: root.progressAvailable ? FocusTimer.format(Math.floor(root.position)) : ""
-                    color: root.scheme.ink; font.family: Theme.monoFamily; font.pixelSize: 11
+                    color: root.scheme.ink; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize
                 }
                 Item { Layout.fillWidth: true }
 
@@ -206,7 +206,7 @@ Rectangle {
                     Layout.preferredWidth: 44; Layout.minimumWidth: 44; Layout.maximumWidth: 44
                     horizontalAlignment: Text.AlignRight
                     text: root.progressAvailable ? FocusTimer.format(Math.floor(root.duration)) : "—"
-                    color: root.scheme.ink; font.family: Theme.monoFamily; font.pixelSize: 11
+                    color: root.scheme.ink; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize
                 }
             }
         }

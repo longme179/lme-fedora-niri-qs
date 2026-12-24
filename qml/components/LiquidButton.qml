@@ -24,7 +24,7 @@ Button {
     property real cornerRadius: Theme.controlRadius >= 0 ? Theme.controlRadius : height / 2
     readonly property Rectangle plate: background as Rectangle
     implicitWidth: Math.max(36, contentItem.implicitWidth + leftPadding + rightPadding)
-    implicitHeight: 40
+    implicitHeight: Math.max(40, Math.ceil(contentItem.implicitHeight) + topPadding + bottomPadding)
     leftPadding: 16
     rightPadding: 16
     topPadding: 7
@@ -34,7 +34,7 @@ Button {
     palette.button: Theme.buttonFill
     palette.buttonText: Theme.buttonText
     font.family: Theme.buttonFamily
-    font.pixelSize: Theme.bodySize - 1
+    font.pixelSize: Theme.buttonSize
     font.weight: Font.Medium
     Accessible.name: text
     z: hovered || down ? 1 : 0

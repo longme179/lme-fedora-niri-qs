@@ -102,7 +102,7 @@ GlassPanel {
             visible: !!text
             text: ClipboardState.message || ClipboardState.state.error || ""
             color: ClipboardState.messageError || ClipboardState.state.error ? Theme.red : Theme.muted
-            wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12
+            wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.labelSize
         }
         Item {
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -147,8 +147,8 @@ GlassPanel {
                                 onClicked: { root.selectedId = entryWrap.modelData.id; if (entryWrap.modelData.kind === "image") { root.previewImage = entryWrap.modelData.image; previewBack.forceActiveFocus(); } else ClipboardState.send("copy", {id: entryWrap.modelData.id}); }
                                 contentItem: ColumnLayout {
                                     spacing: 5
-                                    LabelText { text: entryWrap.modelData.preview; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 14 }
-                                    LabelText { text: (entryWrap.modelData.pinned ? "Pinned · " : "") + (entryWrap.modelData.kind === "image" ? "Click to preview" : Math.max(1, Math.round(entryWrap.modelData.bytes / 1024)) + " KB · Text"); color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    LabelText { text: entryWrap.modelData.preview; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: Theme.bodySize }
+                                    LabelText { text: (entryWrap.modelData.pinned ? "Pinned · " : "") + (entryWrap.modelData.kind === "image" ? "Click to preview" : Math.max(1, Math.round(entryWrap.modelData.bytes / 1024)) + " KB · Text"); color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 }
                             }
                             ColumnLayout {
@@ -165,12 +165,12 @@ GlassPanel {
                 visible: history.count === 0
                 anchors.centerIn: parent; width: parent.width - 64; spacing: 10
                 ShellIcon { name: "clipboard"; color: Theme.accent; Layout.preferredWidth: 36; Layout.preferredHeight: 36; Layout.alignment: Qt.AlignHCenter }
-                LabelText { text: search.text ? "No matching clipboard items" : "Your next copy starts here"; font.weight: Font.Bold; font.pixelSize: 18; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                LabelText { text: search.text ? "No matching clipboard items" : "Your next copy starts here"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
                 LabelText { text: search.text ? "Try another word or filter." : "Copy text or an image from an application. It will appear in this history."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outlineVariant }
-        LabelText { text: "↑ ↓ select · Enter copy text or preview · Esc close"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: "↑ ↓ select · Enter copy text or preview · Esc close"; color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     Rectangle {
         visible: !!root.previewImage
@@ -178,7 +178,7 @@ GlassPanel {
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 28; spacing: 18
-            LabelText { text: "Image preview"; font.pixelSize: 22; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Image preview"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold; Layout.fillWidth: true }
             SmartImage { Layout.fillWidth: true; Layout.fillHeight: true; cache: false; source: root.previewImage; fillMode: Image.PreserveAspectFit }
             RowLayout {
                 Layout.fillWidth: true

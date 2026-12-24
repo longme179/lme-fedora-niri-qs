@@ -127,13 +127,14 @@ ColumnLayout {
         }
         LiquidSlider {
             id: fontSize
-            Layout.fillWidth: true; from: 12; to: 16; stepSize: 1
+            readonly property var spec: Theme.fontSizeSpec("barFontSize")
+            Layout.fillWidth: true; from: spec.min; to: spec.max; stepSize: spec.step || 1
             enabled: ShellState.backendReady
             Accessible.name: "Top bar font size"
             onPressedChanged: if (!pressed) ShellState.run("setting", {key: "barFontSize", value: Math.round(value)})
             onMoved: if (!pressed) ShellState.run("setting", {key: "barFontSize", value: Math.round(value)})
         }
-        Binding { target: fontSize; property: "value"; value: ShellState.preferences.barFontSize || 13; when: !fontSize.pressed; restoreMode: Binding.RestoreNone }
+        Binding { target: fontSize; property: "value"; value: Theme.barFontSize; when: !fontSize.pressed; restoreMode: Binding.RestoreNone }
     }
     SettingsCard {
         title: "Make room at the edge"
@@ -144,7 +145,7 @@ ColumnLayout {
             LiquidComboBox { objectName: "barEdge"; model: ["Top", "Bottom"]; boundIndex: Theme.barBottom ? 1 : 0; Accessible.name: "Bar screen edge"; onActivated: ShellState.run("setting", {key: "barEdge", value: currentIndex ? "bottom" : "top"}) }
         }
         Repeater {
-            model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 64}]
+            model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 72}]
             delegate: ColumnLayout {
                 id: dimension; required property var modelData; Layout.fillWidth: true; spacing: 8
                 LabelText { text: dimension.modelData.title + " · " + Math.round(distance.value) + " px"; font.weight: Font.Bold }
@@ -292,7 +293,7 @@ ColumnLayout {
                         anchors.fill: parent; anchors.margins: 8; spacing: 8
                         Item {
                             Layout.preferredWidth: 30; Layout.fillHeight: true
-                            LabelText { anchors.centerIn: parent; text: "⠿"; color: Theme.muted; font.pixelSize: 22 }
+                            LabelText { anchors.centerIn: parent; text: "⠿"; color: Theme.muted; font.pixelSize: Theme.panelTitleSize }
                             MouseArea {
                                 anchors.fill: parent; enabled: root.ready
                                 cursorShape: Qt.SizeAllCursor
@@ -338,7 +339,7 @@ ColumnLayout {
                 Layout.fillWidth: true; implicitHeight: 36; radius: 12
                 color: appendDrop.containsDrag ? Theme.primaryContainer : "transparent"
                 border.color: Theme.outlineVariant; border.width: 1
-                LabelText { anchors.centerIn: parent; text: "Drop here to append"; color: Theme.muted; font.pixelSize: 12 }
+                LabelText { anchors.centerIn: parent; text: "Drop here to append"; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 DropArea {
                     id: appendDrop
                     anchors.fill: parent; keys: ["bar-module"]
@@ -359,7 +360,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     LabelText { text: availableRow.modelData.title; font.weight: Font.Bold }
-                    LabelText { text: availableRow.modelData.detail; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    LabelText { text: availableRow.modelData.detail; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
                 LiquidButton { text: "Add"; enabled: root.ready; Accessible.name: "Add " + availableRow.modelData.title; onClicked: root.move(availableRow.modelData.id, "right", root.layout.right.length) }
             }

@@ -21,8 +21,8 @@ Rectangle {
             Layout.fillWidth: true; spacing: 10
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 3
-                LabelText { text: root.place.name || "Local weather"; font.weight: Font.Bold; font.pixelSize: 16; Layout.fillWidth: true; elide: Text.ElideRight }
-                LabelText { text: ShellState.demo ? "Demo forecast" : root.weather.automatic ? "Approximate location · by IP" : root.place.country || "Selected location"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                LabelText { text: root.place.name || "Local weather"; font.weight: Font.Bold; font.pixelSize: Theme.subheadingSize; Layout.fillWidth: true; elide: Text.ElideRight }
+                LabelText { text: ShellState.demo ? "Demo forecast" : root.weather.automatic ? "Approximate location · by IP" : root.place.country || "Selected location"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; elide: Text.ElideRight }
             }
             IconButton { iconName: "refresh"; tooltip: "Refresh weather"; Accessible.name: "Refresh weather"; enabled: ShellState.backendReady && !root.weather.loading; onClicked: ShellState.run("weatherRefresh") }
             IconButton { iconName: "settings"; tooltip: "Weather settings"; enabled: ShellState.settingsPageAvailable("weather"); onClicked: ShellState.openSettingsPage("weather") }
@@ -35,13 +35,13 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
                 LabelText { text: root.weather.condition || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
-                LabelText { text: "Feels like " + root.number(root.weather.feelsLike, root.weather.unit || "°C"); color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "Feels like " + root.number(root.weather.feelsLike, root.weather.unit || "°C"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
         LabelText {
             visible: root.weather.available === true
             text: "Humidity " + root.number(root.weather.humidity, "%") + "  ·  Wind " + root.number(root.weather.wind, " " + (root.weather.windUnit || "km/h"))
-            color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+            color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
         }
         RowLayout {
             visible: root.width >= 340 && root.weather.available === true && (root.weather.daily || []).length > 0
@@ -56,22 +56,22 @@ Rectangle {
                     color: Theme.alpha(Theme.panel, 0.6); radius: 16
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 9; spacing: 2
-                        LabelText { text: day.index === 0 ? "Today" : Qt.locale("en_US").toString(new Date(day.modelData.date + "T12:00:00"), "ddd"); font.pixelSize: 11; font.weight: Font.Bold; Layout.alignment: Qt.AlignHCenter }
-                        LabelText { text: root.number(day.modelData.max, "°") + " / " + root.number(day.modelData.min, "°"); font.pixelSize: 12; Layout.alignment: Qt.AlignHCenter }
-                        LabelText { text: root.number(day.modelData.rainChance, "% rain"); color: Theme.cyan; font.pixelSize: 10; Layout.alignment: Qt.AlignHCenter }
+                        LabelText { text: day.index === 0 ? "Today" : Qt.locale("en_US").toString(new Date(day.modelData.date + "T12:00:00"), "ddd"); font.pixelSize: Theme.microSize; font.weight: Font.Bold; Layout.alignment: Qt.AlignHCenter }
+                        LabelText { text: root.number(day.modelData.max, "°") + " / " + root.number(day.modelData.min, "°"); font.pixelSize: Theme.labelSize; Layout.alignment: Qt.AlignHCenter }
+                        LabelText { text: root.number(day.modelData.rainChance, "% rain"); color: Theme.cyan; font.pixelSize: Theme.microSize; Layout.alignment: Qt.AlignHCenter }
                     }
                 }
             }
         }
         LabelText {
             visible: !root.weather.available || !!root.weather.error || !!root.weather.loading
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.weather.error ? Theme.yellow : Theme.muted; font.pixelSize: 12
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.weather.error ? Theme.yellow : Theme.muted; font.pixelSize: Theme.labelSize
             text: root.weather.error ? (root.weather.available ? "Last forecast · " : "") + root.weather.error
                 : root.weather.loading ? (root.place.name ? "Updating forecast…" : "Finding your approximate location…")
                 : "Choose a location in Weather settings."
         }
         LabelText {
-            text: "Weather by Open-Meteo"; color: Theme.muted; font.pixelSize: 10
+            text: "Weather by Open-Meteo"; color: Theme.muted; font.pixelSize: Theme.microSize
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally("https://open-meteo.com/") }
         }
     }

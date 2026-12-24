@@ -109,7 +109,7 @@ GlassPanel {
                                 contentItem: RowLayout {
                                     spacing: 6
                                     LabelText { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; text: (workspaceCard.modelData.name || "Workspace " + workspaceCard.modelData.idx); font.weight: Font.Bold; color: workspaceCard.modelData.is_focused ? Theme.accent : Theme.text }
-                                    LabelText { text: workspaceCard.modelData.output || "Detached"; font.pixelSize: 10; color: Theme.muted }
+                                    LabelText { text: workspaceCard.modelData.output || "Detached"; font.pixelSize: Theme.microSize; color: Theme.muted }
                                 }
                                 onClicked: { ShellState.run("workspace", {id: workspaceCard.modelData.id}); ShellState.closePanels(); }
                             }
@@ -137,8 +137,8 @@ GlassPanel {
                                             }
                                             ColumnLayout {
                                                 Layout.fillWidth: true; spacing: 4
-                                                LabelText { Layout.fillWidth: true; text: windowCard.modelData.title || "Untitled window"; elide: Text.ElideRight; font.pixelSize: 12 }
-                                                LabelText { Layout.fillWidth: true; text: windowCard.modelData.app_id || "Application"; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: 10 }
+                                                LabelText { Layout.fillWidth: true; text: windowCard.modelData.title || "Untitled window"; elide: Text.ElideRight; font.pixelSize: Theme.labelSize }
+                                                LabelText { Layout.fillWidth: true; text: windowCard.modelData.app_id || "Application"; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: Theme.microSize }
                                             }
                                             LiquidButton {
                                                 id: wsMoveBtn
@@ -190,7 +190,7 @@ GlassPanel {
                 }
             }
         }
-        LabelText { text: "Left-click the topbar overview button for niri's live window previews. Right-click for this board."; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: "Left-click the topbar overview button for niri's live window previews. Right-click for this board."; color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     MotionPopup {
         id: workspaceMenu

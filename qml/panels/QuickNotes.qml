@@ -8,8 +8,8 @@ ColumnLayout {
     spacing: 10
     RowLayout {
         Layout.fillWidth: true
-        LabelText { text: "Quick notes"; font.weight: Font.Bold; font.pixelSize: 18; Layout.fillWidth: true }
-        LabelText { text: ShellState.demo ? "Preview only" : NotesState.conflict ? "Conflict" : NotesState.dirty ? "Unsaved" : "Saved"; color: NotesState.dirty || NotesState.conflict ? Theme.yellow : Theme.muted; font.pixelSize: 12 }
+        LabelText { text: "Quick notes"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
+        LabelText { text: ShellState.demo ? "Preview only" : NotesState.conflict ? "Conflict" : NotesState.dirty ? "Unsaved" : "Saved"; color: NotesState.dirty || NotesState.conflict ? Theme.yellow : Theme.muted; font.pixelSize: Theme.labelSize }
     }
     ScrollView {
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 280; clip: true
@@ -27,7 +27,7 @@ ColumnLayout {
     LabelText { visible: !!NotesState.error; text: NotesState.error; color: Theme.red; wrapMode: Text.Wrap; Layout.fillWidth: true }
     RowLayout {
         Layout.fillWidth: true
-        LabelText { text: NotesState.content.length+" characters · autosave"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight }
+        LabelText { text: NotesState.content.length+" characters · autosave"; color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight }
         LiquidButton { text: "Copy"; onClicked: ShellState.run("copyText",{text:NotesState.content}) }
         LiquidButton { text: NotesState.conflict ? "Reload disk version" : "Save"; onClicked: { if(NotesState.conflict) NotesState.reload(); else NotesState.save(); } }
     }

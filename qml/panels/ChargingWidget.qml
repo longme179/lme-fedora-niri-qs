@@ -20,12 +20,12 @@ Rectangle {
             Layout.fillWidth: true
             ShellIcon { name: "battery"; Layout.preferredWidth: 18; Layout.preferredHeight: 18; color: Theme.green }
             LabelText { text: "Battery charging"; font.weight: Font.Bold; font.pixelSize: root.width < 340 ? 14 : 16; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { text: root.busy ? "Changing…" : root.charging.limitPercent !== undefined && root.charging.limitPercent !== null ? root.charging.limitPercent + "% limit" : root.charging.mode === "conservation" ? "Conservation" : root.charging.mode === "max" ? "Max charge" : "Unavailable"; font.pixelSize: 12; color: Theme.muted }
+            LabelText { text: root.busy ? "Changing…" : root.charging.limitPercent !== undefined && root.charging.limitPercent !== null ? root.charging.limitPercent + "% limit" : root.charging.mode === "conservation" ? "Conservation" : root.charging.mode === "max" ? "Max charge" : "Unavailable"; font.pixelSize: Theme.labelSize; color: Theme.muted }
         }
         LabelText {
             visible: ShellState.preferences.batteryDetails !== false && !!root.battery.available
             text: (root.battery.health === null || root.battery.health === undefined ? "Health unavailable" : "Health " + root.battery.health.toFixed(1) + "%") + " · " + (root.battery.powerW === null || root.battery.powerW === undefined ? "Power unavailable" : root.battery.powerW.toFixed(1) + " W") + " · " + root.timeLabel(root.battery.secondsRemaining)
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize
         }
         GridLayout {
             Layout.fillWidth: true; columnSpacing: 8; rowSpacing: 8
@@ -47,7 +47,7 @@ Rectangle {
             }
         }
         LabelText {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize
             text: root.busy ? "Complete the administrator prompt if one appears."
                 : root.charging.reason || "Conservation protects battery lifespan when plugged in."
         }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../services"
+import "../theme"
 
 GlassPanel {
     id: root
@@ -21,7 +22,7 @@ GlassPanel {
                 Layout.fillWidth: true
                 text: UndoState.label
                 wrapMode: Text.Wrap
-                font.pixelSize: 13
+                font.pixelSize: Theme.smallSize
             }
             LiquidButton {
                 objectName: "undoToastAction"

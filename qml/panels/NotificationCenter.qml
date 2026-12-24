@@ -112,7 +112,7 @@ Item {
         RowLayout {
             visible: Notifications.mutedApps.length > 0
             Layout.fillWidth: true
-            LabelText { text: "Muted apps"; font.pixelSize: 12; color: Theme.muted }
+            LabelText { text: "Muted apps"; font.pixelSize: Theme.labelSize; color: Theme.muted }
             LiquidComboBox { id: mutedSelector; Layout.fillWidth: true; model: Notifications.mutedApps; Accessible.name: "Muted notification application" }
             LiquidButton { text: "Allow popups"; enabled: mutedSelector.currentIndex >= 0; onClicked: Notifications.muteApp(mutedSelector.currentText, false) }
         }
@@ -150,8 +150,8 @@ Item {
                         sourceComponent: RowLayout {
                             spacing: 8
                             LabelText { text: historyEntry.modelData.appName + " · " + (historyEntry.modelData.total || 0); Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold }
-                            LiquidButton { text: Notifications.mutedApps.includes(historyEntry.modelData.appName) ? "Allow popups" : "Mute popups"; font.pixelSize: 11; onClicked: Notifications.muteApp(historyEntry.modelData.appName, !Notifications.mutedApps.includes(historyEntry.modelData.appName)) }
-                            LiquidButton { text: "Block"; font.pixelSize: 11; onClicked: Notifications.blockApp(historyEntry.modelData.appName, true) }
+                            LiquidButton { text: Notifications.mutedApps.includes(historyEntry.modelData.appName) ? "Allow popups" : "Mute popups"; font.pixelSize: Theme.microSize; onClicked: Notifications.muteApp(historyEntry.modelData.appName, !Notifications.mutedApps.includes(historyEntry.modelData.appName)) }
+                            LiquidButton { text: "Block"; font.pixelSize: Theme.microSize; onClicked: Notifications.blockApp(historyEntry.modelData.appName, true) }
                         }
                     }
                     Loader {

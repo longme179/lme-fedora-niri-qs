@@ -57,7 +57,7 @@ SettingsCard {
         LiquidButton { text:"Use current wallpaper"; enabled:!root.busy && !!root.currentWallpaper; onClicked:root.paths=[root.currentWallpaper] }
         LiquidButton { objectName:"gowallLoadThemes"; text:"Load themes"; enabled:!root.busy; onClicked:ShellState.run("gowallThemes") }
     }
-    LabelText { text:root.paths.length ? root.paths.length+" image(s) · "+root.paths.join(" · ") : "Choose up to 24 images"; Layout.fillWidth:true; wrapMode:Text.Wrap; maximumLineCount:3; elide:Text.ElideMiddle; color:Theme.muted; font.pixelSize:12 }
+    LabelText { text:root.paths.length ? root.paths.length+" image(s) · "+root.paths.join(" · ") : "Choose up to 24 images"; Layout.fillWidth:true; wrapMode:Text.Wrap; maximumLineCount:3; elide:Text.ElideMiddle; color:Theme.muted; font.pixelSize:Theme.labelSize }
     LiquidComboBox { id:operationBox; objectName:"gowallOperation"; Layout.fillWidth:true; model:["Change palette","Upscale","Extract palette","Brightness","Contrast","Saturation","Grayscale","Invert","Pixelate","Resize"]; Accessible.name:"Gowall operation"; onActivated:{ amount.text=root.operation==="brightness" ? "1.1" : root.operation==="pixelate" ? "15" : "0"; } }
     RowLayout {
         visible:root.operation==="palette"; Layout.fillWidth:true
@@ -67,7 +67,7 @@ SettingsCard {
     ColumnLayout {
         visible:root.operation==="upscale"; Layout.fillWidth:true
         LiquidComboBox { id:scaleBox; model:["2×","3×","4×"]; Accessible.name:"Upscale factor" }
-        LabelText { text:"Upscale uses gowall's Vulkan model. First run: use Setup in terminal and answer gowall's download prompt, then Generate preview here. This may take several minutes."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
+        LabelText { text:"Upscale uses gowall's Vulkan model. First run: use Setup in terminal and answer gowall's download prompt, then Generate preview here. This may take several minutes."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:Theme.labelSize }
         LiquidButton { text:"Setup in terminal…"; enabled:!ShellState.demo && !root.busy && root.paths.length>0; onClicked:ShellState.run("gowallSetup",{path:root.paths[0]}) }
     }
     ColumnLayout {
@@ -92,7 +92,7 @@ SettingsCard {
             model:root.result.colors || []
             delegate: Item { required property string modelData; width:80; height:64
                 Rectangle { anchors.top:parent.top; width:80; height:38; radius:12; color:parent.modelData }
-                LabelText { anchors.horizontalCenter:parent.horizontalCenter; anchors.bottom:parent.bottom; text:parent.modelData; font.pixelSize:11 }
+                LabelText { anchors.horizontalCenter:parent.horizontalCenter; anchors.bottom:parent.bottom; text:parent.modelData; font.pixelSize:Theme.microSize }
             }
         }
     }
@@ -101,7 +101,7 @@ SettingsCard {
         LiquidButton { text:"Save PNG…"; enabled:!root.busy; onClicked:{ if (saveDialogLoader.item) (saveDialogLoader.item as FileDialog).open(); else saveDialogLoader.active = true; } }
         LiquidButton { text:"Use as wallpaper"; enabled:!root.busy && !ShellState.pendingActions.wallpaper; onClicked:ShellState.run("gowallApply",{path:root.preview.path,output:ShellState.preferences.wallpaperPlaylistOutput || ""}) }
     }
-    LabelText { visible:!!root.preview.path; text:"Wallpaper target: "+(ShellState.preferences.wallpaperPlaylistOutput || "Shared background")+". Change target and transitions in Wallpaper settings."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:12 }
-    LabelText { visible:!!root.result.log; text:root.result.log || ""; textFormat:Text.PlainText; Layout.fillWidth:true; wrapMode:Text.Wrap; maximumLineCount:8; elide:Text.ElideRight; color:Theme.muted; font.pixelSize:12 }
+    LabelText { visible:!!root.preview.path; text:"Wallpaper target: "+(ShellState.preferences.wallpaperPlaylistOutput || "Shared background")+". Change target and transitions in Wallpaper settings."; Layout.fillWidth:true; wrapMode:Text.Wrap; color:Theme.muted; font.pixelSize:Theme.labelSize }
+    LabelText { visible:!!root.result.log; text:root.result.log || ""; textFormat:Text.PlainText; Layout.fillWidth:true; wrapMode:Text.Wrap; maximumLineCount:8; elide:Text.ElideRight; color:Theme.muted; font.pixelSize:Theme.labelSize }
     Connections { target:ShellState; function onLastResultChanged() { if(ShellState.lastResult && ShellState.lastResult.action==="gowallGenerate" && ShellState.lastResult.ok && !ShellState.lastResult.pending) root.selectedImage=0; } }
 }

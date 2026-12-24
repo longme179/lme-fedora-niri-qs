@@ -31,7 +31,7 @@ ColumnLayout {
     Component.onCompleted: { selectAvailable(); if (presented) refresh(); }
     Connections { target: ShellState; function onBackendReadyChanged() { if (root.presented) root.refresh(); } }
     Timer { interval: 3000; repeat: true; running: root.presented; onTriggered: root.refresh() }
-    LabelText { text: "Display mirroring"; font.pixelSize: 18; font.weight: Font.Bold; Layout.fillWidth: true }
+    LabelText { text: "Display mirroring"; font.family: Theme.headingFamily; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true }
     LabelText {
         text: "Mirror one active display onto another monitor or projector. The image fits without cropping; Stop restores the destination workspace."
         Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
@@ -90,6 +90,6 @@ ColumnLayout {
     }
     LabelText {
         text: "Notification popups follow your existing ‘Do not disturb while sharing’ preference. This shares the entire source display, including shell panels."
-        Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12
+        Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize
     }
 }

@@ -53,8 +53,8 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     LabelText { text: bind.modelData.title; textFormat: Text.PlainText; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                    LabelText { visible: text !== bind.modelData.title; text: bind.modelData.action; textFormat: Text.PlainText; font.family: Theme.monoFamily; font.pixelSize: 11; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
-                    LabelText { text: bind.modelData.source.split('/').pop()+":"+bind.modelData.line; font.family: Theme.monoFamily; font.pixelSize: 10; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                    LabelText { visible: text !== bind.modelData.title; text: bind.modelData.action; textFormat: Text.PlainText; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
+                    LabelText { text: bind.modelData.source.split('/').pop()+":"+bind.modelData.line; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
                 }
             }
         }

@@ -24,7 +24,7 @@ ColumnLayout {
     Item { Layout.fillHeight: true }
     LabelText {
         text: FocusTimer.format(root.stopwatch ? FocusTimer.stopwatchElapsed : FocusTimer.remaining)
-        font.family: Theme.monoFamily; font.pixelSize: 70
+        font.family: Theme.monoFamily; font.pixelSize: Math.round(Theme.counterSize * 2.2)
         Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
         color: root.stopwatch ? Theme.cyan : Theme.accent
     }
@@ -38,5 +38,5 @@ ColumnLayout {
         LiquidButton { text: "Reset"; onClicked: { if (root.stopwatch) FocusTimer.resetStopwatch(); else FocusTimer.reset(); } }
     }
     Item { Layout.fillHeight: true }
-    LabelText { text: "The timer keeps running when the panel closes. It resets when the shell restarts."; wrapMode: Text.Wrap; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: 12 }
+    LabelText { text: "The timer keeps running when the panel closes. It resets when the shell restarts."; wrapMode: Text.Wrap; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.labelSize }
 }

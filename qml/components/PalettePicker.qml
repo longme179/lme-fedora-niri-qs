@@ -29,7 +29,7 @@ ColumnLayout {
         border.width: 1; border.color: root.colors.border || Theme.border
         ColumnLayout {
             id: preview; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16; spacing: 12
-            LabelText { text: root.selected.name || "Loading palettes…"; font.weight: Font.Bold; font.pixelSize: 18; color: root.colors.text || Theme.text; Layout.fillWidth: true }
+            LabelText { text: root.selected.name || "Loading palettes…"; font.family: Theme.headingFamily; font.weight: Theme.headingWeight; font.pixelSize: Theme.cardTitleSize; color: root.colors.text || Theme.text; Layout.fillWidth: true }
             LabelText { text: "Preview only · your current theme stays active until Apply"; color: root.colors.muted || Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.fillWidth: true; spacing: 10

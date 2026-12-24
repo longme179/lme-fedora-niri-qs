@@ -91,7 +91,7 @@ Item {
             LabelText { text: "Launcher"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight; Layout.fillWidth: true }
             LiquidButton { text: "Esc"; onClicked: ShellState.closePanels(); Accessible.name: "Close launcher" }
         }
-        LabelText { visible: root.mode === "files"; text: root.fileQuery.length<2 ? "Enter at least two characters after /" : ShellState.pendingActions.fileSearch ? "Searching local folders…" : root.files.query===root.fileQuery && root.files.truncated ? "Results limited; narrow the name or search folders" : "Local filename search"; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: 12 }
+        LabelText { visible: root.mode === "files"; text: root.fileQuery.length<2 ? "Enter at least two characters after /" : ShellState.pendingActions.fileSearch ? "Searching local folders…" : root.files.query===root.fileQuery && root.files.truncated ? "Results limited; narrow the name or search folders" : "Local filename search"; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.labelSize }
         ExpressiveField {
             id: search; objectName: "launcherSearch"; Layout.fillWidth: true; Layout.preferredHeight: 52
             placeholderText: "Apps · / files · = calculate · : emoji · @ windows"; maximumLength: 160; Accessible.name: "Search launcher"
@@ -136,12 +136,12 @@ Item {
                                 Layout.preferredWidth: 36; Layout.preferredHeight: 36
                                 Rectangle { anchors.fill: parent; radius: 10; visible: appIcon.status !== Image.Ready; color: Theme.alpha(Theme.accent, 0.14) }
                                 Image { id: appIcon; anchors.fill: parent; source: resultRow.modelData.icon || (resultRow.modelData.iconName ? ShellState.appIcon(resultRow.modelData.iconName) : ""); sourceSize.width: 36; sourceSize.height: 36; asynchronous: true; fillMode: Image.PreserveAspectFit }
-                                LabelText { anchors.centerIn: parent; visible: appIcon.status !== Image.Ready; text: resultRow.modelData.id === "calculation" ? "=" : resultRow.modelData.kind === "copy" ? resultRow.modelData.value.substring(0, 2) : resultRow.modelData.name.charAt(0); font.pixelSize: 20; font.weight: Font.Bold; color: Theme.accent }
+                                LabelText { anchors.centerIn: parent; visible: appIcon.status !== Image.Ready; text: resultRow.modelData.id === "calculation" ? "=" : resultRow.modelData.kind === "copy" ? resultRow.modelData.value.substring(0, 2) : resultRow.modelData.name.charAt(0); font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold; color: Theme.accent }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 4
                                 LabelText { text: resultRow.modelData.name; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
-                                LabelText { text: resultRow.modelData.detail; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
+                                LabelText { text: resultRow.modelData.detail; color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; elide: Text.ElideRight }
                             }
                         }
                     }
@@ -150,6 +150,6 @@ Item {
             LabelText { anchors.centerIn: parent; width: parent.width - 24; visible: !root.results.length && !root.calculating && !root.calculationError; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Theme.muted; text: root.mode === "calculator" ? "Enter an arithmetic expression" : "No matching results" }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outlineVariant }
-        LabelText { text: root.results.length + " results · ↑ ↓ navigate · Enter open or copy"; color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: root.results.length + " results · ↑ ↓ navigate · Enter open or copy"; color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
 }

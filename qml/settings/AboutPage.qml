@@ -17,8 +17,8 @@ ColumnLayout {
         LabelText { text: "Smoked glass meets Material 3 Expressive. Dracula Pro inspired colors, Roboto typography and a desktop you can arrange yourself."; Layout.fillWidth: true; wrapMode: Text.Wrap }
         LabelText { text: "Inspired by end-4/dots-hyprland and snowarch/iNiR. The settings registry, modular bar and Material treatment are implemented for this shell."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
         LabelText { text: "Based on iNiR by snowarch (https://github.com/snowarch/inir)"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
-        LabelText { visible: !ShellState.demo; text: "Shell log · " + root.logPath; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.pixelSize: 12 }
-        LabelText { visible: Theme.themeDiagnosticsText.length > 0; text: "Theme diagnostics · " + Theme.themeDiagnosticsText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow; font.pixelSize: 12 }
+        LabelText { visible: !ShellState.demo; text: "Shell log · " + root.logPath; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: Theme.muted; font.pixelSize: Theme.labelSize }
+        LabelText { visible: Theme.themeDiagnosticsText.length > 0; text: "Theme diagnostics · " + Theme.themeDiagnosticsText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow; font.pixelSize: Theme.labelSize }
         LiquidButton { text: "Project on GitHub ↗"; onClicked: Qt.openUrlExternally("https://github.com/longme179/lme-fedora-niri-qs") }
     }
     SettingsCard {

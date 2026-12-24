@@ -179,7 +179,18 @@ QtObject {
     property var custom: ({})
     readonly property var overrides: NativeCache.stable("theme.overrides", ShellState.preferences.themeOverrides || ({}))
     readonly property var fonts: NativeCache.stable("theme.fonts", ShellState.preferences.fontOverrides || ({}))
-    property var catalog: ({colors: [], fonts: []})
+    readonly property var defaultFontSizes: [
+        {key: "fontSize", title: "Body text size", default: 14, min: 10, max: 28, step: 1, unit: " px"},
+        {key: "headingFontSize", title: "Headings and titles", default: 18, min: 14, max: 36, step: 1, unit: " px"},
+        {key: "labelFontSize", title: "Captions and metadata", default: 12, min: 9, max: 22, step: 1, unit: " px"},
+        {key: "buttonFontSize", title: "Buttons, tabs and inputs", default: 13, min: 10, max: 24, step: 1, unit: " px"},
+        {key: "barFontSize", title: "Top bar text size", default: 13, min: 10, max: 26, step: 1, unit: " px"},
+        {key: "monoFontSize", title: "Monospace and counters", default: 13, min: 10, max: 28, step: 1, unit: " px"},
+        {key: "clockFontScale", title: "Lock and desktop clocks", default: 100, min: 70, max: 160, step: 5, unit: "%"},
+        {key: "notificationTitleSize", title: "Notification title size", default: 14, min: 10, max: 32, step: 1, unit: " px"},
+        {key: "notificationBodySize", title: "Notification body size", default: 13, min: 10, max: 28, step: 1, unit: " px"}
+    ]
+    property var catalog: ({colors: [], fonts: [], fontSizes: defaultFontSizes})
     property var paletteCatalog: []
     property var paletteSchemes: []
     readonly property var activePreset: NativeCache.stable(
@@ -302,6 +313,21 @@ QtObject {
         return FontCatalog.subWeightReplacement(name, rawFontFamilies());
     }
 
+    function fontSizeSpec(key) {
+        const list = (catalog && Array.isArray(catalog.fontSizes) && catalog.fontSizes.length)
+            ? catalog.fontSizes
+            : defaultFontSizes;
+        return list.find(item => item && item.key === key)
+            || defaultFontSizes.find(item => item.key === key)
+            || {key: key, title: key, default: 14, min: 10, max: 28, step: 1, unit: " px"};
+    }
+
+    function fontSizeValue(key) {
+        const spec = fontSizeSpec(key);
+        const raw = ShellState.preferences[key];
+        return typeof raw === "number" && Number.isFinite(raw) ? raw : spec.default;
+    }
+
     property FileView catalogFile: FileView {
         id: tokenCatalog
         property bool settled: false
@@ -318,7 +344,10 @@ QtObject {
                 ) {
                     throw new Error("colors and fonts must be arrays");
                 }
-                root.catalog = {colors: data.colors, fonts: data.fonts};
+                const fontSizes = Array.isArray(data.fontSizes) && data.fontSizes.length
+                    ? data.fontSizes
+                    : root.defaultFontSizes;
+                root.catalog = {colors: data.colors, fonts: data.fonts, fontSizes: fontSizes};
             } catch (error) {
                 root.themeProblem("Theme catalog could not be loaded", error);
             }
@@ -390,8 +419,8 @@ QtObject {
     readonly property int notificationBorderWidth: liquidGlass || claudeStyle
         ? 1
         : ShellState.preferences.notificationBorderWidth ?? 1
-    readonly property int notificationTitleSize: ShellState.preferences.notificationTitleSize ?? 14
-    readonly property int notificationBodySize: ShellState.preferences.notificationBodySize ?? 13
+    readonly property int notificationTitleSize: fontSizeValue("notificationTitleSize")
+    readonly property int notificationBodySize: fontSizeValue("notificationBodySize")
     readonly property bool notificationIdleAnimation: ShellState.preferences.notificationIdleAnimation !== false
     readonly property int notificationIdleSpeed: ShellState.preferences.notificationIdleSpeed ?? 16
     readonly property int activityCompactMaxWidth: ShellState.preferences.activityCompactMaxWidth ?? 300
@@ -408,7 +437,8 @@ QtObject {
     readonly property int cardRadius: claudeStyle ? 12 : 24
     readonly property int smallRadius: claudeStyle ? 8 : 16
     readonly property int controlRadius: claudeStyle ? 8 : -1
-    readonly property int barHeight: ShellState.preferences.barHeight || 42
+    readonly property int barFontSize: fontSizeValue("barFontSize")
+    readonly property int barHeight: Math.max(ShellState.preferences.barHeight || 42, barFontSize + 16)
     readonly property real glassShadowPad: 12
     readonly property real glassPillShadow: ShellState.preferences.barPillShadow === false ? 0 : 3.0
     readonly property int barShadowPad: liquidGlass && glassPillShadow > 0 ? glassShadowPad : 0
@@ -445,7 +475,6 @@ QtObject {
         return Math.max(0, value === undefined || value < 0 ? fallback : Math.min(value, height / 2));
     }
 
-    readonly property int barFontSize: ShellState.preferences.barFontSize || 13
     readonly property int barFontWeight: Font.Medium
     readonly property bool barBottom: ShellState.preferences.barEdge === "bottom"
     readonly property int barTopMargin: ShellState.preferences.barEdgeMargin === undefined
@@ -463,13 +492,20 @@ QtObject {
     readonly property string headingFamily: fontFor("heading")
     readonly property string buttonFamily: fontFor("button")
     readonly property string barFamily: fontFor("bar")
-    readonly property int bodySize: ShellState.preferences.fontSize || 14
-    readonly property int labelSize: Math.max(10, bodySize - 2)
-    readonly property int smallSize: Math.max(11, bodySize - 1)
-    readonly property int subheadingSize: bodySize + 2
-    readonly property int cardTitleSize: bodySize + 4
-    readonly property int panelTitleSize: bodySize + 9
-    readonly property int pageTitleSize: Math.min(36, bodySize + 18)
+    readonly property int bodySize: fontSizeValue("fontSize")
+    readonly property int headingSize: fontSizeValue("headingFontSize")
+    readonly property int labelSize: fontSizeValue("labelFontSize")
+    readonly property int microSize: Math.max(9, labelSize - 1)
+    readonly property int smallSize: Math.max(labelSize, Math.round((bodySize + labelSize) / 2))
+    readonly property int buttonSize: fontSizeValue("buttonFontSize")
+    readonly property int monoSize: fontSizeValue("monoFontSize")
+    readonly property int metricSize: monoSize + 4
+    readonly property int counterSize: Math.round(monoSize * 2.4)
+    readonly property real clockScale: fontSizeValue("clockFontScale") / 100
+    readonly property int subheadingSize: Math.max(bodySize + 1, headingSize - 2)
+    readonly property int cardTitleSize: headingSize
+    readonly property int panelTitleSize: headingSize + 5
+    readonly property int pageTitleSize: Math.min(48, headingSize + 14)
     readonly property int headingWeight: claudeStyle ? Font.Normal : Font.Bold
     readonly property real headingLetterSpacing: claudeStyle ? -0.4 : 0
     readonly property bool compact: ShellState.preferences.density === "compact"

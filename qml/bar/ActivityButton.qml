@@ -47,7 +47,7 @@ LiquidButton {
         else { root.slot0Text = root.liveTitle; root.activeSlot = 0; }
     }
 
-    implicitHeight: 30
+    implicitHeight: Math.max(30, Math.min(Theme.barHeight - 4, Theme.barFontSize + 14))
     implicitWidth: widthMotion.value
     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; hoverEnabled: true
     visible: !(ShellState.activityOpen && (!ShellState.activePanelScreen || ShellState.activePanelScreen === screenInfo))

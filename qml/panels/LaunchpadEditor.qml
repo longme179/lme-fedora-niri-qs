@@ -78,8 +78,8 @@ ColumnLayout {
                     LiquidButton { text:"Run"; enabled:ShellState.preferences.launchpadEnabled!==false && !row.job.running; onClicked:ShellState.run("launchpadRun",{id:row.modelData.id}) }
                     IconButton { iconName:"settings"; tooltip:"Edit command"; onClicked:root.edit(row.modelData.id) }
                 }
-                LabelText { text:row.job.running ? "Running…" : row.job.exitCode!==undefined && row.job.exitCode!==null ? "Exit status: "+row.job.exitCode : (row.modelData.kind==="bash" ? "Bash script" : "Executable")+" · "+(row.modelData.terminal ? "Terminal" : "Background"); color:row.job.exitCode ? Theme.red : Theme.muted; font.pixelSize:12; Layout.fillWidth:true; elide:Text.ElideRight }
-                LabelText { text:row.job.log || row.modelData.command.replace(/\n/g," · "); Layout.fillWidth:true; elide:Text.ElideMiddle; color:Theme.muted; font.family:Theme.monoFamily; font.pixelSize:11 }
+                LabelText { text:row.job.running ? "Running…" : row.job.exitCode!==undefined && row.job.exitCode!==null ? "Exit status: "+row.job.exitCode : (row.modelData.kind==="bash" ? "Bash script" : "Executable")+" · "+(row.modelData.terminal ? "Terminal" : "Background"); color:row.job.exitCode ? Theme.red : Theme.muted; font.pixelSize:Theme.labelSize; Layout.fillWidth:true; elide:Text.ElideRight }
+                LabelText { text:row.job.log || row.modelData.command.replace(/\n/g," · "); Layout.fillWidth:true; elide:Text.ElideMiddle; color:Theme.muted; font.family:Theme.monoFamily; font.pixelSize:Theme.microSize }
             }
         }
     }
@@ -124,7 +124,7 @@ ColumnLayout {
                 }
             }
             ExpressiveField { id: folder; Layout.fillWidth: true; placeholderText: "Working directory (empty = home)"; onTextEdited: root.draftCwd = text; Accessible.name: "Working directory" }
-            LabelText { text: root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color: root.error ? Theme.red : Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
+            LabelText { text: root.error || "Executable mode uses quoted arguments. Use Bash for pipes, variables and multiline scripts. Run only commands you trust."; color: root.error ? Theme.red : Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.labelSize }
             RowLayout {
                 Layout.fillWidth: true
                 LiquidButton { objectName: "launchpadSave"; text: "Save"; enabled: !ShellState.pendingActions.setting; onClicked: root.save() }

@@ -63,8 +63,8 @@ MUTANTS = [
     {
         "name": "prefs_store.font_size_skip_bounds",
         "file": "scripts/prefs_store.py",
-        "old": '    if key == "fontSize" and type(value) is int and 12 <= value <= 20:\n        return value',
-        "new": '    if key == "fontSize" and type(value) is int:\n        return value',
+        "old": '    if key in FONT_SIZE_SPECS and type(value) is int:\n        spec = FONT_SIZE_SPECS[key]\n        if spec["min"] <= value <= spec["max"]:\n            return value',
+        "new": '    if key in FONT_SIZE_SPECS and type(value) is int:\n        return value',
         "test": "ci/unit/test_prefs_store.py",
     },
     {

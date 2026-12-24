@@ -14,5 +14,16 @@
     {"key": "button", "title": "Buttons and inputs", "default": "Roboto"},
     {"key": "bar", "title": "Bar text", "default": "Roboto"},
     {"key": "mono", "title": "Monospace", "default": "JetBrains Mono"}
+  ],
+  "fontSizes": [
+    {"key": "fontSize", "title": "Body text size", "default": 14, "min": 10, "max": 28, "step": 1, "unit": " px"},
+    {"key": "headingFontSize", "title": "Headings and titles", "default": 18, "min": 14, "max": 36, "step": 1, "unit": " px"},
+    {"key": "labelFontSize", "title": "Captions and metadata", "default": 12, "min": 9, "max": 22, "step": 1, "unit": " px"},
+    {"key": "buttonFontSize", "title": "Buttons, tabs and inputs", "default": 13, "min": 10, "max": 24, "step": 1, "unit": " px"},
+    {"key": "barFontSize", "title": "Top bar text size", "default": 13, "min": 10, "max": 26, "step": 1, "unit": " px"},
+    {"key": "monoFontSize", "title": "Monospace and counters", "default": 13, "min": 10, "max": 28, "step": 1, "unit": " px"},
+    {"key": "clockFontScale", "title": "Lock and desktop clocks", "default": 100, "min": 70, "max": 160, "step": 5, "unit": "%"},
+    {"key": "notificationTitleSize", "title": "Notification title size", "default": 14, "min": 10, "max": 32, "step": 1, "unit": " px"},
+    {"key": "notificationBodySize", "title": "Notification body size", "default": 13, "min": 10, "max": 28, "step": 1, "unit": " px"}
   ]
 }

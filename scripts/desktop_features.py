@@ -15,7 +15,12 @@ THEME_DEFAULTS = {
     "themeOverrides": {},
     "fontOverrides": {},
     "fontSize": 14,
+    "headingFontSize": 18,
+    "labelFontSize": 12,
+    "buttonFontSize": 13,
     "barFontSize": 13,
+    "monoFontSize": 13,
+    "clockFontScale": 100,
     "notificationTitleSize": 14,
     "notificationBodySize": 13,
     "activityCompactMaxWidth": 300,
@@ -76,6 +81,11 @@ def _motion_defaults():
 @lru_cache(maxsize=1)
 def _theme_schema():
     return json.loads((_ROOT / "config/theme-tokens.json").read_text())
+
+
+@lru_cache(maxsize=1)
+def _font_size_specs():
+    return {item["key"]: dict(item) for item in _theme_schema().get("fontSizes", ())}
 
 
 @lru_cache(maxsize=1)
@@ -160,6 +170,8 @@ def __getattr__(name: str):
         return _motion_defaults()
     if name == "THEME_SCHEMA":
         return _theme_schema()
+    if name == "FONT_SIZE_SPECS":
+        return _font_size_specs()
     if name == "PALETTE_CATALOG":
         return _palette_doc()["palettes"]
     if name == "PALETTE_IDS":

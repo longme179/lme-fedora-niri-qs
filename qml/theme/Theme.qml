@@ -286,7 +286,7 @@ QtObject {
         if (key === "heading" && claudeStyle)
             return defaultEditorialSerifFamily;
         if (key === "body")
-            return claudeStyle ? defaultEditorialSansFamily : defaultBodyFamily;
+            return claudeStyle ? defaultEditorialSerifFamily : defaultBodyFamily;
         return fontFamily;
     }
 
@@ -459,7 +459,7 @@ QtObject {
     readonly property string defaultMonoFamily: FontCatalog.defaultMono(rawFontFamilies())
     readonly property string defaultEditorialSerifFamily: FontCatalog.defaultEditorialSerif(rawFontFamilies())
     readonly property string defaultEditorialSansFamily: FontCatalog.defaultEditorialSans(rawFontFamilies())
-    readonly property string fontFamily: fonts.body || (claudeStyle ? defaultEditorialSansFamily : defaultBodyFamily)
+    readonly property string fontFamily: fonts.body || (claudeStyle ? defaultEditorialSerifFamily : defaultBodyFamily)
     readonly property string headingFamily: fontFor("heading")
     readonly property string buttonFamily: fontFor("button")
     readonly property string barFamily: fontFor("bar")

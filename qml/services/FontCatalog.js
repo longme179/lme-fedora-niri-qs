@@ -25,7 +25,9 @@ const BODY_CANDIDATES = [
 ];
 
 const EDITORIAL_SERIF_CANDIDATES = [
+    "Anthropic Serif",
     "Copernicus",
+    "Tiempos Text",
     "Tiempos Headline",
     "Newsreader",
     "Source Serif 4",
@@ -42,6 +44,7 @@ const EDITORIAL_SERIF_CANDIDATES = [
 ];
 
 const EDITORIAL_SANS_CANDIDATES = [
+    "Anthropic Sans",
     "StyreneB",
     "Styrene B",
     "Inter Variable",

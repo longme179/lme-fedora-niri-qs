@@ -56,7 +56,7 @@ ColumnLayout {
         }
         LabelText {
             visible: Theme.claudeStyle; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
-            text: "Claude editorial uses opaque warm paper surfaces, 1px hairline borders, architectural corners (8/12/16 px), regular-weight serif headings and calm non-rippling controls. Your saved Smoked and Glass settings stay untouched."
+            text: "Claude editorial uses opaque warm paper surfaces, 1px hairline borders, architectural corners (8/12/16 px), Claude editorial typography and calm non-rippling controls. Your saved Smoked and Glass settings stay untouched."
         }
     }
     SettingsCard {
@@ -251,7 +251,7 @@ ColumnLayout {
                 }
                 LabelText {
                     text: Theme.claudeStyle
-                        ? Theme.headingFamily + " serif headings · " + Theme.fontFamily + " body · 1px hairlines"
+                        ? Theme.headingFamily + " editorial serif · " + Theme.monoFamily + " · 1px hairlines"
                         : Theme.fontFamily + " · bold headings · no gradients"
                     color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap
                 }

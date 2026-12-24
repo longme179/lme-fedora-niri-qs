@@ -382,7 +382,9 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
         from liquid_glass import validate as validate_glass
 
         return validate_glass(value)
-    if key == "surfaceStyle" and value in ("smoked", "liquid"):
+    if key == "surfaceStyle" and value in ("smoked", "liquid", "claude"):
+        return value
+    if key == "claudeTheme" and value in ("light", "dark"):
         return value
     if key in ("glassSelection", "reducedTransparency") and type(value) is bool:
         return value

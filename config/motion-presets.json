@@ -157,6 +157,32 @@
       "fadeWindow": 0.32,
       "panelSwapMode": "morph",
       "liquidBlend": true
+    },
+    {
+      "id": "editorial",
+      "label": "Editorial",
+      "description": "Calm, crisp transitions with short local travel and zero bounce.",
+      "supportsBounce": false,
+      "slideMs": 260,
+      "exitMs": 160,
+      "spatialCurve": [0.22, 0.84, 0.28, 1.0, 1.0, 1.0],
+      "spatialOvershoot": 0.0,
+      "fastSpatialCurve": [0.22, 0.84, 0.28, 1.0, 1.0, 1.0],
+      "fastSpatialOvershoot": 0.0,
+      "springStiffnessScale": 1.35,
+      "springDampingBase": 1.0,
+      "springDampingBounce": 0.0,
+      "exitStiffnessScale": 1.35,
+      "deformation": 0.0,
+      "elasticity": "none",
+      "travelMode": "local",
+      "localTravelPx": 14,
+      "entryAxisScale": 0.98,
+      "entryCrossScale": 0.99,
+      "centeredScale": 0.97,
+      "fadeWindow": 0.45,
+      "panelSwapMode": "reenter",
+      "liquidBlend": false
     }
   ]
 }

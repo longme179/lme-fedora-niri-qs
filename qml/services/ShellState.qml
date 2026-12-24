@@ -75,6 +75,7 @@ QtObject {
         && !batterySaverActive
         && !reducedTransparency
         && preferences.surfaceStyle !== "liquid"
+        && preferences.surfaceStyle !== "claude"
         && preferences.popupBlur !== false
         && (root.platform || {}).popupBlurSupported === true
     readonly property bool liquidBlurEnabled: !demo
@@ -85,6 +86,7 @@ QtObject {
     readonly property bool barBlurEnabled: !demo
         && !batterySaverActive
         && !reducedTransparency
+        && preferences.surfaceStyle !== "claude"
         && preferences.barBlur !== false
         && (root.platform || {}).popupBlurSupported === true
     readonly property var legacyPanels: [

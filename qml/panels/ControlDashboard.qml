@@ -55,18 +55,21 @@ Item {
         opacity: root.editing || enabled ? 1 : .35
         Accessible.name: label + ": " + detail
         background: Rectangle {
-            MotionValue { id: tileRadius; target: tile.active ? 24 : 16 }
-            radius: Theme.springMotion ? tileRadius.value : tile.active ? 24 : 16
-            color: tile.active ? Theme.liquidGlass ? Theme.alpha(tile.accent, tile.hovered ? .12 : .08)
-                : Theme.mix(Theme.panel, tile.accent, tile.hovered ? 0.38 : 0.28) : Theme.surfaceContainerHigh
-            border.color: tile.visualFocus ? tile.accent : tile.active ? Theme.alpha(tile.accent, 0.48) : Theme.border
+            MotionValue { id: tileRadius; target: Theme.claudeStyle ? Theme.cardRadius : (tile.active ? 24 : 16) }
+            radius: Theme.claudeStyle ? Theme.cardRadius : (Theme.springMotion ? tileRadius.value : tile.active ? 24 : 16)
+            color: tile.active
+                ? (Theme.liquidGlass ? Theme.alpha(tile.accent, tile.hovered ? .12 : .08)
+                    : Theme.claudeStyle ? (tile.hovered ? Theme.buttonPressed : Theme.primaryContainer)
+                    : Theme.mix(Theme.panel, tile.accent, tile.hovered ? 0.38 : 0.28))
+                : (Theme.claudeStyle && tile.hovered ? Theme.buttonHover : Theme.surfaceContainerHigh)
+            border.color: tile.visualFocus ? tile.accent : tile.active ? (Theme.claudeStyle ? Theme.accent : Theme.alpha(tile.accent, 0.48)) : Theme.border
             border.width: tile.visualFocus ? 2 : 1
-            Behavior on radius { enabled: !Theme.springMotion && Theme.animations; MotionAnimation {} }
+            Behavior on radius { enabled: !Theme.springMotion && Theme.animations && !Theme.calmControls; MotionAnimation {} }
             Behavior on color { ColorMotion {} }
         }
         contentItem: GridLayout {
             columns: tile.width < 150 ? 1 : 2; rowSpacing: 5; columnSpacing: 10
-            ShellIcon { name: tile.iconName; color: tile.active ? tile.accent : Theme.text; Layout.preferredWidth: 24; Layout.preferredHeight: 24; Layout.alignment: Qt.AlignHCenter }
+            ShellIcon { name: tile.iconName; color: tile.active ? (Theme.claudeStyle ? Theme.accent : tile.accent) : Theme.text; Layout.preferredWidth: 24; Layout.preferredHeight: 24; Layout.alignment: Qt.AlignHCenter }
             ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
                 ShellText { Layout.fillWidth: true; wrapMode: tile.width < 150 ? Text.WordWrap : Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: tile.width < 150 ? Text.AlignHCenter : Text.AlignLeft; text: tile.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: tile.width < 150 ? Theme.labelSize : Theme.bodySize; font.weight: Font.Bold }
@@ -256,8 +259,10 @@ Item {
             Layout.fillWidth: true
             implicitHeight: media.implicitHeight + 28
             MediaAmbient { anchors.fill: parent; anchors.margins: 12; presented: root.presented; playing: ShellState.demo ? ActivityState.demoPlaying : !!root.player && root.player.isPlaying }
-            radius: 20
+            radius: Theme.claudeStyle ? Theme.cardRadius : 20
             color: Theme.cardFill
+            border.width: Theme.claudeStyle ? 1 : 0
+            border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
             ColumnLayout {
                 id: media
@@ -304,7 +309,8 @@ Item {
         id: resourcesModule
         Rectangle {
             implicitHeight: resourcesColumn.implicitHeight + 28
-            radius: 20; color: Theme.cardFill
+            radius: Theme.claudeStyle ? Theme.cardRadius : 20; color: Theme.cardFill
+            border.width: Theme.claudeStyle ? 1 : 0; border.color: Theme.border
             GlassMaterial { anchors.fill: parent; radius: parent.radius }
             ColumnLayout {
                 id: resourcesColumn

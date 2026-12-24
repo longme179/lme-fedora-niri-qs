@@ -140,6 +140,18 @@ class MotionPresetsTests(unittest.TestCase):
             )
             self.assertEqual(actual, expected, f"Legacy preset {preset_id} drifted")
 
+    def test_editorial_profile_calm_and_local(self):
+        by_id = {preset["id"]: preset for preset in desktop_features.MOTION_PRESETS}
+        self.assertIn("editorial", by_id)
+        editorial = by_id["editorial"]
+        self.assertFalse(editorial["supportsBounce"])
+        self.assertEqual(editorial["travelMode"], "local")
+        self.assertEqual(editorial["elasticity"], "none")
+        self.assertFalse(editorial["liquidBlend"])
+        self.assertEqual(editorial["deformation"], 0.0)
+        self.assertEqual(editorial["panelSwapMode"], "reenter")
+        self.assertEqual(prefs_store.validate_preference("motionPreset", "editorial"), "editorial")
+
     def test_circular_smin_and_resize_strain_bounds(self):
         import math
         import re

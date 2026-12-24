@@ -75,7 +75,7 @@ LiquidButton {
         target: root.targetWidth
     }
 
-    background: Rectangle { radius: height / 2; color: root.hovered || ShellState.activityOpen ? Theme.barHover : "transparent"; border.width: root.visualFocus ? 2 : 0; border.color: Theme.accent }
+    background: Rectangle { radius: Theme.controlRadius >= 0 ? Theme.controlRadius : height / 2; color: root.hovered || ShellState.activityOpen ? Theme.barHover : "transparent"; border.width: root.visualFocus ? 2 : 0; border.color: Theme.accent }
     contentItem: Item {
         Row {
             anchors.centerIn: parent; spacing: 8

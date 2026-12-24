@@ -9,8 +9,10 @@ Rectangle {
     default property alias content: body.data
     Layout.fillWidth: true
     implicitHeight: column.implicitHeight + Theme.cardPadding * 2
-    radius: 24
-    color: Theme.alpha(Theme.cardFill, 0.78)
+    radius: Theme.cardRadius
+    color: Theme.claudeStyle ? Theme.cardFill : Theme.alpha(Theme.cardFill, 0.78)
+    border.width: Theme.claudeStyle ? 1 : 0
+    border.color: Theme.border
     GlassMaterial { anchors.fill: parent; radius: root.radius }
     ColumnLayout {
         id: column

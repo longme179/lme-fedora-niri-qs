@@ -38,7 +38,7 @@ Rectangle {
     x: Math.max(0, leftEdge); y: Math.max(0, topEdge)
     width: Math.max(0, Math.min(rightEdge - leftEdge, parent ? parent.width - x : rightEdge - leftEdge))
     height: Math.max(0, Math.min(bottomEdge - topEdge, parent ? parent.height - y : bottomEdge - topEdge))
-    property real liftMagnify: root.moving ? 1.16 : 1
+    property real liftMagnify: !Theme.calmControls && root.moving ? 1.16 : 1
     transform: Scale {
         origin.x: root.width / 2
         origin.y: root.height / 2
@@ -57,6 +57,8 @@ Rectangle {
     Behavior on liftMagnify { enabled: Theme.animations; NumberAnimation { duration: Motion.scaled(200); easing.type: Easing.OutExpo } }
     transformOrigin: targetItem ? targetItem.transformOrigin : Item.Center
     color: fill; radius: targetItem && targetItem.plate ? targetItem.plate.radius : Math.min(width,height)/2
+    border.width: Theme.claudeStyle ? 1 : 0
+    border.color: Theme.border
     GlassMaterial {
         anchors.fill: parent; radius: root.radius
         visible: Theme.glassSelection

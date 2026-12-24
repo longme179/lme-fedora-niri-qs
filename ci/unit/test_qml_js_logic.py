@@ -1272,6 +1272,27 @@ class TestFontCatalogJs(unittest.TestCase):
         self.assertEqual(res["subHit"], "Cantarell")
         self.assertEqual(res["subMiss"], "")
 
+    def test_editorial_serif_and_sans_priority_and_fallbacks(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  serifCopernicus: defaultEditorialSerif(['FreeSerif', 'Copernicus', 'Aptos Serif']),"
+            "  serifNewsreader: defaultEditorialSerif(['Aptos Serif', 'Newsreader']),"
+            "  serifAptos: defaultEditorialSerif(['FreeSerif', 'Aptos Serif', 'Inter']),"
+            "  serifFallback: defaultEditorialSerif(['Inter', 'Roboto']),"
+            "  sansStyrene: defaultEditorialSans(['Roboto', 'Inter', 'StyreneB']),"
+            "  sansInter: defaultEditorialSans(['Roboto', 'Inter Variable', 'Cantarell']),"
+            "  sansFallback: defaultEditorialSans(['Aptos Serif']),"
+            "}))()",
+        )
+        self.assertEqual(res["serifCopernicus"], "Copernicus")
+        self.assertEqual(res["serifNewsreader"], "Newsreader")
+        self.assertEqual(res["serifAptos"], "Aptos Serif")
+        self.assertEqual(res["serifFallback"], "serif")
+        self.assertEqual(res["sansStyrene"], "StyreneB")
+        self.assertEqual(res["sansInter"], "Inter Variable")
+        self.assertEqual(res["sansFallback"], "sans-serif")
+
 
 class TestVpnModelJs(unittest.TestCase):
     MOD = "qml/services/VpnModel.js"

@@ -13,8 +13,8 @@ Rectangle {
     signal activated(int index)
     implicitWidth: row.implicitWidth + 8
     implicitHeight: pillHeight + 8
-    radius: height / 2
-    color: Theme.alpha(Theme.surfaceContainerHigh, 0.5)
+    radius: Theme.controlRadius >= 0 ? Theme.controlRadius + 2 : height / 2
+    color: Theme.claudeStyle ? Theme.surfaceContainerHigh : Theme.alpha(Theme.surfaceContainerHigh, 0.5)
     border.width: 1
     border.color: Theme.outlineVariant
 
@@ -43,10 +43,12 @@ Rectangle {
                 }
 
                 background: Rectangle {
-                    radius: height / 2
-                    color: segment.active ? root.accentColor : segment.hovered ? Theme.buttonHover : "transparent"
-                    border.width: segment.visualFocus ? 2 : 0
-                    border.color: Theme.text
+                    radius: Theme.controlRadius >= 0 ? Theme.controlRadius : height / 2
+                    color: segment.active
+                        ? (Theme.claudeStyle ? Theme.panel : root.accentColor)
+                        : segment.hovered ? Theme.buttonHover : "transparent"
+                    border.width: segment.visualFocus ? 2 : (Theme.claudeStyle && segment.active ? 1 : 0)
+                    border.color: segment.visualFocus ? Theme.accent : Theme.border
                     Behavior on color { enabled: Theme.animations; ColorMotion {} }
                 }
 
@@ -55,7 +57,7 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: segment.modelData
-                    color: segment.active ? Theme.onPrimary : Theme.muted
+                    color: segment.active ? (Theme.claudeStyle ? Theme.text : Theme.onPrimary) : Theme.muted
                     font.family: Theme.buttonFamily
                     font.pixelSize: Theme.labelSize
                     font.weight: segment.active ? Font.DemiBold : Font.Medium

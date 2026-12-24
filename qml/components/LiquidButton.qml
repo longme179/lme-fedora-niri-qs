@@ -9,7 +9,11 @@ Button {
     property bool selectionFill: true
     property color selectionColor: Theme.buttonSelected
     readonly property color targetFill: {
-        if (selected) return selectionFill ? selectionColor : "transparent";
+        if (selected) {
+            if (!selectionFill) return "transparent";
+            if (Theme.claudeStyle && down && Qt.colorEqual(selectionColor, Theme.buttonSelected)) return Theme.pink;
+            return selectionColor;
+        }
         const base = palette.active.button;
         if (!down && !hovered) return base;
         const custom = !Qt.colorEqual(base, Theme.buttonFill);
@@ -17,7 +21,7 @@ Button {
         return custom ? Qt.lighter(base, 1.08) : Theme.buttonHover;
     }
     property bool glassBackground: !flat && (selected || targetFill.a > 0)
-    property real cornerRadius: height / 2
+    property real cornerRadius: Theme.controlRadius >= 0 ? Theme.controlRadius : height / 2
     readonly property Rectangle plate: background as Rectangle
     implicitWidth: Math.max(36, contentItem.implicitWidth + leftPadding + rightPadding)
     implicitHeight: 40
@@ -34,8 +38,8 @@ Button {
     font.weight: Font.Medium
     Accessible.name: text
     z: hovered || down ? 1 : 0
-    readonly property real scaleTarget: !Theme.animations || flat ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1
-    readonly property real radiusTarget: flat ? cornerRadius : down ? Math.min(cornerRadius, 12) : hovered && Theme.animations ? Math.min(cornerRadius, Math.max(14, height / 2 - 4)) : cornerRadius
+    readonly property real scaleTarget: !Theme.animations || flat || Theme.calmControls ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1
+    readonly property real radiusTarget: flat || Theme.calmControls ? cornerRadius : down ? Math.min(cornerRadius, 12) : hovered && Theme.animations ? Math.min(cornerRadius, Math.max(14, height / 2 - 4)) : cornerRadius
     scale: scaleTarget
     Behavior on scale {
         enabled: Theme.animations
@@ -49,10 +53,11 @@ Button {
         id: plateRect
         readonly property bool glassCoverActive: Theme.liquidGlass && buttonGlass.visible && buttonGlass.shaderActive
         readonly property bool nestedGlassFallback: Theme.liquidGlass && buttonGlass.visible && !buttonGlass.shaderActive
+        readonly property bool claudeOutline: Theme.claudeStyle && !root.flat && !(root.selected && root.selectionFill)
         radius: root.radiusTarget
         color: glassCoverActive ? "transparent" : root.targetFill
-        border.width: root.visualFocus ? 2 : (nestedGlassFallback ? 1 : 0)
-        border.color: root.visualFocus ? Theme.accent : Qt.rgba(1, 1, 1, root.hovered || root.down ? 0.24 : 0.14)
+        border.width: root.visualFocus ? 2 : (nestedGlassFallback || claudeOutline ? 1 : 0)
+        border.color: root.visualFocus ? Theme.accent : claudeOutline ? Theme.border : Qt.rgba(1, 1, 1, root.hovered || root.down ? 0.24 : 0.14)
         Behavior on color { enabled: Theme.animations && Theme.animationDuration > 0; ColorMotion {} }
         Behavior on radius { enabled: Theme.animations; MotionAnimation {} }
     }

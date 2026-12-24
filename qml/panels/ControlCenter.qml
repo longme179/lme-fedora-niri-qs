@@ -63,8 +63,8 @@ GlassPanel {
                 property var profiles: ShellState.preferences.appearanceProfiles || []
                 model: profiles.map(p => p.name)
                 currentIndex: profiles.findIndex(p => Object.keys(p).filter(k => k !== "name").every(k => Theme.settingsEqual(p[k], ShellState.preferences[k])))
-                enabled: !Theme.liquidGlass
-                displayText: Theme.liquidGlass ? "Liquid glass" : currentIndex >= 0 ? currentText : "Custom appearance"
+                enabled: !Theme.paletteLocked
+                displayText: Theme.liquidGlass ? "Liquid glass" : Theme.claudeStyle ? (Theme.claudeDark ? "Claude (Dark)" : "Claude (Light)") : currentIndex >= 0 ? currentText : "Custom appearance"
                 Accessible.name: "Quick appearance profile"
                 onActivated: idx => {
                     const chosen = profiles[idx];
@@ -116,7 +116,7 @@ GlassPanel {
                     return root.tabIndex >= 0 && tabRepeater.itemAt(root.tabIndex)
                         ? tabRepeater.itemAt(root.tabIndex) as LiquidButton : null;
                 }
-                fill: Theme.liquidGlass ? Theme.buttonSelected : Theme.accent
+                fill: Theme.claudeStyle ? Theme.primaryContainer : Theme.liquidGlass ? Theme.buttonSelected : Theme.accent
             }
         GridLayout {
             id: tabGrid; anchors.fill: parent; columnSpacing: 5; rowSpacing: 5
@@ -134,11 +134,12 @@ GlassPanel {
                     Layout.preferredWidth: 1
                     text: modelData.title
                     readonly property bool current: root.currentTab === modelData.legacyIndex
+                    flat: Theme.claudeStyle
                     selected: Theme.animatedTabs && current; selectionFill: false
-                    selectionColor: Theme.liquidGlass ? Theme.buttonSelected : Theme.accent
+                    selectionColor: Theme.claudeStyle ? Theme.primaryContainer : Theme.liquidGlass ? Theme.buttonSelected : Theme.accent
                     Accessible.role: Accessible.PageTab; Accessible.selected: current
-                    palette.button: current && !Theme.animatedTabs ? Theme.liquidGlass ? Theme.buttonSelected : Theme.accent : Theme.surface
-                    palette.buttonText: current ? (Theme.liquidGlass ? Theme.onPrimary : Theme.background) : Theme.text
+                    palette.button: current && !Theme.animatedTabs ? (Theme.claudeStyle ? Theme.primaryContainer : Theme.liquidGlass ? Theme.buttonSelected : Theme.accent) : (Theme.claudeStyle ? "transparent" : Theme.surface)
+                    palette.buttonText: current ? (Theme.claudeStyle ? Theme.text : Theme.liquidGlass ? Theme.onPrimary : Theme.background) : (Theme.claudeStyle ? Theme.muted : Theme.text)
                     onClicked: root.selectTab(modelData.id)
                 }
             }

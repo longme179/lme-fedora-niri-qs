@@ -27,7 +27,7 @@ Rectangle {
         bottomLeftRadius: root.bottomLeftRadius; bottomRightRadius: root.bottomRightRadius
     }
     Rectangle {
-        visible: !root.suppressVisual && !Theme.liquidGlass && parent.border.width === 0
+        visible: !root.suppressVisual && !Theme.liquidGlass && !Theme.claudeStyle && parent.border.width === 0
         readonly property real leftR: parent.topLeftRadius >= 0 ? parent.topLeftRadius : parent.radius
         readonly property real rightR: parent.topRightRadius >= 0 ? parent.topRightRadius : parent.radius
         anchors.top: parent.top

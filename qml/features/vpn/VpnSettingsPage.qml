@@ -340,7 +340,7 @@ ColumnLayout {
                 visible: (root.vpn.plugins || []).length > 0
                 text: qsTr("Plugins: ") + (root.vpn.plugins || []).join(", ")
                 color: Theme.muted
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 Layout.maximumWidth: 260
                 elide: Text.ElideRight
             }
@@ -371,7 +371,7 @@ ColumnLayout {
                         : ""
                     color: root.importPreview && root.importPreview.valid ? Theme.text : Theme.red
                     font.weight: Font.Bold
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.smallSize
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
@@ -380,7 +380,7 @@ ColumnLayout {
                     visible: !!(root.importPreview && root.importPreview.valid)
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     color: Theme.muted
                     text: {
                         const p = root.importPreview;
@@ -450,7 +450,7 @@ ColumnLayout {
             visible: root.profiles.length === 0
             text: qsTr("No WireGuard or OpenVPN profiles found in NetworkManager.")
             color: Theme.muted
-            font.pixelSize: 13
+            font.pixelSize: Theme.smallSize
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }
@@ -487,13 +487,13 @@ ColumnLayout {
                                 + (sProf.modelData.interface ? " · " + sProf.modelData.interface : "")
                                 + (sProf.modelData.active ? " · Connected" : "")
                             color: sProf.modelData.active ? Theme.green : Theme.muted
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.labelSize
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
 
-                    LabelText { text: qsTr("Auto"); color: Theme.muted; font.pixelSize: 12 }
+                    LabelText { text: qsTr("Auto"); color: Theme.muted; font.pixelSize: Theme.labelSize }
                     ExpressiveSwitch {
                         checked: !!sProf.modelData.autoconnect
                         enabled: !root.busy
@@ -547,7 +547,7 @@ ColumnLayout {
                 visible: root.countryPresets.length === 0
                 text: qsTr("No country presets saved yet. Import from BYO folder, RiseupVPN, or VPNGate tabs, or tag an existing NetworkManager profile below.")
                 color: Theme.muted
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
@@ -579,7 +579,7 @@ ColumnLayout {
 
                             LabelText {
                                 text: VpnModel.countryFlag(savedPreset.modelData.countryCode)
-                                font.pixelSize: 18
+                                font.pixelSize: Theme.cardTitleSize
                             }
 
                             ColumnLayout {
@@ -597,13 +597,13 @@ ColumnLayout {
                                         + (savedPreset.isDefault ? " · Default" : "")
                                         + (savedPreset.isActive ? " · Connected" : "")
                                     color: savedPreset.isActive ? Theme.cyan : Theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.microSize
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
                             }
 
-                            LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: 11 }
+                            LabelText { text: qsTr("Pin"); color: Theme.muted; font.pixelSize: Theme.microSize }
                             ExpressiveSwitch {
                                 checked: savedPreset.modelData.pinned !== false
                                 onToggled: {
@@ -725,7 +725,7 @@ ColumnLayout {
                 visible: !!(root.catalog.folderDir && root.catalog.folderDir.length)
                 text: qsTr("Folder: ") + (root.catalog.folderDir || "") + " (" + (root.catalog.folderFiles || []).length + qsTr(" files)")
                 color: Theme.muted
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 elide: Text.ElideMiddle
                 Layout.fillWidth: true
             }
@@ -737,17 +737,17 @@ ColumnLayout {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 8
-                    LabelText { text: VpnModel.countryFlag(fRow.modelData.countryCode); font.pixelSize: 15 }
+                    LabelText { text: VpnModel.countryFlag(fRow.modelData.countryCode); font.pixelSize: Theme.bodySize }
                     LabelText {
                         text: fRow.modelData.file + (fRow.modelData.countryCode ? (" (" + fRow.modelData.countryCode + ")") : "")
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                     }
                     LabelText {
                         text: fRow.modelData.kind + (fRow.modelData.valid ? "" : " · invalid")
                         color: fRow.modelData.valid ? Theme.muted : Theme.red
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                     }
                 }
             }
@@ -770,7 +770,7 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 7
                     color: Theme.text
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     wrapMode: Text.Wrap
                     text: qsTr("RiseupVPN (LEAP): Free non-profit OpenVPN gateways with anonymous ephemeral certificates (AES-256-GCM, SHA512). Imported with ipv4.never-default=yes so host traffic is never hijacked.")
                 }
@@ -798,15 +798,15 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 7
                         spacing: 8
-                        LabelText { text: VpnModel.countryFlag(rCard.modelData.countryCode); font.pixelSize: 18 }
+                        LabelText { text: VpnModel.countryFlag(rCard.modelData.countryCode); font.pixelSize: Theme.cardTitleSize }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
                             LabelText {
                                 text: rCard.modelData.proto.toUpperCase() + " :" + rCard.modelData.port + " · " + rCard.modelData.gatewayCount + " gateway(s)"
                                 color: Theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.microSize
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -844,7 +844,7 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 7
                     color: Theme.yellow
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     wrapMode: Text.Wrap
                     text: qsTr("Privacy notice: VPNGate relays are volunteer academic servers (University of Tsukuba) that may log connection metadata and use legacy ciphers. Use only for non-sensitive / geo-access traffic — not banking or credentials. Imported configs are strictly sanitized (scripts stripped, route-nopull enforced).")
                 }
@@ -872,15 +872,15 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 7
                         spacing: 8
-                        LabelText { text: VpnModel.countryFlag(vgCard.modelData.countryCode); font.pixelSize: 18 }
+                        LabelText { text: VpnModel.countryFlag(vgCard.modelData.countryCode); font.pixelSize: Theme.cardTitleSize }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: 13 }
+                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
                             LabelText {
                                 text: vgCard.modelData.relayCount + " relay(s) · " + vgCard.modelData.bestPingMs + " ms · " + vgCard.modelData.bestSpeedMbps + " Mbps"
                                 color: Theme.muted
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.microSize
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -905,7 +905,7 @@ ColumnLayout {
             visible: !!(root.catalog.error && root.catalog.error.length)
             text: root.catalog.error || ""
             color: Theme.red
-            font.pixelSize: 12
+            font.pixelSize: Theme.labelSize
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
@@ -919,7 +919,7 @@ ColumnLayout {
             visible: root.profiles.length === 0
             text: qsTr("Import or create a NetworkManager VPN profile above to configure split tunneling.")
             color: Theme.muted
-            font.pixelSize: 13
+            font.pixelSize: Theme.smallSize
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }
@@ -963,7 +963,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                LabelText { text: qsTr("Routed IPv4 CIDRs (ipv4.routes)"); font.weight: Font.Medium; font.pixelSize: 13 }
+                LabelText { text: qsTr("Routed IPv4 CIDRs (ipv4.routes)"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -1006,7 +1006,7 @@ ColumnLayout {
                     }
                 }
 
-                LabelText { text: qsTr("Split DNS domains (~domain)"); font.weight: Font.Medium; font.pixelSize: 13; Layout.topMargin: 4 }
+                LabelText { text: qsTr("Split DNS domains (~domain)"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize; Layout.topMargin: 4 }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -1046,7 +1046,7 @@ ColumnLayout {
                 visible: root.splitValidationError.length > 0
                 text: root.splitValidationError
                 color: Theme.red
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
@@ -1060,7 +1060,7 @@ ColumnLayout {
                     LabelText {
                         text: qsTr("Sets ipv6.method=disabled to prevent host IPv6 traffic bypassing an IPv4-only tunnel.")
                         color: Theme.muted
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true
                     }
@@ -1116,7 +1116,7 @@ ColumnLayout {
                             : ("Installed (" + (root.ts.backendState || "Stopped") + ")"))
                         : qsTr("tailscale binary not found on PATH")
                     color: root.ts.running ? Theme.cyan : Theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
@@ -1134,7 +1134,7 @@ ColumnLayout {
             visible: !!root.ts.installed && !!root.ts.running
             Layout.fillWidth: true
             spacing: 8
-            LabelText { text: qsTr("Exit node"); color: Theme.muted; font.pixelSize: 13 }
+            LabelText { text: qsTr("Exit node"); color: Theme.muted; font.pixelSize: Theme.smallSize }
             LiquidComboBox {
                 Layout.fillWidth: true
                 readonly property var nodes: [{id: "", name: qsTr("None (direct)")}].concat(root.ts.exitNodes || [])
@@ -1206,7 +1206,7 @@ ColumnLayout {
             spacing: 12
             LabelText {
                 Layout.fillWidth: true
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 color: Theme.muted
                 text: "Mullvad CLI: " + (root.opt.mullvad && root.opt.mullvad.installed
                     ? (root.opt.mullvad.state + (root.opt.mullvad.detail ? " — " + root.opt.mullvad.detail : ""))
@@ -1215,7 +1215,7 @@ ColumnLayout {
             }
             LabelText {
                 Layout.fillWidth: true
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 color: Theme.muted
                 text: "OpenVPN3 CLI: " + (root.opt.openvpn3 && root.opt.openvpn3.installed
                     ? (root.opt.openvpn3.state + (root.opt.openvpn3.detail ? " — " + root.opt.openvpn3.detail : ""))
@@ -1280,7 +1280,7 @@ ColumnLayout {
                         readOnly: true
                         text: root.helperInstallCmd
                         font.family: Theme.monoFamily
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                     }
                     LiquidButton {
                         text: qsTr("Copy")
@@ -1335,7 +1335,7 @@ ColumnLayout {
             visible: Object.keys(root.vpn.wgStats || {}).length > 0
             Layout.fillWidth: true
             font.family: Theme.monoFamily
-            font.pixelSize: 11
+            font.pixelSize: Theme.microSize
             color: Theme.cyan
             wrapMode: Text.Wrap
             text: JSON.stringify(root.vpn.wgStats || {}, null, 2)
@@ -1360,11 +1360,11 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                LabelText { text: qsTr("Fail-closed per country slice"); font.weight: Font.Medium; font.pixelSize: 13 }
+                LabelText { text: qsTr("Fail-closed per country slice"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
                 LabelText {
                     text: qsTr("Adds a blackhole fallback route inside each country's isolated routing table if its tunnel drops. Host traffic is never blocked.")
                     color: Theme.muted
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.microSize
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
@@ -1384,7 +1384,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             font.family: Theme.monoFamily
-            font.pixelSize: 11
+            font.pixelSize: Theme.microSize
             color: Theme.cyan
             text: qsTr("Active kernel country slices: ") + (root.vpn.activeSlots || []).map(s => s.key + " → " + s.iface).join(", ")
         }
@@ -1400,7 +1400,7 @@ ColumnLayout {
             visible: root.filteredApps.length === 0
             text: qsTr("No matching applications found.")
             color: Theme.muted
-            font.pixelSize: 12
+            font.pixelSize: Theme.labelSize
             Layout.fillWidth: true
         }
 
@@ -1436,7 +1436,7 @@ ColumnLayout {
                         text: appRow.modelData.name
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                     }
                     LabelText {
                         visible: appRow.inclusiveActive && appRow.included
@@ -1444,7 +1444,7 @@ ColumnLayout {
                             ? (qsTr("Active · ") + appRow.liveSlot.key.toUpperCase() + " (" + appRow.liveSlot.iface + ")")
                             : (qsTr("Waiting for ") + appRow.assignedCountry.toUpperCase() + qsTr(" tunnel"))
                         color: (root.vpn.appSplitActive && appRow.liveSlot) ? Theme.cyan : Theme.yellow
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.microSize
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
@@ -1527,7 +1527,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 8
                 color: Theme.yellow
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 wrapMode: Text.Wrap
                 text: qsTr("How it works & caveats: VPN Inclusive Mode routes included apps via app-lme_vpn_c_<country>.slice, redirects stub DNS (127.0.0.53) through each country tunnel to prevent ISP DNS poisoning, syncs managed launchers in ~/.local/share/applications (for fuzzel/rofi/niri), and adopts already-running user processes immediately. Host traffic and unselected apps stay untouched. Flatpak apps may move into their own portal scopes; apps using glibc nss-resolve directly bypass 127.0.0.53 unless launched with DoH.")
             }

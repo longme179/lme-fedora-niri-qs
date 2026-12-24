@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../services"
+import "../theme"
 
 GlassPanel {
     id: root

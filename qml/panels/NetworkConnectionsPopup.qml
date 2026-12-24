@@ -59,7 +59,7 @@ MotionPopup {
         spacing: 12
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Saved network connections"; font.pixelSize: 22; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Saved network connections"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold; Layout.fillWidth: true }
             IconButton { objectName: "networkClose"; glyph: "×"; tooltip: "Close network connections"; onClicked: root.close() }
         }
         LabelText {
@@ -69,7 +69,7 @@ MotionPopup {
         RowLayout {
             Layout.fillWidth: true
             LabelText {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: Theme.muted
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Theme.labelSize; color: Theme.muted
                 text: root.busy ? root.operation.cancelling ? "Cancelling; checking the actual connection…" : "Reading or updating NetworkManager…"
                     : root.inventory.checkedAt ? "Checked at " + Qt.formatDateTime(new Date(root.inventory.checkedAt), "hh:mm:ss") + ". Refresh after external changes."
                     : "Read on demand; no additional network monitor."
@@ -96,11 +96,11 @@ MotionPopup {
                 id: groups; width: parent.width - 8; spacing: 14
                 NetworkProfilesGroup { Layout.fillWidth: true; controller: root; title: "VPN & WireGuard"; entries: root.profiles.filter(p => p.kind === "vpn" || p.kind === "wireguard") }
                 NetworkProfilesGroup { Layout.fillWidth: true; controller: root; title: "Ethernet"; entries: root.profiles.filter(p => p.kind === "ethernet") }
-                LabelText { text: "IP addresses, DNS and VPN authentication are edited in the system network editor."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
+                LabelText { text: "IP addresses, DNS and VPN authentication are edited in the system network editor."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Theme.labelSize }
                 NetworkProfilesGroup { Layout.fillWidth: true; controller: root; title: "Hotspot"; entries: root.profiles.filter(p => p.kind === "hotspot") }
                 LabelText {
                     text: "Create a secure shared hotspot profile in Advanced network settings. Starting it requires a fresh warning; a running hotspot does not prove Internet access."
-                    color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                    color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Theme.labelSize
                 }
             }
         }
@@ -121,7 +121,7 @@ MotionPopup {
         }
         contentItem: ColumnLayout {
             spacing: 14
-            LabelText { text: "Start hotspot?"; font.pixelSize: 21; font.weight: Font.Bold }
+            LabelText { text: "Start hotspot?"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold }
             LabelText {
                 objectName: "networkHotspotWarning"
                 Layout.fillWidth: true; wrapMode: Text.Wrap

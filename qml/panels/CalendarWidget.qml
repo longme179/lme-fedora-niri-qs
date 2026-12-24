@@ -26,7 +26,7 @@ ColumnLayout {
         columns: 7; columnSpacing: 6; rowSpacing: 8
         Repeater {
             model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            delegate: LabelText { required property string modelData; text: modelData; color: Theme.muted; font.pixelSize: 12; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; Layout.preferredWidth: 1 }
+            delegate: LabelText { required property string modelData; text: modelData; color: Theme.muted; font.pixelSize: Theme.labelSize; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; Layout.preferredWidth: 1 }
         }
         Repeater {
             model: Math.ceil((root.firstDay + root.dayCount) / 7) * 7

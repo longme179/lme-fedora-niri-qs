@@ -97,7 +97,7 @@ Flickable {
                         text: card.badge
                         color: card.accentColor
                         font.family: Theme.monoFamily
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                         font.weight: Font.Bold
                     }
                 }
@@ -198,7 +198,7 @@ Flickable {
                     text: !row.nodeReady ? "…" : row.muted ? "Off" : Math.round(row.volume * 100) + "%"
                     color: row.muted ? Theme.red : Theme.text
                     font.family: Theme.monoFamily
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     font.weight: Font.DemiBold
                 }
             }
@@ -236,7 +236,7 @@ Flickable {
                         text: !row.nodeReady ? "…" : row.muted ? "Off" : Math.round(row.volume * 100) + "%"
                         color: row.muted ? Theme.red : Theme.muted
                         font.family: Theme.monoFamily
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.microSize
                         font.weight: Font.Medium
                     }
                 }
@@ -285,7 +285,7 @@ Flickable {
                 visible: root.audioBusy
                 text: "Refreshing…"
                 color: Theme.muted
-                font.pixelSize: 11
+                font.pixelSize: Theme.microSize
             }
             Item { Layout.fillWidth: true }
             LiquidButton {

@@ -105,7 +105,7 @@ Item {
                     text: root.pendingAction === "suspend" ? "Your session will stay open while the laptop sleeps." : "Save your work before continuing. Open applications may close."
                     color: Theme.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.bodySize
                 }
                 Item { Layout.fillHeight: true }
                 RowLayout {
@@ -132,6 +132,6 @@ Item {
                 }
             }
         }
-        ShellText { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Session actions run through Fedora’s user session and logind."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+        ShellText { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Session actions run through Fedora’s user session and logind."; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize }
     }
 }

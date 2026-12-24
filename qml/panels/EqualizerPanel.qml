@@ -113,7 +113,7 @@ GlassPanel {
                     Layout.fillWidth: true
                     visible: root.pageIndex === 0
                     text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"
-                    color: Theme.muted; font.pixelSize: 12; font.weight: Font.Medium
+                    color: Theme.muted; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
                 }
             }
             IconButton { glyph: "×"; tooltip: qsTr("Close equalizer"); onClicked: ShellState.closePanels() }
@@ -151,7 +151,7 @@ GlassPanel {
                 LabelText {
                     text: qsTr("Dynamic")
                     color: root.dynamicOn ? Theme.accent : Theme.muted
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.smallSize
                     font.weight: Font.Medium
                     Behavior on color { ColorMotion {} }
                 }
@@ -263,7 +263,7 @@ GlassPanel {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("Adapting to your sound")
-                        font.pixelSize: 18
+                        font.pixelSize: Theme.cardTitleSize
                         font.bold: true
                     }
                 }

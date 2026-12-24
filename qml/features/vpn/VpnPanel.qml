@@ -128,7 +128,7 @@ GlassPanel {
                 LabelText {
                     id: badgeText
                     anchors.centerIn: parent
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.microSize
                     font.weight: Font.Bold
                     color: (root.vpn.activeCount || 0) > 0 || root.ts.running ? Theme.green : Theme.muted
                     text: (root.vpn.activeCount || 0) > 0
@@ -145,7 +145,7 @@ GlassPanel {
                 LabelText {
                     id: incBadge
                     anchors.centerIn: parent
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.microSize
                     font.weight: Font.Bold
                     color: Theme.cyan
                     text: qsTr("Inclusive · ") + root.includedAppCount + qsTr(" apps")
@@ -201,7 +201,7 @@ GlassPanel {
                         anchors.margins: 8
                         text: qsTr("VPN helper update required — open VPN Settings to copy the reinstall command.")
                         color: Theme.yellow
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                         wrapMode: Text.Wrap
                     }
                 }
@@ -220,7 +220,7 @@ GlassPanel {
                         anchors.margins: 8
                         text: root.vpn.error || ""
                         color: Theme.red
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                         wrapMode: Text.Wrap
                     }
                 }
@@ -245,7 +245,7 @@ GlassPanel {
                             LabelText {
                                 text: qsTr("Active tunnels")
                                 font.weight: Font.Bold
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.smallSize
                                 Layout.fillWidth: true
                             }
                             LiquidButton {
@@ -268,7 +268,7 @@ GlassPanel {
                                     LabelText {
                                         text: tunnelItem.modelData.name + (tunnelItem.modelData.interface ? " (" + tunnelItem.modelData.interface + ")" : "")
                                         font.weight: Font.Medium
-                                        font.pixelSize: 13
+                                        font.pixelSize: Theme.smallSize
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                     }
@@ -277,7 +277,7 @@ GlassPanel {
                                             + "  ↑ " + root.formatBytes(tunnelItem.modelData.txBytes)
                                         color: Theme.cyan
                                         font.family: Theme.monoFamily
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.microSize
                                     }
                                 }
 
@@ -285,7 +285,7 @@ GlassPanel {
                                     visible: (tunnelItem.modelData.ip4 || []).length > 0 || (tunnelItem.modelData.dns || []).length > 0
                                     Layout.fillWidth: true
                                     wrapMode: Text.Wrap
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.microSize
                                     color: Theme.muted
                                     text: {
                                         const parts = [];
@@ -311,7 +311,7 @@ GlassPanel {
                                         anchors.margins: 5
                                         text: qsTr("IPv6 leak risk: full-tunnel profile allows host IPv6. Disable IPv6 in VPN Settings.")
                                         color: Theme.yellow
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.microSize
                                         wrapMode: Text.Wrap
                                     }
                                 }
@@ -331,7 +331,7 @@ GlassPanel {
                         LabelText {
                             text: qsTr("Country presets")
                             font.weight: Font.Bold
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.smallSize
                             Layout.fillWidth: true
                         }
                         LiquidButton {
@@ -370,7 +370,7 @@ GlassPanel {
 
                                 LabelText {
                                     text: VpnModel.countryFlag(presetCard.modelData.countryCode)
-                                    font.pixelSize: 18
+                                    font.pixelSize: Theme.cardTitleSize
                                 }
 
                                 ColumnLayout {
@@ -379,7 +379,7 @@ GlassPanel {
                                     LabelText {
                                         text: presetCard.modelData.label || presetCard.modelData.countryName || presetCard.modelData.countryCode
                                         font.weight: Font.Medium
-                                        font.pixelSize: 13
+                                        font.pixelSize: Theme.smallSize
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -389,7 +389,7 @@ GlassPanel {
                                             + (presetCard.isActive ? " · Connected" : " · Idle")
                                             + (presetCard.routedApps > 0 ? (" · " + presetCard.routedApps + " app" + (presetCard.routedApps === 1 ? "" : "s")) : "")
                                         color: presetCard.isActive ? Theme.cyan : Theme.muted
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.microSize
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -424,13 +424,13 @@ GlassPanel {
                     LabelText {
                         text: qsTr("NetworkManager profiles")
                         font.weight: Font.Bold
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.smallSize
                         Layout.fillWidth: true
                     }
                     LabelText {
                         text: qsTr("Allow multiple")
                         color: Theme.muted
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.labelSize
                     }
                     ExpressiveSwitch {
                         checked: ShellState.preferences.vpnAllowMultiple === true
@@ -447,7 +447,7 @@ GlassPanel {
                     visible: root.profiles.length === 0
                     text: qsTr("No WireGuard or OpenVPN profiles configured in NetworkManager.")
                     color: Theme.muted
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.labelSize
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                 }
@@ -476,7 +476,7 @@ GlassPanel {
                                 LabelText {
                                     text: profCard.modelData.name
                                     font.weight: Font.Medium
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.smallSize
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -485,7 +485,7 @@ GlassPanel {
                                         + (profCard.modelData.split && profCard.modelData.split.mode === "split" ? " · Split" : " · Full")
                                         + (profCard.modelData.active ? " · Connected" : "")
                                     color: profCard.modelData.active ? Theme.green : Theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.microSize
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -537,14 +537,14 @@ GlassPanel {
                                 LabelText {
                                     text: qsTr("Tailscale / Headscale")
                                     font.weight: Font.Bold
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.smallSize
                                 }
                                 LabelText {
                                     text: root.ts.running
                                         ? ((root.ts.selfName || "Connected") + ((root.ts.selfIps || []).length ? " · " + root.ts.selfIps[0] : ""))
                                         : (root.ts.backendState || "Stopped")
                                     color: root.ts.running ? Theme.cyan : Theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.microSize
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -562,7 +562,7 @@ GlassPanel {
                             Layout.fillWidth: true
                             visible: !!root.ts.running
                             spacing: 8
-                            LabelText { text: qsTr("Exit node"); font.pixelSize: 12; color: Theme.muted }
+                            LabelText { text: qsTr("Exit node"); font.pixelSize: Theme.labelSize; color: Theme.muted }
                             LiquidComboBox {
                                 id: exitCombo
                                 Layout.fillWidth: true
@@ -598,7 +598,7 @@ GlassPanel {
                         RowLayout {
                             Layout.fillWidth: true
                             visible: !!root.ts.running
-                            LabelText { text: qsTr("Allow LAN access"); font.pixelSize: 12; color: Theme.muted; Layout.fillWidth: true }
+                            LabelText { text: qsTr("Allow LAN access"); font.pixelSize: Theme.labelSize; color: Theme.muted; Layout.fillWidth: true }
                             ExpressiveSwitch {
                                 checked: !!root.ts.allowLan
                                 enabled: !root.busy

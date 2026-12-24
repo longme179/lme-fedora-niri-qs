@@ -247,7 +247,7 @@ ColumnLayout {
                         : ShellState.preferences.paletteSource === "preset" ? Theme.activePreset.name || "Color palette"
                         : ShellState.preferences.paletteSource === "wallpaper" ? "Material from wallpaper"
                         : "Dracula Pro inspired"
-                    font.family: Theme.headingFamily; font.weight: Theme.headingWeight; font.pixelSize: 16
+                    font.family: Theme.headingFamily; font.weight: Theme.headingWeight; font.pixelSize: Theme.subheadingSize
                 }
                 LabelText {
                     text: Theme.claudeStyle
@@ -326,7 +326,7 @@ ColumnLayout {
             detail: Theme.claudeStyle ? "Paused in Claude editorial mode for crisp opaque bar surfaces."
                 : "Blur through the bar's glass, following each island and its corners. Uses the same niri 26.04+ config fragment."
         }
-        LabelText { text: "Compositor: "+((ShellState.platform || {}).niriVersion || "Checking…"); color: Theme.muted; font.pixelSize: 12 }
+        LabelText { text: "Compositor: "+((ShellState.platform || {}).niriVersion || "Checking…"); color: Theme.muted; font.pixelSize: Theme.labelSize }
         PreferenceSwitch { title: "Animations"; detail: "Disable to remove spatial motion and press deformation"; preference: "animations" }
         PreferenceSwitch {
             title: "Geometric shape morph"; preference: "shapeMorph"; enabled: !Theme.calmControls
@@ -367,7 +367,7 @@ ColumnLayout {
         LabelText {
             visible: !!Theme.activeMotionPreset.description
             text: Theme.activeMotionPreset.description || ""
-            color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+            color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
         }
         LabelText { text: "Speed · " + Theme.motionSpeed.toFixed(1) + "×"; font.weight: Font.Bold }
         LiquidSlider {
@@ -407,6 +407,6 @@ ColumnLayout {
             onMoved: if (!pressed) ShellState.run("setting", {key: "opacity", value: Math.round(value * 100) / 100})
         }
         Binding { target: opacitySlider; property: "value"; value: ShellState.preferences.opacity || 0.90; when: !opacitySlider.pressed; restoreMode: Binding.RestoreNone }
-        LabelText { text: "Transparency is drawn by the shell. Background blur depends on your compositor."; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: "Transparency is drawn by the shell. Background blur depends on your compositor."; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
 }

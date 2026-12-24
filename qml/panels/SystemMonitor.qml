@@ -81,9 +81,9 @@ Item {
                                     readonly property bool hasMemory: root.monitorFields.memoryUsedGiB !== undefined && root.monitorFields.memoryUsedGiB !== null && root.monitorFields.memoryTotalGiB !== undefined && root.monitorFields.memoryTotalGiB !== null
                                     visible: card.index === 1 && root.presented && hasMemory
                                     text: hasMemory ? Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB" : ""
-                                    color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 11; font.features: ({ "tnum": 1 })
+                                    color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; font.features: ({ "tnum": 1 })
                                 }
-                                LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: 20; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                                LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
                             }
                             HistoryChart { samples: root.samples; series: card.seriesKey; lineColor: card.accentCol }
                         }
@@ -100,8 +100,8 @@ Item {
                         width: 92; height: 42; radius: 12; color: Theme.surfaceContainerHigh
                         Column {
                             anchors.centerIn: parent; spacing: 1
-                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.name.replace("CPU", "CPU "); color: Theme.muted; font.pixelSize: 10; font.weight: Font.Medium }
-                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.family: Theme.monoFamily; font.pixelSize: 12; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.name.replace("CPU", "CPU "); color: Theme.muted; font.pixelSize: Theme.microSize; font.weight: Font.Medium }
+                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
                         }
                     }
                 }
@@ -116,26 +116,26 @@ Item {
                         delegate: LabelText {
                             required property int index
                             readonly property var iface: (root.monitorState.interfaces || [])[index] || ({name: "", download: null, upload: null})
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.monoFamily; font.pixelSize: 12
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize
                             text: iface.name + "   ↓ " + root.bytes(iface.download) + "/s   ↑ " + root.bytes(iface.upload) + "/s"
                             color: Theme.muted
                         }
                     }
                     HistoryChart { series: "download"; samples: root.samples; lineColor: Theme.green; maximum: Math.max(1024,...root.samples.map(s=>s.download || 0)) }
-                    LabelText { text: "Download · peak "+root.bytes(Math.max(0,...root.samples.map(s=>s.download || 0)))+"/s"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: 11 }
+                    LabelText { text: "Download · peak "+root.bytes(Math.max(0,...root.samples.map(s=>s.download || 0)))+"/s"; color: Theme.green; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Processes"; font.weight: Font.Bold; font.pixelSize: 18; Layout.fillWidth: true }
+                LabelText { text: "Processes"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
                 LiquidComboBox { objectName: "processSort"; model: ["CPU", "Memory", "Name"]; boundIndex: root.order; onActivated: root.order = currentIndex; implicitWidth: 120 }
             }
             ExpressiveField { id: processSearch; objectName: "processSearch"; Layout.fillWidth: true; placeholderText: "Search name, PID or user"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
             RowLayout {
                 Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 20; spacing: 8
-                LabelText { text: "Process / PID / user"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true }
-                LabelText { text: "CPU*"; color: Theme.muted; font.pixelSize: 11; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
-                LabelText { text: "Memory"; color: Theme.muted; font.pixelSize: 11; Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
+                LabelText { text: "Process / PID / user"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true }
+                LabelText { text: "CPU*"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                LabelText { text: "Memory"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
             }
             ListView {
                 id: processList; objectName: "processList"; Layout.fillWidth: true; Layout.preferredHeight: 260; clip: true
@@ -149,15 +149,15 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
                             LabelText { text: row.modelData.name; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
-                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: 10 }
+                            LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize }
                         }
-                        LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
-                        LabelText { text: root.bytes(row.modelData.memoryBytes); font.family: Theme.monoFamily; font.pixelSize: 12; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
+                        LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }
+                        LabelText { text: root.bytes(row.modelData.memoryBytes); font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 82; horizontalAlignment: Text.AlignRight }
                     }
                 }
                 LabelText { anchors.centerIn: parent; visible: processList.count === 0; text: ShellState.backendReady ? "No matching processes" : "Connecting…"; color: Theme.muted }
             }
-            LabelText { text: root.processes.length+" / "+(root.monitorState.processCount || 0)+" processes · *100% = one CPU thread"; color: Theme.muted; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            LabelText { text: root.processes.length+" / "+(root.monitorState.processCount || 0)+" processes · *100% = one CPU thread"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
 }

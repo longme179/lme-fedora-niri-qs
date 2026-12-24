@@ -32,7 +32,7 @@ ColumnLayout {
         color: Theme.surfaceContainer
         RowLayout {
             anchors.fill: parent; anchors.margins: 8; spacing: 8
-            LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
+            LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: Theme.smallSize }
             ExpressiveSwitch {
                 objectName: "controlShow-" + tileRow.entry.id
                 checked: tileRow.entry.enabled === true
@@ -62,7 +62,7 @@ ColumnLayout {
             Item {
                 objectName: "controlGrip-" + row.entry.id
                 Layout.preferredWidth: 26; Layout.fillHeight: true
-                LabelText { anchors.centerIn: parent; text: "⠿"; font.pixelSize: 22; color: Theme.muted }
+                LabelText { anchors.centerIn: parent; text: "⠿"; font.pixelSize: Theme.panelTitleSize; color: Theme.muted }
                 MouseArea {
                     anchors.fill: parent; enabled: root.ready; cursorShape: Qt.SizeAllCursor; drag.target: proxy
                     onPressed: { const p = mapToItem(proxy.parent, 0, 0); proxy.x = p.x; proxy.y = p.y; proxy.moduleId = row.entry.id; proxy.visible = true; }
@@ -71,7 +71,7 @@ ColumnLayout {
                     onCanceled: { proxy.Drag.cancel(); proxy.Drag.active = false; proxy.visible = false; }
                 }
             }
-            LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: 13 }
+            LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: Theme.smallSize }
             IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
             IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
             LiquidComboBox { implicitWidth: 96; model: ["Full", "Half"]; boundIndex: row.entry.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: (root.titles[row.entry.id] || row.entry.id) + " card size"; onActivated: root.patch(row.entry.id, {size: currentIndex ? "half" : "full"}) }
@@ -108,7 +108,7 @@ ColumnLayout {
         Repeater { model: root.cards.length; delegate: CardRow {} }
         Rectangle {
             Layout.fillWidth: true; implicitHeight: 40; radius: 16; color: append.containsDrag ? Theme.primaryContainer : Theme.surfaceContainer
-            LabelText { anchors.centerIn: parent; text: "Drop here to move a card to the end"; color: Theme.muted; font.pixelSize: 12 }
+            LabelText { anchors.centerIn: parent; text: "Drop here to move a card to the end"; color: Theme.muted; font.pixelSize: Theme.labelSize }
             DropArea { id: append; anchors.fill: parent; keys: ["control-module"]; onDropped: drop => { if (drop.source === proxy) { root.move(proxy.moduleId, root.cards.length); drop.acceptProposedAction(); } } }
         }
         LiquidButton { text: "Restore default layout"; enabled: root.ready; onClicked: root.save(ControlRegistry.defaults) }

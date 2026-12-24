@@ -30,7 +30,7 @@ ColumnLayout {
                 LabelText {
                     text: qsTr("Start or stop the optional daemon")
                     color: Theme.muted
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.smallSize
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                 }
@@ -71,7 +71,7 @@ ColumnLayout {
             LabelText {
                 text: EqualizerState.eqData && EqualizerState.eqData.preset ? EqualizerState.eqData.preset : "Flat"
                 color: Theme.muted
-                font.pixelSize: 13
+                font.pixelSize: Theme.smallSize
                 font.bold: true
             }
         }

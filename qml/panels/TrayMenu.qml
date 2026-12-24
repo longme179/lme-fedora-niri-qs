@@ -40,7 +40,7 @@ GlassPanel {
             LabelText {
                 text: "System tray"
                 color: Theme.muted
-                font.pixelSize: 12
+                font.pixelSize: Theme.labelSize
                 Layout.fillWidth: true
                 Layout.bottomMargin: 4
             }

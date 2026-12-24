@@ -129,7 +129,7 @@ ColumnLayout {
                         border.width: root.selectedPath === thumb.modelData.path || thumbFrame.activeFocus ? 2 : 0; border.color: Theme.accent
                         Image { anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 34; source: thumb.modelData.url; sourceSize.width: 300; sourceSize.height: 180; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; clip: true }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.role: Accessible.Button; Accessible.name: "Preview " + thumb.modelData.name; onClicked: { thumbFrame.forceActiveFocus(); root.selectedPath = thumb.modelData.path; } }
-                        LabelText { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10; text: thumb.modelData.name; font.pixelSize: 12; elide: Text.ElideRight }
+                        LabelText { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10; text: thumb.modelData.name; font.pixelSize: Theme.labelSize; elide: Text.ElideRight }
                     }
                 }
             }
@@ -148,7 +148,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 5
                 LabelText { text: "Follow wallpaper changes"; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                LabelText { text: "The palette tracks every wallpaper change; turning it on switches to Material-from-wallpaper and applies the current image"; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "The palette tracks every wallpaper change; turning it on switches to Material-from-wallpaper and applies the current image"; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             ExpressiveSwitch {
                 checked: ShellState.preferences.wallpaperPaletteAuto === true
@@ -215,7 +215,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 5
                 LabelText { text: "Terminal colors (kitty)"; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                LabelText { text: "Renders lme-palette.conf next to kitty.conf and reloads running kitty windows; font zoom resets once per palette change."; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "Renders lme-palette.conf next to kitty.conf and reloads running kitty windows; font zoom resets once per palette change."; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             ExpressiveSwitch {
                 checked: sinkCard.sinkOn
@@ -232,7 +232,7 @@ ColumnLayout {
         LabelText {
             visible: sinkCard.sinkOn
             text: sinkCard.statusText
-            color: Theme.muted; font.pixelSize: 13
+            color: Theme.muted; font.pixelSize: Theme.smallSize
             Layout.fillWidth: true; wrapMode: Text.Wrap
         }
         Flow {

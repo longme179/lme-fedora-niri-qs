@@ -293,7 +293,7 @@ ColumnLayout {
                         anchors.fill: parent; anchors.margins: 8; spacing: 8
                         Item {
                             Layout.preferredWidth: 30; Layout.fillHeight: true
-                            LabelText { anchors.centerIn: parent; text: "⠿"; color: Theme.muted; font.pixelSize: 22 }
+                            LabelText { anchors.centerIn: parent; text: "⠿"; color: Theme.muted; font.pixelSize: Theme.panelTitleSize }
                             MouseArea {
                                 anchors.fill: parent; enabled: root.ready
                                 cursorShape: Qt.SizeAllCursor
@@ -339,7 +339,7 @@ ColumnLayout {
                 Layout.fillWidth: true; implicitHeight: 36; radius: 12
                 color: appendDrop.containsDrag ? Theme.primaryContainer : "transparent"
                 border.color: Theme.outlineVariant; border.width: 1
-                LabelText { anchors.centerIn: parent; text: "Drop here to append"; color: Theme.muted; font.pixelSize: 12 }
+                LabelText { anchors.centerIn: parent; text: "Drop here to append"; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 DropArea {
                     id: appendDrop
                     anchors.fill: parent; keys: ["bar-module"]
@@ -360,7 +360,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     LabelText { text: availableRow.modelData.title; font.weight: Font.Bold }
-                    LabelText { text: availableRow.modelData.detail; color: Theme.muted; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    LabelText { text: availableRow.modelData.detail; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
                 LiquidButton { text: "Add"; enabled: root.ready; Accessible.name: "Add " + availableRow.modelData.title; onClicked: root.move(availableRow.modelData.id, "right", root.layout.right.length) }
             }

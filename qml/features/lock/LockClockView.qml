@@ -35,7 +35,7 @@ Item {
                 width: Math.min(implicitWidth, 160)
                 elide: Text.ElideRight
                 text: NetworkState.state.ssid
-                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
+                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize
             }
         }
 
@@ -84,7 +84,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "HH:mm")
             color: Theme.text; font.family: Theme.monoFamily
-            font.pixelSize: Math.round(Math.min(root.width, root.height) * 0.16)
+            font.pixelSize: Math.round(Math.min(root.width, root.height) * 0.16 * Theme.clockScale)
             font.weight: Font.Light
         }
         ShellText {
@@ -111,17 +111,17 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             ShellText {
                 text: Math.round(WeatherState.data.temperature) + (WeatherState.data.unit || "")
-                color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 26; font.weight: Font.Light
+                color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Light
             }
             ShellText {
                 text: WeatherState.data.condition || ""
                 visible: text.length > 0
-                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 13
+                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.smallSize
             }
             ShellText {
                 text: (WeatherState.built.location || {}).name || ""
                 visible: text.length > 0
-                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12; opacity: 0.8
+                color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize; opacity: 0.8
             }
         }
     }
@@ -130,7 +130,7 @@ Item {
         id: hintText
         anchors { bottom: parent.bottom; bottomMargin: 40; horizontalCenter: parent.horizontalCenter }
         text: "Press any key or click to unlock"
-        color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12
+        color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize
         property real hintOpacity: 0.7
         opacity: hintOpacity
         Behavior on hintOpacity { NumberAnimation { duration: Theme.animationDuration * 2; easing.type: Easing.OutCubic } }

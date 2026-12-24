@@ -65,7 +65,7 @@ ColumnLayout {
                         : "Enter password"
                     color: root.context.showFailure ? Theme.red : Theme.muted
                     font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.smallSize
                     elide: Text.ElideRight
                 }
 
@@ -114,7 +114,7 @@ ColumnLayout {
                         text: "•••"
                         color: Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.bodySize
                     }
                     ShellIcon {
                         anchors.centerIn: parent
@@ -151,7 +151,7 @@ ColumnLayout {
         text: root.context.unlockInProgress ? "Checking…" : ""
         color: Theme.muted
         font.family: Theme.fontFamily
-        font.pixelSize: 11
+        font.pixelSize: Theme.microSize
     }
 
     RowLayout {
@@ -184,7 +184,7 @@ ColumnLayout {
         text: "Ctrl+Enter unlocks and keeps the session awake · Esc clears"
         color: Theme.muted
         font.family: Theme.fontFamily
-        font.pixelSize: 10
+        font.pixelSize: Theme.microSize
         opacity: 0.7
     }
 }

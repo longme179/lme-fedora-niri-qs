@@ -58,6 +58,6 @@ Rectangle {
         text: root.noticeText
         color: Theme.muted
         font.family: Theme.fontFamily
-        font.pixelSize: 12
+        font.pixelSize: Theme.labelSize
     }
 }

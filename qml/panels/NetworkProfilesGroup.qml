@@ -11,7 +11,7 @@ ColumnLayout {
     required property string title
     required property var entries
     spacing: 8
-    LabelText { text: root.title; font.weight: Font.Bold; font.pixelSize: 18 }
+    LabelText { text: root.title; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize }
     LabelText { visible: root.entries.length === 0; text: "No supported saved profiles."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater {
         model: root.entries
@@ -68,7 +68,7 @@ ColumnLayout {
                         (card.modelData.settings["ipv4.addresses"] ? " · " + card.modelData.settings["ipv4.addresses"] : "") +
                         (card.modelData.settings["ipv4.dns"] ? " · DNS " + card.modelData.settings["ipv4.dns"] : "") +
                         "\nSaved IPv6: " + (card.modelData.settings["ipv6.method"] || "not reported")
-                    color: Theme.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+                    color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
                 }
                 Repeater {
                     model: card.activeConnections
@@ -81,7 +81,7 @@ ColumnLayout {
                             text: active.modelData.state + " · " + (active.modelData.interface || "adapter not reported") +
                                 (active.device && active.device.ip4.length ? "\nIPv4 " + active.device.ip4.join(", ") : "") +
                                 (active.device && active.device.ip6.length ? "\nIPv6 " + active.device.ip6.join(", ") : "")
-                            color: Theme.cyan; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap
+                            color: Theme.cyan; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
                         }
                         LiquidButton {
                             objectName: "networkDisconnect-" + card.modelData.uuid + "-" + active.modelData.deviceId

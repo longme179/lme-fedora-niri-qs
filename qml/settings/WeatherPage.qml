@@ -85,7 +85,7 @@ ColumnLayout {
         }
         LabelText {
             text: "Forecasts and city search: Open-Meteo. Approximate IP location: IPwho.is. Network failures retain the latest forecast and retry after two minutes."
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize
         }
     }
 }

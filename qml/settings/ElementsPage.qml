@@ -141,13 +141,18 @@ ColumnLayout {
                 onClicked: {
                     const specs = Theme.catalog.fontSizes || Theme.defaultFontSizes;
                     const previous = {};
-                    const defaults = {};
                     for (const spec of specs) {
-                        previous[spec.key] = Theme.fontSizeValue(spec.key);
-                        defaults[spec.key] = spec.default;
+                        const current = Theme.fontSizeValue(spec.key);
+                        if (current !== spec.default) {
+                            previous[spec.key] = current;
+                            ShellState.run("setting", {key: spec.key, value: spec.default});
+                        }
                     }
-                    ShellState.run("settingBatch", {values: defaults});
-                    UndoState.offer("Text sizes reset", () => ShellState.run("settingBatch", {values: previous}));
+                    if (!Object.keys(previous).length) return;
+                    UndoState.offer("Text sizes reset", () => {
+                        for (const key of Object.keys(previous))
+                            ShellState.run("setting", {key: key, value: previous[key]});
+                    });
                 }
             }
         }

@@ -51,7 +51,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
                     LabelText { objectName: "shellNameHeading"; text: ShellState.shellName + " Settings"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.headingFamily; font.pixelSize: Math.min(22, Theme.panelTitleSize - 2); font.weight: Theme.headingWeight }
-                    LabelText { text: "Make room for you."; color: Theme.muted; font.pixelSize: 13 }
+                    LabelText { text: "Make room for you."; color: Theme.muted; font.pixelSize: Theme.smallSize }
                 }
                 ExpressiveField {
                     id: search
@@ -108,10 +108,10 @@ Item {
                                 }
                             }
                         }
-                        LabelText { visible: FeatureCatalog.ready && root.results.length === 0; text: "No matching settings"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 13 }
+                        LabelText { visible: FeatureCatalog.ready && root.results.length === 0; text: "No matching settings"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.smallSize }
                     }
                 }
-                LabelText { text: ShellState.demo ? "Demo · changes stay in memory" : !ShellState.backendReady ? "Connecting…" : ShellState.pendingActions.setting ? "Saving changes…" : "Changes save automatically"; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
+                LabelText { text: ShellState.demo ? "Demo · changes stay in memory" : !ShellState.backendReady ? "Connecting…" : ShellState.pendingActions.setting ? "Saving changes…" : "Changes save automatically"; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Theme.labelSize }
             }
         }
         ColumnLayout {

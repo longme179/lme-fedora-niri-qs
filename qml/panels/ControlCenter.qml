@@ -55,7 +55,7 @@ GlassPanel {
             IconButton { iconName: "settings"; tooltip: "Shell settings"; onClicked: ShellState.togglePanel("settings") }
             IconButton { glyph: "×"; tooltip: "Close control center"; onClicked: ShellState.closePanels() }
         }
-        LabelText { visible: !!(ShellState.idle || {}).error; text: (ShellState.idle || {}).error || ""; textFormat: Text.PlainText; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
+        LabelText { visible: !!(ShellState.idle || {}).error; text: (ShellState.idle || {}).error || ""; textFormat: Text.PlainText; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Theme.labelSize }
         RowLayout {
             Layout.fillWidth: true
             LiquidComboBox {
@@ -76,7 +76,7 @@ GlassPanel {
         }
         RowLayout {
             visible: root.editing; Layout.fillWidth: true
-            LabelText { text: "Drop on empty cells, or swap tiles of the same size. Arrow keys find the next valid cell."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: 12 }
+            LabelText { text: "Drop on empty cells, or swap tiles of the same size. Arrow keys find the next valid cell."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.labelSize }
             LiquidButton { text: "Widgets…"; onClicked: ShellState.openSettingsPage("controlLayout") }
         }
         RowLayout {

@@ -40,7 +40,7 @@ ColumnLayout {
                         : battery.modelData.charging === true ? "Charging"
                         : battery.low ? "Low battery" : "Connected"
                     color: battery.low ? Theme.yellow : Theme.muted
-                    font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    font.pixelSize: Theme.labelSize; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
                 Rectangle {
                     visible: battery.reported

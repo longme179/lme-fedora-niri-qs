@@ -81,12 +81,15 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   Claude Editorial surface style & serif default (`#263–#264`), fixed Fedora installer
   `ffmpeg`/browser/idempotency (`#265`), unified 9-role typography scale (`#266`), and revamped
   README showcase (`#267`).
-- **Current branch (`feat/font-weights-and-editorial-serif`)**: Added registry-driven
-  `fontWeights` (`bodyFontWeight`, `headingFontWeight`, `barFontWeight`, `buttonFontWeight` in
-  `config/theme-tokens.json`, `0=Auto` + `300..800`), guarded `LabelText` auto-heading, added
-  Settings weight selectors + undoable reset, prioritized multi-weight Vietnamese editorial
-  serifs (`Source Serif 4 Variable`, `Literata`, `Noto Serif`) ahead of 2-weight `Aptos Serif`,
-  and added `typetogether-literata-fonts` to Fedora requirements/installer (`49/49` mutations).
+- **PR #268 (`9a6c852`)**: Added registry-driven `fontWeights` (`body`, `heading`, `bar`,
+  `button`), guarded `LabelText` auto-heading, added Settings weight selectors + undoable reset,
+  prioritized multi-weight Vietnamese editorial serifs (`Source Serif 4`, `Literata`,
+  `Noto Serif`), and added `typetogether-literata-fonts` to Fedora requirements/installer.
+- **Current branch (`feat/emphasis-font-weight-sweep`)**: Added 5th weight role
+  `emphasisFontWeight` (`Labels and emphasis`: `Auto` = `SemiBold 600` in Claude Editorial,
+  `Bold 700` in Smoked/Liquid), migrated all `172` hardcoded QML `font.weight`/`font.bold`
+  occurrences across `60` files to `Theme.emphasisWeight`/`Theme.subtleEmphasisWeight`/
+  `Theme.clockWeight`, and added a structural CI guard in `test_encoded_constraints.py`.
 
 ## Completed Q6 architecture
 

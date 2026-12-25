@@ -17,7 +17,7 @@ ColumnLayout {
         save([...tasks, {id: Date.now() + "-" + Math.floor(Math.random() * 1000000), text: value, done: false}]);
         entry.clear();
     }
-    LabelText { text: "A little progress every day."; font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold }
+    LabelText { text: "A little progress every day."; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.emphasisWeight }
     RowLayout {
         Layout.fillWidth: true
         ExpressiveField {

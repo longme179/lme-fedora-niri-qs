@@ -209,6 +209,28 @@ class TestEncodedConstraints(unittest.TestCase):
             "Hardcoded font.pixelSize literals bypass Settings typography scale:\n" + "\n".join(offenders[:20]),
         )
 
+    def test_qml_surfaces_use_theme_font_weight_tokens_not_raw_weights(self):
+        import desktop_features
+
+        specs = desktop_features.FONT_WEIGHT_SPECS
+        self.assertGreaterEqual(len(specs), 5)
+        raw_weight_re = re.compile(
+            r"\b(?:font\.weight\s*:\s*[^;}\n]*\bFont\.(?:Thin|ExtraLight|Light|Normal|Medium|DemiBold|Bold|ExtraBold|Black)\b|font\.bold\s*:\s*true\b)"
+        )
+        offenders = []
+        for path in sorted((REPO_ROOT / "qml").rglob("*.qml")):
+            if path.name in ("Theme.qml", "LabelText.qml"):
+                continue
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if raw_weight_re.search(line):
+                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "Hardcoded font.weight / font.bold literals bypass Settings weight controls:\n" + "\n".join(offenders[:20]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

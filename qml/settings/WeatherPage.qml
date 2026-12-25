@@ -16,7 +16,7 @@ ColumnLayout {
         description: "Use your public IP address to find an approximate city. This may follow your VPN location. No GPS or location history is used."
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Automatic location"; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Automatic location"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
             ExpressiveSwitch {
                 checked: ShellState.preferences.weatherAutoLocation !== false
                 enabled: ShellState.backendReady && !ShellState.pendingActions.setting

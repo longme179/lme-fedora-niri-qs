@@ -165,7 +165,7 @@ GlassPanel {
                 visible: history.count === 0
                 anchors.centerIn: parent; width: parent.width - 64; spacing: 10
                 ShellIcon { name: "clipboard"; color: Theme.accent; Layout.preferredWidth: 36; Layout.preferredHeight: 36; Layout.alignment: Qt.AlignHCenter }
-                LabelText { text: search.text ? "No matching clipboard items" : "Your next copy starts here"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                LabelText { text: search.text ? "No matching clipboard items" : "Your next copy starts here"; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
                 LabelText { text: search.text ? "Try another word or filter." : "Copy text or an image from an application. It will appear in this history."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
             }
         }
@@ -178,7 +178,7 @@ GlassPanel {
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 28; spacing: 18
-            LabelText { text: "Image preview"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Image preview"; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
             SmartImage { Layout.fillWidth: true; Layout.fillHeight: true; cache: false; source: root.previewImage; fillMode: Image.PreserveAspectFit }
             RowLayout {
                 Layout.fillWidth: true

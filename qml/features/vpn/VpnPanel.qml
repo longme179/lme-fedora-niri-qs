@@ -129,7 +129,7 @@ GlassPanel {
                     id: badgeText
                     anchors.centerIn: parent
                     font.pixelSize: Theme.microSize
-                    font.weight: Font.Bold
+                    font.weight: Theme.emphasisWeight
                     color: (root.vpn.activeCount || 0) > 0 || root.ts.running ? Theme.green : Theme.muted
                     text: (root.vpn.activeCount || 0) > 0
                         ? (root.vpn.activeCount + " active")
@@ -146,7 +146,7 @@ GlassPanel {
                     id: incBadge
                     anchors.centerIn: parent
                     font.pixelSize: Theme.microSize
-                    font.weight: Font.Bold
+                    font.weight: Theme.emphasisWeight
                     color: Theme.cyan
                     text: qsTr("Inclusive · ") + root.includedAppCount + qsTr(" apps")
                 }
@@ -244,7 +244,7 @@ GlassPanel {
                             Layout.fillWidth: true
                             LabelText {
                                 text: qsTr("Active tunnels")
-                                font.weight: Font.Bold
+                                font.weight: Theme.emphasisWeight
                                 font.pixelSize: Theme.smallSize
                                 Layout.fillWidth: true
                             }
@@ -267,7 +267,7 @@ GlassPanel {
                                     Layout.fillWidth: true
                                     LabelText {
                                         text: tunnelItem.modelData.name + (tunnelItem.modelData.interface ? " (" + tunnelItem.modelData.interface + ")" : "")
-                                        font.weight: Font.Medium
+                                        font.weight: Theme.subtleEmphasisWeight
                                         font.pixelSize: Theme.smallSize
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
@@ -330,7 +330,7 @@ GlassPanel {
                         spacing: 8
                         LabelText {
                             text: qsTr("Country presets")
-                            font.weight: Font.Bold
+                            font.weight: Theme.emphasisWeight
                             font.pixelSize: Theme.smallSize
                             Layout.fillWidth: true
                         }
@@ -378,7 +378,7 @@ GlassPanel {
                                     spacing: 2
                                     LabelText {
                                         text: presetCard.modelData.label || presetCard.modelData.countryName || presetCard.modelData.countryCode
-                                        font.weight: Font.Medium
+                                        font.weight: Theme.subtleEmphasisWeight
                                         font.pixelSize: Theme.smallSize
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
@@ -423,7 +423,7 @@ GlassPanel {
                     Layout.fillWidth: true
                     LabelText {
                         text: qsTr("NetworkManager profiles")
-                        font.weight: Font.Bold
+                        font.weight: Theme.emphasisWeight
                         font.pixelSize: Theme.smallSize
                         Layout.fillWidth: true
                     }
@@ -475,7 +475,7 @@ GlassPanel {
                                 spacing: 2
                                 LabelText {
                                     text: profCard.modelData.name
-                                    font.weight: Font.Medium
+                                    font.weight: Theme.subtleEmphasisWeight
                                     font.pixelSize: Theme.smallSize
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
@@ -536,7 +536,7 @@ GlassPanel {
                                 spacing: 2
                                 LabelText {
                                     text: qsTr("Tailscale / Headscale")
-                                    font.weight: Font.Bold
+                                    font.weight: Theme.emphasisWeight
                                     font.pixelSize: Theme.smallSize
                                 }
                                 LabelText {

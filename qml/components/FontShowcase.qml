@@ -144,7 +144,7 @@ Rectangle {
                             text: "Notifications"
                             color: Theme.notificationAccent
                             font.pixelSize: Theme.notificationBodySize
-                            font.weight: Math.min(Font.ExtraBold, Math.max(Font.Medium, Theme.bodyWeight))
+                            font.weight: Theme.subtleEmphasisWeight
                             Layout.fillWidth: true
                         }
                         LabelText {

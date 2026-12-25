@@ -61,12 +61,12 @@ PanelWindow {
                                 text: root.entry ? root.entry.label : ""
                                 Layout.fillWidth: true; elide: Text.ElideRight
                                 horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
-                                font.weight: Font.Bold; font.pixelSize: Theme.smallSize
+                                font.weight: Theme.emphasisWeight; font.pixelSize: Theme.smallSize
                             }
                             LabelText {
                                 visible: !root.vertical && !(root.entry && root.entry.text)
                                 text: root.entry ? Math.round(root.entry.value) + "%" : ""
-                                color: Theme.accent; font.weight: Font.Bold; font.pixelSize: Theme.smallSize; font.features: ({ "tnum": 1 })
+                                color: Theme.accent; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.smallSize; font.features: ({ "tnum": 1 })
                             }
                         }
                         Item {
@@ -86,7 +86,7 @@ PanelWindow {
                                 visible: !!(root.entry && root.entry.text)
                                 anchors.centerIn: parent; width: parent.width; elide: Text.ElideRight
                                 text: root.entry ? root.entry.text : ""
-                                font.weight: Font.Bold; font.pixelSize: Theme.metricSize; color: Theme.accent; horizontalAlignment: Text.AlignHCenter
+                                font.weight: Theme.emphasisWeight; font.pixelSize: Theme.metricSize; color: Theme.accent; horizontalAlignment: Text.AlignHCenter
                             }
                         }
                         LabelText { visible: root.vertical && !(root.entry && root.entry.text); text: root.entry ? Math.round(root.entry.value)+"%" : ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; color: Theme.accent; font.features: ({ "tnum": 1 }) }

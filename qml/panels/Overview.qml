@@ -108,7 +108,7 @@ GlassPanel {
                                 Accessible.name: "Focus workspace " + (workspaceCard.modelData.name || workspaceCard.modelData.idx)
                                 contentItem: RowLayout {
                                     spacing: 6
-                                    LabelText { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; text: (workspaceCard.modelData.name || "Workspace " + workspaceCard.modelData.idx); font.weight: Font.Bold; color: workspaceCard.modelData.is_focused ? Theme.accent : Theme.text }
+                                    LabelText { Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; text: (workspaceCard.modelData.name || "Workspace " + workspaceCard.modelData.idx); font.weight: Theme.emphasisWeight; color: workspaceCard.modelData.is_focused ? Theme.accent : Theme.text }
                                     LabelText { text: workspaceCard.modelData.output || "Detached"; font.pixelSize: Theme.microSize; color: Theme.muted }
                                 }
                                 onClicked: { ShellState.run("workspace", {id: workspaceCard.modelData.id}); ShellState.closePanels(); }

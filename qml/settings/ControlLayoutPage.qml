@@ -32,7 +32,7 @@ ColumnLayout {
         color: Theme.surfaceContainer
         RowLayout {
             anchors.fill: parent; anchors.margins: 8; spacing: 8
-            LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: Theme.smallSize }
+            LabelText { text: root.titles[tileRow.entry.id] || tileRow.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.smallSize }
             ExpressiveSwitch {
                 objectName: "controlShow-" + tileRow.entry.id
                 checked: tileRow.entry.enabled === true
@@ -71,7 +71,7 @@ ColumnLayout {
                     onCanceled: { proxy.Drag.cancel(); proxy.Drag.active = false; proxy.visible = false; }
                 }
             }
-            LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; font.pixelSize: Theme.smallSize }
+            LabelText { text: root.titles[row.entry.id] || row.entry.id; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.smallSize }
             IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move earlier"; enabled: root.ready && row.index > 0; onClicked: root.move(row.entry.id, row.index - 1) }
             IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 28; tooltip: "Move later"; enabled: root.ready && row.index < root.cards.length - 1; onClicked: root.move(row.entry.id, row.index + 2) }
             LiquidComboBox { implicitWidth: 96; model: ["Full", "Half"]; boundIndex: row.entry.size === "half" ? 1 : 0; enabled: root.ready; Accessible.name: (root.titles[row.entry.id] || row.entry.id) + " card size"; onActivated: root.patch(row.entry.id, {size: currentIndex ? "half" : "full"}) }
@@ -118,7 +118,7 @@ ColumnLayout {
             id: proxy; parent: root.parent; property string moduleId: ""
             visible: false; z: 100; width: 190; height: 44; radius: 16; color: Theme.primaryContainer
             Drag.keys: ["control-module"]; Drag.source: proxy; Drag.hotSpot.x: 14; Drag.hotSpot.y: 20
-            LabelText { anchors.centerIn: parent; text: root.titles[proxy.moduleId] || ""; font.weight: Font.Bold }
+            LabelText { anchors.centerIn: parent; text: root.titles[proxy.moduleId] || ""; font.weight: Theme.emphasisWeight }
         }
     }
 }

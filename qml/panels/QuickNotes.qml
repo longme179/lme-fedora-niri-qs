@@ -8,7 +8,7 @@ ColumnLayout {
     spacing: 10
     RowLayout {
         Layout.fillWidth: true
-        LabelText { text: "Quick notes"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
+        LabelText { text: "Quick notes"; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
         LabelText { text: ShellState.demo ? "Preview only" : NotesState.conflict ? "Conflict" : NotesState.dirty ? "Unsaved" : "Saved"; color: NotesState.dirty || NotesState.conflict ? Theme.yellow : Theme.muted; font.pixelSize: Theme.labelSize }
     }
     ScrollView {

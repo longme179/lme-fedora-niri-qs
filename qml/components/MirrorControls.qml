@@ -50,7 +50,7 @@ ColumnLayout {
             }
         }
     }
-    LabelText { text: "Source"; font.weight: Font.Bold }
+    LabelText { text: "Source"; font.weight: Theme.emphasisWeight }
     LiquidComboBox {
         objectName: "mirrorSource"; Layout.fillWidth: true
         model: root.outputs.map(o => o.name + (o.description ? " · " + o.description : ""))
@@ -59,7 +59,7 @@ ColumnLayout {
         Accessible.name: "Mirror source display"
         onActivated: root.sourceName = root.outputs[currentIndex].name
     }
-    LabelText { text: "Destination"; font.weight: Font.Bold }
+    LabelText { text: "Destination"; font.weight: Theme.emphasisWeight }
     LiquidComboBox {
         objectName: "mirrorTarget"; Layout.fillWidth: true
         model: root.targets.map(o => o.name + (o.description ? " · " + o.description : ""))

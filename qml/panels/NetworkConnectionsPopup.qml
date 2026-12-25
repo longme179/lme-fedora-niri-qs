@@ -59,7 +59,7 @@ MotionPopup {
         spacing: 12
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Saved network connections"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Saved network connections"; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
             IconButton { objectName: "networkClose"; glyph: "×"; tooltip: "Close network connections"; onClicked: root.close() }
         }
         LabelText {
@@ -121,7 +121,7 @@ MotionPopup {
         }
         contentItem: ColumnLayout {
             spacing: 14
-            LabelText { text: "Start hotspot?"; font.pixelSize: Theme.panelTitleSize; font.weight: Font.Bold }
+            LabelText { text: "Start hotspot?"; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.emphasisWeight }
             LabelText {
                 objectName: "networkHotspotWarning"
                 Layout.fillWidth: true; wrapMode: Text.Wrap

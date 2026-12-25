@@ -67,7 +67,7 @@ ColumnLayout {
         Layout.fillWidth: true; Layout.minimumHeight: 64
         text: root.session.currentText || "♪"
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-        wrapMode: Text.Wrap; color: Theme.accent; font.weight: Font.Bold
+        wrapMode: Text.Wrap; color: Theme.accent; font.weight: Theme.emphasisWeight
         Accessible.name: root.session.currentText || "Instrumental break"
     }
     ListView {
@@ -83,7 +83,7 @@ ColumnLayout {
             implicitHeight: lyricText.implicitHeight + 20
             selected: index === root.currentLine; flat: true
             Accessible.name: modelData.text || "Instrumental break"
-            contentItem: LabelText { id: lyricText; text: line.modelData.text || "♪"; wrapMode: Text.Wrap; color: line.selected ? Theme.accent : Theme.muted; font.weight: line.selected ? Font.Bold : Font.Normal }
+            contentItem: LabelText { id: lyricText; text: line.modelData.text || "♪"; wrapMode: Text.Wrap; color: line.selected ? Theme.accent : Theme.muted; font.weight: line.selected ? Theme.emphasisWeight : Theme.bodyWeight }
             onClicked: if (root.player && root.player.canControl && root.player.canSeek && root.player.positionSupported) root.player.position = modelData.time
         }
     }

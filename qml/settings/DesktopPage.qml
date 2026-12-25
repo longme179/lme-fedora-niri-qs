@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import "../components"
 import "../services"
+import "../theme"
 
 ColumnLayout {
     id: root; spacing: 20
@@ -22,7 +23,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 6
                 enabled: ShellState.preferences.desktopShapes === true
                 LabelText {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight
                     text: option.modelData.title + " · " + (option.modelData.unit === "%" ? Math.round(slider.value * 100) : option.modelData.unit ? slider.value.toFixed(1) : Math.round(slider.value)) + option.modelData.unit
                 }
                 LiquidSlider {

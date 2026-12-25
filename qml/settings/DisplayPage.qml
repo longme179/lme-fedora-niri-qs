@@ -73,7 +73,7 @@ ColumnLayout {
                     height: modelData.height / modelData.scale * arrangement.factor
                     radius: 10; color: root.selectedName === modelData.name ? Theme.primaryContainer : Theme.surface
                     border.width: 2; border.color: root.selectedName === modelData.name ? Theme.accent : Theme.border
-                    LabelText { anchors.centerIn: parent; width: parent.width - 12; text: monitor.modelData.name; font.weight: Font.Bold; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter }
+                    LabelText { anchors.centerIn: parent; width: parent.width - 12; text: monitor.modelData.name; font.weight: Theme.emphasisWeight; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter }
                     MouseArea {
                         anchors.fill: parent; enabled: !root.testing; drag.target: monitor
                         onPressed: root.selectedName = monitor.modelData.name

@@ -11,7 +11,7 @@ ColumnLayout {
     required property string title
     required property var entries
     spacing: 8
-    LabelText { text: root.title; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize }
+    LabelText { text: root.title; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.cardTitleSize }
     LabelText { visible: root.entries.length === 0; text: "No supported saved profiles."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
     Repeater {
         model: root.entries
@@ -31,7 +31,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     LabelText {
                         text: card.modelData.name + " · " + card.modelData.uuid.slice(-8)
-                        Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Bold
+                        Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight
                         Accessible.name: card.modelData.name + " " + card.modelData.uuid
                     }
                     LiquidButton {

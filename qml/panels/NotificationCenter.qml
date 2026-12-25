@@ -75,7 +75,7 @@ Item {
                 anchors.margins: 14
                 ColumnLayout {
                     spacing: 3
-                    ShellText { text: "Do not disturb"; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Bold }
+                    ShellText { text: "Do not disturb"; color: Theme.text; font.family: Theme.headingFamily; font.pixelSize: Theme.bodySize; font.weight: Theme.emphasisWeight }
                     ShellText { text: "Keep notifications in history"; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: Theme.labelSize }
                 }
                 Item { Layout.fillWidth: true }
@@ -149,7 +149,7 @@ Item {
                         visible: active
                         sourceComponent: RowLayout {
                             spacing: 8
-                            LabelText { text: historyEntry.modelData.appName + " · " + (historyEntry.modelData.total || 0); Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold }
+                            LabelText { text: historyEntry.modelData.appName + " · " + (historyEntry.modelData.total || 0); Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
                             LiquidButton { text: Notifications.mutedApps.includes(historyEntry.modelData.appName) ? "Allow popups" : "Mute popups"; font.pixelSize: Theme.microSize; onClicked: Notifications.muteApp(historyEntry.modelData.appName, !Notifications.mutedApps.includes(historyEntry.modelData.appName)) }
                             LiquidButton { text: "Block"; font.pixelSize: Theme.microSize; onClicked: Notifications.blockApp(historyEntry.modelData.appName, true) }
                         }

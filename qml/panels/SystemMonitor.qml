@@ -57,7 +57,7 @@ Item {
                     LabelText { text: "System monitor"; font.family: Theme.headingFamily; font.pixelSize: Theme.panelTitleSize; font.weight: Theme.headingWeight }
                     LabelText { text: "2-second samples · only while open"; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 }
-                LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.family: Theme.monoFamily; font.weight: Font.Bold }
+                LabelText { text: !root.presented || ShellState.system.tempC === null || ShellState.system.tempC === undefined ? "CPU temp —" : "CPU "+Number(ShellState.system.tempC).toFixed(0)+" °C"; color: Theme.yellow; font.family: Theme.monoFamily; font.weight: Theme.emphasisWeight }
             }
             LabelText { visible: !!root.monitorState.error; text: root.monitorState.error || ""; color: Theme.red; Layout.fillWidth: true; wrapMode: Text.Wrap }
             GridLayout {
@@ -76,14 +76,14 @@ Item {
                             id: chartBody; anchors.left: card.left; anchors.right: card.right; anchors.top: card.top; anchors.margins: 14; spacing: 8
                             RowLayout {
                                 Layout.fillWidth: true
-                                LabelText { text: card.titleText; font.weight: Font.Bold; Layout.fillWidth: true }
+                                LabelText { text: card.titleText; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
                                 LabelText {
                                     readonly property bool hasMemory: root.monitorFields.memoryUsedGiB !== undefined && root.monitorFields.memoryUsedGiB !== null && root.monitorFields.memoryTotalGiB !== undefined && root.monitorFields.memoryTotalGiB !== null
                                     visible: card.index === 1 && root.presented && hasMemory
                                     text: hasMemory ? Number(root.monitorFields.memoryUsedGiB).toFixed(1) + " / " + Number(root.monitorFields.memoryTotalGiB).toFixed(1) + " GiB" : ""
                                     color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; font.features: ({ "tnum": 1 })
                                 }
-                                LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                                LabelText { text: card.valueText; color: card.accentCol; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Theme.emphasisWeight; font.features: ({ "tnum": 1 }) }
                             }
                             HistoryChart { samples: root.samples; series: card.seriesKey; lineColor: card.accentCol }
                         }
@@ -100,8 +100,8 @@ Item {
                         width: 92; height: 42; radius: 12; color: Theme.surfaceContainerHigh
                         Column {
                             anchors.centerIn: parent; spacing: 1
-                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.name.replace("CPU", "CPU "); color: Theme.muted; font.pixelSize: Theme.microSize; font.weight: Font.Medium }
-                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.weight: Font.Bold; font.features: ({ "tnum": 1 }) }
+                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.name.replace("CPU", "CPU "); color: Theme.muted; font.pixelSize: Theme.microSize; font.weight: Theme.subtleEmphasisWeight }
+                            LabelText { anchors.horizontalCenter: parent.horizontalCenter; text: core.entry.percent === null || core.entry.percent === undefined ? "—" : Math.round(core.entry.percent) + "%"; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.weight: Theme.emphasisWeight; font.features: ({ "tnum": 1 }) }
                         }
                     }
                 }
@@ -110,7 +110,7 @@ Item {
                 Layout.fillWidth: true; implicitHeight: networkBody.implicitHeight+28; radius: 20; color: Theme.surfaceContainer
                 ColumnLayout {
                     id: networkBody; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 8
-                    LabelText { text: "Network"; font.weight: Font.Bold }
+                    LabelText { text: "Network"; font.weight: Theme.emphasisWeight }
                     Repeater {
                         model: (root.monitorState.interfaces || []).length
                         delegate: LabelText {
@@ -127,7 +127,7 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Processes"; font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
+                LabelText { text: "Processes"; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true }
                 LiquidComboBox { objectName: "processSort"; model: ["CPU", "Memory", "Name"]; boundIndex: root.order; onActivated: root.order = currentIndex; implicitWidth: 120 }
             }
             ExpressiveField { id: processSearch; objectName: "processSearch"; Layout.fillWidth: true; placeholderText: "Search name, PID or user"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
@@ -148,7 +148,7 @@ Item {
                         anchors.fill: parent; anchors.margins: 10; spacing: 8
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
-                            LabelText { text: row.modelData.name; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
+                            LabelText { text: row.modelData.name; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.subtleEmphasisWeight }
                             LabelText { text: row.modelData.pid+" · "+row.modelData.user; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize }
                         }
                         LabelText { text: root.percent(row.modelData.cpu); color: Theme.cyan; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.features: ({ "tnum": 1 }); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight }

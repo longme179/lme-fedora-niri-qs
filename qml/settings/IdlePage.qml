@@ -29,7 +29,7 @@ ColumnLayout {
         title: "Laptop idle profiles"
         description: "Switch timeouts automatically when the charger is plugged in or removed. Enable after choosing your timeouts."
         PreferenceSwitch { title: "Automatic idle management"; detail: "The desktop shell owns one swayidle process."; preference: "idleEnabled" }
-        LabelText { text: "Current source: "+(root.status.source === "ac" ? "AC power" : "Battery")+(root.status.paused ? " · Stay awake" : root.status.running ? " · Running" : ""); color: Theme.accent; font.weight: Font.Bold }
+        LabelText { text: "Current source: "+(root.status.source === "ac" ? "AC power" : "Battery")+(root.status.paused ? " · Stay awake" : root.status.running ? " · Running" : ""); color: Theme.accent; font.weight: Theme.emphasisWeight }
         LabelText { visible: root.status.available === false; text: "Install swayidle, then restart the shell to enable idle management."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow }
         LabelText { visible: !!root.status.error; text: root.status.error || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.red }
     }

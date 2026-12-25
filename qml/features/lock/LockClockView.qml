@@ -85,7 +85,7 @@ Item {
             text: Qt.formatDateTime(root.now, "HH:mm")
             color: Theme.text; font.family: Theme.monoFamily
             font.pixelSize: Math.round(Math.min(root.width, root.height) * 0.16 * Theme.clockScale)
-            font.weight: Font.Light
+            font.weight: Theme.clockWeight
         }
         ShellText {
             id: dateText
@@ -111,7 +111,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             ShellText {
                 text: Math.round(WeatherState.data.temperature) + (WeatherState.data.unit || "")
-                color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Light
+                color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Theme.clockWeight
             }
             ShellText {
                 text: WeatherState.data.condition || ""

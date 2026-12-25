@@ -25,7 +25,7 @@ SettingsCard {
         model:[{key:"wallpaperTransitionDuration",title:"Transition duration (s)",min:0.5,max:8,step:0.25,prec:2}, {key:"wallpaperTransitionFps",title:"Transition frame rate",min:10,max:240}, {key:"wallpaperTransitionStep",title:"Simple fade step (smaller is smoother)",min:1,max:255}, {key:"wallpaperTransitionAngle",title:"Wipe / wave angle",min:0,max:360}]
         delegate: ColumnLayout {
             id:control; required property var modelData; Layout.fillWidth:true
-            LabelText { text:control.modelData.title+" · "+(control.modelData.prec?slider.value.toFixed(control.modelData.prec):Math.round(slider.value)); font.weight:Font.Bold }
+            LabelText { text:control.modelData.title+" · "+(control.modelData.prec?slider.value.toFixed(control.modelData.prec):Math.round(slider.value)); font.weight: Theme.emphasisWeight }
             LiquidSlider {
                 id:slider; objectName:control.modelData.key; Layout.fillWidth:true; from:control.modelData.min; to:control.modelData.max; stepSize:control.modelData.step||1; enabled:root.ready
                 Accessible.name:control.modelData.title
@@ -47,7 +47,7 @@ SettingsCard {
         model:[{key:"wallpaperTransitionBezier",title:"Bezier curve (x1,y1,x2,y2)",hint:".54,0,.34,.99"},{key:"wallpaperTransitionWave",title:"Wave width,height",hint:"20,20"},{key:"wallpaperFillColor",title:"Image padding color",hint:"#000000"}]
         delegate: ColumnLayout {
             id:field; required property var modelData; Layout.fillWidth:true
-            LabelText { text:field.modelData.title; font.weight:Font.Bold }
+            LabelText { text:field.modelData.title; font.weight: Theme.emphasisWeight }
             ExpressiveField { Layout.fillWidth:true; text:ShellState.preferences[field.modelData.key] || field.modelData.hint; maximumLength:80; placeholderText:field.modelData.hint; Accessible.name:field.modelData.title; onEditingFinished:if(root.ready && text!==ShellState.preferences[field.modelData.key]) ShellState.run("setting",{key:field.modelData.key,value:text}) }
         }
     }

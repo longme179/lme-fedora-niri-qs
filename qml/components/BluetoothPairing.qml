@@ -28,7 +28,7 @@ Rectangle {
     ColumnLayout {
         id: content; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
         spacing: 10
-        LabelText { text: "Pair Bluetooth device"; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: "Pair Bluetooth device"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
         LabelText { text: root.request.name || ""; Layout.fillWidth: true; wrapMode: Text.Wrap }
         LabelText {
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
@@ -41,7 +41,7 @@ Rectangle {
         }
         LabelText {
             objectName: "bluetoothPasskey"; visible: !!root.request.code
-            text: root.request.code || ""; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Bold
+            text: root.request.code || ""; font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Theme.emphasisWeight
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
         }
         LabelText { visible: root.kind === "display-passkey"; text: (root.request.entered || 0) + " of 6 digits entered"; color: Theme.muted }

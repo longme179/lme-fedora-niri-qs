@@ -40,7 +40,7 @@ ColumnLayout {
         Repeater { model: root.keybindState.errors || []; delegate: LabelText { required property string modelData; text: modelData; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.yellow } }
     }
     ExpressiveField { objectName: "keybindSearch"; Layout.fillWidth: true; placeholderText: "Search shortcut or action"; maximumLength: 160; Accessible.name: placeholderText; onTextChanged: root.query = text }
-    LabelText { text: root.matches.length+" shortcuts"; font.weight: Font.Bold; color: Theme.muted }
+    LabelText { text: root.matches.length+" shortcuts"; font.weight: Theme.emphasisWeight; color: Theme.muted }
     ListView {
         id: list; objectName: "keybindList"; Layout.fillWidth: true; Layout.preferredHeight: 420; clip: true
         model: root.matches; spacing: 8; boundsBehavior: Flickable.StopAtBounds; reuseItems: true; cacheBuffer: 300; ScrollBar.vertical: ScrollBar {}
@@ -49,10 +49,10 @@ ColumnLayout {
             width: list.width-12; height: content.implicitHeight+28; radius: 18; color: Theme.surfaceContainer
             RowLayout {
                 id: content; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 14
-                LabelText { text: bind.modelData.key.split('+').join(' + '); textFormat: Text.PlainText; font.family: Theme.monoFamily; font.weight: Font.Bold; color: Theme.accent; Layout.preferredWidth: root.width < 500 ? 125 : 168; wrapMode: Text.WrapAnywhere }
+                LabelText { text: bind.modelData.key.split('+').join(' + '); textFormat: Text.PlainText; font.family: Theme.monoFamily; font.weight: Theme.emphasisWeight; color: Theme.accent; Layout.preferredWidth: root.width < 500 ? 125 : 168; wrapMode: Text.WrapAnywhere }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
-                    LabelText { text: bind.modelData.title; textFormat: Text.PlainText; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    LabelText { text: bind.modelData.title; textFormat: Text.PlainText; font.weight: Theme.emphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     LabelText { visible: text !== bind.modelData.title; text: bind.modelData.action; textFormat: Text.PlainText; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere }
                     LabelText { text: bind.modelData.source.split('/').pop()+":"+bind.modelData.line; font.family: Theme.monoFamily; font.pixelSize: Theme.microSize; color: Theme.muted; Layout.fillWidth: true; elide: Text.ElideMiddle }
                 }

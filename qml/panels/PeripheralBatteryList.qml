@@ -13,7 +13,7 @@ ColumnLayout {
     visible: devices.length > 0
     spacing: 8
 
-    LabelText { text: "Device batteries"; font.weight: Font.Bold; Layout.topMargin: 8 }
+    LabelText { text: "Device batteries"; font.weight: Theme.emphasisWeight; Layout.topMargin: 8 }
     Repeater {
         model: root.presented ? root.devices : []
         delegate: Rectangle {
@@ -32,7 +32,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true; spacing: 10
                     ShellIcon { name: "battery"; color: battery.low ? Theme.yellow : Theme.green; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
-                    LabelText { text: battery.modelData.name; font.weight: Font.Bold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    LabelText { text: battery.modelData.name; font.weight: Theme.emphasisWeight; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     LabelText { text: battery.reported ? Math.round(battery.modelData.percentage) + "%" : "—"; color: battery.low ? Theme.yellow : Theme.text }
                 }
                 LabelText {

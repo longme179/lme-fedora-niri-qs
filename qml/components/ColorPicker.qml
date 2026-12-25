@@ -54,12 +54,12 @@ MotionPopup {
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: sv.activeFocus ? 2 : 0; border.color: Theme.accent }
                 MouseArea { anchors.fill: parent; onPressed: event => { sv.forceActiveFocus(); sv.pick(event.x, event.y); } onPositionChanged: event => { if (pressed) sv.pick(event.x, event.y); } }
             }
-            LabelText { text: "Hue"; font.weight: Font.Bold }
+            LabelText { text: "Hue"; font.weight: Theme.emphasisWeight }
             LiquidSlider {
                 id: h; Layout.fillWidth: true; from: 0; to: 1; stepSize: .001; value: root.hue; Accessible.name: "Hue"
                 onMoved: { root.hue = value; value = Qt.binding(() => root.hue); }
             }
-            LabelText { text: "Opacity · " + Math.round(root.alpha * 100) + "%"; font.weight: Font.Bold }
+            LabelText { text: "Opacity · " + Math.round(root.alpha * 100) + "%"; font.weight: Theme.emphasisWeight }
             LiquidSlider {
                 Layout.fillWidth: true; from: 0; to: 1; stepSize: .01; value: root.alpha; Accessible.name: "Color opacity"
                 onMoved: { root.alpha = value; value = Qt.binding(() => root.alpha); }

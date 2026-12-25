@@ -49,7 +49,7 @@ ColumnLayout {
                         color: chip.active ? Theme.onPrimary : Theme.muted
                         font.family: Theme.buttonFamily
                         font.pixelSize: Theme.labelSize
-                        font.weight: chip.active ? Font.DemiBold : Font.Medium
+                        font.weight: chip.active ? Theme.emphasisWeight : Theme.subtleEmphasisWeight
                         Behavior on color { ColorMotion {} }
                     }
                 }

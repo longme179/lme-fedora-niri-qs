@@ -91,7 +91,7 @@ ColumnLayout {
             LabelText { text:"Transition"; Layout.fillWidth:true }
             LiquidComboBox { objectName:"wallpaperTransition"; model:root.wallpaperTransitions.map(t=>Theme.tokenTitle(t)); boundIndex:Math.max(0,root.wallpaperTransitions.indexOf(ShellState.preferences.wallpaperTransition || "fade")); Accessible.name:"Wallpaper transition"; onActivated:ShellState.run("setting",{key:"wallpaperTransition",value:root.wallpaperTransitions[currentIndex]}) }
         }
-        LabelText { text:"Duration · "+Number(ShellState.preferences.wallpaperTransitionDuration || 3).toFixed(1)+" s"; font.weight:Font.Bold }
+        LabelText { text:"Duration · "+Number(ShellState.preferences.wallpaperTransitionDuration || 3).toFixed(1)+" s"; font.weight: Theme.emphasisWeight }
         LiquidSlider { id:duration; objectName:"wallpaperDuration"; Layout.fillWidth:true; from:.1; to:10; stepSize:.1; Accessible.name:"Wallpaper transition duration"; onMoved:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}); onPressedChanged:if(!pressed) ShellState.run("setting",{key:"wallpaperTransitionDuration",value:Math.round(value*10)/10}) }
         Binding { target:duration; property:"value"; value:ShellState.preferences.wallpaperTransitionDuration || 3; when:!duration.pressed; restoreMode:Binding.RestoreNone }
         LabelText { text:"Transitions are instant when animations are off. Simple uses awww's step-based fade instead of this duration."; color:Theme.muted; wrapMode:Text.Wrap; Layout.fillWidth:true }
@@ -147,7 +147,7 @@ ColumnLayout {
             Layout.fillWidth: true; spacing: 20
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 5
-                LabelText { text: "Follow wallpaper changes"; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "Follow wallpaper changes"; font.weight: Theme.subtleEmphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabelText { text: "The palette tracks every wallpaper change; turning it on switches to Material-from-wallpaper and applies the current image"; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             ExpressiveSwitch {
@@ -170,7 +170,7 @@ ColumnLayout {
             LiquidComboBox { objectName: "paletteScheme"; Layout.fillWidth: true; model: root.schemes.map(s => Theme.tokenTitle(s.replace(/-/g, " "))); boundIndex: root.schemes.indexOf(ShellState.preferences.paletteScheme || "tonal-spot"); Accessible.name: "Material color scheme"; onActivated: ShellState.run("setting", {key:"paletteScheme",value:root.schemes[currentIndex]}) }
             LiquidComboBox { model: ["Dark", "Light"]; boundIndex: ShellState.preferences.paletteMode === "light" ? 1 : 0; Accessible.name: "Material color mode"; onActivated: ShellState.run("setting", {key:"paletteMode",value:currentIndex ? "light" : "dark"}) }
         }
-        LabelText { text: "Contrast · " + materialContrast.value.toFixed(1) + " (0 = standard)"; font.weight: Font.Bold }
+        LabelText { text: "Contrast · " + materialContrast.value.toFixed(1) + " (0 = standard)"; font.weight: Theme.emphasisWeight }
         LiquidSlider {
             id: materialContrast; Layout.fillWidth: true; from: -1; to: 1; stepSize: .1
             Accessible.name: "Material palette contrast"
@@ -214,7 +214,7 @@ ColumnLayout {
             Layout.fillWidth: true; spacing: 20
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 5
-                LabelText { text: "Terminal colors (kitty)"; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: "Terminal colors (kitty)"; font.weight: Theme.subtleEmphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabelText { text: "Renders lme-palette.conf next to kitty.conf and reloads running kitty windows; font zoom resets once per palette change."; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             ExpressiveSwitch {

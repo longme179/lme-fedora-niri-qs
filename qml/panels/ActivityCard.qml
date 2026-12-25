@@ -21,7 +21,7 @@ ColumnLayout {
             ShellIcon { name: "record"; Layout.preferredWidth: 22; Layout.preferredHeight: 22; color: Theme.red }
             ColumnLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Recording · " + FocusTimer.format(ActivityState.recording.elapsed || 0); font.family: Theme.monoFamily; font.weight: Font.Bold; Layout.fillWidth: true }
+                LabelText { text: "Recording · " + FocusTimer.format(ActivityState.recording.elapsed || 0); font.family: Theme.monoFamily; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
                 LabelText { text: (ActivityState.recording.name || "Recorder") + (ActivityState.recording.owned ? " · captured by this shell" : " · stop in the recording app"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             LiquidButton { visible: !!ActivityState.recording.owned; text: "Stop and save"; enabled: !ShellState.pendingActions.recordStop; onClicked: ShellState.run("recordStop") }
@@ -47,7 +47,7 @@ ColumnLayout {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 5
-                    LabelText { text: ActivityState.track; Layout.fillWidth: true; font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold; maximumLineCount: 2; wrapMode: Text.Wrap; elide: Text.ElideRight }
+                    LabelText { text: ActivityState.track; Layout.fillWidth: true; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.emphasisWeight; maximumLineCount: 2; wrapMode: Text.Wrap; elide: Text.ElideRight }
                     LabelText { text: ActivityState.artist; Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.labelSize; elide: Text.ElideRight }
                 }
             }
@@ -78,7 +78,7 @@ ColumnLayout {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Focus timer"; font.weight: Font.Bold; Layout.fillWidth: true; font.pixelSize: Theme.subheadingSize }
+                LabelText { text: "Focus timer"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true; font.pixelSize: Theme.subheadingSize }
                 LabelText { text: FocusTimer.running ? "Running" : FocusTimer.remaining === 0 ? "Complete" : "Paused"; color: Theme.muted; font.pixelSize: Theme.labelSize }
             }
             RowLayout {
@@ -90,7 +90,7 @@ ColumnLayout {
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                LabelText { text: FocusTimer.format(FocusTimer.remaining); font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Font.Bold; Layout.fillWidth: true }
+                LabelText { text: FocusTimer.format(FocusTimer.remaining); font.family: Theme.monoFamily; font.pixelSize: Theme.counterSize; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
                 LiquidButton { objectName: "activityTimer"; text: FocusTimer.running ? "Pause" : "Start"; selected: true; onClicked: FocusTimer.running ? FocusTimer.pause() : FocusTimer.start() }
                 LiquidButton { objectName: "activityTimerReset"; text: "Reset"; onClicked: FocusTimer.reset() }
             }
@@ -108,7 +108,7 @@ ColumnLayout {
             spacing: 10
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
-                LabelText { text: "Stopwatch"; font.weight: Font.Bold }
+                LabelText { text: "Stopwatch"; font.weight: Theme.emphasisWeight }
                 LabelText { text: FocusTimer.format(FocusTimer.stopwatchElapsed); color: Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.features: ({ "tnum": 1 }) }
             }
             LiquidButton { objectName: "activityStopwatch"; text: FocusTimer.stopwatchRunning ? "Pause" : "Start"; onClicked: FocusTimer.toggleStopwatch() }

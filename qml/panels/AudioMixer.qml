@@ -80,7 +80,7 @@ Flickable {
                     text: card.title
                     font.family: Theme.headingFamily
                     font.pixelSize: Theme.bodySize
-                    font.weight: Font.Bold
+                    font.weight: Theme.emphasisWeight
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     elide: Text.ElideRight
@@ -98,7 +98,7 @@ Flickable {
                         color: card.accentColor
                         font.family: Theme.monoFamily
                         font.pixelSize: Theme.microSize
-                        font.weight: Font.Bold
+                        font.weight: Theme.emphasisWeight
                     }
                 }
             }
@@ -199,7 +199,7 @@ Flickable {
                     color: row.muted ? Theme.red : Theme.text
                     font.family: Theme.monoFamily
                     font.pixelSize: Theme.labelSize
-                    font.weight: Font.DemiBold
+                    font.weight: Theme.emphasisWeight
                 }
             }
 
@@ -227,7 +227,7 @@ Flickable {
                         Layout.minimumWidth: 0
                         text: row.node.ready && row.node.properties["application.name"] || root.label(row.node)
                         font.pixelSize: Theme.smallSize
-                        font.weight: row.isDefault ? Font.DemiBold : Font.Medium
+                        font.weight: row.isDefault ? Theme.emphasisWeight : Theme.subtleEmphasisWeight
                         opacity: row.muted ? 0.6 : 1
                         elide: Text.ElideRight
                     }
@@ -237,7 +237,7 @@ Flickable {
                         color: row.muted ? Theme.red : Theme.muted
                         font.family: Theme.monoFamily
                         font.pixelSize: Theme.microSize
-                        font.weight: Font.Medium
+                        font.weight: Theme.subtleEmphasisWeight
                     }
                 }
 
@@ -417,7 +417,7 @@ Flickable {
                                 LabelText {
                                     text: extra.modelData.title + (extra.modelData.detail && extra.modelData.detail !== extra.modelData.title ? " · " + extra.modelData.detail : "")
                                     font.pixelSize: Theme.smallSize
-                                    font.weight: Font.Medium
+                                    font.weight: Theme.subtleEmphasisWeight
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     elide: Text.ElideRight

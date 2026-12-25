@@ -75,6 +75,20 @@ MUTANTS = [
         "test": "ci/unit/test_typography_scale.py",
     },
     {
+        "name": "settings_schema.drop_enum_check",
+        "file": "scripts/settings_schema.py",
+        "old": '            if "enum" in definition:\n                if value in definition["enum"]:\n                    return value',
+        "new": '            if "enum" in definition:\n                return value',
+        "test": "ci/unit/test_prefs_store.py",
+    },
+    {
+        "name": "settings_schema.drop_number_bounds",
+        "file": "scripts/settings_schema.py",
+        "old": '            and definition["min"] <= value <= definition["max"]\n        ):\n            return float(value)',
+        "new": '            and True\n        ):\n            return float(value)',
+        "test": "ci/unit/test_prefs_store.py",
+    },
+    {
         "name": "prefs_store.corrupt_json_allow_overwrite",
         "file": "scripts/prefs_store.py",
         "old": "                if self._corrupt:\n                    raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",

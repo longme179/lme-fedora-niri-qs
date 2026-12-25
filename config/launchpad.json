@@ -18,7 +18,7 @@
   "preferences": {
     "launchpadEnabled": {
       "type": "boolean",
-      "validator": "legacy",
+      "validator": "boolean",
       "portable": true,
       "appearance": false,
       "default": true

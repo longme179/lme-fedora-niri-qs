@@ -17,10 +17,11 @@
     },
     "lyricsMode": {
       "type": "string",
-      "validator": "lyricsMode",
+      "validator": "string",
       "portable": true,
       "appearance": false,
-      "default": "scroll"
+      "default": "scroll",
+      "enum": ["scroll", "line"]
     },
     "lyricsFollow": {
       "type": "boolean",

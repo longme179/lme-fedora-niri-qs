@@ -10,10 +10,11 @@
     },
     "weatherUnit": {
       "type": "string",
-      "validator": "weatherUnit",
+      "validator": "string",
       "portable": true,
       "appearance": false,
-      "default": "celsius"
+      "default": "celsius",
+      "enum": ["celsius", "fahrenheit"]
     },
     "weatherLocation": {
       "type": "object",

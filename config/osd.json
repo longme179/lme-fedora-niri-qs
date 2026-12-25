@@ -10,17 +10,19 @@
     },
     "osdPosition": {
       "type": "string",
-      "validator": "osdPosition",
+      "validator": "string",
       "portable": true,
       "appearance": false,
-      "default": "bottom-center"
+      "default": "bottom-center",
+      "enum": ["top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right"]
     },
     "osdLayout": {
       "type": "string",
-      "validator": "osdLayout",
+      "validator": "string",
       "portable": true,
       "appearance": false,
-      "default": "horizontal"
+      "default": "horizontal",
+      "enum": ["horizontal", "vertical"]
     },
     "osdMargin": {
       "type": "integer",
@@ -33,10 +35,13 @@
     },
     "osdOutput": {
       "type": "string",
-      "validator": "osdOutput",
+      "validator": "string",
       "portable": false,
       "appearance": false,
-      "default": "focused"
+      "default": "focused",
+      "minLength": 1,
+      "maxLength": 128,
+      "noControl": true
     }
   }
 }

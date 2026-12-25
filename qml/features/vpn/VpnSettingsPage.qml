@@ -370,7 +370,7 @@ ColumnLayout {
                             : root.importPreview.error)
                         : ""
                     color: root.importPreview && root.importPreview.valid ? Theme.text : Theme.red
-                    font.weight: Font.Bold
+                    font.weight: Theme.emphasisWeight
                     font.pixelSize: Theme.smallSize
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
@@ -431,7 +431,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
-                LabelText { text: qsTr("Allow multiple simultaneous VPNs"); font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                LabelText { text: qsTr("Allow multiple simultaneous VPNs"); font.weight: Theme.subtleEmphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 LabelText { text: qsTr("Keep existing full-tunnel connections active when connecting a new VPN profile."); color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
             ExpressiveSwitch {
@@ -478,7 +478,7 @@ ColumnLayout {
                         spacing: 2
                         LabelText {
                             text: sProf.modelData.name
-                            font.weight: Font.Medium
+                            font.weight: Theme.subtleEmphasisWeight
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -587,7 +587,7 @@ ColumnLayout {
                                 spacing: 2
                                 LabelText {
                                     text: savedPreset.modelData.label || savedPreset.modelData.countryName
-                                    font.weight: Font.Medium
+                                    font.weight: Theme.subtleEmphasisWeight
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -802,7 +802,7 @@ ColumnLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
+                            LabelText { text: rCard.modelData.city + ", " + rCard.modelData.countryName; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.subtleEmphasisWeight; font.pixelSize: Theme.smallSize }
                             LabelText {
                                 text: rCard.modelData.proto.toUpperCase() + " :" + rCard.modelData.port + " · " + rCard.modelData.gatewayCount + " gateway(s)"
                                 color: Theme.muted
@@ -876,7 +876,7 @@ ColumnLayout {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
+                            LabelText { text: vgCard.modelData.countryName + " (" + vgCard.modelData.countryCode + ")"; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.subtleEmphasisWeight; font.pixelSize: Theme.smallSize }
                             LabelText {
                                 text: vgCard.modelData.relayCount + " relay(s) · " + vgCard.modelData.bestPingMs + " ms · " + vgCard.modelData.bestSpeedMbps + " Mbps"
                                 color: Theme.muted
@@ -932,7 +932,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                LabelText { text: qsTr("Profile"); font.weight: Font.Medium }
+                LabelText { text: qsTr("Profile"); font.weight: Theme.subtleEmphasisWeight }
                 LiquidComboBox {
                     Layout.fillWidth: true
                     model: root.profiles.map(p => p.name)
@@ -963,7 +963,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                LabelText { text: qsTr("Routed IPv4 CIDRs (ipv4.routes)"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
+                LabelText { text: qsTr("Routed IPv4 CIDRs (ipv4.routes)"); font.weight: Theme.subtleEmphasisWeight; font.pixelSize: Theme.smallSize }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -1006,7 +1006,7 @@ ColumnLayout {
                     }
                 }
 
-                LabelText { text: qsTr("Split DNS domains (~domain)"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize; Layout.topMargin: 4 }
+                LabelText { text: qsTr("Split DNS domains (~domain)"); font.weight: Theme.subtleEmphasisWeight; font.pixelSize: Theme.smallSize; Layout.topMargin: 4 }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -1056,7 +1056,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    LabelText { text: qsTr("Block IPv6 on profile (leak protection)"); font.weight: Font.Medium }
+                    LabelText { text: qsTr("Block IPv6 on profile (leak protection)"); font.weight: Theme.subtleEmphasisWeight }
                     LabelText {
                         text: qsTr("Sets ipv6.method=disabled to prevent host IPv6 traffic bypassing an IPv4-only tunnel.")
                         color: Theme.muted
@@ -1108,7 +1108,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                LabelText { text: qsTr("Tailscale"); font.weight: Font.Medium }
+                LabelText { text: qsTr("Tailscale"); font.weight: Theme.subtleEmphasisWeight }
                 LabelText {
                     text: root.ts.installed
                         ? (root.ts.running
@@ -1252,7 +1252,7 @@ ColumnLayout {
                                 ? (qsTr("Privileged helper installed (v") + (root.vpn.helperVersion || 5) + ", auto-sync enabled)")
                                 : qsTr("Privileged helper not installed"))
                         color: (root.vpn.helperInstalled && !root.vpn.helperOutdated) ? Theme.green : Theme.yellow
-                        font.weight: Font.Medium
+                        font.weight: Theme.subtleEmphasisWeight
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                     }
@@ -1293,7 +1293,7 @@ ColumnLayout {
             }
         }
 
-        LabelText { text: qsTr("Firewall kill switch (nftables)"); font.weight: Font.Medium }
+        LabelText { text: qsTr("Firewall kill switch (nftables)"); font.weight: Theme.subtleEmphasisWeight }
         SegmentSwitch {
             options: [qsTr("Off"), qsTr("Allow LAN"), qsTr("Strict")]
             currentIndex: root.ksMode === "strict" ? 2 : (root.ksMode === "allow-lan" ? 1 : 0)
@@ -1341,7 +1341,7 @@ ColumnLayout {
             text: JSON.stringify(root.vpn.wgStats || {}, null, 2)
         }
 
-        LabelText { text: qsTr("Per-app VPN Inclusive Mode & country routing (cgroup v2)"); font.weight: Font.Medium; Layout.topMargin: 6 }
+        LabelText { text: qsTr("Per-app VPN Inclusive Mode & country routing (cgroup v2)"); font.weight: Theme.subtleEmphasisWeight; Layout.topMargin: 6 }
         SegmentSwitch {
             options: [qsTr("Off"), qsTr("VPN Inclusive"), qsTr("Bypass selected")]
             currentIndex: {
@@ -1360,7 +1360,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                LabelText { text: qsTr("Fail-closed per country slice"); font.weight: Font.Medium; font.pixelSize: Theme.smallSize }
+                LabelText { text: qsTr("Fail-closed per country slice"); font.weight: Theme.subtleEmphasisWeight; font.pixelSize: Theme.smallSize }
                 LabelText {
                     text: qsTr("Adds a blackhole fallback route inside each country's isolated routing table if its tunnel drops. Host traffic is never blocked.")
                     color: Theme.muted

@@ -19,7 +19,7 @@ RowLayout {
     Layout.fillWidth: true; spacing: 20
     ColumnLayout {
         Layout.fillWidth: true; spacing: 5
-        LabelText { text: root.title; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        LabelText { text: root.title; font.weight: Theme.subtleEmphasisWeight; Layout.fillWidth: true; wrapMode: Text.Wrap }
         LabelText { text: root.detail; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     ExpressiveSwitch {

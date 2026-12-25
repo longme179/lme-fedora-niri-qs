@@ -46,7 +46,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        LabelText { text: "Wi-Fi"; font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold; Layout.fillWidth: true }
+        LabelText { text: "Wi-Fi"; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
         LiquidButton { text: root.network.enabled ? "Turn off" : "Turn on"; enabled: !!root.network.available && !root.busy; onClicked: ShellState.run("wifiToggle") }
         LiquidButton { text: ShellState.pendingActions.wifiScan ? "Scanning…" : "Scan"; enabled: !!root.network.enabled && !root.busy; onClicked: ShellState.run("wifiScan") }
     }
@@ -80,7 +80,7 @@ ColumnLayout {
                 ShellIcon { name: "wifi"; Layout.preferredWidth: 20; Layout.preferredHeight: 20; color: ap.modelData.connected ? Theme.cyan : Theme.muted }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 5
-                    LabelText { text: ap.modelData.ssid; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Bold }
+                    LabelText { text: ap.modelData.ssid; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
                     LabelText { text: ap.modelData.strength + "% · " + (ap.modelData.enterprise ? "Enterprise" : ap.modelData.secured ? ap.modelData.security || "Protected" : "Open network"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; elide: Text.ElideRight }
                 }
                 LiquidButton {
@@ -96,7 +96,7 @@ ColumnLayout {
         }
     }
     LabelText { visible: !!root.network.enabled && !(root.network.networks || []).length; text: "No visible networks. Run a scan or check airplane mode."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-    LabelText { text: "Saved networks"; font.weight: Font.Bold; font.pixelSize: Theme.subheadingSize; Layout.topMargin: 8 }
+    LabelText { text: "Saved networks"; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.subheadingSize; Layout.topMargin: 8 }
     Repeater {
         model: root.presented ? root.network.saved || [] : []
         delegate: RowLayout {
@@ -131,7 +131,7 @@ ColumnLayout {
                         target: root
                         function onFocusPasswordRequested() { if (password.visible) password.forceActiveFocus(); }
                     }
-                    LabelText { text: "Connect to " + (root.selectedNetwork ? root.selectedNetwork.ssid : "Wi-Fi"); font.weight: Font.Bold; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    LabelText { text: "Connect to " + (root.selectedNetwork ? root.selectedNetwork.ssid : "Wi-Fi"); font.weight: Theme.emphasisWeight; font.pixelSize: Theme.cardTitleSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     LabelText { text: root.selectedNetwork && root.selectedNetwork.secured ? "Enter the Wi-Fi password, or leave blank to use a saved password." : "This network does not require a password."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     ExpressiveField { id: password; objectName: "wifiPassword"; visible: !!root.selectedNetwork && !!root.selectedNetwork.secured; enabled: !root.busy; Layout.fillWidth: true; placeholderText: "Wi-Fi password"; maximumLength: 128; echoMode: reveal.checked ? TextInput.Normal : TextInput.Password; inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText; Accessible.name: "Wi-Fi password"; onAccepted: connectButton.clicked(); Component.onCompleted: if (visible) Qt.callLater(() => forceActiveFocus()) }
                     RowLayout {

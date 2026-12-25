@@ -13,7 +13,7 @@ ColumnLayout {
         PreferenceSwitch { title: "Include images"; detail: "Capture PNG, JPEG, WebP, GIF and BMP selections up to 8 MB."; preference: "clipboardImages" }
         RowLayout {
             Layout.fillWidth: true; spacing: 16
-            LabelText { text: "History size"; Layout.fillWidth: true; font.weight: Font.Medium }
+            LabelText { text: "History size"; Layout.fillWidth: true; font.weight: Theme.subtleEmphasisWeight }
             LiquidComboBox {
                 model: ["20 items", "50 items", "100 items", "200 items", "500 items"]
                 readonly property var limits: [20, 50, 100, 200, 500]

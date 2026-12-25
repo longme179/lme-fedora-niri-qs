@@ -113,7 +113,7 @@ GlassPanel {
                     Layout.fillWidth: true
                     visible: root.pageIndex === 0
                     text: root.eqData && root.eqData.preset ? root.eqData.preset : "Flat"
-                    color: Theme.muted; font.pixelSize: Theme.labelSize; font.weight: Font.Medium
+                    color: Theme.muted; font.pixelSize: Theme.labelSize; font.weight: Theme.subtleEmphasisWeight
                 }
             }
             IconButton { glyph: "×"; tooltip: qsTr("Close equalizer"); onClicked: ShellState.closePanels() }
@@ -152,7 +152,7 @@ GlassPanel {
                     text: qsTr("Dynamic")
                     color: root.dynamicOn ? Theme.accent : Theme.muted
                     font.pixelSize: Theme.smallSize
-                    font.weight: Font.Medium
+                    font.weight: Theme.subtleEmphasisWeight
                     Behavior on color { ColorMotion {} }
                 }
                 ExpressiveSwitch {
@@ -264,7 +264,7 @@ GlassPanel {
                         wrapMode: Text.WordWrap
                         text: qsTr("Adapting to your sound")
                         font.pixelSize: Theme.cardTitleSize
-                        font.bold: true
+                        font.weight: Theme.emphasisWeight
                     }
                 }
             }

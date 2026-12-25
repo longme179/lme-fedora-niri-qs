@@ -54,7 +54,7 @@ ColumnLayout {
                     LabelText {
                         text: flagCard.modelData.label
                         font.pixelSize: Theme.labelSize
-                        font.weight: Font.DemiBold
+                        font.weight: Theme.emphasisWeight
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
@@ -91,7 +91,7 @@ ColumnLayout {
             LabelText {
                 text: qsTr("Dynamic range")
                 font.pixelSize: Theme.labelSize
-                font.weight: Font.DemiBold
+                font.weight: Theme.emphasisWeight
                 Layout.fillWidth: true
             }
             SegmentSwitch {

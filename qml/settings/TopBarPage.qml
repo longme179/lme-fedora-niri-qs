@@ -76,7 +76,7 @@ ColumnLayout {
             visible: false; z: 100
             width: 170; height: 44; radius: 16; color: Theme.primaryContainer
             Drag.keys: ["bar-module"]; Drag.source: proxy; Drag.hotSpot.x: 15; Drag.hotSpot.y: 20
-            LabelText { anchors.centerIn: parent; text: BarRegistry.info(proxy.moduleId).title; font.weight: Font.Bold }
+            LabelText { anchors.centerIn: parent; text: BarRegistry.info(proxy.moduleId).title; font.weight: Theme.emphasisWeight }
         }
     }
     onIslandsChanged: styleTarget.currentIndex = islands ? 1 : 0
@@ -122,7 +122,7 @@ ColumnLayout {
         }
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Bar text size · " + Math.round(fontSize.value) + " px"; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: "Bar text size · " + Math.round(fontSize.value) + " px"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
             LiquidButton { text: "Font families & sizes…"; onClicked: ShellState.openSettingsPage("elements") }
         }
         LiquidSlider {
@@ -148,7 +148,7 @@ ColumnLayout {
             model: [{key: "barEdgeMargin", title: "Distance from edge", min: 0, max: 64}, {key: "barSideMargin", title: "Side margins", min: 0, max: 160}, {key: "barHeight", title: "Bar height", min: 36, max: 72}]
             delegate: ColumnLayout {
                 id: dimension; required property var modelData; Layout.fillWidth: true; spacing: 8
-                LabelText { text: dimension.modelData.title + " · " + Math.round(distance.value) + " px"; font.weight: Font.Bold }
+                LabelText { text: dimension.modelData.title + " · " + Math.round(distance.value) + " px"; font.weight: Theme.emphasisWeight }
                 LiquidSlider {
                     id: distance; objectName: dimension.modelData.key; Layout.fillWidth: true; from: dimension.modelData.min; to: dimension.modelData.max; stepSize: 1
                     Accessible.name: dimension.modelData.title
@@ -202,7 +202,7 @@ ColumnLayout {
                 readonly property bool automatic: root.selectedCorners[modelData] < 0
                 RowLayout {
                     Layout.fillWidth: true
-                    LabelText { text: Theme.tokenTitle(cornerRow.modelData); font.weight: Font.Bold; Layout.fillWidth: true }
+                    LabelText { text: Theme.tokenTitle(cornerRow.modelData); font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
                     LabelText { text: cornerRow.automatic ? "Automatic" : root.selectedCorners[cornerRow.modelData] + " px"; color: Theme.muted }
                     ExpressiveSwitch {
                         checked: cornerRow.automatic; enabled: root.ready
@@ -226,7 +226,7 @@ ColumnLayout {
             }
         }
         LabelText { visible: Theme.paletteLocked; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; text: (Theme.claudeStyle ? "Claude editorial" : "Liquid glass") + " uses its own fill and outline. Your saved colors and border thickness return in Smoked mode; corners still apply here." }
-        LabelText { text: "Outline · " + Math.round(outline.value) + " px (0 hides the border)"; font.weight: Font.Bold }
+        LabelText { text: "Outline · " + Math.round(outline.value) + " px (0 hides the border)"; font.weight: Theme.emphasisWeight }
         LiquidSlider {
             id: outline; objectName: "barBorderWidth"; Layout.fillWidth: true; from: 0; to: 4; stepSize: 1
             enabled: root.ready && !Theme.paletteLocked; Accessible.name: "Bar border thickness"
@@ -308,7 +308,7 @@ ColumnLayout {
                             }
                         }
                         ShellIcon { name: BarRegistry.info(moduleRow.modelData).icon; color: Theme.accent; Layout.preferredWidth: 18; Layout.preferredHeight: 18 }
-                        LabelText { text: BarRegistry.info(moduleRow.modelData).title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Font.Medium }
+                        LabelText { text: BarRegistry.info(moduleRow.modelData).title; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.subtleEmphasisWeight }
                         IconButton { glyph: "↑"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index > 0; tooltip: "Move module earlier"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index - 1) }
                         IconButton { glyph: "↓"; implicitWidth: 28; implicitHeight: 32; enabled: root.ready && moduleRow.index < root.layout[zoneCard.modelData].length - 1; tooltip: "Move module later"; onClicked: root.move(moduleRow.modelData, zoneCard.modelData, moduleRow.index + 2) }
                         LiquidButton {
@@ -359,7 +359,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 16
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 4
-                    LabelText { text: availableRow.modelData.title; font.weight: Font.Bold }
+                    LabelText { text: availableRow.modelData.title; font.weight: Theme.emphasisWeight }
                     LabelText { text: availableRow.modelData.detail; color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
                 LiquidButton { text: "Add"; enabled: root.ready; Accessible.name: "Add " + availableRow.modelData.title; onClicked: root.move(availableRow.modelData.id, "right", root.layout.right.length) }

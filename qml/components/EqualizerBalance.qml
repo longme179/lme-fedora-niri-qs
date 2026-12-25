@@ -139,7 +139,7 @@ Rectangle {
             text: "L  " + Math.round((balanceSlider.value > 0 ? 1 - balanceSlider.value : 1) * 100) + "%"
             color: Theme.muted
             font.pixelSize: Theme.microSize
-            font.bold: true
+            font.weight: Theme.emphasisWeight
         }
         Item { Layout.fillWidth: true }
         LabelText {
@@ -152,14 +152,14 @@ Rectangle {
                     : (value < 0 ? qsTr("Left favored") : qsTr("Right favored"))))
             color: root.accentColor
             font.pixelSize: Theme.microSize
-            font.bold: true
+            font.weight: Theme.emphasisWeight
         }
         Item { Layout.fillWidth: true }
         LabelText {
             text: Math.round((balanceSlider.value < 0 ? 1 + balanceSlider.value : 1) * 100) + "%  R"
             color: Theme.muted
             font.pixelSize: Theme.microSize
-            font.bold: true
+            font.weight: Theme.emphasisWeight
         }
     }
 }

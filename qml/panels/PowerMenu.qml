@@ -52,7 +52,7 @@ Item {
         contentItem: RowLayout {
             spacing: 12
             ShellIcon { name: powerButton.iconName; color: powerButton.accent; Layout.preferredWidth: 24; Layout.preferredHeight: 20 }
-            ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: Theme.bodySize; font.weight: Font.Medium }
+            ShellText { text: powerButton.label; color: Theme.text; font.family: Theme.buttonFamily; font.pixelSize: Theme.bodySize; font.weight: Theme.subtleEmphasisWeight }
             Item { Layout.fillWidth: true }
             ShellIcon { name: "chevron-right"; Layout.preferredWidth: 14; Layout.preferredHeight: 14; color: Theme.muted }
         }

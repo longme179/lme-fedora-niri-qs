@@ -22,7 +22,7 @@ Item {
         x: 110; y: 240
         spacing: 18
         LabelText { text: ShellState.shellName; width: 680; wrapMode: Text.Wrap; font.pixelSize: Theme.bodySize; font.letterSpacing: 4; color: Theme.purple }
-        LabelText { text: "A little less noise.\nA little more space."; font.pixelSize: Math.round(Theme.pageTitleSize * 1.85); font.weight: Font.Light; lineHeight: 1.12 }
+        LabelText { text: "A little less noise.\nA little more space."; font.pixelSize: Math.round(Theme.pageTitleSize * 1.85); font.weight: Theme.clockWeight; lineHeight: 1.12 }
         LabelText { text: "SMOKED GLASS  /  FEDORA + NIRI"; font.pixelSize: Theme.labelSize; font.letterSpacing: 3; color: Theme.muted }
     }
     GlassPanel {
@@ -31,7 +31,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 24; spacing: 9
             LabelText { text: "DEMO SESSION"; color: Theme.cyan; font.pixelSize: Theme.microSize; font.letterSpacing: 2 }
-            LabelText { text: "Sample data · System actions disabled"; font.pixelSize: Theme.subheadingSize; font.weight: Font.Bold }
+            LabelText { text: "Sample data · System actions disabled"; font.pixelSize: Theme.subheadingSize; font.weight: Theme.emphasisWeight }
             LabelText { text: "The panels shown here are the actual QML components."; font.pixelSize: Theme.labelSize; color: Theme.muted }
         }
     }

@@ -21,7 +21,7 @@ GlassPanel {
         anchors.fill: parent; anchors.margins: 14; spacing: 8
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: ({clock: "Clock", notes: "Notes", media: "Media", weather: "Weather", calendar: "Calendar", user: "Account"})[root.record.type] || "Clock"; font.weight: Font.Bold; Layout.fillWidth: true }
+            LabelText { text: ({clock: "Clock", notes: "Notes", media: "Media", weather: "Weather", calendar: "Calendar", user: "Account"})[root.record.type] || "Clock"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
             LabelText { visible: root.editing; text: "Drag header"; color: Theme.muted; font.pixelSize: Theme.microSize }
             MouseArea {
                 id: grip; objectName: "desktopDrag-" + root.widgetId
@@ -66,7 +66,7 @@ GlassPanel {
         id: clockCard
         ColumnLayout {
             spacing: 6
-            LabelText { text: Qt.formatDateTime(clock.date,"HH:mm"); font.family: Theme.monoFamily; font.pixelSize: Math.round(Math.min(54, root.width * .15) * Theme.clockScale); font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+            LabelText { text: Qt.formatDateTime(clock.date,"HH:mm"); font.family: Theme.monoFamily; font.pixelSize: Math.round(Math.min(54, root.width * .15) * Theme.clockScale); font.weight: Theme.emphasisWeight; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             LabelText { text: Qt.formatDateTime(clock.date,"dddd, MMMM d"); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible && !LockState.screenLocked }
         }
@@ -76,7 +76,7 @@ GlassPanel {
         id: mediaCard
         ColumnLayout {
             spacing: 10
-            LabelText { text: ActivityState.track; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold }
+            LabelText { text: ActivityState.track; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight }
             LabelText { text: ActivityState.artist; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted }
             MediaProgress { player: ActivityState.player; playing: ActivityState.playing; presented: AmbientPower.ambientActive; Layout.fillWidth: true }
             MediaActions { player: ActivityState.player; Layout.fillWidth: true }
@@ -94,10 +94,10 @@ GlassPanel {
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
                 ShellIcon { name: conditions.weather.icon || "weather-cloud"; color: Theme.yellow; Layout.preferredWidth: 40; Layout.preferredHeight: 40 }
-                LabelText { text: conditions.number(conditions.weather.temperature, conditions.weather.unit || "°C"); font.pixelSize: Theme.counterSize; font.weight: Font.Bold }
+                LabelText { text: conditions.number(conditions.weather.temperature, conditions.weather.unit || "°C"); font.pixelSize: Theme.counterSize; font.weight: Theme.emphasisWeight }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 3
-                    LabelText { text: conditions.weather.condition || (conditions.weather.available === true ? "" : "Weather unavailable"); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
+                    LabelText { text: conditions.weather.condition || (conditions.weather.available === true ? "" : "Weather unavailable"); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.subtleEmphasisWeight }
                     LabelText { text: "Feels like " + conditions.number(conditions.weather.feelsLike, conditions.weather.unit || "°C"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 }
             }
@@ -120,7 +120,7 @@ GlassPanel {
             RowLayout {
                 Layout.fillWidth: true
                 IconButton { glyph: "‹"; text: "Previous month"; onClicked: cal.offset-- }
-                LabelText { text: Qt.formatDateTime(cal.anchor, "MMMM yyyy"); font.weight: Font.Bold; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                LabelText { text: Qt.formatDateTime(cal.anchor, "MMMM yyyy"); font.weight: Theme.emphasisWeight; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
                 IconButton { glyph: "›"; text: "Next month"; onClicked: cal.offset++ }
             }
             Grid {
@@ -161,12 +161,12 @@ GlassPanel {
                 Rectangle {
                     objectName: "userAvatar"; Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: 32
                     color: Theme.alpha(Theme.accent, .3)
-                    LabelText { anchors.centerIn: parent; text: account.name.charAt(0).toUpperCase(); font.pixelSize: Theme.counterSize; font.weight: Font.Bold }
+                    LabelText { anchors.centerIn: parent; text: account.name.charAt(0).toUpperCase(); font.pixelSize: Theme.counterSize; font.weight: Theme.emphasisWeight }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    LabelText { text: account.name; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Font.Bold; font.pixelSize: Theme.subheadingSize }
+                    LabelText { text: account.name; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.subheadingSize }
                     LabelText { text: "Signed in"; Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.muted; font.pixelSize: Theme.labelSize }
                 }
             }

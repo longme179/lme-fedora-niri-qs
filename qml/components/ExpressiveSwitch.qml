@@ -26,7 +26,7 @@ Switch {
             x: Math.max(Theme.claudeStyle ? 3 : 4, Math.min(parent.width - targetWidth - (Theme.claudeStyle ? 3 : 4), targetX))
             y: (parent.height - height) / 2
             color: root.checked ? Theme.switchThumb : (Theme.claudeStyle ? Theme.panel : Theme.muted)
-            ShellText { anchors.centerIn: parent; text: "✓"; visible: root.checked && !Theme.claudeStyle; color: Theme.accent; font.pixelSize: Math.round(parent.height * 0.62); font.family: Theme.fontFamily; font.bold: true }
+            ShellText { anchors.centerIn: parent; text: "✓"; visible: root.checked && !Theme.claudeStyle; color: Theme.accent; font.pixelSize: Math.round(parent.height * 0.62); font.family: Theme.fontFamily; font.weight: Theme.emphasisWeight }
             Behavior on x { enabled: Theme.animations; MotionAnimation {} }
             Behavior on width { enabled: Theme.animations; MotionAnimation {} }
         }

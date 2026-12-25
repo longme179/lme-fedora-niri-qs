@@ -39,6 +39,7 @@
     {"key": "bodyFontWeight", "role": "body", "title": "Body text weight", "default": 0, "autoLabel": "Auto (Regular 400)"},
     {"key": "headingFontWeight", "role": "heading", "title": "Headings weight", "default": 0, "autoLabel": "Auto (style default)"},
     {"key": "barFontWeight", "role": "bar", "title": "Top bar weight", "default": 0, "autoLabel": "Auto (Medium 500)"},
-    {"key": "buttonFontWeight", "role": "button", "title": "Buttons and tabs weight", "default": 0, "autoLabel": "Auto (Medium 500)"}
+    {"key": "buttonFontWeight", "role": "button", "title": "Buttons and tabs weight", "default": 0, "autoLabel": "Auto (Medium 500)"},
+    {"key": "emphasisFontWeight", "role": "emphasis", "title": "Labels and emphasis", "default": 0, "autoLabel": "Auto (style default)"}
   ]
 }

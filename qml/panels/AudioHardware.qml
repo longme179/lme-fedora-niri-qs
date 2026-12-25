@@ -71,7 +71,7 @@ ColumnLayout {
                     anchors.fill: parent
                     spacing: 8
                     ShellIcon { name: "settings"; Layout.preferredWidth: 15; Layout.preferredHeight: 15; color: Theme.muted }
-                    LabelText { text: "Hardware"; font.family: Theme.headingFamily; font.weight: Font.Bold; font.pixelSize: Theme.smallSize }
+                    LabelText { text: "Hardware"; font.family: Theme.headingFamily; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.smallSize }
                     LabelText {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
@@ -107,7 +107,7 @@ ColumnLayout {
                         text: "Profiles"
                         color: Theme.cyan
                         font.pixelSize: Theme.microSize
-                        font.weight: Font.Bold
+                        font.weight: Theme.emphasisWeight
                     }
                     Repeater {
                         model: root.cards
@@ -148,7 +148,7 @@ ColumnLayout {
                         text: "Ports"
                         color: Theme.pink
                         font.pixelSize: Theme.microSize
-                        font.weight: Font.Bold
+                        font.weight: Theme.emphasisWeight
                     }
                     Repeater {
                         model: root.portDevices

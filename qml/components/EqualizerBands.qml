@@ -250,7 +250,7 @@ Item {
                     text: bandDelegate.modelData.lbl
                     color: Theme.muted
                     font.pixelSize: Theme.microSize
-                    font.bold: true
+                    font.weight: Theme.emphasisWeight
                 }
             }
         }

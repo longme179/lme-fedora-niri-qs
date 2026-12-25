@@ -73,7 +73,7 @@ SettingsCard {
 
     ColumnLayout {
         Layout.fillWidth: true; spacing: 6
-        LabelText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; text: "Material presets" }
+        LabelText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; text: "Material presets" }
         LiquidComboBox {
             objectName: "glassMaterialPreset"; Layout.fillWidth: true; Accessible.name: "Material preset"
             model: ["Clear","Frosted","Vivid"]
@@ -91,7 +91,7 @@ SettingsCard {
             contentItem: Item { Rectangle { anchors.centerIn: parent; width:24; height:24; radius:8; color:Theme.glassBase; border.width:1; border.color:Theme.border } }
             onClicked: { picker.initialColor = Theme.glassBase; picker.open(); }
         }
-        LabelText { text:"Panel tint"; Layout.fillWidth:true; wrapMode:Text.Wrap; font.weight:Font.Bold }
+        LabelText { text:"Panel tint"; Layout.fillWidth:true; wrapMode:Text.Wrap; font.weight: Theme.emphasisWeight }
         ExpressiveField {
             id: hex; objectName:"glassTint"; Layout.preferredWidth:132; maximumLength:9
             text: Theme.glass.tint || "#f0081420"; Accessible.name:"Glass tint; #RRGGBB or #AARRGGBB"
@@ -109,7 +109,7 @@ SettingsCard {
 
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        LabelText { objectName: "glassMaterialHeader"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; text: "Material" }
+        LabelText { objectName: "glassMaterialHeader"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; text: "Material" }
         Repeater {
             model: ["opacity","rim","edgeWidth","grain"]
             delegate: ColumnLayout {
@@ -118,7 +118,7 @@ SettingsCard {
                 readonly property var control: Theme.glassControls[modelData] || ({})
                 Layout.fillWidth: true; spacing: 8
                 LabelText {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight
                     text: (lens.control.title || lens.modelData) + " · " + slider.value.toFixed(lens.modelData === "grain" ? 3 : 2)
                 }
                 LiquidSlider {
@@ -136,7 +136,7 @@ SettingsCard {
 
     ColumnLayout {
         Layout.fillWidth: true; spacing: 8
-        LabelText { objectName: "glassCompositorHeader"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; text: "Compositor blur" }
+        LabelText { objectName: "glassCompositorHeader"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; text: "Compositor blur" }
         LabelText { objectName: "glassBlurStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted; text: "Compositor blur: " + root.blurStatusText }
         LabelText {
             visible: root.blurSupported; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.muted
@@ -154,7 +154,7 @@ SettingsCard {
                 readonly property var control: Theme.glassControls[modelData] || ({})
                 Layout.fillWidth: true; spacing: 8
                 LabelText {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight
                     text: (comp.control.title || comp.modelData) + " · " + (comp.modelData === "passes" ? Math.round(compSlider.value) : compSlider.value.toFixed(2))
                 }
                 LiquidSlider {

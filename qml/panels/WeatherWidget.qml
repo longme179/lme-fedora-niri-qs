@@ -21,7 +21,7 @@ Rectangle {
             Layout.fillWidth: true; spacing: 10
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 3
-                LabelText { text: root.place.name || "Local weather"; font.weight: Font.Bold; font.pixelSize: Theme.subheadingSize; Layout.fillWidth: true; elide: Text.ElideRight }
+                LabelText { text: root.place.name || "Local weather"; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.subheadingSize; Layout.fillWidth: true; elide: Text.ElideRight }
                 LabelText { text: ShellState.demo ? "Demo forecast" : root.weather.automatic ? "Approximate location · by IP" : root.place.country || "Selected location"; color: Theme.muted; font.pixelSize: Theme.microSize; Layout.fillWidth: true; elide: Text.ElideRight }
             }
             IconButton { iconName: "refresh"; tooltip: "Refresh weather"; Accessible.name: "Refresh weather"; enabled: ShellState.backendReady && !root.weather.loading; onClicked: ShellState.run("weatherRefresh") }
@@ -31,10 +31,10 @@ Rectangle {
             visible: root.weather.available === true
             Layout.fillWidth: true; spacing: 14
             ShellIcon { name: root.weather.icon || "weather-cloud"; color: Theme.yellow; Layout.preferredWidth: root.width < 340 ? 28 : 42; Layout.preferredHeight: root.width < 340 ? 28 : 42 }
-            LabelText { text: root.number(root.weather.temperature, root.weather.unit || "°C"); font.pixelSize: root.width < 340 ? 26 : 34; font.weight: Font.Bold }
+            LabelText { text: root.number(root.weather.temperature, root.weather.unit || "°C"); font.pixelSize: root.width < 340 ? 26 : 34; font.weight: Theme.emphasisWeight }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 4
-                LabelText { text: root.weather.condition || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
+                LabelText { text: root.weather.condition || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.subtleEmphasisWeight }
                 LabelText { text: "Feels like " + root.number(root.weather.feelsLike, root.weather.unit || "°C"); color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
@@ -56,7 +56,7 @@ Rectangle {
                     color: Theme.alpha(Theme.panel, 0.6); radius: 16
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 9; spacing: 2
-                        LabelText { text: day.index === 0 ? "Today" : Qt.locale("en_US").toString(new Date(day.modelData.date + "T12:00:00"), "ddd"); font.pixelSize: Theme.microSize; font.weight: Font.Bold; Layout.alignment: Qt.AlignHCenter }
+                        LabelText { text: day.index === 0 ? "Today" : Qt.locale("en_US").toString(new Date(day.modelData.date + "T12:00:00"), "ddd"); font.pixelSize: Theme.microSize; font.weight: Theme.emphasisWeight; Layout.alignment: Qt.AlignHCenter }
                         LabelText { text: root.number(day.modelData.max, "°") + " / " + root.number(day.modelData.min, "°"); font.pixelSize: Theme.labelSize; Layout.alignment: Qt.AlignHCenter }
                         LabelText { text: root.number(day.modelData.rainChance, "% rain"); color: Theme.cyan; font.pixelSize: Theme.microSize; Layout.alignment: Qt.AlignHCenter }
                     }

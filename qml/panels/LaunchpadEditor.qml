@@ -74,7 +74,7 @@ ColumnLayout {
                 anchors.left:parent.left; anchors.right:parent.right; anchors.top:parent.top; anchors.margins:10; spacing:5
                 RowLayout {
                     Layout.fillWidth:true
-                    LabelText { text:row.modelData.name; font.weight:Font.Bold; Layout.fillWidth:true; elide:Text.ElideRight }
+                    LabelText { text:row.modelData.name; font.weight: Theme.emphasisWeight; Layout.fillWidth:true; elide:Text.ElideRight }
                     LiquidButton { text:"Run"; enabled:ShellState.preferences.launchpadEnabled!==false && !row.job.running; onClicked:ShellState.run("launchpadRun",{id:row.modelData.id}) }
                     IconButton { iconName:"settings"; tooltip:"Edit command"; onClicked:root.edit(row.modelData.id) }
                 }
@@ -103,7 +103,7 @@ ColumnLayout {
                 target: root
                 function onEditRevisionChanged() { editorForm.syncFromDraft(); }
             }
-            LabelText { text: root.editingId ? "Edit command" : "New command"; font.weight: Font.Bold }
+            LabelText { text: root.editingId ? "Edit command" : "New command"; font.weight: Theme.emphasisWeight }
             ExpressiveField { id: title; objectName: "launchpadName"; Layout.fillWidth: true; placeholderText: "Name"; maximumLength: 80; onTextEdited: root.draftName = text; Accessible.name: "Command name" }
             RowLayout {
                 Layout.fillWidth: true

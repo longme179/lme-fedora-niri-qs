@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-25 — Configurable `Labels and emphasis` weight & full QML weight token sweep
+
+- **5th weight role (`emphasisFontWeight`):** Added `emphasisFontWeight` (`Labels and emphasis`, portable & appearance-profile) to `config/theme-tokens.json`, `config/preferences-legacy.json`, `scripts/desktop_features.py`, and `qml/theme/Theme.qml` (`emphasisWeight` defaults to `Font.DemiBold` 600 in Claude Editorial to balance serif stroke weight and `Font.Bold` 700 in Smoked/Liquid Glass; `subtleEmphasisWeight` and `clockWeight` derive cleanly from user weights).
+- **Zero hardcoded QML weights (`172 -> 0` across `60` files):** Migrated all remaining `font.weight: Font.*` and `font.bold: true` declarations across `qml/components/`, `qml/panels/`, `qml/settings/`, and `qml/features/` to `Theme.emphasisWeight`, `Theme.subtleEmphasisWeight`, `Theme.bodyWeight`, and `Theme.clockWeight` (and added missing `import "../theme"` to `DesktopPage.qml`).
+- **Structural CI guard:** Added `test_qml_surfaces_use_theme_font_weight_tokens_not_raw_weights` in `ci/unit/test_encoded_constraints.py` so future QML surfaces cannot bypass Settings weight controls.
+
 ## 2026-12-25 — Font weight controls & multi-weight editorial serif (`feat/font-weights-and-editorial-serif`)
 
 - **Single-registry font weight system (`config/theme-tokens.json` -> `prefs_store.py` -> `Theme.qml`):** Added `fontWeightChoices` (`0=Auto`, `300..800`) and 4 portable, appearance-profile weight roles (`bodyFontWeight`, `headingFontWeight`, `barFontWeight`, `buttonFontWeight`) with `FONT_WEIGHT_SPECS`/`ALLOWED_FONT_WEIGHTS` validation in `desktop_features.py`/`prefs_store.py` and behavioral mutant `prefs_store.font_weight_skip_validation` in `ci/check_mutations.py`.

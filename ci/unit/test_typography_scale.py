@@ -29,6 +29,7 @@ EXPECTED_WEIGHT_KEYS = (
     "headingFontWeight",
     "barFontWeight",
     "buttonFontWeight",
+    "emphasisFontWeight",
 )
 
 EXPECTED_WEIGHT_CHOICES = (0, 300, 400, 500, 600, 700, 800)
@@ -121,13 +122,21 @@ class TypographyScaleTests(unittest.TestCase):
             self.assertEqual(migrated[key], 0)
 
         custom = desktop_features.appearance_profile(
-            {**base_profile, "bodyFontWeight": 500, "headingFontWeight": 600, "barFontWeight": 600, "buttonFontWeight": 600},
+            {
+                **base_profile,
+                "bodyFontWeight": 500,
+                "headingFontWeight": 600,
+                "barFontWeight": 600,
+                "buttonFontWeight": 600,
+                "emphasisFontWeight": 500,
+            },
             prefs_store.validate_preference,
         )
         self.assertEqual(custom["bodyFontWeight"], 500)
         self.assertEqual(custom["headingFontWeight"], 600)
         self.assertEqual(custom["barFontWeight"], 600)
         self.assertEqual(custom["buttonFontWeight"], 600)
+        self.assertEqual(custom["emphasisFontWeight"], 500)
 
 
 if __name__ == "__main__":

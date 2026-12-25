@@ -27,7 +27,7 @@ Flickable {
         x: 4; width: parent.width - 8; spacing: 12
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 8
-            LabelText { text: "Bluetooth"; font.pixelSize: Theme.cardTitleSize; font.weight: Font.Bold }
+            LabelText { text: "Bluetooth"; font.pixelSize: Theme.cardTitleSize; font.weight: Theme.emphasisWeight }
             Item { Layout.fillWidth: true }
             LiquidButton {
                 text: ShellState.pendingActions.bluetoothToggle ? "Please wait…" : root.bluetooth.enabled ? "Turn off" : "Turn on"

@@ -27,6 +27,7 @@ THEME_DEFAULTS = {
     "headingFontWeight": 0,
     "barFontWeight": 0,
     "buttonFontWeight": 0,
+    "emphasisFontWeight": 0,
     "activityCompactMaxWidth": 300,
     "activityPopupMaxWidth": 460,
     "activityPopupMaxHeight": 0,

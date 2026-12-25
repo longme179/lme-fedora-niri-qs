@@ -35,7 +35,7 @@ Scope {
             id: toolbar; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
             RowLayout {
                 Layout.fillWidth: true
-                LabelText { text: "Editing desktop"; font.weight: Font.Bold; Layout.fillWidth: true }
+                LabelText { text: "Editing desktop"; font.weight: Theme.emphasisWeight; Layout.fillWidth: true }
                 LiquidButton { text: "Done"; selected: true; onClicked: DesktopState.editing=false }
             }
             Flow {

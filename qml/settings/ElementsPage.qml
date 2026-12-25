@@ -46,7 +46,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 6
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
-                    LabelText { text: fontRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
+                    LabelText { text: fontRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight }
                     LabelText {
                         text: fontRow.isCustom ? "Custom"
                             : (Theme.claudeStyle && (fontRow.roleKey === "heading" || fontRow.roleKey === "body")) ? "Editorial"
@@ -103,7 +103,7 @@ ColumnLayout {
                 Connections { target: ShellState; function onPreferencesChanged() { if (!family.activeFocus) family.text = root.fontOverride(fontRow.roleKey); } }
             }
         }
-        LabelText { text: "Text weights"; font.weight: Font.Bold; Layout.topMargin: 4 }
+        LabelText { text: "Text weights"; font.weight: Theme.emphasisWeight; Layout.topMargin: 4 }
         LabelText {
             text: "Adjust thickness per role. Two-weight fonts snap intermediate steps to Regular or Bold; variable or multi-weight fonts render every step."
             color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap
@@ -116,7 +116,7 @@ ColumnLayout {
                 readonly property int currentValue: Theme.fontWeightPref(weightRow.modelData.key)
                 readonly property int activeIndex: Math.max(0, choices.findIndex(item => item.value === currentValue))
                 Layout.fillWidth: true; spacing: 8
-                LabelText { text: weightRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
+                LabelText { text: weightRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight }
                 LiquidComboBox {
                     id: weightBox; objectName: "weight-" + weightRow.modelData.key
                     Layout.preferredWidth: 235; Layout.minimumWidth: 160
@@ -137,7 +137,7 @@ ColumnLayout {
                 }
             }
         }
-        LabelText { text: "Text sizes"; font.weight: Font.Bold; Layout.topMargin: 4 }
+        LabelText { text: "Text sizes"; font.weight: Theme.emphasisWeight; Layout.topMargin: 4 }
         Repeater {
             model: Theme.catalog.fontSizes || Theme.defaultFontSizes
             delegate: ColumnLayout {
@@ -145,7 +145,7 @@ ColumnLayout {
                 readonly property string unitText: sizeRow.modelData.unit || " px"
                 readonly property int stepVal: sizeRow.modelData.step || 1
                 Layout.fillWidth: true; spacing: 6
-                LabelText { text: sizeRow.modelData.title + " · " + Math.round(sizeSlider.value) + sizeRow.unitText; font.weight: Font.Bold }
+                LabelText { text: sizeRow.modelData.title + " · " + Math.round(sizeSlider.value) + sizeRow.unitText; font.weight: Theme.emphasisWeight }
                 LiquidSlider {
                     id: sizeSlider; objectName: "size-" + sizeRow.modelData.key
                     Layout.fillWidth: true; from: sizeRow.modelData.min; to: sizeRow.modelData.max; stepSize: sizeRow.stepVal
@@ -251,7 +251,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true; spacing: 10
                     IconButton { objectName: "color-" + row.modelData; visible: ShellState.preferences.colorPicker !== false; tooltip: "Choose " + Theme.tokenTitle(row.modelData); contentItem: Item { Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: 8; color: Theme.tokenColor(row.modelData); border.width: 1; border.color: Theme.border } } onClicked: { root.pickerToken=row.modelData; picker.initialColor=Theme.tokenColor(row.modelData); picker.open(); } }
-                    LabelText { text: Theme.tokenTitle(row.modelData); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Medium }
+                    LabelText { text: Theme.tokenTitle(row.modelData); Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.subtleEmphasisWeight }
                     ExpressiveField {
                         id: hex; objectName: "element-" + row.modelData; Layout.preferredWidth: 126; maximumLength: 9
                         font.family: Theme.monoFamily

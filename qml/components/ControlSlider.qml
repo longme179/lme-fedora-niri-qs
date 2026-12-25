@@ -56,7 +56,7 @@ Rectangle {
                 Layout.preferredWidth: 28; Layout.preferredHeight: 28
                 ShellIcon { anchors.centerIn: parent; name: root.icon; color: root.accent; width: 20; height: 20 }
             }
-            LabelText { text: root.label; Layout.fillWidth: true; font.weight: Font.Bold; font.pixelSize: Theme.bodySize; elide: Text.ElideRight }
+            LabelText { text: root.label; Layout.fillWidth: true; font.weight: Theme.emphasisWeight; font.pixelSize: Theme.bodySize; elide: Text.ElideRight }
             LabelText { text: !root.device.available ? "Unavailable" : root.device.muted ? "Muted" : Math.round(slider.value) + "%"; color: root.device.muted ? Theme.pink : Theme.muted; font.family: Theme.monoFamily; font.pixelSize: Theme.labelSize; font.features: ({ "tnum": 1 }) }
             IconButton { visible: root.channel === "volume"; iconName: "settings"; implicitWidth: 28; implicitHeight: 28; tooltip: "Audio settings"; enabled: !root.editing; onClicked: ShellState.run("openSettings", {target: "audio"}) }
         }

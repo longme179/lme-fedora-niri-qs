@@ -49,14 +49,14 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true; visible: ShellState.preferences.nightLightMode === "sunset"
             LabelText { text: "Uses your Weather location and local timezone. Approximate sunrise/sunset; no additional location request."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            LabelText { text: root.nightState.start && root.nightState.end ? "Sunset " + root.nightState.start + " · Sunrise " + root.nightState.end : "Waiting for location"; color: Theme.accent; font.weight: Font.Bold }
+            LabelText { text: root.nightState.start && root.nightState.end ? "Sunset " + root.nightState.start + " · Sunrise " + root.nightState.end : "Waiting for location"; color: Theme.accent; font.weight: Theme.emphasisWeight }
             LiquidButton { text: "Weather location settings"; enabled: ShellState.settingsPageAvailable("weather"); onClicked: root.navigateRequested("weather") }
         }
     }
     SettingsCard {
         title: "Color temperature"
         description: "Lower values are warmer. 6500 K is close to the normal display white point."
-        LabelText { text: Math.round(temperature.value) + " K"; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Font.Bold; color: Theme.yellow }
+        LabelText { text: Math.round(temperature.value) + " K"; font.family: Theme.monoFamily; font.pixelSize: Theme.metricSize; font.weight: Theme.emphasisWeight; color: Theme.yellow }
         LiquidSlider {
             id: temperature; objectName: "nightLightTemperature"; Layout.fillWidth: true; from: 2500; to: 6500; stepSize: 100
             Accessible.name: "Night Light temperature"

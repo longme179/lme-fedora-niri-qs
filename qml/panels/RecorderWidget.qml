@@ -12,7 +12,7 @@ Rectangle {
     visible: ShellState.preferences.recordingEnabled !== false
     ColumnLayout {
         id: content; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 10
-        LabelText { text: root.recording.preparing ? "Checking recording encoder…" : root.recording.finishing ? "Saving recording…" : root.recording.active ? "Screen recording · " + FocusTimer.format(root.recording.elapsed || 0) : "Screen recording"; font.weight: Font.Bold }
+        LabelText { text: root.recording.preparing ? "Checking recording encoder…" : root.recording.finishing ? "Saving recording…" : root.recording.active ? "Screen recording · " + FocusTimer.format(root.recording.elapsed || 0) : "Screen recording"; font.weight: Theme.emphasisWeight }
         RowLayout {
             Layout.fillWidth: true
             LiquidComboBox { id: output; Layout.fillWidth: true; model: root.outputs; Accessible.name: "Recording output" }

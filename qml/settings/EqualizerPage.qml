@@ -23,7 +23,7 @@ ColumnLayout {
                 spacing: 5
                 LabelText {
                     text: qsTr("Enable equalizer")
-                    font.weight: Font.Medium
+                    font.weight: Theme.subtleEmphasisWeight
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                 }
@@ -72,7 +72,7 @@ ColumnLayout {
                 text: EqualizerState.eqData && EqualizerState.eqData.preset ? EqualizerState.eqData.preset : "Flat"
                 color: Theme.muted
                 font.pixelSize: Theme.smallSize
-                font.bold: true
+                font.weight: Theme.emphasisWeight
             }
         }
     }

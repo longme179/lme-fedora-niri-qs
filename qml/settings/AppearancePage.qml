@@ -36,7 +36,7 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true
             spacing: 10
-            LabelText { text: "Active style"; font.weight: Font.Medium; height: surfaceStyleSwitch.height; verticalAlignment: Text.AlignVCenter }
+            LabelText { text: "Active style"; font.weight: Theme.subtleEmphasisWeight; height: surfaceStyleSwitch.height; verticalAlignment: Text.AlignVCenter }
             SegmentSwitch {
                 id: surfaceStyleSwitch
                 objectName: "surfaceStyle"
@@ -66,7 +66,7 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true
             spacing: 10
-            LabelText { text: "Surface tone"; font.weight: Font.Medium; height: claudeToneSwitch.height; verticalAlignment: Text.AlignVCenter }
+            LabelText { text: "Surface tone"; font.weight: Theme.subtleEmphasisWeight; height: claudeToneSwitch.height; verticalAlignment: Text.AlignVCenter }
             SegmentSwitch {
                 id: claudeToneSwitch
                 objectName: "claudeTheme"
@@ -154,7 +154,7 @@ ColumnLayout {
         description: "Reduced transparency swaps glass for opaque Smoked surfaces immediately, without a reload."
         RowLayout {
             Layout.fillWidth: true
-            LabelText { text: "Reduced transparency"; Layout.fillWidth: true; font.weight: Font.Medium }
+            LabelText { text: "Reduced transparency"; Layout.fillWidth: true; font.weight: Theme.subtleEmphasisWeight }
             ExpressiveSwitch {
                 objectName: "reducedTransparency"; Accessible.name: "Reduced transparency"
                 checked: ShellState.preferences.reducedTransparency === true
@@ -295,7 +295,7 @@ ColumnLayout {
             delegate: ColumnLayout {
                 id: limit; required property var modelData
                 Layout.fillWidth: true; spacing: 8
-                LabelText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold; text: limit.modelData.title + " · " + (dimension.value === 0 ? "Auto" : Math.round(dimension.value) + " px") }
+                LabelText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight; text: limit.modelData.title + " · " + (dimension.value === 0 ? "Auto" : Math.round(dimension.value) + " px") }
                 LiquidSlider {
                     id: dimension; objectName: limit.modelData.key
                     Layout.fillWidth: true; from: limit.modelData.min; to: limit.modelData.max; stepSize: limit.modelData.step
@@ -369,7 +369,7 @@ ColumnLayout {
             text: Theme.activeMotionPreset.description || ""
             color: Theme.muted; font.pixelSize: Theme.labelSize; Layout.fillWidth: true; wrapMode: Text.Wrap
         }
-        LabelText { text: "Speed · " + Theme.motionSpeed.toFixed(1) + "×"; font.weight: Font.Bold }
+        LabelText { text: "Speed · " + Theme.motionSpeed.toFixed(1) + "×"; font.weight: Theme.emphasisWeight }
         LiquidSlider {
             id: speed; objectName: "motionSpeed"; Layout.fillWidth: true; from: .5; to: 2; stepSize: .1
             Accessible.name: "Animation speed"
@@ -377,7 +377,7 @@ ColumnLayout {
             onMoved: if (!pressed) ShellState.run("setting", {key: "motionSpeed", value: Math.round(value * 10) / 10})
         }
         Binding { target: speed; property: "value"; value: Theme.motionSpeed; when: !speed.pressed; restoreMode: Binding.RestoreNone }
-        LabelText { text: "Bounce · " + Math.round(Theme.motionBounce * 100) + "%"; font.weight: Font.Bold }
+        LabelText { text: "Bounce · " + Math.round(Theme.motionBounce * 100) + "%"; font.weight: Theme.emphasisWeight }
         LiquidSlider {
             id: bounce; objectName: "motionBounce"; Layout.fillWidth: true; from: 0; to: 1; stepSize: .05; enabled: Theme.activeMotionPreset.supportsBounce !== false
             Accessible.name: "Animation bounce"
@@ -389,14 +389,14 @@ ColumnLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 118; radius: 20; color: Theme.surfaceContainer
             SlideLoader {
                 id: motionPreview; objectName: "motionPreview"; anchors.centerIn: parent; width: Math.min(260, parent.width - 32); height: 70; direction: "up"
-                content: GlassPanel { radius: 28; LabelText { anchors.centerIn: parent; text: "Move with your desktop"; font.weight: Font.Bold } }
+                content: GlassPanel { radius: 28; LabelText { anchors.centerIn: parent; text: "Move with your desktop"; font.weight: Theme.emphasisWeight } }
             }
         }
         LiquidButton { text: "Replay preview"; onClicked: { motionPreview.replay(); } }
         RowLayout {
             Layout.fillWidth: true
             LabelText { text: "Panel opacity"; Layout.fillWidth: true }
-            LabelText { text: Math.round(opacitySlider.value * 100) + "%"; color: Theme.accent; font.weight: Font.Bold }
+            LabelText { text: Math.round(opacitySlider.value * 100) + "%"; color: Theme.accent; font.weight: Theme.emphasisWeight }
         }
         LiquidSlider {
             id: opacitySlider

@@ -159,6 +159,6 @@ Item {
         visible: false; z: 100; height: root.unitHeight; radius: 20
         property string title: ""
         color: Theme.primaryContainer; border.width: 2; border.color: root.proposed ? Theme.accent : Theme.muted
-        LabelText { anchors.fill: parent; anchors.margins: 10; text: ghost.title; font.weight: Font.Bold; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+        LabelText { anchors.fill: parent; anchors.margins: 10; text: ghost.title; font.weight: Theme.emphasisWeight; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
     }
 }

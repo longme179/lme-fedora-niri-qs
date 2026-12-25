@@ -76,7 +76,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 6
                 readonly property real factor: modelData.key === "notificationOpacity" ? 100 : 1
                 function save() { ShellState.run("setting", {key: modelData.key, value: Math.round(slider.value) / factor}); }
-                LabelText { text: row.modelData.title + " · " + Math.round(slider.value) + row.modelData.unit; font.weight: Font.Medium }
+                LabelText { text: row.modelData.title + " · " + Math.round(slider.value) + row.modelData.unit; font.weight: Theme.subtleEmphasisWeight }
                 LiquidSlider {
                     id: slider; objectName: row.modelData.key
                     Layout.fillWidth: true; from: row.modelData.low; to: row.modelData.high; stepSize: 1
@@ -141,7 +141,7 @@ ColumnLayout {
         title: "Idle motion"
         description: "A slow, cloud-like outline rotates around the bell. Text stays steady. Motion stops for hidden cards and when animations are disabled; history icons stay still."
         PreferenceSwitch { title: "Rotating notification emblem"; detail: "Animate popup and shell-status icons while they are visible."; preference: "notificationIdleAnimation" }
-        LabelText { text: "One turn · " + Math.round(idleSpeed.value) + " s"; font.weight: Font.Medium }
+        LabelText { text: "One turn · " + Math.round(idleSpeed.value) + " s"; font.weight: Theme.subtleEmphasisWeight }
         LiquidSlider {
             id: idleSpeed; objectName: "notificationIdleSpeed"
             Layout.fillWidth: true; from: 6; to: 40; stepSize: 1

@@ -104,7 +104,7 @@ Item {
                                 contentItem: RowLayout {
                                     spacing: 12
                                     ShellIcon { name: nav.modelData.icon; color: nav.selected ? Theme.accent : Theme.muted; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
-                                    LabelText { text: nav.text; Layout.fillWidth: true; Layout.minimumWidth: 0; maximumLineCount: 1; elide: Text.ElideRight; font.family: Theme.buttonFamily; font.pixelSize: Math.min(Theme.bodySize, 14); font.weight: nav.selected ? Font.Bold : Font.Medium }
+                                    LabelText { text: nav.text; Layout.fillWidth: true; Layout.minimumWidth: 0; maximumLineCount: 1; elide: Text.ElideRight; font.family: Theme.buttonFamily; font.pixelSize: Math.min(Theme.bodySize, 14); font.weight: nav.selected ? Theme.emphasisWeight : Theme.subtleEmphasisWeight }
                                 }
                             }
                         }
@@ -136,7 +136,7 @@ Item {
                 Layout.fillWidth: true; implicitHeight: confirmRow.implicitHeight + 24; radius: 16; color: Theme.primaryContainer
                 RowLayout {
                     id: confirmRow; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12; spacing: 8
-                    LabelText { text: "Keep this display layout? Reverts in " + Math.max(0, Math.ceil(root.displayPreview.deadline - root.now / 1000)) + "s"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.Bold }
+                    LabelText { text: "Keep this display layout? Reverts in " + Math.max(0, Math.ceil(root.displayPreview.deadline - root.now / 1000)) + "s"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Theme.emphasisWeight }
                     LiquidButton { text: "Keep changes"; onClicked: ShellState.run("displayConfirm", {token: root.displayPreview.token}) }
                     LiquidButton { text: "Revert"; onClicked: ShellState.run("displayRevert", {token: root.displayPreview.token}) }
                 }

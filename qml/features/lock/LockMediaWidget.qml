@@ -136,7 +136,7 @@ Rectangle {
                 text: root.title
                 elide: Text.ElideRight
                 color: root.scheme.ink
-                font.family: Theme.headingFamily; font.pixelSize: Theme.subheadingSize; font.weight: Font.Medium
+                font.family: Theme.headingFamily; font.pixelSize: Theme.subheadingSize; font.weight: Theme.subtleEmphasisWeight
             }
             ShellText {
                 Layout.fillWidth: true

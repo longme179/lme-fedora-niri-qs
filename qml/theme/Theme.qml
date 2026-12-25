@@ -203,7 +203,8 @@ QtObject {
         {key: "bodyFontWeight", role: "body", title: "Body text weight", default: 0, autoLabel: "Auto (Regular 400)"},
         {key: "headingFontWeight", role: "heading", title: "Headings weight", default: 0, autoLabel: "Auto (style default)"},
         {key: "barFontWeight", role: "bar", title: "Top bar weight", default: 0, autoLabel: "Auto (Medium 500)"},
-        {key: "buttonFontWeight", role: "button", title: "Buttons and tabs weight", default: 0, autoLabel: "Auto (Medium 500)"}
+        {key: "buttonFontWeight", role: "button", title: "Buttons and tabs weight", default: 0, autoLabel: "Auto (Medium 500)"},
+        {key: "emphasisFontWeight", role: "emphasis", title: "Labels and emphasis", default: 0, autoLabel: "Auto (style default)"}
     ]
     property var catalog: ({
         colors: [],
@@ -371,6 +372,8 @@ QtObject {
             return barFontWeight;
         if (role === "button")
             return buttonWeight;
+        if (role === "emphasis")
+            return emphasisWeight;
         return bodyWeight;
     }
 
@@ -536,6 +539,11 @@ QtObject {
     readonly property int bodyWeight: fontWeightValue("bodyFontWeight", Font.Normal)
     readonly property int barFontWeight: fontWeightValue("barFontWeight", Font.Medium)
     readonly property int buttonWeight: fontWeightValue("buttonFontWeight", Font.Medium)
+    readonly property int emphasisWeight: fontWeightValue("emphasisFontWeight", claudeStyle ? Font.DemiBold : Font.Bold)
+    readonly property int subtleEmphasisWeight: fontWeightPref("emphasisFontWeight") === 0
+        ? Math.min(emphasisWeight, Math.max(bodyWeight, Font.Medium))
+        : (emphasisWeight >= Font.DemiBold ? emphasisWeight - 100 : emphasisWeight)
+    readonly property int clockWeight: Math.max(Font.Light, bodyWeight - 100)
     readonly property int strongButtonWeight: Math.min(Font.ExtraBold, Math.max(Font.DemiBold, buttonWeight + 100))
     readonly property bool barBottom: ShellState.preferences.barEdge === "bottom"
     readonly property int barTopMargin: ShellState.preferences.barEdgeMargin === undefined

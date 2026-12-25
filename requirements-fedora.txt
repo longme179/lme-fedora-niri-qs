@@ -20,6 +20,7 @@ qt6-qtsvg
 qt6-qtimageformats
 google-noto-sans-fonts
 google-roboto-fonts
+typetogether-literata-fonts
 google-noto-color-emoji-fonts
 adwaita-icon-theme
 

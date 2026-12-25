@@ -32,7 +32,7 @@ GlassPanel {
         LabelText {
             text: root.entry.appName || "Application"
             Layout.fillWidth: true; Layout.minimumWidth: 0
-            color: Theme.notificationAccent; font.pixelSize: Theme.notificationBodySize; font.weight: Font.Medium
+            color: Theme.notificationAccent; font.pixelSize: Theme.notificationBodySize; font.weight: Math.min(Font.ExtraBold, Math.max(Font.Medium, Theme.bodyWeight))
             elide: Text.ElideRight
         }
         LabelText { visible: !!root.timeText; text: root.timeText; color: Theme.notificationBody; font.family: Theme.monoFamily; font.pixelSize: Math.max(10, Theme.notificationBodySize - 2) }

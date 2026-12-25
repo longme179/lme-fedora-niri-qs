@@ -103,7 +103,7 @@ library and needs no `pip install`.
 | `bluez`, `systemd`, `util-linux` | Adapter/device controls through BlueZ D-Bus, `busctl`, `rfkill`; `bluetoothctl` fallback |
 | `systemd` + existing `tuned-ppd` or `power-profiles-daemon` | Power profile controls through the common system D-Bus API |
 | `polkit` | System authorization service and `pkexec` for administrator actions |
-| Noto Sans, Noto Color Emoji, Adwaita icon theme | Text and installed application icons |
+| Noto Sans, Roboto, Literata, Noto Color Emoji, Adwaita icon theme | UI typography, multi-weight editorial serif, and installed application icons |
 
 Two optional integrations are intentionally absent from the package list:
 

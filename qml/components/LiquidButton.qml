@@ -35,7 +35,7 @@ Button {
     palette.buttonText: Theme.buttonText
     font.family: Theme.buttonFamily
     font.pixelSize: Theme.buttonSize
-    font.weight: Font.Medium
+    font.weight: Theme.buttonWeight
     Accessible.name: text
     z: hovered || down ? 1 : 0
     readonly property real scaleTarget: !Theme.animations || flat || Theme.calmControls ? 1 : down ? .98 - Theme.deformation * .3 : hovered ? 1 + Math.min(.012 + Theme.deformation * .2, 4 / Math.max(1, width, height)) : 1

@@ -406,11 +406,18 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
         from desktop_features import theme_overrides
 
         return theme_overrides(value, fonts=key == "fontOverrides")
-    from desktop_features import FONT_SIZE_SPECS
+    from desktop_features import (
+        ALLOWED_FONT_WEIGHTS,
+        FONT_SIZE_SPECS,
+        FONT_WEIGHT_SPECS,
+    )
 
     if key in FONT_SIZE_SPECS and type(value) is int:
         spec = FONT_SIZE_SPECS[key]
         if spec["min"] <= value <= spec["max"]:
+            return value
+    if key in FONT_WEIGHT_SPECS and type(value) is int:
+        if value in ALLOWED_FONT_WEIGHTS:
             return value
     if key == "barEdge" and value in ("top", "bottom"):
         return value

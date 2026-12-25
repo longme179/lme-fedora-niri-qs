@@ -190,7 +190,28 @@ QtObject {
         {key: "notificationTitleSize", title: "Notification title size", default: 14, min: 10, max: 32, step: 1, unit: " px"},
         {key: "notificationBodySize", title: "Notification body size", default: 13, min: 10, max: 28, step: 1, unit: " px"}
     ]
-    property var catalog: ({colors: [], fonts: [], fontSizes: defaultFontSizes})
+    readonly property var defaultFontWeightChoices: [
+        {value: 0, label: "Auto"},
+        {value: 300, label: "Light (300)"},
+        {value: 400, label: "Regular (400)"},
+        {value: 500, label: "Medium (500)"},
+        {value: 600, label: "SemiBold (600)"},
+        {value: 700, label: "Bold (700)"},
+        {value: 800, label: "ExtraBold (800)"}
+    ]
+    readonly property var defaultFontWeights: [
+        {key: "bodyFontWeight", role: "body", title: "Body text weight", default: 0, autoLabel: "Auto (Regular 400)"},
+        {key: "headingFontWeight", role: "heading", title: "Headings weight", default: 0, autoLabel: "Auto (style default)"},
+        {key: "barFontWeight", role: "bar", title: "Top bar weight", default: 0, autoLabel: "Auto (Medium 500)"},
+        {key: "buttonFontWeight", role: "button", title: "Buttons and tabs weight", default: 0, autoLabel: "Auto (Medium 500)"}
+    ]
+    property var catalog: ({
+        colors: [],
+        fonts: [],
+        fontSizes: defaultFontSizes,
+        fontWeights: defaultFontWeights,
+        fontWeightChoices: defaultFontWeightChoices
+    })
     property var paletteCatalog: []
     property var paletteSchemes: []
     readonly property var activePreset: NativeCache.stable(
@@ -328,6 +349,31 @@ QtObject {
         return typeof raw === "number" && Number.isFinite(raw) ? raw : spec.default;
     }
 
+    function fontWeightPref(key) {
+        const raw = ShellState.preferences[key];
+        const choices = (catalog && Array.isArray(catalog.fontWeightChoices) && catalog.fontWeightChoices.length)
+            ? catalog.fontWeightChoices
+            : defaultFontWeightChoices;
+        if (typeof raw === "number" && Number.isInteger(raw) && choices.some(item => item && item.value === raw))
+            return raw;
+        return 0;
+    }
+
+    function fontWeightValue(key, autoWeight) {
+        const pref = fontWeightPref(key);
+        return pref > 0 ? pref : autoWeight;
+    }
+
+    function fontWeightFor(role) {
+        if (role === "heading")
+            return headingWeight;
+        if (role === "bar")
+            return barFontWeight;
+        if (role === "button")
+            return buttonWeight;
+        return bodyWeight;
+    }
+
     property FileView catalogFile: FileView {
         id: tokenCatalog
         property bool settled: false
@@ -347,7 +393,19 @@ QtObject {
                 const fontSizes = Array.isArray(data.fontSizes) && data.fontSizes.length
                     ? data.fontSizes
                     : root.defaultFontSizes;
-                root.catalog = {colors: data.colors, fonts: data.fonts, fontSizes: fontSizes};
+                const fontWeights = Array.isArray(data.fontWeights) && data.fontWeights.length
+                    ? data.fontWeights
+                    : root.defaultFontWeights;
+                const fontWeightChoices = Array.isArray(data.fontWeightChoices) && data.fontWeightChoices.length
+                    ? data.fontWeightChoices
+                    : root.defaultFontWeightChoices;
+                root.catalog = {
+                    colors: data.colors,
+                    fonts: data.fonts,
+                    fontSizes: fontSizes,
+                    fontWeights: fontWeights,
+                    fontWeightChoices: fontWeightChoices
+                };
             } catch (error) {
                 root.themeProblem("Theme catalog could not be loaded", error);
             }
@@ -475,7 +533,10 @@ QtObject {
         return Math.max(0, value === undefined || value < 0 ? fallback : Math.min(value, height / 2));
     }
 
-    readonly property int barFontWeight: Font.Medium
+    readonly property int bodyWeight: fontWeightValue("bodyFontWeight", Font.Normal)
+    readonly property int barFontWeight: fontWeightValue("barFontWeight", Font.Medium)
+    readonly property int buttonWeight: fontWeightValue("buttonFontWeight", Font.Medium)
+    readonly property int strongButtonWeight: Math.min(Font.ExtraBold, Math.max(Font.DemiBold, buttonWeight + 100))
     readonly property bool barBottom: ShellState.preferences.barEdge === "bottom"
     readonly property int barTopMargin: ShellState.preferences.barEdgeMargin === undefined
         ? 8
@@ -506,7 +567,7 @@ QtObject {
     readonly property int cardTitleSize: headingSize
     readonly property int panelTitleSize: headingSize + 5
     readonly property int pageTitleSize: Math.min(48, headingSize + 14)
-    readonly property int headingWeight: claudeStyle ? Font.Normal : Font.Bold
+    readonly property int headingWeight: fontWeightValue("headingFontWeight", claudeStyle ? Font.Normal : Font.Bold)
     readonly property real headingLetterSpacing: claudeStyle ? -0.4 : 0
     readonly property bool compact: ShellState.preferences.density === "compact"
     readonly property int cardPadding: compact ? 14 : 20

@@ -68,6 +68,13 @@ MUTANTS = [
         "test": "ci/unit/test_prefs_store.py",
     },
     {
+        "name": "prefs_store.font_weight_skip_validation",
+        "file": "scripts/prefs_store.py",
+        "old": '    if key in FONT_WEIGHT_SPECS and type(value) is int:\n        if value in ALLOWED_FONT_WEIGHTS:\n            return value',
+        "new": '    if key in FONT_WEIGHT_SPECS and type(value) is int:\n        return value',
+        "test": "ci/unit/test_typography_scale.py",
+    },
+    {
         "name": "prefs_store.corrupt_json_allow_overwrite",
         "file": "scripts/prefs_store.py",
         "old": "                if self._corrupt:\n                    raise CommandError(_CORRUPT_SETTINGS_MESSAGE)",

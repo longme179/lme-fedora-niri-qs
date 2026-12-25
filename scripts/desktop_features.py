@@ -23,6 +23,10 @@ THEME_DEFAULTS = {
     "clockFontScale": 100,
     "notificationTitleSize": 14,
     "notificationBodySize": 13,
+    "bodyFontWeight": 0,
+    "headingFontWeight": 0,
+    "barFontWeight": 0,
+    "buttonFontWeight": 0,
     "activityCompactMaxWidth": 300,
     "activityPopupMaxWidth": 460,
     "activityPopupMaxHeight": 0,
@@ -86,6 +90,18 @@ def _theme_schema():
 @lru_cache(maxsize=1)
 def _font_size_specs():
     return {item["key"]: dict(item) for item in _theme_schema().get("fontSizes", ())}
+
+
+@lru_cache(maxsize=1)
+def _font_weight_specs():
+    return {item["key"]: dict(item) for item in _theme_schema().get("fontWeights", ())}
+
+
+@lru_cache(maxsize=1)
+def _allowed_font_weights():
+    return frozenset(
+        item["value"] for item in _theme_schema().get("fontWeightChoices", ())
+    )
 
 
 @lru_cache(maxsize=1)
@@ -172,6 +188,10 @@ def __getattr__(name: str):
         return _theme_schema()
     if name == "FONT_SIZE_SPECS":
         return _font_size_specs()
+    if name == "FONT_WEIGHT_SPECS":
+        return _font_weight_specs()
+    if name == "ALLOWED_FONT_WEIGHTS":
+        return _allowed_font_weights()
     if name == "PALETTE_CATALOG":
         return _palette_doc()["palettes"]
     if name == "PALETTE_IDS":

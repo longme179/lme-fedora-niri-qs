@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-25 — Font weight controls & multi-weight editorial serif (`feat/font-weights-and-editorial-serif`)
+
+- **Single-registry font weight system (`config/theme-tokens.json` -> `prefs_store.py` -> `Theme.qml`):** Added `fontWeightChoices` (`0=Auto`, `300..800`) and 4 portable, appearance-profile weight roles (`bodyFontWeight`, `headingFontWeight`, `barFontWeight`, `buttonFontWeight`) with `FONT_WEIGHT_SPECS`/`ALLOWED_FONT_WEIGHTS` validation in `desktop_features.py`/`prefs_store.py` and behavioral mutant `prefs_store.font_weight_skip_validation` in `ci/check_mutations.py`.
+- **Zero-loop QML wiring & Settings UI:** Bound `ShellText` and `ExpressiveField` to `Theme.bodyWeight`, `LiquidButton` and `LiquidComboBox` to `Theme.buttonWeight`, `SegmentSwitch` to `Theme.strongButtonWeight`/`Theme.buttonWeight`, and existing `Theme.barFontWeight`/`Theme.headingWeight` tokens to user preferences (`0` preserves per-style defaults); guarded `LabelText` auto-heading with `weight > Theme.bodyWeight` to prevent binding loops at high body weights. Added declarative `LiquidComboBox` weight controls, per-row reset, and undoable `Reset text weights` in `ElementsPage.qml` plus live preview updates in `FontShowcase.qml` and `NotificationCard.qml`.
+- **Multi-weight Vietnamese editorial serif:** Prioritized `Source Serif 4 Variable`, `Source Serif 4`, `Literata`, `IBM Plex Serif`, and `Noto Serif` ahead of two-weight `Aptos Serif` in `FontCatalog.js`, and added `typetogether-literata-fonts` to `requirements-fedora.txt` and `scripts/install-fedora.sh`.
+
 ## 2026-12-22 — Old-guardrail cleanup, 5 runtime bug fixes & full `/no-comments` sweep (Phases A–F)
 
 - **Phase A (5 runtime bug fixes):** Bound `ActivityIsland.expansion` to `slideProgress` (restoring the fluid droplet detach neck), fixed `ShellState.displays` preview expiration to read `deadline` instead of nonexistent `expiresAt`, isolated `LockState` (`enabled`, `recoveryFile`, `LazyLoader` `lockIpc`) from standalone Settings, forwarded `MirrorState` actions in Settings through `shell.qml` IPC, and unified all 14 `awww` wallpaper transitions across `scripts/wallpaper.py`, `WallpaperModel.js`, and `MediaOpsState.qml`.

@@ -70,7 +70,7 @@ ColumnLayout {
                     text: root.rolePreviewText(fontRow.roleKey)
                     font.family: fontRow.effectiveFamily
                     font.pixelSize: fontRow.roleKey === "heading" ? Theme.subheadingSize : fontRow.roleKey === "bar" ? Theme.barFontSize : fontRow.roleKey === "mono" ? Theme.monoSize : fontRow.roleKey === "button" ? Theme.buttonSize : Theme.bodySize
-                    font.weight: fontRow.roleKey === "heading" ? Theme.headingWeight : (fontRow.roleKey === "button" || fontRow.roleKey === "bar") ? Font.Medium : Font.Normal
+                    font.weight: Theme.fontWeightFor(fontRow.roleKey)
                     color: fontRow.isCustom ? Theme.text : Theme.muted
                     Layout.fillWidth: true; elide: Text.ElideRight
                 }
@@ -103,6 +103,40 @@ ColumnLayout {
                 Connections { target: ShellState; function onPreferencesChanged() { if (!family.activeFocus) family.text = root.fontOverride(fontRow.roleKey); } }
             }
         }
+        LabelText { text: "Text weights"; font.weight: Font.Bold; Layout.topMargin: 4 }
+        LabelText {
+            text: "Adjust thickness per role. Two-weight fonts snap intermediate steps to Regular or Bold; variable or multi-weight fonts render every step."
+            color: Theme.muted; font.pixelSize: Theme.smallSize; Layout.fillWidth: true; wrapMode: Text.Wrap
+        }
+        Repeater {
+            model: Theme.catalog.fontWeights || Theme.defaultFontWeights
+            delegate: RowLayout {
+                id: weightRow; required property var modelData
+                readonly property var choices: Theme.catalog.fontWeightChoices || Theme.defaultFontWeightChoices
+                readonly property int currentValue: Theme.fontWeightPref(weightRow.modelData.key)
+                readonly property int activeIndex: Math.max(0, choices.findIndex(item => item.value === currentValue))
+                Layout.fillWidth: true; spacing: 8
+                LabelText { text: weightRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; font.weight: Font.Bold }
+                LiquidComboBox {
+                    id: weightBox; objectName: "weight-" + weightRow.modelData.key
+                    Layout.preferredWidth: 235; Layout.minimumWidth: 160
+                    enabled: ShellState.backendReady
+                    Accessible.name: weightRow.modelData.title
+                    model: weightRow.choices.map(item => item.value === 0 ? (weightRow.modelData.autoLabel || item.label) : item.label)
+                    boundIndex: weightRow.activeIndex
+                    onActivated: index => {
+                        const choice = weightRow.choices[index];
+                        if (choice !== undefined)
+                            ShellState.run("setting", {key: weightRow.modelData.key, value: choice.value});
+                    }
+                }
+                IconButton {
+                    glyph: "↺"; tooltip: "Reset " + weightRow.modelData.title
+                    enabled: weightRow.currentValue !== 0 && ShellState.backendReady
+                    onClicked: ShellState.run("setting", {key: weightRow.modelData.key, value: 0})
+                }
+            }
+        }
         LabelText { text: "Text sizes"; font.weight: Font.Bold; Layout.topMargin: 4 }
         Repeater {
             model: Theme.catalog.fontSizes || Theme.defaultFontSizes
@@ -132,6 +166,27 @@ ColumnLayout {
                     if (!Object.keys(gone).length) return;
                     ShellState.run("setting", {key: "fontOverrides", value: {}});
                     UndoState.offer("Font overrides reset", () => ShellState.run("setting", {key: "fontOverrides", value: gone}));
+                }
+            }
+            LiquidButton {
+                text: "Reset text weights"
+                readonly property bool hasCustomWeight: (Theme.catalog.fontWeights || Theme.defaultFontWeights).some(w => Theme.fontWeightPref(w.key) !== 0)
+                enabled: hasCustomWeight && ShellState.backendReady
+                onClicked: {
+                    const specs = Theme.catalog.fontWeights || Theme.defaultFontWeights;
+                    const previous = {};
+                    for (const spec of specs) {
+                        const current = Theme.fontWeightPref(spec.key);
+                        if (current !== 0) {
+                            previous[spec.key] = current;
+                            ShellState.run("setting", {key: spec.key, value: 0});
+                        }
+                    }
+                    if (!Object.keys(previous).length) return;
+                    UndoState.offer("Text weights reset", () => {
+                        for (const key of Object.keys(previous))
+                            ShellState.run("setting", {key: key, value: previous[key]});
+                    });
                 }
             }
             LiquidButton {

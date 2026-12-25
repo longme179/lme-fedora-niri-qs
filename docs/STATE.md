@@ -77,14 +77,16 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   real Node.js tests into `test_qml_js_logic.py`), pruned legacy QML `read_text()` greps from
   8 mixed suites, added `.qsb` binary validation to `ci/check_qml_assets.sh`, and moved
   `ci/check_mutations.py` to 100% behavioral mutants (`48/48` killed).
-- **Current branch (`refactor/poteto-audit-and-no-comments`, Phases A–F)**: Fixed 5 runtime
-  bugs (`ActivityIsland.slideProgress`, `ShellState` preview `deadline`, `LockState` Settings
-  isolation, `MirrorState` Settings IPC forwarding, 14 `awww` wallpaper transitions),
-  subtracted dead Q6/prewarm/1-caller code (`SystemMerge.js`, `catalog_metadata.py`,
-  `command_output.py`, `peripheral_values.py`, `legacyEdges` `7 -> 2`), consolidated
-  `SessionEnv.qml` / `CommandRunner.qml` / `storage.run_op_cli` / `liquid_glass.py` KDL
-  source, lowered `ci/qml_lint_baseline.json` (`24 -> 10`), uncompressed 14 Python scripts + 5
-  QML files, purged comments (`2,365 -> 298`, `-87.4%`), and encoded parity/fossil CI checks.
+- **PRs #262–#267**: Fixed Cava visualizer & `MediaAmbient` overlay gating (`#262`), added
+  Claude Editorial surface style & serif default (`#263–#264`), fixed Fedora installer
+  `ffmpeg`/browser/idempotency (`#265`), unified 9-role typography scale (`#266`), and revamped
+  README showcase (`#267`).
+- **Current branch (`feat/font-weights-and-editorial-serif`)**: Added registry-driven
+  `fontWeights` (`bodyFontWeight`, `headingFontWeight`, `barFontWeight`, `buttonFontWeight` in
+  `config/theme-tokens.json`, `0=Auto` + `300..800`), guarded `LabelText` auto-heading, added
+  Settings weight selectors + undoable reset, prioritized multi-weight Vietnamese editorial
+  serifs (`Source Serif 4 Variable`, `Literata`, `Noto Serif`) ahead of 2-weight `Aptos Serif`,
+  and added `typetogether-literata-fonts` to Fedora requirements/installer (`49/49` mutations).
 
 ## Completed Q6 architecture
 

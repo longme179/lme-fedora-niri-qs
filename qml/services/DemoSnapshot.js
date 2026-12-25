@@ -147,7 +147,7 @@ function initial() {
                     ipv6Leak: false
                 }
             ],
-            plugins: {wireguard: true, openvpn: true, openconnect: true, vpnc: false},
+            plugins: ["wireguard", "openvpn", "openconnect"],
             tailscale: {
                 installed: true,
                 running: true,

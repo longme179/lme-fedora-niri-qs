@@ -174,17 +174,6 @@
   "scripts/regen_equalizer_test_tone.py",
   "scripts/settings_schema.py"
  ],
- "legacyEdges": [
-  [
-   "qml/panels/DesktopCard.qml",
-   "qml/panels/QuickNotes.qml",
-   "Legacy desktop UI embeds notes directly; remove this exact edge when its family migrates."
-  ],
-  [
-   "qml/settings/UtilitiesPage.qml",
-   "qml/settings/GowallSettings.qml",
-   "Utilities page embeds the legacy Gowall settings; replace with catalog composition on conversion."
-  ]
- ],
+ "legacyEdges": [],
  "cycleEdges": []
 }

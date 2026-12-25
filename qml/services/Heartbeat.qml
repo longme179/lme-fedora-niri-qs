@@ -10,7 +10,6 @@ QtObject {
     readonly property bool enabled: Quickshell.env("LME_SHELL_WATCHDOG") === "1"
     readonly property int intervalMs: 4
     readonly property int thresholdMs: 30
-    readonly property bool hires: typeof performance !== "undefined" && typeof performance.now === "function"
     property int beats: 0
     property int stalls: 0
     property real worstMs: 0
@@ -18,7 +17,7 @@ QtObject {
     property real last: 0
     signal stalled(real lateMs, real epochMs, string marks)
 
-    function now() { return hires ? performance.now() : Date.now() }
+    function now() { return Date.now(); }
     function mark(name) { if (enabled) marks.push({n: ("" + name).replace(/[;|\s]+/g, "_"), t: now()}) }
     function beat() {
         const t = now();

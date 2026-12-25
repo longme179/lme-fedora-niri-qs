@@ -307,6 +307,44 @@ class PrefsStoreTests(unittest.TestCase):
         import settings_schema
         self.assertIn("claudeTheme", settings_schema.portable_keys())
 
+    def test_declarative_schema_validators_cover_enums_numbers_strings_lists_and_paths(self):
+        self.assertEqual(prefs_store.validate_preference("recordingFps", 60), 60)
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("recordingFps", 45)
+
+        self.assertEqual(prefs_store.validate_preference("opacity", 0.8), 0.8)
+        for bad in (0.5, 1.1, float("nan"), float("inf"), True):
+            with self.assertRaises(ValueError):
+                prefs_store.validate_preference("opacity", bad)
+
+        self.assertEqual(prefs_store.validate_preference("activityPopupMaxHeight", 0), 0)
+        self.assertEqual(prefs_store.validate_preference("activityPopupMaxHeight", 600), 600)
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("activityPopupMaxHeight", 100)
+
+        self.assertEqual(prefs_store.validate_preference("accent", "#AAbbCC"), "#aabbcc")
+        self.assertEqual(prefs_store.validate_preference("shellName", "  LME  "), "LME")
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("shellName", "bad\x00name")
+
+        self.assertEqual(prefs_store.validate_preference("bluetoothAdapter", ""), "")
+        self.assertEqual(prefs_store.validate_preference("bluetoothAdapter", "/org/bluez/hci0"), "/org/bluez/hci0")
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("bluetoothAdapter", "/org/bluez/bad")
+
+        self.assertEqual(prefs_store.validate_preference("notificationMutedApps", ["a", "a", "b"]), ["a", "b"])
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("notificationMutedApps", ["ok", ""])
+
+        self.assertEqual(prefs_store.validate_preference("nightLightStart", "21:30"), "21:30")
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("nightLightStart", "25:99")
+
+        self.assertEqual(prefs_store.validate_preference("niriConfigPath", ""), "")
+        self.assertTrue(prefs_store.validate_preference("recordingFolder", "~/Videos").endswith("/Videos"))
+        with self.assertRaises(ValueError):
+            prefs_store.validate_preference("recordingFolder", "")
+
 
 if __name__ == "__main__":
     unittest.main()

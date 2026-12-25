@@ -168,21 +168,21 @@
     },
     "wallpaperPaletteAuto": {
       "type": "boolean",
-      "validator": "legacy",
+      "validator": "boolean",
       "portable": true,
       "appearance": true,
       "defaultResolver": "palette"
     },
     "paletteSinkKitty": {
       "type": "boolean",
-      "validator": "legacy",
+      "validator": "boolean",
       "portable": true,
       "appearance": true,
       "defaultResolver": "palette"
     },
     "paletteSinkKittyInclude": {
       "type": "boolean",
-      "validator": "legacy",
+      "validator": "boolean",
       "portable": true,
       "appearance": true,
       "defaultResolver": "palette"

@@ -73,11 +73,6 @@ GlassPanel {
         return count;
     }
 
-    function profileForUuid(uuid) {
-        if (!uuid) return null;
-        return profiles.find(p => p && p.uuid === uuid) || null;
-    }
-
     onPresentedChanged: {
         if (presented && !ShellState.demo) ShellState.run("vpnRefresh");
     }
@@ -88,14 +83,6 @@ GlassPanel {
     Process {
         id: nmEditorProc
         command: ["nm-connection-editor"]
-    }
-
-    function formatBytes(bytes) {
-        const n = Number(bytes || 0);
-        if (n < 1024) return n + " B";
-        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KiB";
-        if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MiB";
-        return (n / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
     }
 
     ColumnLayout {
@@ -273,8 +260,8 @@ GlassPanel {
                                         elide: Text.ElideRight
                                     }
                                     LabelText {
-                                        text: "↓ " + root.formatBytes(tunnelItem.modelData.rxBytes)
-                                            + "  ↑ " + root.formatBytes(tunnelItem.modelData.txBytes)
+                                        text: "↓ " + VpnModel.formatBytes(tunnelItem.modelData.rxBytes)
+                                            + "  ↑ " + VpnModel.formatBytes(tunnelItem.modelData.txBytes)
                                         color: Theme.cyan
                                         font.family: Theme.monoFamily
                                         font.pixelSize: Theme.microSize
@@ -352,7 +339,7 @@ GlassPanel {
                         delegate: Rectangle {
                             id: presetCard
                             required property var modelData
-                            readonly property var prof: root.profileForUuid(presetCard.modelData.profileUuid)
+                            readonly property var prof: VpnModel.profileForUuid(root.profiles, presetCard.modelData.profileUuid)
                             readonly property bool isActive: !!(prof && prof.active)
                             readonly property int routedApps: root.presetAppCount(presetCard.modelData.countryCode)
                             Layout.fillWidth: true

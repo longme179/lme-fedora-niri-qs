@@ -21,7 +21,6 @@ from storage import (
     CommandError,
     RETIRED_PERSISTENCE,
     acquire_exclusive,
-    finite_number,
     fsync_directory,
     write_json,
 )
@@ -291,6 +290,200 @@ def _resolve_wallpaper(key: str) -> Any:
     return WALLPAPER_DEFAULTS[key]
 
 
+def _validate_clock(value: Any) -> str:
+    clock_minutes(value)
+    return value
+
+
+def _validate_path(value: Any, *, allow_empty: bool = False) -> str:
+    if (
+        isinstance(value, str)
+        and len(value) <= 4096
+        and not any(ord(c) < 32 for c in value)
+        and (allow_empty or len(value) >= 1)
+    ):
+        return str(Path(value).expanduser().resolve()) if value else ""
+    raise ValueError("Invalid path")
+
+
+def _validate_appearance_profiles(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or not 1 <= len(value) <= 20:
+        raise ValueError("Invalid preference: appearanceProfiles")
+    from desktop_features import DRACULA_PROFILE, appearance_profile
+
+    profiles = [appearance_profile(item, validate_preference) for item in value]
+    if len({p["name"].casefold() for p in profiles}) != len(profiles):
+        raise ValueError("Duplicate profile names")
+    normalized = [
+        dict(DRACULA_PROFILE),
+        *[p for p in profiles if p["name"].casefold() != "dracula"],
+    ]
+    if len(normalized) > 20:
+        raise ValueError("Keep at most 19 custom profiles plus Dracula")
+    return normalized
+
+
+def _validate_bar_gestures(value: Any) -> dict[str, Any]:
+    bar_modules, extra_gestures = _catalog_bar_and_gestures()
+    actions = _BASE_GESTURE_ACTIONS | extra_gestures
+    gestures = {"left", "right", "middle", "scrollUp", "scrollDown"}
+    if (
+        isinstance(value, dict)
+        and set(value) <= bar_modules
+        and all(
+            isinstance(bindings, dict)
+            and set(bindings) <= gestures
+            and all(
+                isinstance(action, str) and action in actions
+                for action in bindings.values()
+            )
+            for bindings in value.values()
+        )
+    ):
+        return copy.deepcopy(value)
+    raise ValueError("Invalid preference: barGestures")
+
+
+def _validate_bar_layout(value: Any) -> dict[str, list[str]]:
+    if not isinstance(value, dict) or set(value) != {"left", "center", "right"}:
+        raise ValueError("Invalid preference: barLayout")
+    bar_modules, _ = _catalog_bar_and_gestures()
+    seen, normalized = set(), {}
+    for zone in ("left", "center", "right"):
+        modules = value[zone]
+        if not isinstance(modules, list) or len(modules) > len(bar_modules):
+            raise ValueError("Invalid bar zone")
+        for module in modules:
+            if (
+                not isinstance(module, str)
+                or module not in bar_modules
+                or module in seen
+            ):
+                raise ValueError("Unknown or duplicate bar module")
+            seen.add(module)
+        normalized[zone] = list(modules)
+    return normalized
+
+
+def _validate_tasks(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or len(value) > 100:
+        raise ValueError("Invalid preference: tasks")
+    tasks, ids = [], set()
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid task")
+        ident, text, done = item.get("id"), item.get("text"), item.get("done")
+        if (
+            not isinstance(ident, str)
+            or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", ident)
+            or ident in ids
+            or not isinstance(text, str)
+            or not 1 <= len(text.strip()) <= 240
+            or type(done) is not bool
+        ):
+            raise ValueError("Invalid task")
+        ids.add(ident)
+        tasks.append({"id": ident, "text": text.strip(), "done": done})
+    return tasks
+
+
+def _validate_wallpaper(value: Any) -> str:
+    if isinstance(value, str) and (
+        value == "" or (Path(value).is_absolute() and Path(value).is_file())
+    ):
+        return value
+    raise ValueError("Invalid preference: wallpaper")
+
+
+def _validate_wallpaper_folder(value: Any) -> str:
+    if isinstance(value, str) and len(value) <= 4096 and "\x00" not in value:
+        return str(Path(value).expanduser().resolve()) if value else ""
+    raise ValueError("Invalid preference: wallpaperFolder")
+
+
+def _validate_in_catalog(value: Any, attr: str, key: str) -> str:
+    if isinstance(value, str):
+        import desktop_features
+
+        if value in getattr(desktop_features, attr):
+            return value
+    raise ValueError(f"Invalid preference: {key}")
+
+
+def _validate_display_layout(value: Any) -> list[Any]:
+    if value == []:
+        return []
+    from display_control import validate_layout
+
+    return validate_layout(value)
+
+
+def _validate_liquid_glass(value: Any) -> Any:
+    from liquid_glass import validate as validate_glass
+
+    return validate_glass(value)
+
+
+def _validate_launchpad_entries(value: Any) -> Any:
+    from launchpad import entries as launchpad_entries
+
+    return launchpad_entries(value)
+
+
+def _validate_idle_profiles(value: Any) -> Any:
+    from idle_control import validate_profiles
+
+    return validate_profiles(value)
+
+
+def _validate_desktop_widgets(value: Any) -> Any:
+    from desktop_widgets import widgets as desktop_widgets
+
+    return desktop_widgets(value)
+
+
+def _validate_theme_overrides(value: Any, *, fonts: bool) -> Any:
+    from desktop_features import theme_overrides
+
+    return theme_overrides(value, fonts=fonts)
+
+
+def _validate_feature_fn(value: Any, fn_name: str) -> Any:
+    import desktop_features
+
+    return getattr(desktop_features, fn_name)(value)
+
+
+_LEGACY_VALIDATORS: dict[str, Any] = {
+    "liquidGlass": _validate_liquid_glass,
+    "launchpadEntries": _validate_launchpad_entries,
+    "themeOverrides": lambda v: _validate_theme_overrides(v, fonts=False),
+    "fontOverrides": lambda v: _validate_theme_overrides(v, fonts=True),
+    "palettePreset": lambda v: _validate_in_catalog(v, "PALETTE_IDS", "palettePreset"),
+    "paletteScheme": lambda v: _validate_in_catalog(
+        v, "PALETTE_SCHEMES", "paletteScheme"
+    ),
+    "wallpaperPalette": lambda v: _validate_feature_fn(v, "validate_palette"),
+    "motionPreset": lambda v: _validate_in_catalog(
+        v, "MOTION_PRESET_IDS", "motionPreset"
+    ),
+    "idleProfiles": _validate_idle_profiles,
+    "appearanceProfiles": _validate_appearance_profiles,
+    "controlLayout": lambda v: _validate_feature_fn(v, "control_layout"),
+    "controlGrid": lambda v: _validate_feature_fn(v, "control_grid"),
+    "displayLayout": _validate_display_layout,
+    "wallpaperFolder": _validate_wallpaper_folder,
+    "barCorners": lambda v: _validate_feature_fn(v, "bar_corners"),
+    "barIslandStyles": lambda v: _validate_feature_fn(v, "bar_island_styles"),
+    "desktopWidgets": _validate_desktop_widgets,
+    "barGestures": _validate_bar_gestures,
+    "barLayout": _validate_bar_layout,
+    "weatherLocation": location,
+    "tasks": _validate_tasks,
+    "wallpaper": _validate_wallpaper,
+}
+
+
 @lru_cache(maxsize=1)
 def _preference_schema():
     from settings_schema import Schema as PreferenceSchema
@@ -298,23 +491,11 @@ def _preference_schema():
     return PreferenceSchema(
         legacy_validator=lambda key, value: _validate_legacy_preference(key, value),
         validators={
-            **{
-                key: lambda value, key=key: _validate_legacy_preference(key, value)
-                for key in (
-                    "bluetoothAdapter",
-                    "lyricsMode",
-                    "weatherUnit",
-                    "osdPosition",
-                    "osdLayout",
-                    "osdOutput",
-                    "nightLightMode",
-                    "nightLightStart",
-                    "nightLightEnd",
-                    "idleProfiles",
-                    "niriConfigPath",
-                    "weatherLocation",
-                )
-            },
+            "clock": _validate_clock,
+            "path": _validate_path,
+            "optionalPath": lambda v: _validate_path(v, allow_empty=True),
+            "idleProfiles": _validate_idle_profiles,
+            "weatherLocation": location,
             "fileSearchRoots": _search_roots,
             "vpnProfileUuid": _vpn_profile_uuid,
             "vpnKillSwitchMode": _vpn_kill_switch_mode,
@@ -378,34 +559,6 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
 
         if key in WALLPAPER_DEFAULTS:
             return validate_wallpaper(key, value)
-    if key == "liquidGlass":
-        from liquid_glass import validate as validate_glass
-
-        return validate_glass(value)
-    if key == "surfaceStyle" and value in ("smoked", "liquid", "claude"):
-        return value
-    if key == "claudeTheme" and value in ("light", "dark"):
-        return value
-    if key in ("glassSelection", "reducedTransparency") and type(value) is bool:
-        return value
-    if key == "launchpadEntries":
-        from launchpad import entries as launchpad_entries
-
-        return launchpad_entries(value)
-    if key == "launchpadEnabled" and type(value) is bool:
-        return value
-    if key == "launcherRanking" and type(value) is bool:
-        return value
-    if key == "shellName" and isinstance(value, str):
-        name = value.strip()
-        if 1 <= len(name) <= 48 and not any(
-            ord(c) < 32 or ord(c) == 127 for c in value
-        ):
-            return name
-    if key in {"themeOverrides", "fontOverrides"}:
-        from desktop_features import theme_overrides
-
-        return theme_overrides(value, fonts=key == "fontOverrides")
     from desktop_features import (
         ALLOWED_FONT_WEIGHTS,
         FONT_SIZE_SPECS,
@@ -419,409 +572,9 @@ def _validate_legacy_preference(key: str, value: Any) -> Any:
     if key in FONT_WEIGHT_SPECS and type(value) is int:
         if value in ALLOWED_FONT_WEIGHTS:
             return value
-    if key == "barEdge" and value in ("top", "bottom"):
-        return value
-    if key in {"barEdgeMargin", "barSideMargin", "barHeight"} and type(value) is int:
-        low, high = {
-            "barEdgeMargin": (0, 64),
-            "barSideMargin": (0, 160),
-            "barHeight": (36, 72),
-        }[key]
-        if low <= value <= high:
-            return value
-    if key == "nightLightMode" and value in ("manual", "schedule", "sunset"):
-        return value
-    if key in {"nightLightStart", "nightLightEnd"}:
-        clock_minutes(value)
-        return value
-    if (
-        key
-        in {
-            "desktopEnabled",
-            "desktopShapes",
-            "mediaShapes",
-            "mediaStability",
-            "mediaControls",
-            "springMotion",
-            "shapeMorph",
-            "animatedTabs",
-            "mediaWave",
-            "fontPicker",
-            "pointerRipple",
-            "colorPicker",
-            "privacyIndicators",
-            "dndWhileSharing",
-            "batteryDetails",
-            "audioVisualizer",
-            "quickNotes",
-            "recordingEnabled",
-            "wallpaperPaletteAuto",
-            "paletteSinkKitty",
-            "paletteSinkKittyInclude",
-        }
-        and type(value) is bool
-    ):
-        return value
-    if key == "desktopShapeRotation" and type(value) is bool:
-        return value
-    if key == "desktopShapeCount" and type(value) is int and 1 <= value <= 12:
-        return value
-    if key == "desktopShapeStyle" and value in ("mixed", "flower", "circle", "square"):
-        return value
-    if key in {
-        "desktopShapeScale",
-        "desktopShapeOpacity",
-        "desktopShapeSpeed",
-    } and finite_number(value):
-        low, high = {
-            "desktopShapeScale": (0.5, 2),
-            "desktopShapeOpacity": (0.02, 0.6),
-            "desktopShapeSpeed": (0.1, 3),
-        }[key]
-        if low <= value <= high:
-            return float(value)
-    if key == "lyricsMode" and value in ("scroll", "line"):
-        return value
-    if key == "notificationIdleAnimation" and type(value) is bool:
-        return value
-    if key == "notificationPosition" and value in (
-        "bar",
-        "top-left",
-        "top-center",
-        "top-right",
-        "bottom-left",
-        "bottom-center",
-        "bottom-right",
-    ):
-        return value
-    if key == "statusToastPosition" and value in (
-        "bar",
-        "top-left",
-        "top-center",
-        "top-right",
-        "bottom-left",
-        "bottom-center",
-        "bottom-right",
-    ):
-        return value
-    if key == "notificationOpacity" and finite_number(value) and 0.6 <= value <= 1:
-        return float(value)
-    if (
-        key
-        in {
-            "notificationWidth",
-            "notificationMargin",
-            "notificationRadius",
-            "notificationPadding",
-            "notificationBorderWidth",
-            "notificationIdleSpeed",
-        }
-        and type(value) is int
-    ):
-        low, high = {
-            "notificationWidth": (300, 640),
-            "notificationMargin": (0, 64),
-            "notificationRadius": (0, 48),
-            "notificationPadding": (12, 28),
-            "notificationBorderWidth": (0, 4),
-            "notificationIdleSpeed": (6, 40),
-        }[key]
-        if low <= value <= high:
-            return value
-    if key == "osdPosition" and value in (
-        "top-left",
-        "top-center",
-        "top-right",
-        "center-left",
-        "center",
-        "center-right",
-        "bottom-left",
-        "bottom-center",
-        "bottom-right",
-    ):
-        return value
-    if key == "osdLayout" and value in ("horizontal", "vertical"):
-        return value
-    if (
-        key == "osdOutput"
-        and isinstance(value, str)
-        and 1 <= len(value) <= 128
-        and not any(ord(c) < 32 for c in value)
-    ):
-        return value
-    if key == "paletteSource" and value in ("dracula", "wallpaper", "preset"):
-        return value
-    if key == "palettePreset" and isinstance(value, str):
-        from desktop_features import PALETTE_IDS
-
-        if value in PALETTE_IDS:
-            return value
-    if key == "paletteScheme":
-        from desktop_features import PALETTE_SCHEMES
-
-        if value in PALETTE_SCHEMES:
-            return value
-    if key == "paletteMode" and value in ("dark", "light"):
-        return value
-    if key == "paletteContrast" and finite_number(value) and -1 <= value <= 1:
-        return float(value)
-    if key == "wallpaperPalette":
-        from desktop_features import validate_palette
-
-        return validate_palette(value)
-    if key == "recordingEncoder" and value in ("auto", "nvidia", "cpu", "radeon"):
-        return value
-    if key == "recordingAudio" and value in ("none", "system", "microphone"):
-        return value
-    if key == "recordingFormat" and value in ("mkv", "mp4", "mov", "webm"):
-        return value
-    if key == "recordingCodec" and value in ("auto", "h264", "hevc", "av1", "vp9"):
-        return value
-    if key == "recordingFps" and type(value) is int and value in (24, 30, 60, 120):
-        return value
-    if key == "recordingBitrate" and type(value) is int and 1000 <= value <= 100000:
-        return value
-    if (
-        key == "recordingFolder"
-        and isinstance(value, str)
-        and 1 <= len(value) <= 4096
-        and not any(ord(c) < 32 for c in value)
-    ):
-        return str(Path(value).expanduser().resolve())
-    if key == "motionPreset" and isinstance(value, str):
-        from desktop_features import MOTION_PRESET_IDS
-
-        if value in MOTION_PRESET_IDS:
-            return value
-    if key == "motionSpeed" and finite_number(value) and 0.5 <= value <= 2:
-        return float(value)
-    if key == "motionBounce" and finite_number(value) and 0 <= value <= 1:
-        return float(value)
-    if key in {"popupBlur", "barBlur", "barPillShadow"} and type(value) is bool:
-        return value
-    if key == "idleProfiles":
-        from idle_control import validate_profiles
-
-        return validate_profiles(value)
-    if (
-        key == "niriConfigPath"
-        and isinstance(value, str)
-        and len(value) <= 4096
-        and not any(ord(c) < 32 for c in value)
-    ):
-        return str(Path(value).expanduser().resolve()) if value else ""
-    if key == "density" and value in ("compact", "comfortable"):
-        return value
-    if (
-        key == "appearanceProfiles"
-        and isinstance(value, list)
-        and 1 <= len(value) <= 20
-    ):
-        from desktop_features import DRACULA_PROFILE, appearance_profile
-
-        profiles = [appearance_profile(item, validate_preference) for item in value]
-        if len({p["name"].casefold() for p in profiles}) != len(profiles):
-            raise ValueError("Duplicate profile names")
-        normalized = [
-            dict(DRACULA_PROFILE),
-            *[p for p in profiles if p["name"].casefold() != "dracula"],
-        ]
-        if len(normalized) > 20:
-            raise ValueError("Keep at most 19 custom profiles plus Dracula")
-        return normalized
-    if key == "controlLayout":
-        from desktop_features import control_layout
-
-        return control_layout(value)
-    if key == "controlGrid":
-        from desktop_features import control_grid
-
-        return control_grid(value)
-    if (
-        key
-        in {
-            "activityCompactMaxWidth",
-            "activityPopupMaxWidth",
-            "activityPopupMaxHeight",
-        }
-        and type(value) is int
-    ):
-        low, high = {
-            "activityCompactMaxWidth": (120, 1200),
-            "activityPopupMaxWidth": (400, 1600),
-            "activityPopupMaxHeight": (320, 2160),
-        }[key]
-        if low <= value <= high or key == "activityPopupMaxHeight" and value == 0:
-            return value
-    if key == "controlWidth" and type(value) is int and 480 <= value <= 900:
-        return value
-    if key == "displayLayout" and value == []:
-        return []
-    if key == "displayLayout":
-        from display_control import validate_layout
-
-        return validate_layout(value)
-    if key == "dndUntil" and type(value) is int and -1 <= value <= 4102444800000:
-        return value
-    if (
-        key in {"wallpaperFolder"}
-        and isinstance(value, str)
-        and len(value) <= 4096
-        and "\x00" not in value
-    ):
-        return str(Path(value).expanduser().resolve()) if value else ""
-    if key == "notificationMutedApps" and isinstance(value, list) and len(value) <= 100:
-        if all(
-            isinstance(item, str)
-            and 0 < len(item) <= 256
-            and not any(ord(c) < 32 for c in item)
-            for item in value
-        ):
-            return list(dict.fromkeys(value))
-        raise ValueError("Invalid notification rule")
-    if (
-        key == "notificationBlockedApps"
-        and isinstance(value, list)
-        and len(value) <= 100
-    ):
-        if all(
-            isinstance(item, str)
-            and 0 < len(item) <= 256
-            and not any(ord(c) < 32 for c in item)
-            for item in value
-        ):
-            return list(dict.fromkeys(value))
-        raise ValueError("Invalid notification rule")
-    if (
-        key in {"notificationQuietHours", "notificationPopups", "statusToasts"}
-        and type(value) is bool
-    ):
-        return value
-    if key in {"notificationQuietStart", "notificationQuietEnd"}:
-        clock_minutes(value)
-        return value
-    if key == "activityEnabled" and type(value) is bool:
-        return value
-    if (
-        key == "barStyle"
-        and isinstance(value, str)
-        and value in {"islands", "connected"}
-    ):
-        return value
-    if key == "barBorderWidth" and type(value) is int and 0 <= value <= 4:
-        return value
-    if key == "barCorners":
-        from desktop_features import bar_corners
-
-        return bar_corners(value)
-    if key == "barIslandStyles":
-        from desktop_features import bar_island_styles
-
-        return bar_island_styles(value)
-    if key == "desktopWidgets":
-        from desktop_widgets import widgets as desktop_widgets
-
-        return desktop_widgets(value)
-    if key == "barGestures":
-        bar_modules, extra_gestures = _catalog_bar_and_gestures()
-        actions = _BASE_GESTURE_ACTIONS | extra_gestures
-        gestures = {"left", "right", "middle", "scrollUp", "scrollDown"}
-        if (
-            isinstance(value, dict)
-            and set(value) <= bar_modules
-            and all(
-                isinstance(bindings, dict)
-                and set(bindings) <= gestures
-                and all(
-                    isinstance(action, str) and action in actions
-                    for action in bindings.values()
-                )
-                for bindings in value.values()
-            )
-        ):
-            return copy.deepcopy(value)
-    if (
-        key == "barLayout"
-        and isinstance(value, dict)
-        and set(value) == {"left", "center", "right"}
-    ):
-        bar_modules, _ = _catalog_bar_and_gestures()
-        seen, normalized = set(), {}
-        for zone in ("left", "center", "right"):
-            modules = value[zone]
-            if not isinstance(modules, list) or len(modules) > len(bar_modules):
-                raise ValueError("Invalid bar zone")
-            for module in modules:
-                if (
-                    not isinstance(module, str)
-                    or module not in bar_modules
-                    or module in seen
-                ):
-                    raise ValueError("Unknown or duplicate bar module")
-                seen.add(module)
-            normalized[zone] = list(modules)
-        return normalized
-    if key == "animations" and type(value) is bool:
-        return value
-    if key == "weatherLocation":
-        return location(value)
-    if (
-        key == "weatherUnit"
-        and isinstance(value, str)
-        and value in {"celsius", "fahrenheit"}
-    ):
-        return value
-    if (
-        key == "opacity"
-        and type(value) in {int, float}
-        and math.isfinite(value)
-        and 0.60 <= value <= 1
-    ):
-        return float(value)
-    if (
-        key == "accent"
-        and isinstance(value, str)
-        and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
-    ):
-        return value.lower()
-    if key == "language" and value == "en":
-        return value
-    if (
-        key == "terminal"
-        and isinstance(value, str)
-        and re.fullmatch(r"[A-Za-z0-9_.+-]{1,80}", value)
-    ):
-        return value
-    if (
-        key == "bluetoothAdapter"
-        and isinstance(value, str)
-        and (value == "" or re.fullmatch(r"/org/bluez/hci[0-9]+", value))
-    ):
-        return value
-    if key == "tasks" and isinstance(value, list) and len(value) <= 100:
-        tasks, ids = [], set()
-        for item in value:
-            if not isinstance(item, dict):
-                raise ValueError("Invalid task")
-            ident, text, done = item.get("id"), item.get("text"), item.get("done")
-            if (
-                not isinstance(ident, str)
-                or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", ident)
-                or ident in ids
-                or not isinstance(text, str)
-                or not 1 <= len(text.strip()) <= 240
-                or type(done) is not bool
-            ):
-                raise ValueError("Invalid task")
-            ids.add(ident)
-            tasks.append({"id": ident, "text": text.strip(), "done": done})
-        return tasks
-    if (
-        key == "wallpaper"
-        and isinstance(value, str)
-        and (value == "" or (Path(value).is_absolute() and Path(value).is_file()))
-    ):
-        return value
+    handler = _LEGACY_VALIDATORS.get(key)
+    if handler is not None:
+        return handler(value)
     raise ValueError(f"Invalid preference: {key}")
 
 

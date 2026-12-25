@@ -13,7 +13,7 @@
   "preferences": {
     "niriConfigPath": {
       "type": "string",
-      "validator": "niriConfigPath",
+      "validator": "optionalPath",
       "portable": false,
       "appearance": false,
       "default": ""

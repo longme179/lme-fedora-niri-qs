@@ -1,6 +1,6 @@
 {
  "categories": {
-  "info": 10
+  "info": 8
  },
  "files": 209,
  "findings": {
@@ -10,7 +10,6 @@
   "info|qml/panels/DesktopWidgetWindow.qml|unknown grouped property scope margins.": 1,
   "info|qml/panels/NotificationToasts.qml|unknown grouped property scope margins.": 1,
   "info|qml/panels/UndoToast.qml|unknown grouped property scope margins.": 1,
-  "info|qml/services/Heartbeat.qml|Unqualified access": 2,
   "info|shell.qml|unknown grouped property scope margins.": 2
  },
  "inline_disallowlist": {},

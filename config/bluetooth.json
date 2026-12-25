@@ -10,10 +10,12 @@
     },
     "bluetoothAdapter": {
       "type": "string",
-      "validator": "bluetoothAdapter",
+      "validator": "string",
       "portable": false,
       "appearance": false,
-      "default": ""
+      "default": "",
+      "allowEmpty": true,
+      "pattern": "^/org/bluez/hci[0-9]+$"
     }
   }
 }

@@ -71,7 +71,7 @@ GlassPanel {
             SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.visible && !LockState.screenLocked }
         }
     }
-    Component { id: notesCard; QuickNotes {} }
+    Component { id: notesCard; Loader { source: FeatureCatalog.url("qml/panels/QuickNotes.qml") } }
     Component {
         id: mediaCard
         ColumnLayout {

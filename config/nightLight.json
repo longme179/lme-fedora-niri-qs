@@ -20,10 +20,11 @@
     },
     "nightLightMode": {
       "type": "string",
-      "validator": "nightLightMode",
+      "validator": "string",
       "portable": true,
       "appearance": false,
-      "default": "manual"
+      "default": "manual",
+      "enum": ["manual", "schedule", "sunset"]
     },
     "nightLightTemperature": {
       "type": "integer",
@@ -36,14 +37,14 @@
     },
     "nightLightStart": {
       "type": "string",
-      "validator": "nightLightStart",
+      "validator": "clock",
       "portable": true,
       "appearance": false,
       "default": "20:00"
     },
     "nightLightEnd": {
       "type": "string",
-      "validator": "nightLightEnd",
+      "validator": "clock",
       "portable": true,
       "appearance": false,
       "default": "07:00"

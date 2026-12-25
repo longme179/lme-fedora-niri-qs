@@ -8,7 +8,7 @@ ColumnLayout {
     signal wallpaperRequested()
     signal navigateRequested(string pageId)
     spacing:20
-    GowallSettings { Layout.fillWidth:true }
+    Loader { Layout.fillWidth: true; source: FeatureCatalog.url("qml/settings/GowallSettings.qml") }
     SettingsCard {
         title:"Wallpaper engine"
         description:"Awww transition, scaling and display controls are shared with Wallpaper settings."

@@ -800,3 +800,22 @@ function buildActiveCountrySlots(activeTunnels, countryPresets, defaultCountry) 
     }
     return slots;
 }
+
+function formatBytes(bytes) {
+    const n = Number(bytes || 0);
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KiB";
+    if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MiB";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + " GiB";
+}
+
+function profileForUuid(profiles, uuid) {
+    if (!uuid || !Array.isArray(profiles)) return null;
+    return profiles.find(p => p && p.uuid === uuid) || null;
+}
+
+function activeSlotForCountry(activeSlots, countryKey) {
+    const key = normalizeSlotKey(countryKey || "default");
+    const slots = Array.isArray(activeSlots) ? activeSlots : [];
+    return slots.find(s => s && s.key === key) || null;
+}

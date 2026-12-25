@@ -4,6 +4,7 @@ from collections.abc import Mapping
 import copy
 from functools import lru_cache
 import json
+import math
 from pathlib import Path
 import re
 from types import MappingProxyType
@@ -204,10 +205,54 @@ class Schema:
             return self._validators[name](value)
         if name == "boolean" and type(value) is bool:
             return value
+        if name == "integer" and type(value) is int:
+            if "enum" in definition:
+                if value in definition["enum"]:
+                    return value
+            elif definition["min"] <= value <= definition["max"] or (
+                definition.get("allowZero") is True and value == 0
+            ):
+                return value
         if (
-            name == "integer"
-            and type(value) is int
+            name == "number"
+            and type(value) in (int, float)
+            and math.isfinite(value)
             and definition["min"] <= value <= definition["max"]
         ):
-            return value
+            return float(value)
+        if name == "string" and isinstance(value, str):
+            if "enum" in definition:
+                if value in definition["enum"]:
+                    return value
+            else:
+                if definition.get("noControl") is True and any(
+                    ord(c) < 32 or ord(c) == 127 for c in value
+                ):
+                    raise ValueError(f"Invalid preference: {key}")
+                candidate = value.strip() if definition.get("strip") is True else value
+                if candidate == "" and definition.get("allowEmpty") is True:
+                    return ""
+                min_len = definition.get("minLength", 0)
+                max_len = definition.get("maxLength")
+                if len(candidate) >= min_len and (
+                    max_len is None or len(candidate) <= max_len
+                ):
+                    pattern = definition.get("pattern")
+                    if pattern is None or re.fullmatch(pattern, candidate):
+                        return (
+                            candidate.lower()
+                            if definition.get("lower") is True
+                            else candidate
+                        )
+        if name == "stringList" and isinstance(value, list):
+            max_items = definition.get("maxItems", 100)
+            item_max = definition.get("itemMaxLength", 256)
+            if len(value) <= max_items and all(
+                isinstance(item, str)
+                and 0 < len(item) <= item_max
+                and not any(ord(c) < 32 for c in item)
+                for item in value
+            ):
+                return list(dict.fromkeys(value))
+            raise ValueError(definition.get("error", f"Invalid preference: {key}"))
         raise ValueError(f"Invalid preference: {key}")

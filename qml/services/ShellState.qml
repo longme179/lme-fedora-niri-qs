@@ -410,117 +410,36 @@ QtObject {
     }
 
     property bool overlayVisible: false
-    property real captureDeadline: 0
     onOverlayVisibleChanged: {
         if (!overlayVisible && !panelOpen && panelScreen)
             panelScreen = null;
     }
-    property real recordDeadline: 0
-    property var recordingRequest: ({})
+    signal captureSaved(real startedAt)
+    readonly property string captureMode: captureOps.captureMode
+    readonly property real captureStartedAt: captureOps.captureStartedAt
+    property CaptureOps captureOps: CaptureOps {
+        demo: root.demo
+        authenticationActive: root.authenticationActive
+        panelOpen: root.panelOpen
+        overlayVisible: root.overlayVisible
+        onClosePanelsRequested: root.closePanels()
+        onClearStatusRequested: root.statusMessage = ""
+        onStatusReported: (message, isError) => {
+            root.statusMessage = message;
+            if (isError)
+                root.statusError = true;
+            root.statusTimer.restart();
+        }
+        onRecordStartRequested: request => root.run("recordStart", request)
+        onCaptureSaved: startedAt => root.captureSaved(startedAt)
+    }
 
     function startRecording(request) {
-        if (demo || authenticationActive)
-            return;
-        closePanels();
-        captureDelay.stop();
-        statusMessage = "";
-        recordingRequest = request;
-        recordDeadline = Date.now() + 3000;
-        recordDelay.restart();
+        captureOps.startRecording(request);
     }
-
-    property Timer recordDelay: Timer {
-        interval: 80
-        onTriggered: {
-            if (LockState.locked)
-                return;
-            if (root.authenticationActive)
-                return;
-            if (root.panelOpen)
-                return;
-            if (root.overlayVisible) {
-                if (Date.now() < root.recordDeadline) {
-                    restart();
-                } else {
-                    root.statusMessage = "Recording cancelled: the overlay did not close";
-                    root.statusTimer.restart();
-                }
-                return;
-            }
-            root.run("recordStart", root.recordingRequest);
-        }
-    }
-    property string captureMode: "screen"
-    property real captureStartedAt: 0
-    signal captureSaved(real startedAt)
 
     function takeScreenshot(mode) {
-        if (!['screen', 'area', 'window'].includes(mode) || demo || authenticationActive || shooter.running)
-            return;
-        closePanels();
-        recordDelay.stop();
-        statusMessage = "";
-        captureMode = mode;
-        captureDeadline = Date.now() + 3000;
-        captureDelay.restart();
-    }
-
-    function launchFlameshot() {
-        if (LockState.locked || demo || authenticationActive || shooter.running)
-            return;
-        captureDeadline = Date.now() + 3000;
-        captureStartedAt = Date.now();
-        if (captureMode === "window") {
-            shooter.command = [
-                "sh",
-                "-c",
-                "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec niri msg action screenshot-window --write-to-disk true --path \"$HOME/Pictures/Screenshots/window-$(date +%Y%m%d-%H%M%S).png\""
-            ];
-        } else {
-            const mode = captureMode === "area" ? "gui" : "full";
-            shooter.command = [
-                "sh",
-                "-c",
-                "umask 077; mkdir -p \"$HOME/Pictures/Screenshots\"; exec env XDG_CURRENT_DESKTOP=sway flameshot " + mode + " -p \"$HOME/Pictures/Screenshots\""
-            ];
-        }
-        shooter.running = true;
-    }
-
-    property Timer captureDelay: Timer {
-        interval: 250
-        onTriggered: {
-            if (LockState.locked)
-                return;
-            if (root.authenticationActive)
-                return;
-            if (root.panelOpen)
-                return;
-            if (root.overlayVisible) {
-                if (Date.now() < root.captureDeadline) {
-                    restart();
-                } else {
-                    root.statusMessage = "Capture cancelled: the overlay did not close";
-                    root.statusTimer.restart();
-                }
-                return;
-            }
-            root.launchFlameshot();
-        }
-    }
-    property Process shooter: Process {
-        onExited: exitCode => {
-            root.captureDeadline = 0;
-            if (exitCode !== 0) {
-                root.statusMessage = root.captureMode === "window"
-                    ? "Window screenshot failed. Focus a window and try again."
-                    : "Screenshot failed. Install Flameshot or check the shell log.";
-                root.statusError = true;
-                root.statusTimer.restart();
-                return;
-            }
-            root.captureSaved(root.captureStartedAt);
-        }
+        captureOps.takeScreenshot(mode);
     }
     readonly property var nativeMutationActions: [
         "wifiConnect",

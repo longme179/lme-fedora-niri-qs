@@ -1671,5 +1671,48 @@ class TestVpnPlansJs(unittest.TestCase):
         )
 
 
+class TestThemeLogicJs(unittest.TestCase):
+    MOD = "qml/theme/ThemeLogic.js"
+
+    def test_typography_motion_corners_and_palette_helpers(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  title: tokenTitle('surfaceContainerHigh'),"
+            "  eqSame: settingsEqual({a: [1, {b: 2}]}, {a: [1, {b: 2}]}),"
+            "  eqDiff: settingsEqual({a: 1}, {a: 2}),"
+            "  sizeDefault: fontSizeValue(null, {}, 'barFontSize'),"
+            "  sizeCustom: fontSizeValue(null, {barFontSize: 22}, 'barFontSize'),"
+            "  weightAuto: fontWeightValue(null, {}, 'emphasisFontWeight', 600),"
+            "  weightCustom: fontWeightValue(null, {emphasisFontWeight: 500}, 'emphasisFontWeight', 600),"
+            "  weightBad: fontWeightPref(null, {emphasisFontWeight: 450}, 'emphasisFontWeight'),"
+            "  cornerClaude: barCornerRadius({topLeft: -1}, 'topLeft', 40, true),"
+            "  cornerSmoked: barCornerRadius({topLeft: -1}, 'topLeft', 40, false),"
+            "  cornerExplicit: barCornerRadius({topLeft: 12}, 'topLeft', 40, false),"
+            "  curve: motionCurve([0.38, 1, 0.22, 1, 1, 1], 0.5, 0.4),"
+            "  stiff: springStiffness({springStiffnessScale: 1}, 1, true),"
+            "  damp: Math.round(springDamping({springStiffnessScale: 1, springDampingBase: 0.86, springDampingBounce: 0.22}, 1, 0.35, true) * 100) / 100,"
+            "  pal: filterPaletteOverrides({background: '#112233', text: 'bad', extra: '#ffffff'}),"
+            "  glass: mergeGlassDefaults({opacity: {default: 0.65}, tint: {default: '#000'}}, {opacity: 0.8})"
+            "}))()",
+        )
+        self.assertEqual(res["title"], "Surface Container High")
+        self.assertTrue(res["eqSame"])
+        self.assertFalse(res["eqDiff"])
+        self.assertEqual(res["sizeDefault"], 13)
+        self.assertEqual(res["sizeCustom"], 22)
+        self.assertEqual(res["weightAuto"], 600)
+        self.assertEqual(res["weightCustom"], 500)
+        self.assertEqual(res["weightBad"], 0)
+        self.assertEqual(res["cornerClaude"], 10)
+        self.assertEqual(res["cornerSmoked"], 20)
+        self.assertEqual(res["cornerExplicit"], 12)
+        self.assertAlmostEqual(res["curve"][1], 1.2)
+        self.assertEqual(res["stiff"], 560)
+        self.assertGreater(res["damp"], 30)
+        self.assertEqual(res["pal"], {"background": "#112233"})
+        self.assertEqual(res["glass"], {"opacity": 0.8, "tint": "#000"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1278,6 +1278,10 @@ class TestFontCatalogJs(unittest.TestCase):
             "(() => ({"
             "  serifCopernicus: defaultEditorialSerif(['FreeSerif', 'Copernicus', 'Aptos Serif']),"
             "  serifNewsreader: defaultEditorialSerif(['Aptos Serif', 'Newsreader']),"
+            "  serifSource4Var: defaultEditorialSerif(['Source Serif 4', 'Source Serif 4 Variable', 'Literata']),"
+            "  serifSource4: defaultEditorialSerif(['Literata', 'Source Serif 4', 'Noto Serif']),"
+            "  serifLiterata: defaultEditorialSerif(['Aptos Serif', 'Noto Serif', 'Literata']),"
+            "  serifNotoOverAptos: defaultEditorialSerif(['Aptos Serif', 'Noto Serif']),"
             "  serifAptos: defaultEditorialSerif(['FreeSerif', 'Aptos Serif', 'Inter']),"
             "  serifFallback: defaultEditorialSerif(['Inter', 'Roboto']),"
             "  sansStyrene: defaultEditorialSans(['Roboto', 'Inter', 'StyreneB']),"
@@ -1287,6 +1291,10 @@ class TestFontCatalogJs(unittest.TestCase):
         )
         self.assertEqual(res["serifCopernicus"], "Copernicus")
         self.assertEqual(res["serifNewsreader"], "Newsreader")
+        self.assertEqual(res["serifSource4Var"], "Source Serif 4 Variable")
+        self.assertEqual(res["serifSource4"], "Source Serif 4")
+        self.assertEqual(res["serifLiterata"], "Literata")
+        self.assertEqual(res["serifNotoOverAptos"], "Noto Serif")
         self.assertEqual(res["serifAptos"], "Aptos Serif")
         self.assertEqual(res["serifFallback"], "serif")
         self.assertEqual(res["sansStyrene"], "StyreneB")

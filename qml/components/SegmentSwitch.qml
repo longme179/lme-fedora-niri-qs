@@ -60,7 +60,7 @@ Rectangle {
                     color: segment.active ? (Theme.claudeStyle ? Theme.text : Theme.onPrimary) : Theme.muted
                     font.family: Theme.buttonFamily
                     font.pixelSize: Theme.buttonSize
-                    font.weight: segment.active ? Font.DemiBold : Font.Medium
+                    font.weight: segment.active ? Theme.strongButtonWeight : Theme.buttonWeight
                     Behavior on color { enabled: Theme.animations; ColorMotion {} }
                 }
             }

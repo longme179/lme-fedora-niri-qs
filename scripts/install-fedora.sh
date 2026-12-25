@@ -49,7 +49,7 @@ has_ffmpeg() {
 }
 
 packages=(git niri quickshell python3 python3-gobject-base qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtwayland
-    qt6-qtsvg qt6-qtimageformats google-roboto-fonts google-noto-sans-fonts google-noto-color-emoji-fonts
+    qt6-qtsvg qt6-qtimageformats google-roboto-fonts google-noto-sans-fonts typetogether-literata-fonts google-noto-color-emoji-fonts
     adwaita-icon-theme NetworkManager pipewire pipewire-utils pipewire-pulseaudio
     wireplumber brightnessctl bluez systemd util-linux polkit wl-clipboard flameshot)
 if "$optional"; then

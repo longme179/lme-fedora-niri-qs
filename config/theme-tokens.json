@@ -25,5 +25,20 @@
     {"key": "clockFontScale", "title": "Lock and desktop clocks", "default": 100, "min": 70, "max": 160, "step": 5, "unit": "%"},
     {"key": "notificationTitleSize", "title": "Notification title size", "default": 14, "min": 10, "max": 32, "step": 1, "unit": " px"},
     {"key": "notificationBodySize", "title": "Notification body size", "default": 13, "min": 10, "max": 28, "step": 1, "unit": " px"}
+  ],
+  "fontWeightChoices": [
+    {"value": 0, "label": "Auto"},
+    {"value": 300, "label": "Light (300)"},
+    {"value": 400, "label": "Regular (400)"},
+    {"value": 500, "label": "Medium (500)"},
+    {"value": 600, "label": "SemiBold (600)"},
+    {"value": 700, "label": "Bold (700)"},
+    {"value": 800, "label": "ExtraBold (800)"}
+  ],
+  "fontWeights": [
+    {"key": "bodyFontWeight", "role": "body", "title": "Body text weight", "default": 0, "autoLabel": "Auto (Regular 400)"},
+    {"key": "headingFontWeight", "role": "heading", "title": "Headings weight", "default": 0, "autoLabel": "Auto (style default)"},
+    {"key": "barFontWeight", "role": "bar", "title": "Top bar weight", "default": 0, "autoLabel": "Auto (Medium 500)"},
+    {"key": "buttonFontWeight", "role": "button", "title": "Buttons and tabs weight", "default": 0, "autoLabel": "Auto (Medium 500)"}
   ]
 }

@@ -203,7 +203,9 @@ The primary accent is also saved in `settings.json`; changing the palette's
 `purple` token does not replace an explicitly saved accent. Use the Settings
 accent field to change it. Roboto is the primary family, with bold section
 headings and a 14 px body size.
-Install `google-roboto-fonts` for the intended appearance. JetBrains Mono is
+Install `google-roboto-fonts` for the intended appearance, and
+`typetogether-literata-fonts` (or a variable serif such as `Source Serif 4 Variable`)
+for multi-weight editorial typography. JetBrains Mono is
 used for existing telemetry/terminal fields when installed. The supplied Noto
 packages provide fallback coverage; no fonts are bundled.
 
@@ -222,8 +224,8 @@ and margin, leaving the gap to application windows to niri's `layout.gaps`
 setting. The shared geometry lives in `qml/theme/Theme.qml`. Side panels and
 notification popups start 8 px below the bar.
 The outer bar and its buttons use half-height corner radii for a pill shape.
-All bar labels use shared Roboto Medium at 13 px by default (12–16 px in
-Settings). Workspaces are sorted
+All bar labels use shared Roboto Medium at 13 px by default (10–26 px and
+configurable weight in Settings). Workspaces are sorted
 by output and numeric index instead of relying on niri's JSON array order.
 
 Panels slide in with the shared Smooth/Expressive/Jelly curves: sidebars arrive

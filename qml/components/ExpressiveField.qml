@@ -13,6 +13,7 @@ TextField {
     selectedTextColor: Theme.onPrimary
     font.family: Theme.buttonFamily
     font.pixelSize: Theme.buttonSize
+    font.weight: Theme.bodyWeight
     selectByMouse: true
     background: Rectangle {
         radius: root.activeFocus && Theme.animations && !Theme.calmControls ? 12 : Theme.smallRadius

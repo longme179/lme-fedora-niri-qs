@@ -8,6 +8,7 @@ Text {
     color: Theme.text
     font.family: Theme.fontFamily
     font.pixelSize: Theme.bodySize
+    font.weight: Theme.bodyWeight
     font.hintingPreference: Font.PreferFullHinting
     textFormat: Text.PlainText
     renderType: Text.QtRendering

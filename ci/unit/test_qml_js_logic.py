@@ -1713,6 +1713,29 @@ class TestThemeLogicJs(unittest.TestCase):
         self.assertEqual(res["pal"], {"background": "#112233"})
         self.assertEqual(res["glass"], {"opacity": 0.8, "tint": "#000"})
 
+    def test_vpn_model_shared_ui_helpers(self):
+        res = _run_node(
+            "qml/services/VpnModel.js",
+            "(() => ({"
+            "  b0: formatBytes(512),"
+            "  kb: formatBytes(2048),"
+            "  mb: formatBytes(5 * 1024 * 1024),"
+            "  gb: formatBytes(2 * 1024 * 1024 * 1024),"
+            "  profHit: profileForUuid([{uuid: 'u1', name: 'wg0'}], 'u1').name,"
+            "  profMiss: profileForUuid([{uuid: 'u1'}], 'u2'),"
+            "  slotHit: activeSlotForCountry([{key: 'jp', iface: 'tun0'}], 'JP').iface,"
+            "  slotMiss: activeSlotForCountry([{key: 'jp', iface: 'tun0'}], 'US')"
+            "}))()",
+        )
+        self.assertEqual(res["b0"], "512 B")
+        self.assertEqual(res["kb"], "2.0 KiB")
+        self.assertEqual(res["mb"], "5.0 MiB")
+        self.assertEqual(res["gb"], "2.00 GiB")
+        self.assertEqual(res["profHit"], "wg0")
+        self.assertIsNone(res["profMiss"])
+        self.assertEqual(res["slotHit"], "tun0")
+        self.assertIsNone(res["slotMiss"])
+
 
 if __name__ == "__main__":
     unittest.main()

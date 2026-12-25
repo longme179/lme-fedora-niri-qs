@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-25 — `pstack` structural debt reduction (Phases A–D)
+
+- **Phase A (zero static debt):** Replaced direct cross-feature embeds in `DesktopCard.qml` (`QuickNotes`) and `UtilitiesPage.qml` (`GowallSettings`) with `FeatureCatalog` loaders, emptying `config/architecture.json::legacyEdges` (`2 -> 0`, `cycleEdges: 0`); removed dead `performance` global in `Heartbeat.qml` (`ci/qml_lint_baseline.json` `10 -> 8`, zero fixable QML findings left); fixed `DemoSnapshot.js` `vpn.plugins` object-vs-array type mismatch.
+- **Phase B (declarative preference schema):** Extended `scripts/settings_schema.py::Schema.validate` with declarative `enum`, `number` bounds, `string` (`pattern`, `minLength`/`maxLength`, `strip`, `lower`, `noControl`, `allowEmpty`), `integer` (`enum`, `allowZero`), and `stringList` rules; migrated ~55 scalar keys across `config/preferences-legacy.json` and 10 feature descriptors; collapsed `scripts/prefs_store.py` (`-247L`, `68` `if key` branches -> 3 checks + `_LEGACY_VALIDATORS` dispatch table) and added 2 behavioral mutants (`51/51` killed).
+- **Phase C (singleton decomposition):** Extracted stateless color/typography/motion/corner helpers and fallback catalogs out of `Theme.qml` (`-146L`) into Node.js-testable `qml/theme/ThemeLogic.js` (`TestThemeLogicJs`); extracted screenshot/recording `Process` + timers out of `ShellState.qml` (`-81L`) into `qml/services/CaptureOps.qml`.
+- **Phase D (VPN UI modularization):** Split `VpnSettingsPage.qml` (`1,536L -> 76L`) into 5 cohesive sibling cards in `qml/features/vpn/` (`VpnProfilesCard`, `VpnPresetsCard`, `VpnNmSplitCard`, `VpnProvidersCard`, `VpnKernelControlsCard`), and moved shared `formatBytes`/`profileForUuid`/`activeSlotForCountry` helpers from `VpnPanel.qml` and `VpnSettingsPage.qml` into `VpnModel.js` with Node.js unit tests.
+
 ## 2026-12-25 — Configurable `Labels and emphasis` weight & full QML weight token sweep
 
 - **5th weight role (`emphasisFontWeight`):** Added `emphasisFontWeight` (`Labels and emphasis`, portable & appearance-profile) to `config/theme-tokens.json`, `config/preferences-legacy.json`, `scripts/desktop_features.py`, and `qml/theme/Theme.qml` (`emphasisWeight` defaults to `Font.DemiBold` 600 in Claude Editorial to balance serif stroke weight and `Font.Bold` 700 in Smoked/Liquid Glass; `subtleEmphasisWeight` and `clockWeight` derive cleanly from user weights).

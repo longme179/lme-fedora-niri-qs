@@ -241,20 +241,27 @@ class LocalOpsTests(unittest.TestCase):
     def test_latest_screenshot_finds_valid_png_and_rejects_stale_or_unsafe(self):
         import struct
 
-        png_header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1920, 1080) + b"\x08\x02\x00\x00\x00"
+        png_valid = (
+            b"\x89PNG\r\n\x1a\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 1920, 1080)
+            + b"\x08\x02\x00\x00\x00"
+            + b"\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
             shots = home / "Pictures" / "Screenshots"
             shots.mkdir(parents=True)
             outside = home / "outside.png"
-            outside.write_bytes(png_header)
+            outside.write_bytes(png_valid)
 
             older = shots / "old.png"
-            older.write_bytes(png_header)
+            older.write_bytes(png_valid)
             os.utime(older, (1_700_000_000, 1_700_000_000))
 
             newer = shots / "fresh capture.png"
-            newer.write_bytes(png_header)
+            newer.write_bytes(png_valid)
             now_s = 1_700_000_100
             os.utime(newer, (now_s, now_s))
 
@@ -288,6 +295,40 @@ class LocalOpsTests(unittest.TestCase):
 
                 with self.assertRaises(ValueError):
                     local_ops.dispatch("latestScreenshot", {"path": str(sym)})
+
+    def test_latest_screenshot_rejects_truncated_png_and_prior_cancel_window(self):
+        import struct
+
+        png_ihdr_only = (
+            b"\x89PNG\r\n\x1a\n"
+            + struct.pack(">I", 13)
+            + b"IHDR"
+            + struct.pack(">II", 1280, 720)
+            + b"\x08\x02\x00\x00\x00"
+        )
+        png_complete = png_ihdr_only + b"\x00\x00\x00\x00IEND\xaeB`\x82"
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+            shots = home / "Pictures" / "Screenshots"
+            shots.mkdir(parents=True)
+            partial = shots / "partial.png"
+            partial.write_bytes(png_ihdr_only)
+            now_s = 1_700_000_200
+            os.utime(partial, (now_s, now_s))
+
+            with mock.patch.dict(os.environ, {"HOME": str(home)}):
+                res_partial = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000, "path": str(partial)})
+                self.assertFalse(res_partial["found"])
+
+                prev = shots / "prev.png"
+                prev.write_bytes(png_complete)
+                os.utime(prev, (now_s - 1, now_s - 1))
+                res_prior_1s = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000})
+                self.assertFalse(res_prior_1s["found"])
+
+                os.utime(prev, (now_s, now_s))
+                res_excluded = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000, "excludePath": str(prev.resolve())})
+                self.assertFalse(res_excluded["found"])
 
 
 if __name__ == "__main__":

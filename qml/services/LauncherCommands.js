@@ -15,6 +15,8 @@ function buildCommands(ctx, settingsPages) {
     const stayOn = !!state.stayAwake;
     const reducedOn = prefs.reducedTransparency === true;
     const animOn = prefs.animations !== false;
+    const vpnEnabled = state.vpnEnabled !== false;
+    const clipboardEnabled = state.clipboardEnabled !== false;
 
     const commands = [
         {
@@ -117,15 +119,6 @@ function buildCommands(ctx, settingsPages) {
             command: {type: "run", action: "bluetoothToggle"}
         },
         {
-            id: "cmd-vpn-open",
-            group: "Connectivity",
-            name: "Open VPN panel",
-            detail: "Connectivity · Tunnels, countries & split routing",
-            keywords: "vpn wireguard openvpn tailscale country split",
-            shellIcon: "shield",
-            command: {type: "panel", panel: "vpn"}
-        },
-        {
             id: "cmd-dnd-toggle",
             group: "Connectivity",
             name: "Toggle Do Not Disturb",
@@ -189,15 +182,6 @@ function buildCommands(ctx, settingsPages) {
             command: {type: "screenshot", mode: "window"}
         },
         {
-            id: "cmd-clipboard-open",
-            group: "Capture & Session",
-            name: "Open Clipboard history",
-            detail: "Session · Search copied text and images",
-            keywords: "clipboard history copy paste images",
-            shellIcon: "clipboard",
-            command: {type: "panel", panel: "clipboard"}
-        },
-        {
             id: "cmd-control-open",
             group: "Capture & Session",
             name: "Open Control Center",
@@ -243,6 +227,31 @@ function buildCommands(ctx, settingsPages) {
             command: {type: "run", action: "refresh"}
         }
     ];
+
+    if (vpnEnabled) {
+        const btIdx = commands.findIndex(c => c.id === "cmd-bluetooth-toggle");
+        commands.splice(btIdx >= 0 ? btIdx + 1 : commands.length, 0, {
+            id: "cmd-vpn-open",
+            group: "Connectivity",
+            name: "Open VPN panel",
+            detail: "Connectivity · Tunnels, countries & split routing",
+            keywords: "vpn wireguard openvpn tailscale country split",
+            shellIcon: "shield",
+            command: {type: "panel", panel: "vpn"}
+        });
+    }
+    if (clipboardEnabled) {
+        const shotIdx = commands.findIndex(c => c.id === "cmd-shot-window");
+        commands.splice(shotIdx >= 0 ? shotIdx + 1 : commands.length, 0, {
+            id: "cmd-clipboard-open",
+            group: "Capture & Session",
+            name: "Open Clipboard history",
+            detail: "Session · Search copied text and images",
+            keywords: "clipboard history copy paste images",
+            shellIcon: "clipboard",
+            command: {type: "panel", panel: "clipboard"}
+        });
+    }
 
     const pages = Array.isArray(settingsPages) ? settingsPages : [];
     for (let i = 0; i < pages.length; i++) {

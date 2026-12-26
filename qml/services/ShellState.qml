@@ -414,7 +414,7 @@ QtObject {
         if (!overlayVisible && !panelOpen && panelScreen)
             panelScreen = null;
     }
-    signal captureSaved(real startedAt)
+    signal captureSaved(real startedAt, string path)
     readonly property string captureMode: captureOps.captureMode
     readonly property real captureStartedAt: captureOps.captureStartedAt
     readonly property var lastCapture: captureOps.lastCapture
@@ -427,12 +427,11 @@ QtObject {
         onClearStatusRequested: root.statusMessage = ""
         onStatusReported: (message, isError) => {
             root.statusMessage = message;
-            if (isError)
-                root.statusError = true;
+            root.statusError = isError;
             root.statusTimer.restart();
         }
         onRecordStartRequested: request => root.run("recordStart", request)
-        onCaptureSaved: startedAt => root.captureSaved(startedAt)
+        onCaptureSaved: (startedAt, path) => root.captureSaved(startedAt, path)
     }
 
     function startRecording(request) {

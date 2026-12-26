@@ -36,7 +36,9 @@ Item {
                 system: ShellState.system,
                 dnd: Notifications.dnd,
                 batterySaverActive: ShellState.batterySaverActive,
-                stayAwake: ShellState.stayAwake
+                stayAwake: ShellState.stayAwake,
+                vpnEnabled: !!FeatureCatalog.panel("vpn"),
+                clipboardEnabled: !!FeatureCatalog.panel("clipboard")
             }, SettingsRegistry.pages);
             return Commands.filterCommands(list, query.slice(1));
         }
@@ -54,6 +56,8 @@ Item {
     function executeCommand(cmd) {
         if (!cmd) return false;
         if (cmd.type === "panel") {
+            const available = ShellState.legacyPanels.includes(cmd.panel) || !!FeatureCatalog.panel(cmd.panel);
+            if (!available) return false;
             ShellState.togglePanel(cmd.panel);
             return true;
         }
@@ -156,6 +160,10 @@ Item {
                 if (event.key === Qt.Key_Escape) { ShellState.closePanels(); event.accepted = true; }
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.activate(resultsList.currentIndex); event.accepted = true; }
                 else if ([Qt.Key_Down, Qt.Key_Up].includes(event.key)) {
+                    if (!root.results.length) {
+                        event.accepted = true;
+                        return;
+                    }
                     resultsList.currentIndex = Math.max(0, Math.min(root.results.length - 1, resultsList.currentIndex + (event.key === Qt.Key_Down ? 1 : -1)));
                     root.selectedId = root.results[resultsList.currentIndex] ? root.results[resultsList.currentIndex].id : "";
                     resultsList.positionViewAtIndex(resultsList.currentIndex, ListView.Contain); event.accepted = true;

@@ -91,12 +91,17 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   `settings_schema.py` JSON validation (`51/51` mutations killed), extracted `ThemeLogic.js`
   (`Theme.qml` `-146L`) & `CaptureOps.qml` (`ShellState.qml` `-81L`), and split
   `VpnSettingsPage.qml` (`1,536L -> 76L`) into 5 focused sibling cards + shared helpers.
-- **Current branch (`feat/daily-driver-ux-and-features`)**: Prioritized 1-click saved Wi-Fi
-  networks (`WifiModel.js`, password-modal fallback, SSID filter, collapsible other saved),
-  added Bluetooth `Forget` (`RemoveDevice`) + inline battery `%` + Connected/Paired/Available
-  grouping in a responsive 2-column `DeviceControls.qml`, added Launcher `>` Command Palette
-  (`LauncherCommands.js`), and added bottom-right `ScreenshotPreviewToast.qml` (`latestScreenshot`
-  in `local_ops.py` with Copy/Open/Folder/Trash actions).
+- **PR #271 (`ef6880a`, daily-driver UX)**: Prioritized 1-click saved Wi-Fi networks
+  (`WifiModel.js`, password-modal fallback, SSID filter, collapsible other saved), added
+  Bluetooth `Forget` (`RemoveDevice`) + inline battery `%` + grouping in responsive
+  `DeviceControls.qml`, added Launcher `>` Command Palette (`LauncherCommands.js`), and added
+  bottom-right `ScreenshotPreviewToast.qml` (`latestScreenshot` in `local_ops.py`).
+- **Current branch (`fix/poteto-bench-audit-p1-p2`)**: Fixed 7 P1 and 5 P2 post-PR-#271 audit
+  bugs (`DeviceControls` 2-col breakpoint `>= 760`, NM forget/IPv4 sync & case-insensitive UUID
+  fallback, duplicate same-name saved profiles, PNG `IEND` + `excludePath` + generation-gated
+  screenshot copy/toast exit retention, `statusError` latch, `ActivityIsland`/`PageHost` stalled
+  async reload warning, `Launcher` feature-gated commands & empty-arrow guard, `VpnState`
+  `nmcli monitor` exponential backoff).
 
 ## Completed Q6 architecture
 

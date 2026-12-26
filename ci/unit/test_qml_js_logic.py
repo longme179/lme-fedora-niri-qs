@@ -1778,6 +1778,21 @@ class TestWifiModelJs(unittest.TestCase):
         self.assertEqual(res["filtered"]["available"], [])
         self.assertEqual(res["filtered"]["otherSaved"], [])
 
+    def test_duplicate_saved_profile_same_name_remains_in_other_saved(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const saved = ["
+            "    {uuid: '11111111-1111-4111-8111-111111111101', name: 'Office'},"
+            "    {uuid: '11111111-1111-4111-8111-111111111102', name: 'Office'}"
+            "  ];"
+            "  const nets = [{ssid: 'Office', strength: 80, connected: false, saved: true, savedUuid: '11111111-1111-4111-8111-111111111101'}];"
+            "  return partitionNetworks(nets, saved, '');"
+            "})()",
+        )
+        self.assertEqual([n["savedUuid"] for n in res["savedNearby"]], ["11111111-1111-4111-8111-111111111101"])
+        self.assertEqual([n["uuid"] for n in res["otherSaved"]], ["11111111-1111-4111-8111-111111111102"])
+
     def test_group_bluetooth_devices_merges_battery_and_sorts(self):
         res = _run_node(
             "qml/services/PeripheralIdentity.js",
@@ -1823,6 +1838,20 @@ class TestLauncherCommandsJs(unittest.TestCase):
         self.assertIn("On", res["dndDetail"])
         self.assertIn("Home", res["wifiDetail"])
         self.assertEqual(res["noHit"], 0)
+
+    def test_disabled_feature_panels_omitted_from_command_palette(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const all = buildCommands({}, []).map(c => c.id);"
+            "  const disabled = buildCommands({vpnEnabled: false, clipboardEnabled: false}, []).map(c => c.id);"
+            "  return {all, disabled};"
+            "})()",
+        )
+        self.assertIn("cmd-vpn-open", res["all"])
+        self.assertIn("cmd-clipboard-open", res["all"])
+        self.assertNotIn("cmd-vpn-open", res["disabled"])
+        self.assertNotIn("cmd-clipboard-open", res["disabled"])
 
 
 if __name__ == "__main__":

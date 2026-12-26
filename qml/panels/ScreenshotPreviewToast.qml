@@ -12,6 +12,11 @@ PanelWindow {
     id: root
     property bool preview: false
     readonly property var capture: ShellState.lastCapture
+    property var displayedCapture: null
+    onCaptureChanged: {
+        if (capture && capture.path)
+            displayedCapture = capture;
+    }
     readonly property bool shown: !preview && capture !== null && !!capture.path
     readonly property int flightPad: 20
     readonly property int rightPad: Math.max(14, Theme.barSideMargin)
@@ -54,6 +59,7 @@ PanelWindow {
         exitToEdge: false
         localTravel: 18
         exitEdge: "bottom"
+        onMountedChanged: if (!mounted && !root.shown) root.displayedCapture = null
         content: GlassPanel {
             id: card
             implicitWidth: 348
@@ -86,7 +92,7 @@ PanelWindow {
                         }
                         LabelText {
                             Layout.fillWidth: true
-                            readonly property var cap: root.capture
+                            readonly property var cap: root.displayedCapture
                             readonly property string dims: cap && cap.width > 0 && cap.height > 0
                                 ? (cap.width + " × " + cap.height)
                                 : ""
@@ -120,7 +126,7 @@ PanelWindow {
                     Image {
                         anchors.fill: parent
                         anchors.margins: 2
-                        source: root.capture ? root.capture.url : ""
+                        source: root.displayedCapture ? root.displayedCapture.url : ""
                         sourceSize.width: 320
                         sourceSize.height: 180
                         asynchronous: true

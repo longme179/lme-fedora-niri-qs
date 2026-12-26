@@ -28,6 +28,7 @@ SlideLoader {
             || neckProgress < 0.99)
     shown: expanded
     keepAlive: true
+    asynchronous: false
     exitToEdge: false
     localTravel: Theme.liquidBlend ? 16 : 12
     exitEdge: Theme.barBottom ? "bottom" : "top"

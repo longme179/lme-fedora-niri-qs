@@ -19,6 +19,29 @@ QtObject {
     property string activeIp4: ""
     property CommandRunner metaRunner: CommandRunner {}
     property CommandRunner forgetRunner: CommandRunner {}
+    property Timer metaRefreshDelay: Timer {
+        interval: 500
+        repeat: false
+        onTriggered: if (root.watching) root.refreshMetadata()
+    }
+    property Connections wifiStateWatch: Connections {
+        target: root.wifi
+        function onConnectedChanged() {
+            if (!root.wifi || !root.wifi.connected)
+                root.activeIp4 = "";
+            if (root.watching)
+                root.metaRefreshDelay.restart();
+        }
+    }
+    property Connections radioStateWatch: Connections {
+        target: Networking
+        function onWifiEnabledChanged() {
+            if (!Networking.wifiEnabled)
+                root.activeIp4 = "";
+            if (root.watching)
+                root.metaRefreshDelay.restart();
+        }
+    }
     onWatchingChanged: {
         applyScanner();
         if (watching) refreshMetadata();
@@ -161,7 +184,9 @@ QtObject {
 
     function perform(action, request, done) {
         if (action === "wifiToggle") {
-            Networking.wifiEnabled = !Networking.wifiEnabled;
+            const nextEnabled = !Networking.wifiEnabled;
+            if (!nextEnabled) activeIp4 = "";
+            Networking.wifiEnabled = nextEnabled;
             return done(true, "Wi-Fi toggled");
         }
         if (!wifi) return done(false, "No Wi-Fi adapter is available");
@@ -174,27 +199,33 @@ QtObject {
         if (action === "wifiDisconnect") {
             wifi.disconnect();
             activeIp4 = "";
-            if (watching) refreshMetadata();
+            if (watching) metaRefreshDelay.restart();
             return done(true, "Wi-Fi disconnected");
         }
         if (action === "wifiForget") {
             const targetUuid = String(request.uuid || "").trim();
+            const normUuid = targetUuid.toLowerCase();
             const settings = findSettings(targetUuid);
             if (settings) {
+                allSavedProfiles = allSavedProfiles.filter(p => !p || String(p.uuid || "").toLowerCase() !== normUuid);
                 settings.forget();
-                if (watching) Qt.callLater(refreshMetadata);
+                if (watching) metaRefreshDelay.restart();
                 return done(true, "Saved network removed");
             }
             if (!WifiModel.UUID_RE.test(targetUuid))
                 return done(false, "Saved network is no longer available");
             forgetRunner.dispatch("wifiForget", ["nmcli", "connection", "delete", "uuid", targetUuid], 6000, 16384, (ok, _out, err) => {
-                if (watching) refreshMetadata();
+                if (ok)
+                    allSavedProfiles = allSavedProfiles.filter(p => !p || String(p.uuid || "").toLowerCase() !== normUuid);
+                if (watching) metaRefreshDelay.restart();
                 done(ok, ok ? "Saved network removed" : (err || "Could not remove saved network"));
             });
             return;
         }
         const saved = action === "wifiSaved";
-        const network = saved ? findNetworkByUuid(String(request.uuid || "")) : findNetworkBySsid(String(request.ssid || ""));
+        const network = saved
+            ? (findNetworkByUuid(String(request.uuid || "")) || findNetworkBySsid(String(request.ssid || "")))
+            : findNetworkBySsid(String(request.ssid || ""));
         if (!network) return done(false, saved ? "Saved network is no longer available" : "Network is no longer visible; scan again");
         if (isEnterprise(network.security))
             return done(false, "Enterprise Wi-Fi needs a certificate or account. Use Advanced network settings.");
@@ -205,16 +236,18 @@ QtObject {
 
     function findSettings(uuid) {
         if (!wifi || !uuid) return null;
+        const target = String(uuid).toLowerCase();
         for (const network of wifi.networks.values)
             for (const settings of network.nmSettings || [])
-                if (settings.uuid === uuid) return settings;
+                if (String(settings.uuid || "").toLowerCase() === target) return settings;
         return null;
     }
     function findNetworkByUuid(uuid) {
         if (!wifi || !uuid) return null;
+        const target = String(uuid).toLowerCase();
         for (const network of wifi.networks.values)
             for (const settings of network.nmSettings || [])
-                if (settings.uuid === uuid) return network;
+                if (String(settings.uuid || "").toLowerCase() === target) return network;
         return null;
     }
     function findNetworkBySsid(ssid) {

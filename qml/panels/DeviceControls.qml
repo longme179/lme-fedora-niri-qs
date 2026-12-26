@@ -123,7 +123,7 @@ Flickable {
         x: 4
         y: 6
         width: Math.max(0, root.width - 12)
-        columns: width >= 540 ? 2 : 1
+        columns: width >= 760 ? 2 : 1
         columnSpacing: 14
         rowSpacing: 14
 

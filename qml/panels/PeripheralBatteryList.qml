@@ -36,9 +36,10 @@ ColumnLayout {
                     LabelText { text: battery.reported ? Math.round(battery.modelData.percentage) + "%" : "—"; color: battery.low ? Theme.yellow : Theme.text }
                 }
                 LabelText {
+                    visible: !battery.reported || battery.modelData.charging === true || battery.low
                     text: !battery.reported ? "Battery not reported by this device"
                         : battery.modelData.charging === true ? "Charging"
-                        : battery.low ? "Low battery" : "Connected"
+                        : "Low battery"
                     color: battery.low ? Theme.yellow : Theme.muted
                     font.pixelSize: Theme.labelSize; wrapMode: Text.Wrap; Layout.fillWidth: true
                 }

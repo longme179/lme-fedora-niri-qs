@@ -15,13 +15,16 @@ QtObject {
     property string captureMode: "screen"
     property real captureStartedAt: 0
     property string expectedCapturePath: ""
+    property string lastHandledPath: ""
+    property int captureGeneration: 0
+    property int retryAttempt: 0
     property var lastCapture: null
 
     signal closePanelsRequested()
     signal clearStatusRequested()
     signal statusReported(string message, bool isError)
     signal recordStartRequested(var request)
-    signal captureSaved(real startedAt)
+    signal captureSaved(real startedAt, string path)
     signal capturePreviewReady()
 
     function startRecording(request) {
@@ -42,6 +45,7 @@ QtObject {
         recordDelay.stop();
         windowRetry.stop();
         clearStatusRequested();
+        captureGeneration++;
         captureMode = mode;
         expectedCapturePath = "";
         lastCapture = null;
@@ -83,12 +87,14 @@ QtObject {
         shooter.running = true;
     }
 
-    function probeLatestCapture(attempt) {
-        if (demo || authenticationActive)
+    function probeLatestCapture(attempt, generation) {
+        if (demo || authenticationActive || generation !== captureGeneration)
             return;
         const payload = {sinceMs: captureStartedAt};
         if (expectedCapturePath)
             payload.path = expectedCapturePath;
+        if (lastHandledPath)
+            payload.excludePath = lastHandledPath;
         helper.dispatchJson(
             "local_ops.py",
             [
@@ -103,19 +109,25 @@ QtObject {
             4000,
             65536,
             (ok, data) => {
+                if (generation !== root.captureGeneration)
+                    return;
                 if (ok && data && data.ok && data.found && data.path) {
+                    const verifiedPath = String(data.path);
+                    root.lastHandledPath = verifiedPath;
                     root.lastCapture = {
-                        path: String(data.path),
-                        url: String(data.url || ("file://" + data.path)),
+                        path: verifiedPath,
+                        url: String(data.url || ("file://" + verifiedPath)),
                         name: String(data.name || ""),
                         width: Number(data.width || 0),
                         height: Number(data.height || 0),
                         timestamp: Date.now()
                     };
+                    root.captureSaved(root.captureStartedAt, verifiedPath);
                     root.capturePreviewReady();
                     return;
                 }
-                if (attempt === 0 && root.captureMode === "window" && root.expectedCapturePath) {
+                if (attempt < 3 && root.captureMode === "window") {
+                    root.retryAttempt = attempt + 1;
                     windowRetry.restart();
                     return;
                 }
@@ -125,6 +137,7 @@ QtObject {
     }
 
     function dismissCapture() {
+        captureGeneration++;
         windowRetry.stop();
         lastCapture = null;
     }
@@ -228,7 +241,7 @@ QtObject {
     property Timer windowRetry: Timer {
         interval: 250
         repeat: false
-        onTriggered: root.probeLatestCapture(1)
+        onTriggered: root.probeLatestCapture(root.retryAttempt, root.captureGeneration)
     }
 
     property Timer recordDelay: Timer {
@@ -273,8 +286,7 @@ QtObject {
                 root.statusReported(msg, true);
                 return;
             }
-            root.captureSaved(root.captureStartedAt);
-            root.probeLatestCapture(0);
+            root.probeLatestCapture(0, root.captureGeneration);
         }
     }
 }

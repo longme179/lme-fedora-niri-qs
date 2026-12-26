@@ -43,12 +43,28 @@ QtObject {
     property CommandRunner toolRunner: CommandRunner {}
     property Connections captureLink: Connections {
         target: ShellState
-        function onCaptureSaved(startedAt) { root.copyCapture(startedAt) }
+        function onCaptureSaved(startedAt, path) { root.copyCapture(startedAt, path) }
         function onPreferencesChanged() { if (root.started && root.ready) root.syncWatchers(); }
     }
-    function copyCapture(startedAtMs) {
-        const since = Math.floor((startedAtMs - 1500) / 1000);
-        toolRunner.dispatch("sh", ["sh", "-c", "f=$(find \"$HOME/Pictures/Screenshots\" -maxdepth 1 -name \"*.png\" -newermt @" + since + " -printf \"%T@ %p\\n\" 2>/dev/null | sort -n | tail -1 | cut -d\" \" -f2-); if [ -n \"$f\" ]; then wl-copy -t image/png < \"$f\" && printf \"copied\\n\" || printf \"failed\\n\"; else printf \"none\\n\"; fi"], 15000, 0, (ok, text) => {
+    function copyCapture(startedAtMs, verifiedPath) {
+        if (verifiedPath) {
+            toolRunner.dispatch(
+                "wl-copy",
+                ["sh", "-c", "wl-copy -t image/png < \"$1\" >/dev/null 2>&1", "_", String(verifiedPath)],
+                15000,
+                0,
+                ok => {
+                    ShellState.statusMessage = ok
+                        ? "Screenshot saved and copied to the clipboard."
+                        : "Screenshot saved, but the clipboard copy failed.";
+                    ShellState.statusError = !ok;
+                    ShellState.statusTimer.restart();
+                }
+            );
+            return;
+        }
+        const since = Math.floor((startedAtMs - 250) / 1000);
+        toolRunner.dispatch("sh", ["sh", "-c", "f=$(find \"$HOME/Pictures/Screenshots\" -maxdepth 1 -name \"*.png\" -newermt @" + since + " -printf \"%T@ %p\\n\" 2>/dev/null | sort -n | tail -1 | cut -d\" \" -f2-); if [ -n \"$f\" ]; then wl-copy -t image/png < \"$f\" >/dev/null 2>&1 && printf \"copied\\n\" || printf \"failed\\n\"; else printf \"none\\n\"; fi"], 15000, 0, (ok, text) => {
             if (!ok) { ShellState.statusMessage = "Screenshot saved, but the clipboard copy failed."; ShellState.statusError = true; ShellState.statusTimer.restart(); return; }
             const outcome = String(text || "").split("\n").filter(line => line.length > 0).pop() || "";
             if (outcome === "copied") { ShellState.statusMessage = "Screenshot saved and copied to the clipboard."; ShellState.statusError = false; ShellState.statusTimer.restart(); }

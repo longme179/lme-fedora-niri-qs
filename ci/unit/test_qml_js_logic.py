@@ -1793,5 +1793,37 @@ class TestWifiModelJs(unittest.TestCase):
         self.assertEqual([d["name"] for d in res["available"]], ["Speaker"])
 
 
+class TestLauncherCommandsJs(unittest.TestCase):
+    MOD = "qml/services/LauncherCommands.js"
+
+    def test_command_palette_build_and_filter(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const cmds = buildCommands({"
+            "    preferences: {surfaceStyle: 'claude', claudeTheme: 'dark', nightLightEnabled: true},"
+            "    system: {network: {enabled: true, wifiConnected: true, ssid: 'Home'}, bluetooth: {enabled: false}},"
+            "    dnd: true, batterySaverActive: false, stayAwake: true"
+            "  }, [{key: 'elements', title: 'Elements and fonts', icon: 'settings', description: 'Typography', keywords: 'font weight serif'}]);"
+            "  return {"
+            "    total: cmds.length,"
+            "    allCount: filterCommands(cmds, '').length,"
+            "    claude: filterCommands(cmds, 'claude dark').map(x => x.id),"
+            "    settingsHit: filterCommands(cmds, 'serif weight').map(x => x.id),"
+            "    dndDetail: cmds.find(x => x.id === 'cmd-dnd-toggle').detail,"
+            "    wifiDetail: cmds.find(x => x.id === 'cmd-wifi-open').detail,"
+            "    noHit: filterCommands(cmds, 'zzzznonexistent').length"
+            "  };"
+            "})()",
+        )
+        self.assertGreaterEqual(res["total"], 25)
+        self.assertEqual(res["allCount"], res["total"])
+        self.assertEqual(res["claude"], ["cmd-style-claude-dark"])
+        self.assertEqual(res["settingsHit"], ["cmd-settings-elements"])
+        self.assertIn("On", res["dndDetail"])
+        self.assertIn("Home", res["wifiDetail"])
+        self.assertEqual(res["noHit"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

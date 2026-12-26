@@ -1778,6 +1778,20 @@ class TestWifiModelJs(unittest.TestCase):
         self.assertEqual(res["filtered"]["available"], [])
         self.assertEqual(res["filtered"]["otherSaved"], [])
 
+    def test_group_bluetooth_devices_merges_battery_and_sorts(self):
+        res = _run_node(
+            "qml/services/PeripheralIdentity.js",
+            "(() => groupBluetoothDevices(["
+            "  {path: '/org/bluez/hci0/dev_1', id: 'bluetooth:1', name: 'Mouse', paired: true, connected: false, percentage: null},"
+            "  {path: '/org/bluez/hci0/dev_2', id: 'bluetooth:2', name: 'Speaker', paired: false, connected: false, percentage: null},"
+            "  {path: '/org/bluez/hci0/dev_3', id: 'bluetooth:3', name: 'Headphones', paired: true, connected: true, percentage: null}"
+            "], [{id: 'bluetooth:3', percentage: 64.4}]))()",
+        )
+        self.assertEqual([d["name"] for d in res["connected"]], ["Headphones"])
+        self.assertEqual(res["connected"][0]["percentage"], 64)
+        self.assertEqual([d["name"] for d in res["paired"]], ["Mouse"])
+        self.assertEqual([d["name"] for d in res["available"]], ["Speaker"])
+
 
 if __name__ == "__main__":
     unittest.main()

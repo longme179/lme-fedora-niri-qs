@@ -45,7 +45,10 @@ function initial() {
             bluetooth: {
                 available: true, enabled: true, softBlocked: false, hardBlocked: false, adapter: "/org/bluez/hci0",
                 adapters: [{path: "/org/bluez/hci0", name: "Laptop Bluetooth", enabled: true}],
-                devices: [{path: "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", connected: true, percentage: 58, charging: null}]
+                devices: [
+                    {path: "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", paired: true, connected: true, percentage: 58, charging: null},
+                    {path: "/org/bluez/hci0/dev_11_22_33_44_55_66", id: "bluetooth:11:22:33:44:55:66", name: "MX Master Mouse", kind: "mouse", paired: true, connected: false, percentage: null, charging: null}
+                ]
             },
             peripheralBatteries: [
                 {id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", connected: true, percentage: 58, charging: null},

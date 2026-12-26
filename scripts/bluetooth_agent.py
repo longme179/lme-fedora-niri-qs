@@ -11,6 +11,19 @@ import sys
 import uuid
 
 
+DEVICE_PATH_RE = re.compile(
+    r"^/org/bluez/hci[0-9]+/dev_(?:[0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2}$"
+)
+
+
+def validate_device_path(path, adapter=""):
+    if not isinstance(path, str) or not DEVICE_PATH_RE.fullmatch(path):
+        raise ValueError("Invalid Bluetooth device path")
+    if adapter and not path.startswith(adapter + "/"):
+        raise ValueError("Choose a device on the selected adapter")
+    return path
+
+
 def percentage(value):
     return (
         value
@@ -527,6 +540,27 @@ class BluetoothAgent:
             self.prompt = {}
         self.publish()
 
+    def forget(self, path):
+        if not self.ready or not self.adapter:
+            raise ValueError("BlueZ is not ready")
+        target = validate_device_path(path, self.adapter)
+        if self.pairing == target:
+            self.cancel_pairing()
+        self.error = ""
+        self.call(
+            self.adapter,
+            "org.bluez.Adapter1",
+            "RemoveDevice",
+            "(o)",
+            (target,),
+            lambda _r, e: self._finish_forget(e),
+        )
+
+    def _finish_forget(self, error):
+        if error:
+            self.error = error
+        self.publish()
+
     def command(self, request):
         try:
             if not isinstance(request, dict) or not isinstance(
@@ -546,6 +580,8 @@ class BluetoothAgent:
                 self.scan(request.get("enabled"))
             elif action == "pair":
                 self.pair(request.get("path"))
+            elif action == "forget":
+                self.forget(request.get("path"))
             elif action == "reply":
                 self.reply(request)
             elif action == "cancel":

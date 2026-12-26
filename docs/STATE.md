@@ -1,4 +1,4 @@
-# Agent state (2026-12-22)
+# Agent state (2026-12-26)
 
 Read this file first; use [INDEX.md](INDEX.md) for docs, [ARCHITECTURE.md](ARCHITECTURE.md) for
 contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do not read
@@ -85,12 +85,18 @@ contracts, and [WORKSPACE_MAP.md](WORKSPACE_MAP.md) for module relationships. Do
   `bar`, `button`, `emphasis`), swept all `172` hardcoded QML weights to `Theme.*Weight` tokens
   with a structural CI guard, prioritized multi-weight Vietnamese serifs (`Source Serif 4`,
   `Literata`, `Noto Serif`), and added `typetogether-literata-fonts` to Fedora requirements.
-- **Current branch (`refactor/pstack-structural-debt-a-to-d`, Phases A–D)**: Retired final `2`
-  `legacyEdges` (`0` edges, `0` cycles), fixed `Heartbeat.qml` `qmllint` debt (`10 -> 8`) and
-  `DemoSnapshot.js` `vpn.plugins`, replaced `68` procedural `if key` branches in `prefs_store.py`
-  (`-247L`) with declarative `settings_schema.py` JSON validation (`51/51` mutations killed),
-  extracted `ThemeLogic.js` (`Theme.qml` `-146L`) & `CaptureOps.qml` (`ShellState.qml` `-81L`),
-  and split `VpnSettingsPage.qml` (`1,536L -> 76L`) into 5 focused sibling cards + shared helpers.
+- **PR #270 (`6eba187`, Phases A–D)**: Retired final `2` `legacyEdges` (`0` edges, `0` cycles),
+  fixed `Heartbeat.qml` `qmllint` debt (`10 -> 8`) and `DemoSnapshot.js` `vpn.plugins`, replaced
+  `68` procedural `if key` branches in `prefs_store.py` (`-247L`) with declarative
+  `settings_schema.py` JSON validation (`51/51` mutations killed), extracted `ThemeLogic.js`
+  (`Theme.qml` `-146L`) & `CaptureOps.qml` (`ShellState.qml` `-81L`), and split
+  `VpnSettingsPage.qml` (`1,536L -> 76L`) into 5 focused sibling cards + shared helpers.
+- **Current branch (`feat/daily-driver-ux-and-features`)**: Prioritized 1-click saved Wi-Fi
+  networks (`WifiModel.js`, password-modal fallback, SSID filter, collapsible other saved),
+  added Bluetooth `Forget` (`RemoveDevice`) + inline battery `%` + Connected/Paired/Available
+  grouping in a responsive 2-column `DeviceControls.qml`, added Launcher `>` Command Palette
+  (`LauncherCommands.js`), and added bottom-right `ScreenshotPreviewToast.qml` (`latestScreenshot`
+  in `local_ops.py` with Copy/Open/Folder/Trash actions).
 
 ## Completed Q6 architecture
 

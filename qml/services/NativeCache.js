@@ -103,11 +103,14 @@ function dedupeNetwork(section) {
                 && previous.connected === section.connected
                 && previous.wifiConnected === section.wifiConnected
                 && previous.ssid === section.ssid && previous.device === section.device
+                && previous.activeIp4 === section.activeIp4
                 && sameStrength
                 && (previous.networks === section.networks
                     || JSON.stringify(previous.networks) === JSON.stringify(section.networks))
                 && (previous.saved === section.saved
-                    || JSON.stringify(previous.saved) === JSON.stringify(section.saved)))
+                    || JSON.stringify(previous.saved) === JSON.stringify(section.saved))
+                && (previous.allSaved === section.allSaved
+                    || JSON.stringify(previous.allSaved) === JSON.stringify(section.allSaved)))
             return previous;
     }
     networkPublished = section;

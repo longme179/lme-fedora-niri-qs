@@ -1737,5 +1737,47 @@ class TestThemeLogicJs(unittest.TestCase):
         self.assertIsNone(res["slotMiss"])
 
 
+class TestWifiModelJs(unittest.TestCase):
+    MOD = "qml/services/WifiModel.js"
+
+    def test_partition_saved_nearby_and_nmcli_parsers(self):
+        nm_saved = (
+            "11111111-1111-4111-8111-111111111101:Home\\:5G:802-11-wireless\n"
+            "11111111-1111-4111-8111-111111111102:Wired:802-3-ethernet\n"
+            "11111111-1111-4111-8111-111111111103:Cafe:wifi\n"
+            "bad-uuid:Broken:wifi\n"
+        )
+        nm_dev = "IP4.ADDRESS[1]:192.168.1.50/24\nIP4.GATEWAY:192.168.1.1\n"
+        res = _run_node(
+            self.MOD,
+            f"(() => {{"
+            f"  const saved = parseSavedWifiProfiles({json.dumps(nm_saved)});"
+            f"  const details = parseActiveWifiDetails({json.dumps(nm_dev)});"
+            f"  const nets = ["
+            f"    {{ssid: 'Neighbor', strength: 90, connected: false, saved: false}},"
+            f"    {{ssid: 'Home:5G', strength: 70, connected: false, saved: false}},"
+            f"    {{ssid: 'Office', strength: 82, connected: true, saved: true, savedUuid: '22222222-2222-4222-8222-222222222201'}},"
+            f"  ];"
+            f"  return {{"
+            f"    saved,"
+            f"    details,"
+            f"    all: partitionNetworks(nets, saved, ''),"
+            f"    filtered: partitionNetworks(nets, saved, 'home'),"
+            f"  }};"
+            f"}})()",
+        )
+        self.assertEqual([p["name"] for p in res["saved"]], ["Cafe", "Home:5G"])
+        self.assertEqual(res["details"], {"ip4": "192.168.1.50/24", "gateway4": "192.168.1.1"})
+        self.assertEqual(res["all"]["connected"]["ssid"], "Office")
+        self.assertEqual([n["ssid"] for n in res["all"]["savedNearby"]], ["Home:5G"])
+        self.assertTrue(res["all"]["savedNearby"][0]["saved"])
+        self.assertEqual(res["all"]["savedNearby"][0]["savedUuid"], "11111111-1111-4111-8111-111111111101")
+        self.assertEqual([n["ssid"] for n in res["all"]["available"]], ["Neighbor"])
+        self.assertEqual([n["name"] for n in res["all"]["otherSaved"]], ["Cafe"])
+        self.assertEqual([n["ssid"] for n in res["filtered"]["savedNearby"]], ["Home:5G"])
+        self.assertEqual(res["filtered"]["available"], [])
+        self.assertEqual(res["filtered"]["otherSaved"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,6 +18,11 @@ QtObject {
     property var brightness: ({available: false, percent: null})
     property var charging: null
     property var rfkill: ({softBlocked: false, hardBlocked: false})
+    property string powerProfile: ""
+    property var powerProfiles: []
+    property bool powerProfileAvailable: false
+    property string powerProfileDegraded: ""
+    property double powerProfileUpdatedAt: 0
     property var processes: []
     property int processCount: 0
     property var recording: ({active: false, owned: false, preparing: false, finishing: false, elapsed: 0, error: ""})
@@ -152,6 +157,13 @@ QtObject {
                 if (parsed.brightness !== undefined) root.brightness = parsed.brightness;
                 if (parsed.charging !== undefined) root.charging = parsed.charging;
                 if (parsed.rfkill !== undefined) root.rfkill = parsed.rfkill;
+                if (parsed.powerProfileAvailable !== undefined || parsed.powerProfile !== undefined) {
+                    root.powerProfileAvailable = parsed.powerProfileAvailable === true || !!parsed.powerProfile;
+                    root.powerProfile = String(parsed.powerProfile || "");
+                    if (Array.isArray(parsed.powerProfiles)) root.powerProfiles = parsed.powerProfiles;
+                    if (parsed.powerProfileDegraded !== undefined) root.powerProfileDegraded = String(parsed.powerProfileDegraded || "");
+                    root.powerProfileUpdatedAt = Date.now();
+                }
                 if (parsed.processes !== undefined) root.processes = parsed.processes;
                 if (parsed.processCount !== undefined) root.processCount = parsed.processCount;
             }

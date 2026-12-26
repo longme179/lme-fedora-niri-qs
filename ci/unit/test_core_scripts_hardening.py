@@ -178,6 +178,23 @@ class TestChargeControlHardening(unittest.TestCase):
             self.assertFalse(charge_control.trusted_helper(helper, fresh=True))
             self.assertFalse(charge_control.trusted_helper(link, fresh=True))
 
+    def test_ideapad_underscore_long_life_charge_types_supported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sysfs = pathlib.Path(tmp) / "sys"
+            bat = sysfs / "class/power_supply/BAT1"
+            bat.mkdir(parents=True)
+            (bat / "type").write_text("Battery\n", encoding="utf-8")
+            (bat / "charge_types").write_text("Fast Standard [Long_Life]\n", encoding="utf-8")
+
+            cc = charge_control.ChargeControl(sysfs=sysfs)
+            st = cc.state()
+            self.assertTrue(st["available"])
+            self.assertEqual(st["kind"], "charge-types")
+            self.assertEqual(st["mode"], "conservation")
+
+            (bat / "charge_types").write_text("[Fast] Standard Long_Life\n", encoding="utf-8")
+            self.assertEqual(cc.state()["mode"], "max")
+
 
 class TestDeployStateAndFilesHardening(unittest.TestCase):
     def test_transaction_rollback_and_missing_backup_preflight_prevents_partial_restore(self):

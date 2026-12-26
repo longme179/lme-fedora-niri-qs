@@ -95,7 +95,8 @@ class HardwareAdapters:
                 return None
             value = fields[1]
         else:
-            value = _try_run(self.runner, "powerprofilesctl", "get")
+            raw = _try_run(self.runner, "powerprofilesctl", "get")
+            value = raw.strip() if isinstance(raw, str) else None
         return value if value in POWER_PROFILES else None
 
     def read_profile(self) -> str | None:
@@ -112,6 +113,8 @@ class HardwareAdapters:
         return None
 
     def profiles(self) -> list[str]:
+        if self.power_profile_provider is None:
+            self.read_profile()
         provider = self.power_profile_provider
         if provider is None:
             return []
@@ -125,6 +128,33 @@ class HardwareAdapters:
         order = ["power-saver", "balanced", "performance"]
         return [profile for profile in order if profile in advertised] if advertised else order
 
+    def read_degraded(self) -> str:
+        provider = self.power_profile_provider
+        if provider is None or provider[0] != "dbus":
+            return ""
+        output = _try_run(self.runner, "busctl", "--system", "get-property", *provider[1:], "PerformanceDegraded")
+        if output is None:
+            return ""
+        import shlex
+        try:
+            fields = shlex.split(output)
+        except ValueError:
+            return ""
+        if len(fields) == 2 and fields[0] == "s":
+            return fields[1].strip()
+        return ""
+
+    def profile_state(self) -> dict:
+        current = self.read_profile()
+        if current is None:
+            return {"available": False, "profile": "", "profiles": [], "degraded": ""}
+        return {
+            "available": True,
+            "profile": current,
+            "profiles": self.profiles(),
+            "degraded": self.read_degraded(),
+        }
+
     def set_profile(self, value: str) -> str:
         if value not in POWER_PROFILES:
             raise ValueError("Invalid power profile")
@@ -132,10 +162,21 @@ class HardwareAdapters:
         provider = self.power_profile_provider
         if current is None or provider is None:
             raise CommandError("No compatible power-profile service is available")
+        available = self.profiles()
+        if available and value not in available:
+            raise ValueError(f"Power profile '{value}' is unavailable on this hardware")
         if provider[0] == "dbus":
             self.runner.run("busctl", "--system", "set-property", *provider[1:], "ActiveProfile", "s", value, timeout=30)
         else:
             self.runner.run("powerprofilesctl", "set", value, timeout=30)
+        actual = self.read_profile()
+        if actual != value:
+            time.sleep(0.08)
+            actual = self.read_profile()
+        if actual != value:
+            degraded = self.read_degraded()
+            suffix = f" ({degraded})" if degraded else ""
+            raise CommandError(f"Power profile remained on {actual or 'unknown'} instead of {value}{suffix}")
         return f"Power profile: {value}"
 
 
@@ -437,9 +478,17 @@ class BatterySaver:
         if pending["profile"]:
             try:
                 if self.read_profile() != original["profile"]:
-                    if original["profile"] not in self.profiles():
-                        raise ValueError("The original power profile is not available")
-                    self.set_profile(original["profile"])
+                    available = self.profiles()
+                    target = original["profile"]
+                    if target not in available:
+                        if "balanced" in available:
+                            warnings.append(
+                                f"Original power profile ({target}) is unavailable; restored balanced instead"
+                            )
+                            target = "balanced"
+                        else:
+                            raise ValueError("The original power profile is not available")
+                    self.set_profile(target)
                 pending["profile"] = False
                 write_json(self.path, state)
             except (RuntimeError, OSError, ValueError) as exc:

@@ -114,7 +114,93 @@ class PlatformOpsTests(unittest.TestCase):
                     res = platform_ops.dispatch("powerProfile", {"value": "balanced"})
                     self.assertTrue(res["ok"])
                     self.assertEqual(res["message"], "Power profile: balanced")
+                    self.assertEqual(res["powerProfile"], "balanced")
                     set_mock.assert_called_once_with("balanced")
+
+    def test_power_profile_rejects_unadvertised_and_detects_silent_revert(self):
+        import battery_saver
+
+        class FakeRunner:
+            def __init__(self, active: str, advertised: list[str], *, sticky: bool = False):
+                self.active = active
+                self.advertised = advertised
+                self.sticky = sticky
+
+            def available(self, name: str) -> bool:
+                return name == "busctl"
+
+            def run(self, name: str, *args: str, **_kwargs):
+                if args[:2] == ("--system", "get-property"):
+                    prop = args[-1]
+                    if prop == "ActiveProfile":
+                        return f's "{self.active}"'
+                    if prop == "Profiles":
+                        parts = " ".join(f'1 "Profile" s "{p}"' for p in self.advertised)
+                        return f"aa{{sv}} {len(self.advertised)} {parts}"
+                    if prop == "PerformanceDegraded":
+                        return 's "lap-detected"' if self.sticky else 's ""'
+                if args[:2] == ("--system", "set-property") and args[-3] == "ActiveProfile":
+                    if not self.sticky:
+                        self.active = args[-1]
+                    return ""
+                raise AssertionError(f"Unexpected command: {name} {args}")
+
+        hw_no_perf = battery_saver.HardwareAdapters(FakeRunner("balanced", ["power-saver", "balanced"]))
+        self.assertEqual(hw_no_perf.profiles(), ["power-saver", "balanced"])
+        with self.assertRaises(ValueError):
+            hw_no_perf.set_profile("performance")
+
+        hw_reverts = battery_saver.HardwareAdapters(FakeRunner("balanced", ["power-saver", "balanced", "performance"], sticky=True))
+        with self.assertRaises(battery_saver.CommandError):
+            hw_reverts.set_profile("performance")
+
+        hw_ok = battery_saver.HardwareAdapters(FakeRunner("power-saver", ["power-saver", "balanced", "performance"]))
+        self.assertEqual(hw_ok.set_profile("performance"), "Power profile: performance")
+        state = hw_ok.profile_state()
+        self.assertEqual(state, {
+            "available": True,
+            "profile": "performance",
+            "profiles": ["power-saver", "balanced", "performance"],
+            "degraded": "",
+        })
+
+    def test_battery_saver_restore_falls_back_to_balanced_if_original_disappeared(self):
+        import battery_saver
+
+        class FakeRunner:
+            def available(self, _name: str) -> bool:
+                return False
+
+            def run(self, *_args, **_kwargs):
+                return ""
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state_path = pathlib.Path(tmpdir) / "battery-saver.json"
+            current = {"profile": "performance", "available": ["power-saver", "balanced", "performance"]}
+
+            def set_profile(val: str):
+                current["profile"] = val
+
+            saver = battery_saver.BatterySaver(
+                FakeRunner(),
+                state_path,
+                outputs=lambda: [],
+                read_brightness=lambda: None,
+                set_brightness=lambda _v: None,
+                read_profile=lambda: current["profile"],
+                profiles=lambda: list(current["available"]),
+                set_profile=set_profile,
+            )
+            on_state = saver.toggle(True, 70)
+            self.assertTrue(on_state["active"])
+            self.assertEqual(current["profile"], "power-saver")
+
+            current["available"] = ["power-saver", "balanced"]
+            off_state = saver.toggle(False, 70)
+            self.assertFalse(off_state["active"])
+            self.assertEqual(off_state["error"], "")
+            self.assertEqual(current["profile"], "balanced")
+            self.assertTrue(any("balanced" in w for w in off_state["warnings"]))
 
     def test_battery_saver_validation_and_toggle(self):
         bad = self._run_cli("batterySaver", {"enabled": "yes"})

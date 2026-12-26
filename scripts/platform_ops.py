@@ -173,11 +173,16 @@ def _read_process_table(proc: Path = Path("/proc")) -> tuple[list[dict], int]:
 
 
 def _system_probe(hw) -> dict:
+    profile = hw.profile_state()
     return {
         "tempC": _read_temperature(hw.sysfs),
         "brightness": _read_brightness_percent(hw),
         "charging": _lazy("ChargeControl")(hw.sysfs).state(),
         "rfkill": _read_rfkill(hw.sysfs),
+        "powerProfile": profile["profile"],
+        "powerProfiles": profile["profiles"],
+        "powerProfileAvailable": profile["available"],
+        "powerProfileDegraded": profile["degraded"],
     }
 
 
@@ -209,7 +214,9 @@ def dispatch(op: str, payload: dict) -> dict:
 
     if op == "systemProbe":
         hw = _lazy("_HardwareAdapters")(runner)
-        return {"ok": True, **_system_probe(hw)}
+        ctrl = _lazy("DisplayControl")(runner)
+        saver = _lazy("make_battery_saver")(runner, _config_dir(), ctrl, hw=hw)
+        return {"ok": True, "batterySaver": saver.snapshot(), **_system_probe(hw)}
 
     if op == "poweroff":
         runner.run("systemctl", "poweroff")
@@ -262,7 +269,17 @@ def dispatch(op: str, payload: dict) -> dict:
             raise ValueError("Wait for Battery saver to finish")
         with saver.guard():
             msg = hw.set_profile(value)
-        return {"ok": True, "message": msg}
+        profiles = hw.profiles() if hw.power_profile_provider is not None else ["power-saver", "balanced", "performance"]
+        degraded = hw.read_degraded() if hw.power_profile_provider is not None else ""
+        return {
+            "ok": True,
+            "message": msg,
+            "powerProfile": value,
+            "powerProfiles": profiles,
+            "powerProfileAvailable": True,
+            "powerProfileDegraded": degraded,
+            "batterySaver": saver.snapshot(),
+        }
 
     if op == "displayApply":
         ctrl = _lazy("DisplayControl")(runner)

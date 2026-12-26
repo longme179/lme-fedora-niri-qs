@@ -141,18 +141,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    LabelText { text: root.groups.connected ? root.groups.connected.ssid : ""; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
-                    Rectangle {
-                        radius: 6
-                        color: Theme.alpha(Theme.cyan, 0.20)
-                        implicitWidth: connBadge.implicitWidth + 12
-                        implicitHeight: connBadge.implicitHeight + 4
-                        LabelText { id: connBadge; anchors.centerIn: parent; text: "Connected"; color: Theme.cyan; font.pixelSize: Theme.microSize; font.weight: Theme.subtleEmphasisWeight }
-                    }
-                }
+                LabelText { text: root.groups.connected ? root.groups.connected.ssid : ""; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
                 LabelText {
                     text: {
                         const ap = root.groups.connected;
@@ -213,18 +202,7 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        LabelText { text: savedAp.modelData.ssid; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
-                        Rectangle {
-                            radius: 6
-                            color: Theme.alpha(Theme.accent, 0.16)
-                            implicitWidth: savedBadge.implicitWidth + 10
-                            implicitHeight: savedBadge.implicitHeight + 4
-                            LabelText { id: savedBadge; anchors.centerIn: parent; text: "Saved"; color: Theme.accent; font.pixelSize: Theme.microSize; font.weight: Theme.subtleEmphasisWeight }
-                        }
-                    }
+                    LabelText { text: savedAp.modelData.ssid; Layout.fillWidth: true; elide: Text.ElideRight; font.weight: Theme.emphasisWeight }
                     LabelText {
                         text: savedAp.modelData.strength + "% · " + (savedAp.modelData.enterprise ? "Enterprise" : savedAp.modelData.secured ? savedAp.modelData.security || "Protected" : "Open network")
                         color: Theme.muted

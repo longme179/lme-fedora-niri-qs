@@ -41,7 +41,7 @@ Flickable {
         readonly property bool isPaired: modelData.paired !== false
         readonly property bool isPairing: BluetoothState.state.pairing === modelData.path
         Layout.fillWidth: true
-        implicitHeight: Math.max(66, btRow.implicitHeight + 22)
+        implicitHeight: Math.max(56, btRow.implicitHeight + 20)
         radius: 14
         color: isConnected ? Theme.alpha(Theme.green, 0.10) : Theme.surfaceContainerHigh
         border.width: 1
@@ -50,42 +50,32 @@ Flickable {
         RowLayout {
             id: btRow
             anchors.fill: parent
-            anchors.margins: 11
+            anchors.margins: 10
             spacing: 8
 
-            ColumnLayout {
+            LabelText {
+                text: btCard.modelData.name
+                font.weight: btCard.isConnected ? Theme.emphasisWeight : Theme.subtleEmphasisWeight
+                elide: Text.ElideRight
                 Layout.fillWidth: true
-                spacing: 4
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    LabelText {
-                        text: btCard.modelData.name
-                        font.weight: btCard.isConnected ? Theme.emphasisWeight : Theme.subtleEmphasisWeight
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
-                    Rectangle {
-                        visible: btCard.modelData.percentage !== null && btCard.modelData.percentage !== undefined
-                        radius: 6
-                        color: Theme.alpha(btCard.modelData.percentage <= 20 ? Theme.red : Theme.cyan, 0.16)
-                        implicitWidth: pctText.implicitWidth + 10
-                        implicitHeight: pctText.implicitHeight + 4
-                        LabelText {
-                            id: pctText
-                            anchors.centerIn: parent
-                            text: (btCard.modelData.percentage !== null && btCard.modelData.percentage !== undefined) ? btCard.modelData.percentage + "%" : ""
-                            color: (btCard.modelData.percentage !== null && btCard.modelData.percentage <= 20) ? Theme.red : Theme.cyan
-                            font.family: Theme.monoFamily
-                            font.pixelSize: Theme.microSize
-                            font.weight: Theme.subtleEmphasisWeight
-                        }
-                    }
-                }
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            Rectangle {
+                visible: btCard.modelData.percentage !== null && btCard.modelData.percentage !== undefined
+                Layout.alignment: Qt.AlignVCenter
+                radius: 6
+                color: Theme.alpha(btCard.modelData.percentage <= 20 ? Theme.red : Theme.cyan, 0.16)
+                implicitWidth: pctText.implicitWidth + 10
+                implicitHeight: pctText.implicitHeight + 4
                 LabelText {
-                    text: btCard.isConnected ? "Connected" : !btCard.isPaired ? "Available to pair" : "Paired"
-                    color: btCard.isConnected ? Theme.green : Theme.muted
-                    font.pixelSize: Theme.labelSize
+                    id: pctText
+                    anchors.centerIn: parent
+                    text: (btCard.modelData.percentage !== null && btCard.modelData.percentage !== undefined) ? btCard.modelData.percentage + "%" : ""
+                    color: (btCard.modelData.percentage !== null && btCard.modelData.percentage <= 20) ? Theme.red : Theme.cyan
+                    font.family: Theme.monoFamily
+                    font.pixelSize: Theme.microSize
+                    font.weight: Theme.subtleEmphasisWeight
                 }
             }
 

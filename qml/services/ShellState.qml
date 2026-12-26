@@ -417,6 +417,7 @@ QtObject {
     signal captureSaved(real startedAt)
     readonly property string captureMode: captureOps.captureMode
     readonly property real captureStartedAt: captureOps.captureStartedAt
+    readonly property var lastCapture: captureOps.lastCapture
     property CaptureOps captureOps: CaptureOps {
         demo: root.demo
         authenticationActive: root.authenticationActive
@@ -440,6 +441,26 @@ QtObject {
 
     function takeScreenshot(mode) {
         captureOps.takeScreenshot(mode);
+    }
+
+    function copyCapture() {
+        captureOps.copyCapture();
+    }
+
+    function openCapture() {
+        captureOps.openCapture();
+    }
+
+    function openCaptureFolder() {
+        captureOps.openCaptureFolder();
+    }
+
+    function trashCapture() {
+        captureOps.trashCapture();
+    }
+
+    function dismissCapture() {
+        captureOps.dismissCapture();
     }
     readonly property var nativeMutationActions: [
         "wifiConnect",

@@ -339,6 +339,20 @@ class TestBluetoothAndPeripherals(unittest.TestCase):
         self.assertEqual(dev_on["name"], "MX Master")
         self.assertEqual(dev_on["kind"], "mouse")
         self.assertEqual(dev_on["percentage"], 65)
+        self.assertEqual(
+            bluetooth_agent.validate_device_path(
+                "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", "/org/bluez/hci0"
+            ),
+            "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF",
+        )
+        for bad_path in (
+            "/org/bluez/hci1/dev_AA_BB_CC_DD_EE_FF",
+            "/org/bluez/hci0/invalid",
+            "../dev_AA_BB_CC_DD_EE_FF",
+            "",
+        ):
+            with self.assertRaises(ValueError):
+                bluetooth_agent.validate_device_path(bad_path, "/org/bluez/hci0")
 
 
 class TestContentTypesAndWidgets(unittest.TestCase):

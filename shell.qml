@@ -584,6 +584,10 @@ ShellRoot {
 
     UndoToast {}
 
+    ScreenshotPreviewToast {
+        preview: root.preview
+    }
+
     LazyLoader {
         active: root.preview
         component: FloatingWindow {

@@ -147,6 +147,7 @@
   "qml/panels/PanelStage.qml",
   "qml/panels/TrayMenu.qml",
   "qml/panels/UndoToast.qml",
+  "qml/panels/ScreenshotPreviewToast.qml",
   "qml/settings/SettingsApplication.qml",
   "qml/settings/SettingsView.qml",
   "settings-demo.qml",

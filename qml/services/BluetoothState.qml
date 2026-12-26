@@ -62,6 +62,7 @@ Singleton {
     function send(data) { if (agent.running) agent.write(JSON.stringify(data) + "\n"); }
     function scan(enabled) { send({action: "scan", enabled: enabled}); }
     function pair(path) { send({action: "pair", path: path}); }
+    function forget(path) { send({action: "forget", path: path}); }
     function reply(token, accepted, value) { send({action: "reply", token: token, accept: accepted, value: value || ""}); }
     function cancel() { send({action: "cancel"}); }
     function retry() { failed = false; if (agent.running) { restartOnExit = true; agent.running = false; } else start(); }
@@ -90,14 +91,19 @@ Singleton {
         }
     }
 
-    readonly property var handledActions: ["bluetoothToggle", "bluetoothDevice"]
+    readonly property var handledActions: ["bluetoothToggle", "bluetoothDevice", "bluetoothForget"]
     function handles(action) { return handledActions.includes(action); }
+
+    function devicePathProblem(path) {
+        if (typeof path !== "string"
+                || !/^\/org\/bluez\/hci[0-9]+\/dev_([0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2}$/.test(path))
+            return "Unknown Bluetooth device";
+        return "";
+    }
 
     function deviceProblem(request, paths) {
         const path = request && request.path, connected = request && request.connected;
-        if (typeof path !== "string"
-                || !/^\/org\/bluez\/hci[0-9]+\/dev_([0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2}$/.test(path)
-                || typeof connected !== "boolean" || !paths.includes(path))
+        if (devicePathProblem(path) || typeof connected !== "boolean" || !paths.includes(path))
             return "Unknown Bluetooth device or state";
         return "";
     }
@@ -151,6 +157,23 @@ Singleton {
             item.enabled = enabling;
             toggleConfirm.enabling = enabling; toggleConfirm.done = done; toggleConfirm.ticks = 0;
             toggleConfirm.restart();
+            return;
+        }
+        if (action === "bluetoothForget") {
+            const path = String((request && request.path) || "");
+            const err = devicePathProblem(path);
+            if (err) return done(false, err);
+            const adapterPath = path.slice(0, path.lastIndexOf("/"));
+            rfkillTool.dispatch(
+                "bluetoothForget",
+                ["busctl", "call", "org.bluez", adapterPath, "org.bluez.Adapter1", "RemoveDevice", "o", path],
+                6000,
+                16384,
+                (ok, _out, errorText) => {
+                    if (ok && agent.running) send({action: "watch", adapter: adapter});
+                    done(ok, ok ? "Bluetooth device removed" : (errorText || "Could not remove Bluetooth device"));
+                }
+            );
             return;
         }
         if (deviceTarget) return done(false, "An audio device operation is already running.");

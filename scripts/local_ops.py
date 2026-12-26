@@ -83,6 +83,112 @@ def _notification_history_path() -> Path:
     return config / "lme-shell/notification-history.json"
 
 
+def _png_dimensions(path: Path) -> tuple[int, int]:
+    import struct
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return (0, 0)
+    try:
+        header = os.read(fd, 24)
+    except OSError:
+        return (0, 0)
+    finally:
+        os.close(fd)
+    if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        return (0, 0)
+    width, height = struct.unpack(">II", header[16:24])
+    if width <= 0 or height <= 0:
+        return (0, 0)
+    return (int(width), int(height))
+
+
+def _latest_screenshot(payload: dict) -> dict:
+    import stat
+
+    empty = {
+        "ok": True,
+        "found": False,
+        "path": "",
+        "url": "",
+        "name": "",
+        "width": 0,
+        "height": 0,
+        "mtimeMs": 0,
+    }
+    raw_since = payload.get("sinceMs")
+    since_ms = float(raw_since) if type(raw_since) in (int, float) and math.isfinite(raw_since) else 0.0
+    cutoff_ms = since_ms - 1500.0 if since_ms > 0 else 0.0
+
+    screenshots_dir = (Path.home() / "Pictures" / "Screenshots").resolve()
+    raw_path = payload.get("path")
+    chosen: Path | None = None
+    chosen_mtime_ms = 0
+
+    if raw_path is not None and raw_path != "":
+        if not isinstance(raw_path, str) or any(ord(c) < 32 for c in raw_path):
+            raise ValueError("Invalid screenshot path")
+        candidate = Path(raw_path)
+        if not candidate.is_absolute() or candidate.suffix.lower() != ".png":
+            raise ValueError("Screenshot path must be an absolute PNG path")
+        resolved_parent = candidate.parent.resolve()
+        if not resolved_parent.is_relative_to(screenshots_dir):
+            raise ValueError("Screenshot path must stay inside Pictures/Screenshots")
+        if candidate.is_symlink():
+            raise ValueError("Screenshot path must be a regular file")
+        try:
+            st = os.lstat(candidate)
+        except FileNotFoundError:
+            return empty
+        if not stat.S_ISREG(st.st_mode) or st.st_size < 24:
+            return empty
+        mtime_ms = int(st.st_mtime_ns // 1_000_000)
+        if cutoff_ms > 0 and mtime_ms < cutoff_ms:
+            return empty
+        chosen = resolved_parent / candidate.name
+        chosen_mtime_ms = mtime_ms
+    else:
+        if not screenshots_dir.is_dir() or screenshots_dir.is_symlink():
+            return empty
+        best_key: tuple[int, str] | None = None
+        try:
+            entries = list(screenshots_dir.iterdir())
+        except OSError:
+            return empty
+        for entry in entries:
+            if entry.suffix.lower() != ".png" or entry.is_symlink():
+                continue
+            try:
+                st = os.lstat(entry)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode) or st.st_size < 24:
+                continue
+            mtime_ms = int(st.st_mtime_ns // 1_000_000)
+            if cutoff_ms > 0 and mtime_ms < cutoff_ms:
+                continue
+            key = (st.st_mtime_ns, entry.name)
+            if best_key is None or key > best_key:
+                best_key = key
+                chosen = entry.resolve()
+                chosen_mtime_ms = mtime_ms
+
+    if chosen is None or not chosen.is_relative_to(screenshots_dir):
+        return empty
+
+    width, height = _png_dimensions(chosen)
+    return {
+        "ok": True,
+        "found": True,
+        "path": str(chosen),
+        "url": chosen.as_uri(),
+        "name": chosen.name,
+        "width": width,
+        "height": height,
+        "mtimeMs": chosen_mtime_ms,
+    }
+
+
 def calculate(query: object) -> str:
     from desktop_features import calculate as _calculate
     return _calculate(query)
@@ -189,6 +295,9 @@ def dispatch(op: str, payload: dict) -> dict:
         from launcher_history import LauncherHistory
         LauncherHistory().clear()
         return {"ok": True, "message": "Launcher usage history cleared"}
+
+    if op == "latestScreenshot":
+        return _latest_screenshot(payload)
 
     raise ValueError(f"Unsupported operation: {op}")
 

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell.Networking
 import "NativeCache.js" as NativeCache
+import "WifiModel.js" as WifiModel
 
 QtObject {
     id: root
@@ -14,8 +15,18 @@ QtObject {
 
     property bool watching: false
     property var scannerDevice: null
-    onWatchingChanged: applyScanner()
-    onWifiChanged: applyScanner()
+    property var allSavedProfiles: []
+    property string activeIp4: ""
+    property CommandRunner metaRunner: CommandRunner {}
+    property CommandRunner forgetRunner: CommandRunner {}
+    onWatchingChanged: {
+        applyScanner();
+        if (watching) refreshMetadata();
+    }
+    onWifiChanged: {
+        applyScanner();
+        if (watching) refreshMetadata();
+    }
     function applyScanner() {
         const device = watching ? wifi : null;
         if (scannerDevice === device) return;
@@ -24,11 +35,25 @@ QtObject {
         if (device) device.scannerEnabled = true;
     }
 
+    function refreshMetadata() {
+        metaRunner.dispatch("wifiSavedList", ["nmcli", "-t", "-f", "UUID,NAME,TYPE", "connection", "show"], 4000, 131072, (ok, out) => {
+            if (ok) root.allSavedProfiles = WifiModel.parseSavedWifiProfiles(out);
+        });
+        const devName = wifi && wifi.connected && Networking.wifiEnabled ? String(wifi.name || "") : "";
+        if (!devName) {
+            activeIp4 = "";
+            return;
+        }
+        metaRunner.dispatch("wifiActiveDetails", ["nmcli", "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY", "device", "show", devName], 4000, 32768, (ok, out) => {
+            if (ok) root.activeIp4 = WifiModel.parseActiveWifiDetails(out).ip4;
+        });
+    }
+
     readonly property var emptyList: []
     readonly property var state: {
         const section = {available: true, enabled: Networking.wifiEnabled, connected: false,
                          wifiConnected: false, ssid: "", strength: null, device: wifi ? wifi.name : "",
-                         networks: emptyList, saved: emptyList};
+                         activeIp4: "", networks: emptyList, saved: emptyList, allSaved: emptyList};
         for (const device of devices)
             if (device.connected) {
                 section.connected = true;
@@ -39,10 +64,12 @@ QtObject {
             section.wifiConnected = true;
             section.ssid = active ? active.name : "";
             section.strength = active ? Math.round(active.signalStrength * 100) : null;
+            section.activeIp4 = activeIp4;
         }
         if (watching) {
             section.networks = networksList();
             section.saved = savedList();
+            section.allSaved = allSavedProfiles.length ? allSavedProfiles : section.saved;
         }
         return NativeCache.dedupeNetwork(section);
     }
@@ -52,12 +79,20 @@ QtObject {
         const rows = [];
         for (const network of wifi.networks.values) {
             if (!network.name) continue;
+            const settingsList = network.nmSettings || [];
+            const firstSaved = settingsList.length ? settingsList[0] : null;
             rows.push({ssid: network.name, strength: bandStrength(network.signalStrength),
                        connected: network.connected === true,
+                       saved: settingsList.length > 0,
+                       savedUuid: firstSaved ? firstSaved.uuid : "",
                        security: securityName(network.security), secured: isSecured(network.security),
                        enterprise: isEnterprise(network.security), bssid: ""});
         }
-        rows.sort((a, b) => a.connected === b.connected ? b.strength - a.strength : (a.connected ? -1 : 1));
+        rows.sort((a, b) => {
+            if (a.connected !== b.connected) return a.connected ? -1 : 1;
+            if (a.saved !== b.saved) return a.saved ? -1 : 1;
+            return b.strength - a.strength || a.ssid.localeCompare(b.ssid);
+        });
         return rows.slice(0, 60);
     }
 
@@ -138,13 +173,25 @@ QtObject {
         }
         if (action === "wifiDisconnect") {
             wifi.disconnect();
+            activeIp4 = "";
+            if (watching) refreshMetadata();
             return done(true, "Wi-Fi disconnected");
         }
         if (action === "wifiForget") {
-            const settings = findSettings(String(request.uuid || ""));
-            if (!settings) return done(false, "Saved network is no longer available");
-            settings.forget();  // Forget only this profile; Network.forget() drops all profiles for the SSID.
-            return done(true, "Saved network removed");
+            const targetUuid = String(request.uuid || "").trim();
+            const settings = findSettings(targetUuid);
+            if (settings) {
+                settings.forget();
+                if (watching) Qt.callLater(refreshMetadata);
+                return done(true, "Saved network removed");
+            }
+            if (!WifiModel.UUID_RE.test(targetUuid))
+                return done(false, "Saved network is no longer available");
+            forgetRunner.dispatch("wifiForget", ["nmcli", "connection", "delete", "uuid", targetUuid], 6000, 16384, (ok, _out, err) => {
+                if (watching) refreshMetadata();
+                done(ok, ok ? "Saved network removed" : (err || "Could not remove saved network"));
+            });
+            return;
         }
         const saved = action === "wifiSaved";
         const network = saved ? findNetworkByUuid(String(request.uuid || "")) : findNetworkBySsid(String(request.ssid || ""));
@@ -195,20 +242,22 @@ QtObject {
         if (password) network.connectWithPsk(password); else network.connect();
         if (network.connected) finishConnect(true, "Wi-Fi connected");
     }
-    function finishConnect(ok, message) {
+    function finishConnect(ok, message, extra) {
         const done = connectDone;
         connectTarget = null; connectDone = null; connectHadPassword = false;
         connectTimeout.stop();
-        if (done) done(ok, message);
+        if (ok && watching) refreshMetadata();
+        if (done) done(ok, message, extra);
     }
     function failConnect(reason) {
+        const ssid = connectTarget ? String(connectTarget.name || "") : "";
         if (reason === ConnectionFailReason.NoSecrets)
             return finishConnect(false, connectHadPassword ? "Wi-Fi needs a valid password. Check it and try again."
-                                                           : "Enter a Wi-Fi password to connect.");
+                                                           : "Enter a Wi-Fi password to connect.", {needsPassword: true, ssid: ssid});
         if (reason === ConnectionFailReason.WifiClientDisconnected || reason === ConnectionFailReason.WifiClientFailed)
-            return finishConnect(false, "Wi-Fi needs a valid password. Check it and try again.");
+            return finishConnect(false, "Wi-Fi needs a valid password. Check it and try again.", {needsPassword: true, ssid: ssid});
         if (reason === ConnectionFailReason.WifiAuthTimeout)
-            return finishConnect(false, "Wi-Fi authentication did not finish. Check the password or signal and try again.");
+            return finishConnect(false, "Wi-Fi authentication did not finish. Check the password or signal and try again.", {needsPassword: true, ssid: ssid});
         finishConnect(false, "Wi-Fi connection timed out. Check the signal and try again.");
     }
 }

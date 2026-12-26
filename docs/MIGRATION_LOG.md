@@ -1,5 +1,12 @@
 # Migration summaries
 
+## 2026-12-26 — Daily-driver UX & features (`feat/daily-driver-ux-and-features`)
+
+- **Wi-Fi 1-click saved networks & 3-tier UX (`WifiModel.js`, `NetworkState.qml`, `WifiWidget.qml`):** Partitioned Wi-Fi into Connected (with IPv4/security summary), Saved nearby (1-click Connect without password modal, `"Saved"` badge, 2-step Forget), Available (with SSID filter when `>6` visible), and collapsible `"Other saved networks"` (out-of-range Forget by UUID); added `needsPassword` fallback when stored credentials fail.
+- **Bluetooth Forget, battery & 2-column Devices (`bluetooth_agent.py`, `PeripheralIdentity.js`, `BluetoothState.qml`, `DeviceControls.qml`):** Added `bluetoothForget` (`org.bluez.Adapter1.RemoveDevice` via `busctl` and `bluetooth_agent.py`), inline battery `%` pills, Connected/Paired/Available grouping, and a responsive 2-column `DeviceControls.qml` (`columns: width >= 540 ? 2 : 1`).
+- **Launcher `>` Command Palette (`LauncherCommands.js`, `Launcher.qml`):** Added `>` prefix command mode with 4 curated groups (Appearance, Connectivity & Toggles, Capture & Session, dynamic Settings deep-links from `SettingsRegistry.pages`) and Node.js unit tests.
+- **Smart Screenshot Preview Toast (`local_ops.py`, `CaptureOps.qml`, `ShellState.qml`, `ScreenshotPreviewToast.qml`, `shell.qml`):** Added `latestScreenshot` op (strict `Pictures/Screenshots` containment, symlink refusal, PNG IHDR dimension parsing), bottom-right `PanelWindow` toast (`WlrLayershell.namespace: "lme-notifications"`, zero `margins` `qmllint` findings, 7 s hover-pausable timer), clickable bounded thumbnail, and safe argv-only Copy/Open/Folder/Trash actions.
+
 ## 2026-12-25 — `pstack` structural debt reduction (Phases A–D)
 
 - **Phase A (zero static debt):** Replaced direct cross-feature embeds in `DesktopCard.qml` (`QuickNotes`) and `UtilitiesPage.qml` (`GowallSettings`) with `FeatureCatalog` loaders, emptying `config/architecture.json::legacyEdges` (`2 -> 0`, `cycleEdges: 0`); removed dead `performance` global in `Heartbeat.qml` (`ci/qml_lint_baseline.json` `10 -> 8`, zero fixable QML findings left); fixed `DemoSnapshot.js` `vpn.plugins` object-vs-array type mismatch.

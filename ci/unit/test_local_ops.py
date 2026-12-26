@@ -238,6 +238,57 @@ class LocalOpsTests(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertLess(elapsed, 1.0)
 
+    def test_latest_screenshot_finds_valid_png_and_rejects_stale_or_unsafe(self):
+        import struct
+
+        png_header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1920, 1080) + b"\x08\x02\x00\x00\x00"
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp)
+            shots = home / "Pictures" / "Screenshots"
+            shots.mkdir(parents=True)
+            outside = home / "outside.png"
+            outside.write_bytes(png_header)
+
+            older = shots / "old.png"
+            older.write_bytes(png_header)
+            os.utime(older, (1_700_000_000, 1_700_000_000))
+
+            newer = shots / "fresh capture.png"
+            newer.write_bytes(png_header)
+            now_s = 1_700_000_100
+            os.utime(newer, (now_s, now_s))
+
+            sym = shots / "symlink.png"
+            sym.symlink_to(outside)
+
+            with mock.patch.dict(os.environ, {"HOME": str(home)}):
+                found = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000})
+                self.assertTrue(found["ok"])
+                self.assertTrue(found["found"])
+                self.assertEqual(found["name"], "fresh capture.png")
+                self.assertEqual(found["width"], 1920)
+                self.assertEqual(found["height"], 1080)
+                self.assertTrue(found["url"].startswith("file://"))
+                self.assertIn("fresh%20capture.png", found["url"])
+
+                stale = local_ops.dispatch("latestScreenshot", {"sinceMs": (now_s + 10) * 1000})
+                self.assertTrue(stale["ok"])
+                self.assertFalse(stale["found"])
+
+                exact = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000, "path": str(newer)})
+                self.assertTrue(exact["found"])
+                self.assertEqual(exact["path"], str(newer.resolve()))
+
+                missing = local_ops.dispatch("latestScreenshot", {"sinceMs": now_s * 1000, "path": str(shots / "missing.png")})
+                self.assertTrue(missing["ok"])
+                self.assertFalse(missing["found"])
+
+                with self.assertRaises(ValueError):
+                    local_ops.dispatch("latestScreenshot", {"path": str(outside)})
+
+                with self.assertRaises(ValueError):
+                    local_ops.dispatch("latestScreenshot", {"path": str(sym)})
+
 
 if __name__ == "__main__":
     unittest.main()

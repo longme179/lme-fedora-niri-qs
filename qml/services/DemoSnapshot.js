@@ -25,17 +25,30 @@ function initial() {
             cpu: 12.4, memoryPercent: 34.2, memoryUsedGiB: 5.47, memoryTotalGiB: 16, tempC: 47,
             battery: {available: true, percent: 82, charging: false, acOnline: false},
             network: {
-                available: true, enabled: true, connected: true, ssid: "Home Wi-Fi", strength: 88, device: "wlp1s0",
-                saved: [{uuid: "demo-home", name: "Home Wi-Fi"}],
+                available: true, enabled: true, connected: true, wifiConnected: true, ssid: "Home Wi-Fi", strength: 88, device: "wlp1s0", activeIp4: "192.168.1.42/24",
+                saved: [
+                    {uuid: "11111111-1111-4111-8111-111111111101", name: "Home Wi-Fi"},
+                    {uuid: "11111111-1111-4111-8111-111111111102", name: "Studio 5G"},
+                    {uuid: "11111111-1111-4111-8111-111111111103", name: "Cafe Downtown"}
+                ],
+                allSaved: [
+                    {uuid: "11111111-1111-4111-8111-111111111101", name: "Home Wi-Fi"},
+                    {uuid: "11111111-1111-4111-8111-111111111102", name: "Studio 5G"},
+                    {uuid: "11111111-1111-4111-8111-111111111103", name: "Cafe Downtown"}
+                ],
                 networks: [
-                    {ssid: "Home Wi-Fi", strength: 88, connected: true, secured: true, security: "WPA2", bssid: "AA:BB:CC:DD:EE:01"},
-                    {ssid: "Guest", strength: 62, connected: false, secured: true, security: "WPA2", bssid: "AA:BB:CC:DD:EE:02"}
+                    {ssid: "Home Wi-Fi", strength: 88, connected: true, saved: true, savedUuid: "11111111-1111-4111-8111-111111111101", secured: true, security: "WPA3", bssid: "AA:BB:CC:DD:EE:01"},
+                    {ssid: "Studio 5G", strength: 76, connected: false, saved: true, savedUuid: "11111111-1111-4111-8111-111111111102", secured: true, security: "WPA2", bssid: "AA:BB:CC:DD:EE:03"},
+                    {ssid: "Guest", strength: 62, connected: false, saved: false, savedUuid: "", secured: true, security: "WPA2", bssid: "AA:BB:CC:DD:EE:02"}
                 ]
             },
             bluetooth: {
                 available: true, enabled: true, softBlocked: false, hardBlocked: false, adapter: "/org/bluez/hci0",
                 adapters: [{path: "/org/bluez/hci0", name: "Laptop Bluetooth", enabled: true}],
-                devices: [{path: "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", connected: true, percentage: 58, charging: null}]
+                devices: [
+                    {path: "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF", id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", paired: true, connected: true, percentage: 58, charging: null},
+                    {path: "/org/bluez/hci0/dev_11_22_33_44_55_66", id: "bluetooth:11:22:33:44:55:66", name: "MX Master Mouse", kind: "mouse", paired: true, connected: false, percentage: null, charging: null}
+                ]
             },
             peripheralBatteries: [
                 {id: "bluetooth:AA:BB:CC:DD:EE:FF", name: "Headphones", kind: "headphones", connected: true, percentage: 58, charging: null},

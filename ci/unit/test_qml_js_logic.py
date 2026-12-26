@@ -1737,5 +1737,93 @@ class TestThemeLogicJs(unittest.TestCase):
         self.assertIsNone(res["slotMiss"])
 
 
+class TestWifiModelJs(unittest.TestCase):
+    MOD = "qml/services/WifiModel.js"
+
+    def test_partition_saved_nearby_and_nmcli_parsers(self):
+        nm_saved = (
+            "11111111-1111-4111-8111-111111111101:Home\\:5G:802-11-wireless\n"
+            "11111111-1111-4111-8111-111111111102:Wired:802-3-ethernet\n"
+            "11111111-1111-4111-8111-111111111103:Cafe:wifi\n"
+            "bad-uuid:Broken:wifi\n"
+        )
+        nm_dev = "IP4.ADDRESS[1]:192.168.1.50/24\nIP4.GATEWAY:192.168.1.1\n"
+        res = _run_node(
+            self.MOD,
+            f"(() => {{"
+            f"  const saved = parseSavedWifiProfiles({json.dumps(nm_saved)});"
+            f"  const details = parseActiveWifiDetails({json.dumps(nm_dev)});"
+            f"  const nets = ["
+            f"    {{ssid: 'Neighbor', strength: 90, connected: false, saved: false}},"
+            f"    {{ssid: 'Home:5G', strength: 70, connected: false, saved: false}},"
+            f"    {{ssid: 'Office', strength: 82, connected: true, saved: true, savedUuid: '22222222-2222-4222-8222-222222222201'}},"
+            f"  ];"
+            f"  return {{"
+            f"    saved,"
+            f"    details,"
+            f"    all: partitionNetworks(nets, saved, ''),"
+            f"    filtered: partitionNetworks(nets, saved, 'home'),"
+            f"  }};"
+            f"}})()",
+        )
+        self.assertEqual([p["name"] for p in res["saved"]], ["Cafe", "Home:5G"])
+        self.assertEqual(res["details"], {"ip4": "192.168.1.50/24", "gateway4": "192.168.1.1"})
+        self.assertEqual(res["all"]["connected"]["ssid"], "Office")
+        self.assertEqual([n["ssid"] for n in res["all"]["savedNearby"]], ["Home:5G"])
+        self.assertTrue(res["all"]["savedNearby"][0]["saved"])
+        self.assertEqual(res["all"]["savedNearby"][0]["savedUuid"], "11111111-1111-4111-8111-111111111101")
+        self.assertEqual([n["ssid"] for n in res["all"]["available"]], ["Neighbor"])
+        self.assertEqual([n["name"] for n in res["all"]["otherSaved"]], ["Cafe"])
+        self.assertEqual([n["ssid"] for n in res["filtered"]["savedNearby"]], ["Home:5G"])
+        self.assertEqual(res["filtered"]["available"], [])
+        self.assertEqual(res["filtered"]["otherSaved"], [])
+
+    def test_group_bluetooth_devices_merges_battery_and_sorts(self):
+        res = _run_node(
+            "qml/services/PeripheralIdentity.js",
+            "(() => groupBluetoothDevices(["
+            "  {path: '/org/bluez/hci0/dev_1', id: 'bluetooth:1', name: 'Mouse', paired: true, connected: false, percentage: null},"
+            "  {path: '/org/bluez/hci0/dev_2', id: 'bluetooth:2', name: 'Speaker', paired: false, connected: false, percentage: null},"
+            "  {path: '/org/bluez/hci0/dev_3', id: 'bluetooth:3', name: 'Headphones', paired: true, connected: true, percentage: null}"
+            "], [{id: 'bluetooth:3', percentage: 64.4}]))()",
+        )
+        self.assertEqual([d["name"] for d in res["connected"]], ["Headphones"])
+        self.assertEqual(res["connected"][0]["percentage"], 64)
+        self.assertEqual([d["name"] for d in res["paired"]], ["Mouse"])
+        self.assertEqual([d["name"] for d in res["available"]], ["Speaker"])
+
+
+class TestLauncherCommandsJs(unittest.TestCase):
+    MOD = "qml/services/LauncherCommands.js"
+
+    def test_command_palette_build_and_filter(self):
+        res = _run_node(
+            self.MOD,
+            "(() => {"
+            "  const cmds = buildCommands({"
+            "    preferences: {surfaceStyle: 'claude', claudeTheme: 'dark', nightLightEnabled: true},"
+            "    system: {network: {enabled: true, wifiConnected: true, ssid: 'Home'}, bluetooth: {enabled: false}},"
+            "    dnd: true, batterySaverActive: false, stayAwake: true"
+            "  }, [{key: 'elements', title: 'Elements and fonts', icon: 'settings', description: 'Typography', keywords: 'font weight serif'}]);"
+            "  return {"
+            "    total: cmds.length,"
+            "    allCount: filterCommands(cmds, '').length,"
+            "    claude: filterCommands(cmds, 'claude dark').map(x => x.id),"
+            "    settingsHit: filterCommands(cmds, 'serif weight').map(x => x.id),"
+            "    dndDetail: cmds.find(x => x.id === 'cmd-dnd-toggle').detail,"
+            "    wifiDetail: cmds.find(x => x.id === 'cmd-wifi-open').detail,"
+            "    noHit: filterCommands(cmds, 'zzzznonexistent').length"
+            "  };"
+            "})()",
+        )
+        self.assertGreaterEqual(res["total"], 25)
+        self.assertEqual(res["allCount"], res["total"])
+        self.assertEqual(res["claude"], ["cmd-style-claude-dark"])
+        self.assertEqual(res["settingsHit"], ["cmd-settings-elements"])
+        self.assertIn("On", res["dndDetail"])
+        self.assertIn("Home", res["wifiDetail"])
+        self.assertEqual(res["noHit"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

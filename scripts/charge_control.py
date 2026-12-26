@@ -68,7 +68,7 @@ class ChargeControl:
             for battery in batteries:
                 types = battery / 'charge_types'
                 text = self.read(types)
-                if 'Standard' in text and 'Long Life' in text and re.search(r'\[(Standard|Long Life)\]', text):
+                if 'Standard' in text and ('Long Life' in text or 'Long_Life' in text) and re.search(r'\[([^\]]+)\]', text):
                     result = ('charge-types', types)
                     break
         if result[1] is None:
@@ -102,7 +102,7 @@ class ChargeControl:
             limit = int(value)
             base.update(limitPercent=limit, mode='max' if limit == 100 else 'conservation')
         elif kind == 'charge-types':
-            base['mode'] = 'conservation' if '[Long Life]' in value else 'max'
+            base['mode'] = 'conservation' if ('[Long Life]' in value or '[Long_Life]' in value) else 'max'
         else:
             base['mode'] = 'conservation' if value == '1' else 'max'
         if kind != 'threshold':
@@ -124,7 +124,8 @@ class ChargeControl:
             if kind == 'threshold':
                 # Firmware's Long Life mode overrides explicit thresholds; switch to Standard first.
                 types = path.parent / 'charge_types'
-                if '[Long Life]' in self.read(types):
+                types_text = self.read(types)
+                if '[Long Life]' in types_text or '[Long_Life]' in types_text:
                     write(types, 'Standard')
                     if '[Standard]' not in self.read(types):
                         raise ValueError('The driver did not disable its fixed Long Life mode.')
@@ -136,7 +137,8 @@ class ChargeControl:
                 if self.read(path) != str(limit):
                     raise ValueError('The driver did not confirm the requested charge threshold.')
             elif kind == 'charge-types':
-                desired = 'Long Life' if limit == 85 else 'Standard'
+                long_life_token = 'Long_Life' if 'Long_Life' in self.read(path) else 'Long Life'
+                desired = long_life_token if limit == 85 else 'Standard'
                 write(path, desired)
                 # Real sysfs lists available types and brackets the selected one.
                 if f'[{desired}]' not in self.read(path):
@@ -150,7 +152,7 @@ class ChargeControl:
             for target, old in reversed(changes):
                 try:
                     # Enum sysfs files read as the full choice list; write back only the bracketed value.
-                    selected = re.search(r'\[(Standard|Long Life)\]', old)
+                    selected = re.search(r'\[([^\]]+)\]', old)
                     target.write_text((selected.group(1) if selected else old) + '\n')
                 except OSError:
                     pass

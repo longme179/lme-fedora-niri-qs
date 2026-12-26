@@ -21,6 +21,7 @@ QtObject {
         const next = {audio: stable("audio", AudioState.state), microphone: stable("microphone", AudioState.microphone),
                 battery: stable("battery", PowerState.battery), powerProfile: stable("powerProfile", PowerState.profile),
                 powerProfiles: stable("powerProfiles", PowerState.profiles),
+                powerProfileDegraded: stable("powerProfileDegraded", PowerState.degraded),
                 bluetooth: stable("bluetooth", btWithRfkill), peripheralBatteries: stable("peripheralBatteries", mergePeripherals(bluetooth.batteries)),
                 network: stable("network", NetworkState.state),
                 tempC: PlatformState.tempC,

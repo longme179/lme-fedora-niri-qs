@@ -2,9 +2,46 @@ pragma Singleton
 import QtQuick
 import Quickshell.Services.UPower
 import "PeripheralIdentity.js" as Peripheral
+import "PowerModel.js" as PowerModel
 
 QtObject {
     id: root
+
+    property bool dbusSynced: false
+    property double dbusUpdatedAt: 0
+
+    property Connections powerProfilesWatch: Connections {
+        target: PowerProfiles
+        function onProfileChanged() {
+            root.dbusSynced = true;
+            root.dbusUpdatedAt = Date.now();
+        }
+        function onHasPerformanceProfileChanged() {
+            root.dbusSynced = true;
+            root.dbusUpdatedAt = Date.now();
+        }
+        function onDegradationReasonChanged() {
+            root.dbusSynced = true;
+            root.dbusUpdatedAt = Date.now();
+        }
+    }
+
+    readonly property var powerState: PowerModel.resolvePowerState(
+        {
+            synced: dbusSynced,
+            profile: PowerModel.enumToProfile(PowerProfiles.profile),
+            hasPerformance: PowerProfiles.hasPerformanceProfile,
+            degraded: PowerModel.degradationText(PowerProfiles.degradationReason, ""),
+            updatedAt: dbusUpdatedAt
+        },
+        {
+            available: PlatformState.powerProfileAvailable,
+            profile: PlatformState.powerProfile,
+            profiles: PlatformState.powerProfiles,
+            degraded: PlatformState.powerProfileDegraded,
+            updatedAt: PlatformState.powerProfileUpdatedAt
+        }
+    )
 
     readonly property var battery: {
         const device = UPower.displayDevice;
@@ -22,10 +59,11 @@ QtObject {
                 secondsRemaining: devices.length === 1 ? devices[0].secondsRemaining : null};
     }
 
-    readonly property string profile: ["power-saver", "balanced", "performance"][PowerProfiles.profile] || "power-saver"
+    readonly property string profile: powerState.profile
 
-    readonly property var profiles: PowerProfiles.hasPerformanceProfile
-        ? ["power-saver", "balanced", "performance"] : ["power-saver", "balanced"]
+    readonly property var profiles: powerState.profiles
+
+    readonly property string degraded: powerState.degraded
 
     readonly property var upowerPeripherals: UPower.devices.values.filter(device => device.isPresent && !device.isLaptopBattery).map(device => ({
         id: "power_supply:" + String(device.nativePath || "").split("/").filter(Boolean).pop(),

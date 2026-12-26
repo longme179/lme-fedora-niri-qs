@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
 import "../services"
+import "../services/PowerModel.js" as PowerModel
 import "../theme"
 import "../components"
 
@@ -215,13 +216,18 @@ Item {
         id: powerProfileModule
         Tile {
             label: "Power profile"; iconName: "battery"
-            readonly property var profiles: ShellState.system.powerProfiles || ["power-saver", "balanced", "performance"]
-            readonly property int profile: profiles.indexOf(ShellState.system.powerProfile)
-            active: profile >= 0 && ShellState.system.powerProfile !== "balanced"
-            accent: ShellState.system.powerProfile === "power-saver" ? Theme.green : Theme.pink
-            detail: ({"power-saver": "Power saver", balanced: "Balanced", performance: "Performance"})[ShellState.system.powerProfile] || "Unavailable"
-            enabled: !ShellState.batterySaverActive && profile >= 0 && profiles.length > 1 && !ShellState.pendingActions.powerProfile
-            onClicked: ShellState.run("powerProfile", {value: profiles[(profile + 1) % profiles.length]})
+            readonly property var profiles: ShellState.system.powerProfiles || []
+            readonly property string currentProfile: ShellState.system.powerProfile || ""
+            readonly property string degraded: ShellState.system.powerProfileDegraded || ""
+            readonly property string nextMode: PowerModel.nextProfile(currentProfile, profiles)
+            active: !!currentProfile && currentProfile !== "balanced"
+            accent: currentProfile === "power-saver" ? Theme.green : Theme.pink
+            detail: ShellState.batterySaverActive ? "Managed by Battery saver"
+                : ShellState.pendingActions.powerProfile ? "Switching…"
+                : currentProfile === "performance" && degraded ? "Performance · degraded"
+                : ({"power-saver": "Power saver", balanced: "Balanced", performance: "Performance"})[currentProfile] || "Unavailable"
+            enabled: !ShellState.batterySaverActive && !!nextMode && profiles.length > 1 && !ShellState.pendingActions.powerProfile
+            onClicked: if (nextMode) ShellState.run("powerProfile", {value: nextMode})
         }
     }
     Component { id: equalizerModule; Tile { label: "Equalizer"; detail: "Serpantinum bands"; iconName: "audio"; accent: Theme.pink; active: ShellState.isPanelOpen("equalizer"); onClicked: ShellState.togglePanel("equalizer") } }

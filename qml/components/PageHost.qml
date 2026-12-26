@@ -110,7 +110,12 @@ Item {
         if (page && page.item && "presented" in page.item) page.item.presented = root.hostPresented && root.shown === page;
     }
     onHostPresentedChanged: {
-        if (!hostPresented) { crossfadeMotion.stop(); fadingOut = null; crossfadeProgress = 1; }
+        if (!hostPresented) {
+            crossfadeMotion.stop(); fadingOut = null; crossfadeProgress = 1;
+            drop(pending);
+            drop(prewarming);
+            unrecede();
+        }
         if (shown && shown.item && "presented" in shown.item) shown.item.presented = hostPresented;
     }
     function drop(page) {
@@ -129,7 +134,7 @@ Item {
         }
         drop(pending);
         if (asyncPages && !entries[key]) drop(prewarming);
-        const page = entry(key, asyncPages && pageCount > 0);
+        const page = entry(key, asyncPages && hostPresented && pageCount > 0);
         if (page && page.status === Loader.Ready) present(page);
         else if (asyncPages && page && page.status === Loader.Loading) { pending = page; recede(); }
         else unrecede();

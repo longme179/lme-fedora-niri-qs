@@ -91,11 +91,16 @@ QtObject {
         return false;
     }
 
+    property int nmMonitorBackoffMs: 3000
+    property double nmMonitorStartedAt: 0
+
     property Process nmMonitor: Process {
         command: ["nmcli", "monitor"]
         running: root.initialized && !root.demo && !root.settingsApp && !nmMonitorRestart.running
+        onStarted: root.nmMonitorStartedAt = Date.now()
         stdout: SplitParser {
             onRead: line => {
+                root.nmMonitorBackoffMs = 3000;
                 if (root.isRelevantNmMonitorLine(line)) {
                     refreshDebounce.restart();
                 }
@@ -103,6 +108,11 @@ QtObject {
         }
         onExited: {
             if (root.initialized && !root.demo && !root.settingsApp) {
+                const livedMs = root.nmMonitorStartedAt > 0 ? (Date.now() - root.nmMonitorStartedAt) : 0;
+                root.nmMonitorBackoffMs = livedMs >= 10000
+                    ? 3000
+                    : Math.min(60000, root.nmMonitorBackoffMs * 2);
+                nmMonitorRestart.interval = root.nmMonitorBackoffMs;
                 nmMonitorRestart.restart();
             }
         }

@@ -1,5 +1,11 @@
 # Migration summaries
 
+## 2026-12-27 — Post-PR #271 bench-test & forensic bug fixes (`fix/poteto-bench-audit-p1-p2`)
+
+- **Wi-Fi & Devices layout (`DeviceControls.qml`, `NetworkState.qml`, `WifiModel.js`):** Raised `DeviceControls` 2-column breakpoint from `540px` to `760px` so default `600px` Control Center never crushes labels or overflows buttons; optimistically pruned forgotten UUIDs with `500 ms` delayed NM re-sync and `wifi.connected`/`wifiEnabled` listeners so `activeIp4` and `allSavedProfiles` stay current; matched saved UUIDs case-insensitively with SSID fallback; preserved duplicate same-name saved profiles in `otherSaved`.
+- **Screenshot pipeline & toast polish (`local_ops.py`, `CaptureOps.qml`, `ShellState.qml`, `ClipboardState.qml`, `ScreenshotPreviewToast.qml`):** Verified PNG `IEND` trailer, tightened `sinceMs` cutoff to `250 ms`, and added `excludePath` in `latestScreenshot`; added capture generation token + verified-path `captureSaved` emission so `ClipboardState` copies the finished file via positional `$1` with stdout/stderr redirected; retained `displayedCapture` during toast slide-out; cleared `ShellState.statusError` on non-error status reports.
+- **Hot-reload, Launcher & VPN hygiene (`ActivityIsland.qml`, `PageHost.qml`, `LauncherCommands.js`, `Launcher.qml`, `VpnState.qml`):** Set `asynchronous: false` on `ActivityIsland` and dropped pending/prewarming async loaders when `PageHost.hostPresented` turns false (clearing the `"17 items"` engine-destruction warning); hid disabled VPN/Clipboard entries in `>` Command Palette and guarded empty-list Up/Down keys; added `3s -> 60s` exponential backoff on `nmcli monitor` restarts.
+
 ## 2026-12-26 — Daily-driver UX & features (`feat/daily-driver-ux-and-features`)
 
 - **Wi-Fi 1-click saved networks & 3-tier UX (`WifiModel.js`, `NetworkState.qml`, `WifiWidget.qml`):** Partitioned Wi-Fi into Connected (with IPv4/security summary), Saved nearby (1-click Connect without password modal, `"Saved"` badge, 2-step Forget), Available (with SSID filter when `>6` visible), and collapsible `"Other saved networks"` (out-of-range Forget by UUID); added `needsPassword` fallback when stored credentials fail.

@@ -75,13 +75,11 @@ function partitionNetworks(networks, allSaved, query) {
     let connected = null;
     const savedNearby = [];
     const available = [];
-    const visibleNames = {};
     const visibleUuids = {};
 
     for (let i = 0; i < list.length; i++) {
         const ap = list[i];
         if (!ap || !ap.ssid) continue;
-        visibleNames[ap.ssid] = true;
         const matched = savedByName[ap.ssid] || null;
         const savedUuid = ap.savedUuid || (matched ? matched.uuid : "");
         const isSaved = ap.saved === true || !!savedUuid;
@@ -103,7 +101,7 @@ function partitionNetworks(networks, allSaved, query) {
     for (let i = 0; i < savedProfiles.length; i++) {
         const p = savedProfiles[i];
         if (!p || !p.uuid || !p.name) continue;
-        if (visibleUuids[String(p.uuid).toLowerCase()] || visibleNames[p.name]) continue;
+        if (visibleUuids[String(p.uuid).toLowerCase()]) continue;
         if (q && p.name.toLowerCase().indexOf(q) < 0) continue;
         otherSaved.push(p);
     }

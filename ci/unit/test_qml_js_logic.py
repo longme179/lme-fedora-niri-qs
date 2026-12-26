@@ -1854,5 +1854,34 @@ class TestLauncherCommandsJs(unittest.TestCase):
         self.assertNotIn("cmd-clipboard-open", res["disabled"])
 
 
+class TestPowerModelJs(unittest.TestCase):
+    MOD = "qml/services/PowerModel.js"
+
+    def test_resolve_power_state_and_next_profile_precedence(self):
+        res = _run_node(
+            self.MOD,
+            "(() => ({"
+            "  unavail: resolvePowerState({synced: false, profile: 'balanced', hasPerformance: false, updatedAt: 0}, {available: false, profile: '', profiles: [], updatedAt: 0}),"
+            "  probeOnly: resolvePowerState({synced: false, profile: 'balanced', hasPerformance: false, updatedAt: 0}, {available: true, profile: 'power-saver', profiles: ['power-saver', 'balanced', 'performance'], degraded: '', updatedAt: 100}),"
+            "  newerProbeWins: resolvePowerState({synced: true, profile: 'power-saver', hasPerformance: true, updatedAt: 100}, {available: true, profile: 'performance', profiles: ['power-saver', 'balanced', 'performance'], degraded: '', updatedAt: 200}),"
+            "  newerDbusWins: resolvePowerState({synced: true, profile: 'balanced', hasPerformance: true, degraded: 'high-temperature', updatedAt: 300}, {available: true, profile: 'performance', profiles: ['power-saver', 'balanced', 'performance'], degraded: '', updatedAt: 200}),"
+            "  nextNormal: nextProfile('power-saver', ['power-saver', 'balanced', 'performance']),"
+            "  nextWrap: nextProfile('performance', ['power-saver', 'balanced', 'performance']),"
+            "  nextMissingCurrent: nextProfile('performance', ['power-saver', 'balanced']),"
+            "  badEnum: enumToProfile(99)"
+            "}))()",
+        )
+        self.assertEqual(res["unavail"], {"available": False, "profile": "", "profiles": [], "degraded": ""})
+        self.assertEqual(res["probeOnly"]["profile"], "power-saver")
+        self.assertEqual(res["probeOnly"]["profiles"], ["power-saver", "balanced", "performance"])
+        self.assertEqual(res["newerProbeWins"]["profile"], "performance")
+        self.assertEqual(res["newerDbusWins"]["profile"], "balanced")
+        self.assertEqual(res["newerDbusWins"]["degraded"], "high-temperature")
+        self.assertEqual(res["nextNormal"], "balanced")
+        self.assertEqual(res["nextWrap"], "power-saver")
+        self.assertEqual(res["nextMissingCurrent"], "balanced")
+        self.assertEqual(res["badEnum"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
